@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="World Lab 三维实验室原型，探索边界、位置与材料对模拟的影响。"
+    />
+    <title>World Lab · 世界实验室</title>
+    <link rel="stylesheet" href="src/lab.css" />
+    <script src="src/physics.js" defer></script>
+    <script src="src/lab.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>World Lab<span>世界实验室</span></h1>
+        <small>INTERACTIVE PROTOTYPE · 0.1</small>
+      </header>
+      <div id="wm-plane-lab" lang="zh-CN" aria-label="三维物理实验台">
+        <div class="bar">
+          <strong
+            ><span class="logo"
+              ><svg
+                width="21"
+                height="21"
+                viewBox="0 0 22 22"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2 6 11 1 20 6 20 16 11 21 2 16Z M2 6 11 11 20 6 M11 11V21 M6.5 3.5 15.5 8.5"
+                /></svg></span
+            >三维视口</strong
+          >
+          <small>场景编辑</small>
+          <div class="group">
+            <button type="button" data-lab="mechanics" aria-pressed="true">碰撞实验</button
+            ><button type="button" data-lab="optics" aria-pressed="false">光路实验</button
+            ><button type="button" data-lab="atom" aria-pressed="false">粒子组合</button>
+          </div>
+        </div>
+        <div class="strip">
+          <div class="insert">
+            <button type="button" id="wm-add" aria-label="添加绝对平面">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg
+              >绝对平面</button
+            ><button
+              type="button"
+              id="wm-drop"
+              aria-label="选择新平面的朝向"
+              aria-expanded="false"
+              aria-controls="wm-popup"
+              aria-keyshortcuts="Shift+A"
+            >
+              ▾
+            </button>
+            <div id="wm-popup" hidden>
+              <div class="note">添加绝对平面 <kbd>Shift + A</kbd></div>
+              <button type="button" data-plan="xy">水平面 <kbd>XY</kbd></button>
+              <button type="button" data-plan="xz">正立面 <kbd>XZ</kbd></button>
+              <button type="button" data-plan="yz">侧立面 <kbd>YZ</kbd></button>
+            </div>
+          </div>
+          <div class="pal" aria-label="添加材料与仪器"></div>
+          <div class="tools">
+            <button type="button" data-tool="move" aria-pressed="true" aria-keyshortcuts="G">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d="M1 10h18M10 1v18M4 7l-3 3 3 3M16 7l3 3-3 3M7 4l3-3 3 3M7 16l3 3 3-3"
+                /></svg
+              >移动 <kbd>G</kbd>
+            </button>
+            <button type="button" data-tool="spin" aria-pressed="false" aria-keyshortcuts="R">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M17 6v-5m0 5h-5M17 6A8 8 0 1 0 18 13" /></svg
+              >旋转 <kbd>R</kbd>
+            </button>
+            <button type="button" data-tool="cursor" aria-pressed="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="6" stroke-dasharray="4 2.3" />
+                <path d="M10 1v18M1 10h18" /></svg
+              >游标
+            </button>
+          </div>
+        </div>
+        <div class="studio">
+          <div class="view">
+            <canvas
+              aria-label="三维实验视口。拖动空白区环绕观察，拖动对象或三轴操纵器移动，或用属性区精确设定位置和旋转。"
+            ></canvas>
+            <div class="viewset">
+              <div class="group">
+                <button type="button" data-view="angle">透视</button
+                ><button type="button" data-view="top">俯视</button
+                ><button type="button" data-view="front">正视</button>
+              </div>
+              <div class="group">
+                <button type="button" data-zoom="-1" aria-label="缩小">−</button
+                ><button type="button" id="wm-fit" aria-label="恢复视图">100%</button
+                ><button type="button" data-zoom="1" aria-label="放大">＋</button>
+              </div>
+            </div>
+            <div class="readout"></div>
+            <div class="modehint" hidden></div>
+          </div>
+          <div class="inspect" aria-label="对象属性">
+            <div class="picker">
+              <select id="wm-pick" aria-label="选中对象"></select>
+              <button type="button" id="wm-lock" aria-label="锁定编辑">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <rect x="4" y="8" width="12" height="10" rx="2" />
+                  <path id="wm-shackle" d="M6 8V6a4 4 0 0 1 8 0" />
+                  <path d="M10 12v2" />
+                </svg>
+              </button>
+              <button type="button" id="wm-delete" aria-label="删除所选对象">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 5h16M5 5l1 13h8l1-13M7 5V2h6v3M8.5 8v7M11.5 8v7" />
+                </svg>
+              </button>
+            </div>
+            <div class="ins-row">
+              <div class="caption">位置 <small id="wm-unit">m</small></div>
+              <div class="triple">
+                <label
+                  ><span>X</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-4.5"
+                    max="4.5"
+                    data-axis="x"
+                    aria-label="X 坐标"
+                /></label>
+                <label
+                  ><span>Y</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-3"
+                    max="3"
+                    data-axis="y"
+                    aria-label="Y 坐标"
+                /></label>
+                <label
+                  ><span>Z</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-3"
+                    max="4.5"
+                    data-axis="z"
+                    aria-label="Z 坐标"
+                /></label>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="4.5"
+                step="0.05"
+                id="wm-altitude"
+                aria-label="拖动调整高度 Z"
+              />
+            </div>
+            <div id="wm-rot" class="ins-row">
+              <div class="caption">旋转 <small>°</small></div>
+              <div class="triple">
+                <label
+                  ><span>X</span
+                  ><input
+                    type="number"
+                    step="1"
+                    min="-180"
+                    max="180"
+                    data-plane="rx"
+                    aria-label="绕 X 轴旋转"
+                /></label>
+                <label
+                  ><span>Y</span
+                  ><input
+                    type="number"
+                    step="1"
+                    min="-180"
+                    max="180"
+                    data-plane="ry"
+                    aria-label="绕 Y 轴旋转"
+                /></label>
+                <label
+                  ><span>Z</span
+                  ><input
+                    type="number"
+                    step="1"
+                    min="-180"
+                    max="180"
+                    data-plane="a"
+                    aria-label="绕 Z 轴旋转"
+                /></label>
+              </div>
+            </div>
+            <div id="wm-vel" class="ins-row" hidden>
+              <div class="caption">初速 <small>m/s</small></div>
+              <div class="triple">
+                <label
+                  ><span>X</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-9"
+                    max="9"
+                    data-velocity="vx"
+                    aria-label="X 初速度"
+                /></label>
+                <label
+                  ><span>Y</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-9"
+                    max="9"
+                    data-velocity="vy"
+                    aria-label="Y 初速度"
+                /></label>
+                <label
+                  ><span>Z</span
+                  ><input
+                    type="number"
+                    step="0.1"
+                    min="-9"
+                    max="9"
+                    data-velocity="vz"
+                    aria-label="Z 初速度"
+                /></label>
+              </div>
+            </div>
+            <label id="wm-angle-field" hidden
+              >绕 Z 轴旋转 °<input
+                aria-label="水平旋转角度"
+                type="number"
+                min="-180"
+                max="180"
+                step="1"
+                data-axis="a"
+            /></label>
+            <div class="physics" id="wm-physics">
+              <label class="caption" id="wm-mat-title" for="wm-response"
+                >物理作用 <small id="wm-type">双面</small></label
+              >
+              <select id="wm-response" aria-label="平面物理作用"></select>
+              <div id="wm-fields">
+                <label class="slide"
+                  >恢复系数 <output id="wm-e-val"></output
+                  ><input
+                    aria-label="恢复系数"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    data-coef="rest"
+                /></label>
+                <label class="slide"
+                  >摩擦系数 <output id="wm-f-val"></output
+                  ><input
+                    aria-label="摩擦系数"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    data-coef="mu"
+                /></label>
+              </div>
+              <div class="bound"><i>∞</i> 无限延伸 · 零厚度</div>
+            </div>
+            <div id="wm-ball-panel" hidden class="physics">
+              <label class="slide"
+                >试验球半径 <output id="wm-r-val"></output
+                ><input
+                  type="range"
+                  min="0.1"
+                  max="0.5"
+                  step="0.01"
+                  data-coef="radius"
+                  aria-label="试验球半径"
+              /></label>
+              <div class="bound">重力加速度　9.81 m/s²</div>
+            </div>
+            <div class="note" id="wm-other" hidden></div>
+          </div>
+
+          <div class="result">
+            <div class="resmain">
+              <div id="wm-read" aria-live="polite" aria-atomic="true"></div>
+              <div id="wm-sub"></div>
+            </div>
+            <div class="playtime">
+              <span id="wm-clock">0.00 s</span
+              ><input
+                type="range"
+                min="0"
+                max="600"
+                step="1"
+                value="0"
+                id="wm-time"
+                aria-label="查看运动时间点"
+              />
+            </div>
+            <div class="group">
+              <button type="button" id="wm-restart" aria-label="回到起点">回到起点</button
+              ><button type="button" id="wm-break" hidden>拆开调整</button
+              ><button type="button" id="wm-main">开始实验</button>
+            </div>
+          </div>
+        </div>
+        <div class="stepbar">
+          <span class="note">实验记录</span>
+          <div class="group" id="wm-trail"></div>
+        </div>
+        <div hidden class="ghost3"></div>
+      </div>
+      <footer>
+        <p id="lab-note"></p>
+        <p>Shift + A 添加　 G 移动　 R 旋转　 Esc 取消</p>
+      </footer>
+      <p id="save-status" role="status"></p>
+    </main>
+  </body>
+</html>
