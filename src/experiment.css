@@ -1,0 +1,250 @@
+/* The viewport, object controls and transport are shared with the original lab. */
+#wm-plane-lab .pair-rules {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+#wm-plane-lab .rule-note {
+  font-size: 12px;
+  color: var(--mutedink);
+  margin-top: 9px;
+  line-height: 1.55;
+}
+#wm-plane-lab #probe {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  pointer-events: none;
+  font-size: 12px;
+  background: var(--paper);
+  padding: 6px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--mutedink);
+  font-variant-numeric: tabular-nums;
+}
+#wm-plane-lab #distance {
+  font-size: 15px;
+  color: var(--ink);
+}
+#wm-plane-lab #comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(305px, 32%);
+  border-top: 1px solid var(--edge);
+}
+#wm-plane-lab .plot-panel {
+  padding: 12px 18px 5px;
+  min-width: 0;
+}
+#wm-plane-lab .legend {
+  display: flex;
+  gap: 7px 17px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--mutedink);
+}
+#wm-plane-lab .legend b {
+  color: var(--fg);
+  font-weight: 600;
+  font-size: 13px;
+}
+#wm-plane-lab #error-mode {
+  padding: 3px 8px;
+  min-height: 25px;
+  margin-left: auto;
+  font-size: 12px;
+}
+#wm-plane-lab .legend #plot-measure {
+  font-variant-numeric: tabular-nums;
+}
+#wm-plane-lab .legend span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+#wm-plane-lab .legend span::before {
+  content: '';
+  width: 19px;
+  border-top: 2px solid currentColor;
+}
+#wm-plane-lab .legend .forecast-key::before {
+  border-top-style: dashed;
+}
+#wm-plane-lab .legend .ref-key::before {
+  border-top-style: dotted;
+}
+#wm-plane-lab .forecast-key {
+  color: light-dark(#2767cb, #86b8ff);
+}
+#wm-plane-lab .actual-key,
+#wm-plane-lab #use-sample {
+  color: var(--ink);
+}
+#wm-plane-lab .ref-key {
+  color: var(--sel);
+}
+#wm-plane-lab #chart {
+  position: static;
+  touch-action: pan-y;
+  cursor: crosshair;
+  height: 110px;
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#wm-plane-lab .verdict {
+  border-left: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 15px;
+  min-width: 0;
+  background: var(--fog);
+}
+#wm-plane-lab #analysis-title {
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+#wm-plane-lab #analysis-message {
+  font-size: 12.5px;
+  color: var(--mutedink);
+  line-height: 1.6;
+  margin-bottom: auto;
+}
+#wm-plane-lab #pair-actions button {
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 30px;
+}
+#wm-plane-lab #collect {
+  color: var(--ink);
+  font-weight: 600;
+}
+#wm-plane-lab.pair-mode .studio .view {
+  min-height: clamp(370px, 38cqw, 450px);
+}
+#wm-plane-lab.pair-mode .readout {
+  font-size: 11px;
+}
+#wm-plane-lab.pair-mode .triple input {
+  font-size: 12px;
+  padding-left: 14px;
+}
+#wm-plane-lab.pair-mode .triple span {
+  left: 4px;
+}
+#wm-plane-lab #cases button {
+  font-weight: 500;
+}
+#wm-plane-lab .picker #wm-pick {
+  font-size: 13px;
+}
+#wm-plane-lab.pair-mode .pal {
+  display: none;
+}
+@container (max-width:900px) {
+  #wm-plane-lab #scene-kind {
+    display: none;
+  }
+  #wm-plane-lab.pair-mode .readout {
+    display: none;
+  }
+  #wm-plane-lab #probe {
+    left: auto;
+    right: 8px;
+    transform: none;
+  }
+  #wm-plane-lab .plot-panel {
+    padding: 10px;
+  }
+  #wm-plane-lab .legend {
+    gap: 6px 10px;
+  }
+}
+@container (max-width:750px) {
+  #wm-plane-lab #comparison {
+    grid-template-columns: 100%;
+  }
+  #wm-plane-lab .verdict {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+  #wm-plane-lab.pair-mode .playtime {
+    flex-basis: 100%;
+    max-width: none;
+    order: 4;
+  }
+}
+@container (max-width:678px) {
+  #wm-plane-lab .pair-rules {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+  }
+  #wm-plane-lab .pair-rules .caption,
+  #wm-plane-lab .rule-note {
+    grid-column: 1/-1;
+    margin-top: 0;
+  }
+  #wm-plane-lab .pair-rules .slide {
+    margin: 0;
+    font-size: 12px;
+  }
+  #wm-plane-lab.pair-mode .studio .view {
+    min-height: clamp(285px, 60cqw, 360px);
+  }
+}
+@container (max-width:520px) {
+  #wm-plane-lab .bar {
+    gap: 6px;
+  }
+  #wm-plane-lab .bar .group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #wm-plane-lab .bar .group button {
+    padding: 5px 3px;
+    font-size: 12px;
+  }
+  #wm-plane-lab #probe #pair-energy {
+    display: none;
+  }
+  #wm-plane-lab #cases button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  #wm-plane-lab .pair-rules .slide {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #wm-plane-lab .pair-rules output {
+    margin-left: auto;
+  }
+  #wm-plane-lab.pair-mode .resmain {
+    min-width: 100%;
+  }
+  #wm-plane-lab.pair-mode .result > .group {
+    flex: 1;
+  }
+  #wm-plane-lab.pair-mode .result button {
+    flex: 1;
+  }
+}
+@media (pointer: coarse) {
+  #wm-plane-lab #error-mode {
+    min-height: 44px;
+  }
+  #wm-plane-lab #pair-actions button,
+  #wm-plane-lab #cases button {
+    min-height: 44px;
+  }
+}

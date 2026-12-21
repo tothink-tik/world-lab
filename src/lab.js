@@ -73,6 +73,13 @@
     round = (x) => Math.round(x * 100) / 100;
   const { PI, sin, cos, hypot } = Math;
   const laws = {
+    pair: [
+      'separate',
+      [
+        ['block', '隔离并反射'],
+        ['allow', '自由穿透'],
+      ],
+    ],
     mechanics: [
       'solid',
       [
@@ -129,12 +136,25 @@
     at: 0,
     cam: lens(),
   });
+  function pairScene() {
+    const { a, rules } = Hydrogen.preset('B');
+    const scene = make(a, 0);
+    scene.rules = rules;
+    scene.history[0].rules = { ...rules };
+    scene.history[0].text = 'B 穿透';
+    return scene;
+  }
+  const isPair = () => mode === 'pair';
+  const pairRate = 80;
+  const timelineRate = () => (isPair() ? pairRate : FPS);
+  let savedPair = null;
   let scenes = {
+    pair: pairScene(),
     mechanics: make([newPlane(0, 0, 0.64, 0, 11, 0), newBall()], 0),
     optics: make([model('light', -3.3, 0), model('gate', 0, 0), model('screen', 3.25, 0)], 1),
     atom: make([model('p', -2.3, -0.45, 1.15), model('e', 2.3, 0.45, 2.15)], 1),
   };
-  let mode = 'mechanics',
+  let mode = 'pair',
     s = scenes[mode],
     cam = s.cam,
     samples = [],
@@ -157,7 +177,8 @@
   function restore() {
     try {
       const z = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (!z || z.v !== 1 || !['mechanics', 'optics', 'atom'].includes(z.mode)) return;
+      if (!z || z.v !== 1 || !['pair', 'mechanics', 'optics', 'atom'].includes(z.mode)) return;
+      if (z.scenes && !z.scenes.pair) z.scenes.pair = pairScene();
       for (const key of Object.keys(scenes)) {
         const sc = z.scenes?.[key];
         if (
@@ -166,6 +187,11 @@
           !sc.cam ||
           !Array.isArray(sc.history) ||
           !sc.history[sc.at]
+        )
+          return;
+        if (
+          key === 'pair' &&
+          (!sc.rules || !sc.history.every((f) => f.rules && Array.isArray(f.a)))
         )
           return;
         if (
@@ -200,6 +226,7 @@
   function record(text) {
     const f = {
       a: structuredClone(s.a),
+      ...(isPair() ? { rules: { ...s.rules } } : {}),
       text: (s.at === s.history.length - 1 ? '' : '分支 ') + text,
       sel: s.sel,
     };
@@ -243,6 +270,18 @@
     p.remove();
   }
   function recompute() {
+    if (isPair()) {
+      const stamp = PairExperiment.stamp(s);
+      if (track?.source && track.stamp === stamp) return;
+      pause();
+      frame = 0;
+      if (savedPair?.stamp === stamp) {
+        track = savedPair.track;
+        frame = savedPair.frame;
+      } else track = { ...PairExperiment.prepare(s), stamp };
+      savedPair = null;
+      return;
+    }
     if (mode !== 'mechanics') {
       if (track) pause();
       track = null;
@@ -261,6 +300,10 @@
     anim = 0;
   }
   function refreshTime() {
+    if (isPair() && track) {
+      PairExperiment.refresh(track, frame, playing);
+      return;
+    }
     if (mode !== 'mechanics' || !track) return;
     const last = track.points.length - 1;
     frame = clip(frame, 0, Math.max(last, 0));
@@ -321,7 +364,7 @@
   }
   function tick(now) {
     if (!playing || !track) return;
-    frame = Math.max(0, Math.round(((now - flightStart) * FPS) / 1000));
+    frame = Math.max(0, Math.round(((now - flightStart) * timelineRate()) / 1000));
     if (frame >= track.points.length - 1) {
       frame = track.points.length - 1;
       pause();
@@ -335,11 +378,11 @@
     anim = requestAnimationFrame(tick);
   }
   function play() {
-    if (!ball()) {
+    if (!isPair() && !ball()) {
       add('ball');
       return;
     }
-    if (!track || track.inside) return;
+    if (!track || track.inside || track.problem) return;
     if (playing) {
       pause();
       refreshTime();
@@ -347,9 +390,10 @@
       keep();
       return;
     }
+    if (isPair()) PairExperiment.verify(track);
     if (frame >= track.points.length - 1) frame = 0;
     keyEdit = null;
-    flightStart = performance.now() - (frame * 1000) / FPS;
+    flightStart = performance.now() - (frame * 1000) / timelineRate();
     playing = true;
     refreshTime();
     anim = requestAnimationFrame(tick);
@@ -363,11 +407,133 @@
   };
   timebar.oninput = () => {
     pause();
+    if (isPair()) PairExperiment.verify(track);
     frame = timebar.valueAsNumber;
     refreshTime();
     draw();
   };
   timebar.onchange = keep;
+  function jumpTo(i) {
+    if (!isPair() || !track || track.problem) return;
+    pause();
+    PairExperiment.verify(track);
+    frame = clip(i, 0, Hydrogen.FRAMES);
+    refreshTime();
+    draw();
+  }
+  q('#step').onclick = () => jumpTo(frame + 10);
+  q('#error-mode').onclick = () => {
+    PairExperiment.togglePlot();
+    refreshTime();
+  };
+  q('#chart').addEventListener('pointerdown', (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    jumpTo(PairExperiment.chartIndex(e));
+  });
+  q('#chart').addEventListener('pointermove', (e) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) jumpTo(PairExperiment.chartIndex(e));
+  });
+  q('#export').onclick = () => {
+    if (isPair() && track?.run && frame === Hydrogen.FRAMES) PairExperiment.download(track);
+  };
+  q('#pin').onclick = () => {
+    if (isPair() && track?.run && frame === Hydrogen.FRAMES) {
+      s.reference = PairExperiment.plain(s);
+      PairExperiment.controls(s);
+      refreshTime();
+      keep();
+    }
+  };
+  q('#unpin').onclick = () => {
+    delete scenes.pair.reference;
+    PairExperiment.controls(s);
+    refreshTime();
+    keep();
+  };
+  for (const el of all('[data-rule]')) {
+    const k = el.dataset.rule;
+    el.oninput = () => {
+      s.rules[k] = el.valueAsNumber;
+      sync(el);
+    };
+    el.onchange = () => record((k === 'strength' ? '强度 ' : '耗散 ') + s.rules[k]);
+  }
+
+  function loadTrial(id, source = null) {
+    pause();
+    frame = 0;
+    savedPair = null;
+    track = null;
+    editTool = 'move';
+    const preset = Hydrogen.preset(id);
+    mode = 'pair';
+    s = scenes.pair;
+    cam = s.cam;
+    for (const [i, h] of preset.a.slice(0, 2).entries()) {
+      const parts = source || s.a[i]?.parts;
+      if (parts?.length) h.parts = structuredClone(parts);
+    }
+    s.a = preset.a;
+    s.sel = 0;
+    s.rules = preset.rules;
+    record(source ? '自制 H × 2' : { A: 'A 隔离', B: 'B 穿透', C: 'C 高速' }[id]);
+  }
+  all('[data-case]').forEach((b) => (b.onclick = () => loadTrial(b.dataset.case)));
+  q('#use-sample').onclick = () => loadTrial('B', sampleData.h);
+  function transferPair(pair) {
+    // Preserve the geometry, including the orientation of separating planes.
+    const direction = unit(diff(pair.r, pair.l));
+    const atoms = [pair.l, pair.r].map((h, i) => {
+      const v = times(direction, i === 0 ? 0.085 : -0.085);
+      return {
+        ...structuredClone(h),
+        vx: roundVelocity(v.x),
+        vy: roundVelocity(v.y),
+        vz: roundVelocity(v.z),
+      };
+    });
+    const planes = structuredClone(planeList());
+    pause();
+    frame = 0;
+    track = null;
+    savedPair = null;
+    editTool = 'move';
+    mode = 'pair';
+    s = scenes.pair;
+    cam = s.cam;
+    s.a = [...atoms, ...planes];
+    s.rules = { ...Hydrogen.DEFAULTS };
+    s.sel = 0;
+    record('粒子台 · 原位导入');
+  }
+  const roundVelocity = (v) => Math.round(v * 1000) / 1000;
+  q('#collect').onclick = () => {
+    if (!isPair() || track?.run?.result !== 'bound' || frame !== Hydrogen.FRAMES) return;
+    const f = track.run.points.at(-1);
+    const centre = times(offset(f.p, f.q), 0.5);
+    const molecule = model('m', 0, 0, 1.6);
+    molecule.parts = [f.p, f.q].map((point, i) => ({
+      ...model('h', 0, 0, 0),
+      ...diff(point, centre),
+      parts: structuredClone(
+        s.a[i].parts?.length ? s.a[i].parts : [model('p', -0.55, 0, 0), model('e', 0.55, 0, 0)],
+      ),
+    }));
+    molecule.observation = { r: f.r, energy: f.energy, source: track.source };
+    if (!samples.includes('m')) samples.push('m');
+    sampleData.m = structuredClone(molecule.parts);
+    sampleData.lastObservation = structuredClone(molecule.observation);
+    savedPair = { track, frame, stamp: track.stamp };
+    pause();
+    frame = 0;
+    editTool = 'move';
+    mode = 'atom';
+    s = scenes.atom;
+    cam = s.cam;
+    s.a = [molecule];
+    s.sel = 0;
+    record('收录 H₂ · 束缚态');
+  };
   function local(o, x, y, z) {
     const d = axes(o);
     return { x: o.x + d.x * x - d.y * y, y: o.y + d.y * x + d.x * y, z: o.z + z };
@@ -380,7 +546,8 @@
     const h = v * p.x - c * p.y,
       z = p.z - 1.46,
       depth = h * a + z * b;
-    const scale = u * (cam.mode === 'top' || cam.mode === 'front' ? 1 : 21 / (21 - depth));
+    const scale =
+      u * (cam.mode === 'top' || cam.mode === 'front' ? 1 : 21 / Math.max(6, 21 - depth));
     return {
       x: W * 0.5 + cam.dx + scale * (c * p.x + v * p.y),
       y:
@@ -883,7 +1050,13 @@
   function gizmo() {
     handles = [];
     const o = selected();
-    if (!o || o.locked || editTool === 'cursor' || (o.k === 'ball' && (frame || playing))) return;
+    if (
+      !o ||
+      o.locked ||
+      editTool === 'cursor' ||
+      ((isPair() || o.k === 'ball') && (frame || playing))
+    )
+      return;
     const p = proj(o),
       size = clip(W * 0.1, 42, 64),
       spin = editTool === 'spin' && canRotate(o);
@@ -964,19 +1137,88 @@
     return !!o && ['plane', 'light', 'gate', 'screen', 'm'].includes(o.k);
   }
   function displayPosition(o) {
+    if (isPair() && o.k === 'h' && track?.run && frame > 0)
+      return track.run.points[frame][o === s.a[0] ? 'p' : 'q'];
     return o.k === 'ball' && track?.points[frame] ? track.points[frame].p : o;
+  }
+  // The two clouds are visual guides. Dynamics act on the nuclear centres.
+  function hydrogenCloud(o, i) {
+    const point = displayPosition(o),
+      p = proj(point);
+    const color = i === 0 ? col.cyan : col.purple;
+    const r = Math.max(9, p.scale * 0.64);
+    const base = pt(point.x, point.y, 0);
+    dot(base, 3, color, 0.7);
+    line([base, p], color, 1, 0.65, [3, 4]);
+    glow(p, r * 1.52, color, 0.48);
+    for (let k = 0; k < pointset.length; k += 2) {
+      const t = pointset[k],
+        a = pt(point.x + t[0] * 0.56, point.y + t[1] * 0.56, point.z + t[2] * 0.56);
+      dot(a, Math.max(0.6, p.scale * 0.015), color, t[3] * 0.84);
+    }
+    const rad = Math.max(4.2, p.scale * 0.16);
+    const g = ctx.createRadialGradient(p.x - 0.32 * rad, p.y - 0.4 * rad, 0, p.x, p.y, rad * 1.12);
+    g.addColorStop(0, col.shine);
+    g.addColorStop(0.4, color);
+    g.addColorStop(1, col.dark);
+    dot(p, rad, g);
+    if (!frame) {
+      const v = V(o.vx, o.vy, o.vz);
+      if (norm(v) > 0.0001) {
+        const a = proj(offset(point, unit(v), 0.32)),
+          b = proj(offset(point, unit(v), 0.32 + Math.min(0.95, norm(v) * 4.8)));
+        if (hypot(b.x - a.x, b.y - a.y) > 10) arrow(a, b, color, 6);
+      }
+    }
+  }
+  function showPaths() {
+    if (!track || track.problem) return;
+    for (const axis of ['p', 'q']) {
+      if (track.forecast) {
+        const path = track.forecast.points
+          .filter((p, i) => i % 3 === 0 || i === Hydrogen.FRAMES)
+          .map((x) => proj(x[axis]));
+        line(path, col.blue, 1.8, 0.66, [4, 5]);
+        const expected = proj(track.forecast.points[frame][axis]);
+        if (frame) dot(expected, 3, col.blue, 0.8);
+      }
+      if (frame && track.run)
+        line(
+          track.points.slice(0, frame + 1).map((x) => proj(x[axis])),
+          col.ink,
+          2,
+          0.8,
+        );
+    }
+    const points = [displayPosition(s.a[0]), displayPosition(s.a[1])];
+    line(points.map(proj), col.metal, 1.25, 0.8, [3, 5]);
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     u =
-      Math.min(W / (mode === 'mechanics' ? 10.65 : 11.7), H / (cam.mode === 'top' ? 8.0 : 7.78)) *
-      cam.zoom;
-    if (mode === 'mechanics') worldGrid();
+      Math.min(
+        W / (mode === 'mechanics' ? 10.65 : isPair() ? 8.75 : 11.7),
+        H / (cam.mode === 'top' ? 8.0 : isPair() ? 6.5 : 7.78),
+      ) * cam.zoom;
+    if (isPair() && frame > 0 && track?.run) {
+      const f = track.points[frame];
+      for (const point of [f.p, f.q]) {
+        const m = proj(point);
+        const useW = W > 470 ? 0.41 : 0.38,
+          useH = H > 330 ? 0.32 : 0.28;
+        const span = Math.max(
+          Math.abs(m.x - W / 2 - cam.dx) / (W * useW),
+          Math.abs(m.y - H * 0.45 - cam.dy) / (H * useH),
+        );
+        if (span > 1) u /= span;
+      }
+    }
+    if (mode === 'mechanics' || isPair()) worldGrid();
     else drawTable();
 
-    const pair = activePair();
+    const pair = isPair() ? null : activePair();
     if (pair)
       line([proj(pair.l), proj(pair.r)], pair.barrier ? col.red : col.ink, 1.6, 0.9, [5, 6]);
     const items = s.a
@@ -984,8 +1226,13 @@
       .sort((a, b) => a.p.depth - b.p.depth);
     for (const item of items) if (item.o.k === 'plane') item.mesh = planeMesh(item.o, item.i);
     if (mode === 'mechanics') pathOfBall();
+    if (isPair()) showPaths();
     for (const { o, i, p } of items) {
       if (o.k === 'plane') continue;
+      if (isPair()) {
+        hydrogenCloud(o, i);
+        continue;
+      }
       if (o.k === 'ball') {
         sphere(p, Math.max(4, o.radius * p.scale), 'ball');
         continue;
@@ -1010,7 +1257,7 @@
           light: 0.44,
           p: 0.78,
           e: 0.45,
-          h: 0.98,
+          h: isPair() ? 0.56 : 0.98,
           m: 1,
           plane: 0.15,
           ball: o.radius,
@@ -1022,6 +1269,19 @@
           : o.k === 'ball'
             ? { x: p.x, y: p.y - dim - 20 }
             : { x: p.x, y: p.y + dim + 22 };
+      if (isPair() && o.k === 'h') {
+        if (frame) {
+          spot.x = p.x + (i === 0 ? -42 : 42);
+          spot.y = p.y + (i === 0 ? -34 : 35);
+        } else {
+          spot.x = p.x + (i === 0 ? -25 : 25);
+          spot.y = p.y + dim + 19;
+        }
+      }
+      if (isPair() && o.k === 'plane') {
+        spot.x = p.x;
+        spot.y = p.y - Math.min(118, p.scale * 1.55);
+      }
       if (
         options.labels &&
         (o.k !== 'ball' || !frame) &&
@@ -1041,7 +1301,13 @@
           spot.x += (p.x < 70 ? 1 : -1) * (dim + 38);
           spot.y = p.y + 1;
         }
-        item.label = objLabel(spot, numbered(o, i) + (o.locked ? ' · 锁定' : ''), active);
+        item.label = objLabel(
+          spot,
+          (isPair() && o.k === 'plane'
+            ? numbered(o, i) + (o.separate === 'block' ? ' · 隔离' : ' · 穿透')
+            : numbered(o, i)) + (o.locked ? ' · 锁定' : ''),
+          active,
+        );
       }
     }
     cursorMark();
@@ -1052,7 +1318,11 @@
     q('.readout').textContent =
       visible +
       '　·　' +
-      (mode === 'mechanics' ? '1 格 = 1 m' : Math.round((cam.pitch / PI) * 180) + '°');
+      (mode === 'mechanics'
+        ? '1 格 = 1 m'
+        : isPair()
+          ? '1 格 = 0.5 Å'
+          : Math.round((cam.pitch / PI) * 180) + '°');
     const hint = q('.modehint');
     hint.hidden = !keyEdit && editTool !== 'cursor';
     hint.textContent = keyEdit
@@ -1074,6 +1344,18 @@
       extra = '',
       button = '',
       doIt = null;
+    q('#step').hidden = !isPair();
+    if (isPair()) {
+      split.hidden = true;
+      document.getElementById('lab-note').textContent =
+        '双氢简化模型 · 改动初态会重新预测。实验完成后可固定一条对照曲线。';
+      timebar.parentElement.hidden = false;
+      startOver.hidden = false;
+      main.hidden = false;
+      act = play;
+      refreshTime();
+      return;
+    }
     split.hidden = !compound(o);
     split.disabled = !o || o.locked || a.length >= 8;
     const mechanics = mode === 'mechanics';
@@ -1081,7 +1363,7 @@
       ? '试着添加第二块绝对平面。切换吸附和穿透，比较接触次数和最终位置。'
       : mode === 'optics'
         ? '添加反射平面，旋转它，观察光斑是否落在接收屏上。'
-        : '粒子组合使用预设规则。切换隔离平面，尝试组合、收录和拆开样本。';
+        : '质子和电子按示意规则制备 H。两颗 H 可按当前坐标送入双氢实验，1 格按 1 Å 映射。';
     timebar.parentElement.hidden = !mechanics;
     startOver.hidden = !mechanics;
     if (mechanics) {
@@ -1132,7 +1414,14 @@
       main.disabled = !!gate?.locked;
     } else {
       main.disabled = false;
-      if (p?.barrier) {
+      if (p?.k === 'm') {
+        head = '双氢初态 · 核间距 ' + p.d.toFixed(2) + ' 格';
+        extra = p.barrier
+          ? '将保留隔离平面，运行后检查反射。'
+          : '将按当前布局推演，初速沿两核连线相向设置。';
+        button = '推演双氢实验';
+        doIt = () => transferPair(p);
+      } else if (p?.barrier) {
         head = '绝对平面隔开了粒子';
         extra = '组合规则示例　·　仅同侧可组合';
         button = '演示合成';
@@ -1165,6 +1454,8 @@
         head = names[o.k] + (stored ? '已收录' : '已形成');
         extra = '预设产物　·　可整组移动或拆开调整';
         button = stored ? '再放一份 ' + glyph[o.k] : '收入材料库';
+        if (o.observation)
+          extra = '模拟样本 · 末态核间距 ' + o.observation.r.toFixed(3) + ' Å · 可逐层拆开';
         main.disabled = stored && a.length >= 8;
         doIt = () => {
           if (stored) add(o.k);
@@ -1198,16 +1489,17 @@
   }
   function sync(skip) {
     const o = selected();
+    if (isPair()) PairExperiment.controls(s);
     recompute();
     const isPlane = o?.k === 'plane',
-      isBall = o?.k === 'ball',
+      isBall = o?.k === 'ball' || (isPair() && o?.k === 'h'),
       locked = !o || o.locked;
     if (editTool === 'spin' && !canRotate(o)) editTool = 'move';
     all('[data-tool]').forEach((el) => {
       el.setAttribute('aria-pressed', String(el.dataset.tool === editTool));
       el.disabled = el.dataset.tool === 'spin' && (!canRotate(o) || locked);
     });
-    const zmin = isPlane || mode === 'mechanics' ? -3 : 0;
+    const zmin = isPlane || mode === 'mechanics' || isPair() ? -3 : 0;
     q('[data-axis="z"]').min = alt.min = String(zmin);
     all('[data-axis]').forEach((el) => {
       el.disabled = locked;
@@ -1216,9 +1508,9 @@
     setField(alt, o ? o.z : 0, skip);
     alt.disabled = locked;
     alt.hidden = isPlane || isBall;
-    q('#wm-unit').textContent = mode === 'mechanics' ? 'm' : '格';
+    q('#wm-unit').textContent = mode === 'mechanics' ? 'm' : isPair() ? 'Å' : '格';
     lock.disabled = !o;
-    del.disabled = locked;
+    del.disabled = locked || (isPair() && !isPlane);
     lock.setAttribute('aria-label', o?.locked ? '解除锁定' : '锁定编辑');
     lock.setAttribute('aria-pressed', String(!!o?.locked));
     q('#wm-shackle').setAttribute('d', 'M6 8V6a4 4 0 0 1 8 0' + (o?.locked ? 'v2' : ''));
@@ -1226,7 +1518,7 @@
     q('#wm-vel').hidden = !isBall;
     q('#wm-rot').hidden = !isPlane;
     q('#wm-physics').hidden = !isPlane;
-    q('#wm-ball-panel').hidden = !isBall;
+    q('#wm-ball-panel').hidden = !isBall || isPair();
     const other = q('#wm-other');
     other.hidden = !!o;
     other.textContent = '请选择要添加的对象';
@@ -1245,16 +1537,26 @@
       response.value = o[key];
       q('#wm-fields').hidden = mode !== 'mechanics' || o.solid !== 'bounce';
       q('#wm-type').textContent =
-        mode === 'mechanics' ? '双面 · 固定' : mode === 'optics' ? '光学' : '组合规则';
+        mode === 'mechanics'
+          ? '双面 · 固定'
+          : mode === 'optics'
+            ? '光学'
+            : isPair()
+              ? '微观边界'
+              : '组合规则';
       q('#wm-e-val').textContent = o.rest.toFixed(2);
       q('#wm-f-val').textContent = o.mu.toFixed(2);
     }
+    q('#velocity-unit').textContent = isPair() ? 'Å/fs' : 'm/s';
     if (isBall) {
       for (const el of all('[data-velocity]')) {
         el.disabled = locked;
+        el.min = isPair() ? '-0.5' : '-9';
+        el.max = isPair() ? '0.5' : '9';
+        el.step = isPair() ? '0.005' : '0.1';
         setField(el, o[el.dataset.velocity], skip);
       }
-      q('#wm-r-val').textContent = o.radius.toFixed(2) + ' m';
+      if (!isPair()) q('#wm-r-val').textContent = o.radius.toFixed(2) + ' m';
     }
     for (const el of all('[data-coef]')) {
       el.disabled = locked;
@@ -1265,6 +1567,12 @@
     draw();
   }
   function render() {
+    root.classList.toggle('pair-mode', isPair());
+    for (const selector of ['#comparison', '#cases', '.pair-rules', '#probe'])
+      q(selector).hidden = !isPair();
+    q('#use-sample').hidden = !(mode === 'atom' && samples.includes('h'));
+    q('#scene-kind').textContent = isPair() ? '双体模型　/　40 fs' : '场景编辑';
+    if (!isPair()) q('#step').hidden = true;
     all('[data-lab]').forEach((el) =>
       el.setAttribute('aria-pressed', String(el.dataset.lab === mode)),
     );
@@ -1289,13 +1597,15 @@
       };
       shelf.append(b);
     }
-    for (const k of mode === 'mechanics'
-      ? ball()
-        ? []
-        : ['ball']
-      : mode === 'optics'
-        ? ['light', 'gate', 'screen']
-        : ['p', 'e', 'h', 'm']) {
+    for (const k of isPair()
+      ? []
+      : mode === 'mechanics'
+        ? ball()
+          ? []
+          : ['ball']
+        : mode === 'optics'
+          ? ['light', 'gate', 'screen']
+          : ['p', 'e', 'h', 'm']) {
       const el = document.createElement('button'),
         icon = document.createElement('i');
       el.type = 'button';
@@ -1324,6 +1634,7 @@
         frame = 0;
         s.at = i;
         s.a = structuredClone(f.a);
+        if (isPair()) s.rules = { ...f.rules };
         s.sel = f.sel;
         render();
         keep();
@@ -1444,15 +1755,21 @@
     }
     const placed = model(k, pos.x, pos.y, pos.z);
     if (sampleData[k]?.length) placed.parts = structuredClone(sampleData[k]);
+    if (k === 'm' && sampleData.lastObservation)
+      placed.observation = structuredClone(sampleData.lastObservation);
     s.a.push(placed);
     s.sel = s.a.length - 1;
     record('放入' + names[k]);
   }
   function setAxis(o, key, value) {
+    if (isPair() && ['vx', 'vy', 'vz'].includes(key)) {
+      o[key] = roundVelocity(clip(value, -0.5, 0.5));
+      return;
+    }
     o[key] = round(
       clip(
         value,
-        ...(key === 'z' && o.k !== 'plane' && mode !== 'mechanics'
+        ...(key === 'z' && o.k !== 'plane' && mode !== 'mechanics' && !isPair()
           ? [0, 4.5]
           : bounds[key] || (['vx', 'vy', 'vz'].includes(key) ? [-9, 9] : [-180, 180])),
       ),
@@ -1489,6 +1806,8 @@
   all('[data-lab]').forEach(
     (b) =>
       (b.onclick = () => {
+        if (mode === b.dataset.lab) return;
+        if (isPair() && track) savedPair = { track, frame, stamp: track.stamp };
         pause();
         frame = 0;
         editTool = 'move';
@@ -1532,7 +1851,7 @@
   };
   del.onclick = () => {
     const o = selected();
-    if (!o || o.locked) return;
+    if (!o || o.locked || (isPair() && o.k !== 'plane')) return;
     s.a.splice(s.sel, 1);
     s.sel = Math.min(s.sel, s.a.length - 1);
     record('移除' + names[o.k]);
@@ -1542,7 +1861,7 @@
   };
   split.onclick = () => {
     const o = selected();
-    if (!compound(o) || o.locked || s.a.length >= 8) return;
+    if (isPair() || !compound(o) || o.locked || s.a.length >= 8) return;
     const ps =
       o.parts ||
       (o.k === 'h'
@@ -1625,7 +1944,7 @@
     }
     if (field || !menu.hidden) return;
     const o = selected();
-    if (key === ' ' && mode === 'mechanics' && e.target.tagName !== 'BUTTON') {
+    if (key === ' ' && (mode === 'mechanics' || isPair()) && e.target.tagName !== 'BUTTON') {
       e.preventDefault();
       if (!main.disabled) play();
       return;
@@ -1746,7 +2065,7 @@
     else if (hit) {
       s.sel = hit.i;
       type = selected().locked ? 'fixed' : e.shiftKey ? 'z' : 'move';
-      if (selected().k === 'ball' && type !== 'fixed' && (playing || frame)) {
+      if ((selected().k === 'ball' || isPair()) && type !== 'fixed' && (playing || frame)) {
         pause();
         frame = 0;
         type = 'fixed';
@@ -1873,11 +2192,15 @@
   root.addEventListener('pointercancel', finish);
   restore();
   palette();
+  new ResizeObserver(() => {
+    if (isPair() && track) PairExperiment.plot(track, frame);
+  }).observe(q('#chart'));
   resize();
   render();
   new ResizeObserver(resize).observe(cv);
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
     palette();
     draw();
+    if (isPair() && track) PairExperiment.plot(track, frame);
   });
 })();

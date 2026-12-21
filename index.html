@@ -5,18 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="World Lab 三维实验室原型，探索边界、位置与材料对模拟的影响。"
+      content="World Lab 是世界模拟工具与 AI 学习环境。调整三维世界的规则和初态，对照 AI 预测与独立模拟的结果。"
     />
     <title>World Lab · 世界实验室</title>
     <link rel="stylesheet" href="src/lab.css" />
+    <link rel="stylesheet" href="src/experiment.css" />
     <script src="src/physics.js" defer></script>
+    <script src="src/hydrogen.js" defer></script>
+    <script src="src/weights.js" defer></script>
+    <script src="src/experiment.js" defer></script>
     <script src="src/lab.js" defer></script>
   </head>
   <body>
     <main>
       <header>
         <h1>World Lab<span>世界实验室</span></h1>
-        <small>INTERACTIVE PROTOTYPE · 0.1</small>
+        <small>世界模拟与 AI 学习 · 0.2</small>
       </header>
       <div id="wm-plane-lab" lang="zh-CN" aria-label="三维物理实验台">
         <div class="bar">
@@ -37,9 +41,10 @@
                 /></svg></span
             >三维视口</strong
           >
-          <small>场景编辑</small>
+          <small id="scene-kind">场景编辑</small>
           <div class="group">
-            <button type="button" data-lab="mechanics" aria-pressed="true">碰撞实验</button
+            <button type="button" data-lab="pair" aria-pressed="true">双氢实验</button>
+            <button type="button" data-lab="mechanics" aria-pressed="false">碰撞实验</button
             ><button type="button" data-lab="optics" aria-pressed="false">光路实验</button
             ><button type="button" data-lab="atom" aria-pressed="false">粒子组合</button>
           </div>
@@ -67,6 +72,12 @@
             </div>
           </div>
           <div class="pal" aria-label="添加材料与仪器"></div>
+          <div class="group" id="cases" aria-label="双氢对照实验" hidden>
+            <button type="button" data-case="A">A　隔离</button>
+            <button type="button" data-case="B">B　穿透</button>
+            <button type="button" data-case="C">C　高速</button>
+          </div>
+          <button id="use-sample" type="button" hidden>用自制 H 实验</button>
           <div class="tools">
             <button type="button" data-tool="move" aria-pressed="true" aria-keyshortcuts="G">
               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -106,6 +117,9 @@
               </div>
             </div>
             <div class="readout"></div>
+            <div id="probe" hidden>
+              <span>核间距</span> <b id="distance"></b> <span id="pair-energy"></span>
+            </div>
             <div class="modehint" hidden></div>
           </div>
           <div class="inspect" aria-label="对象属性">
@@ -203,7 +217,7 @@
               </div>
             </div>
             <div id="wm-vel" class="ins-row" hidden>
-              <div class="caption">初速 <small>m/s</small></div>
+              <div class="caption">初速 <small id="velocity-unit">m/s</small></div>
               <div class="triple">
                 <label
                   ><span>X</span
@@ -289,6 +303,32 @@
               <div class="bound">重力加速度　9.81 m/s²</div>
             </div>
             <div class="note" id="wm-other" hidden></div>
+            <div class="pair-rules" hidden>
+              <div class="caption">实验环境 <small id="pair-origin">标准 H × 2</small></div>
+              <label class="slide"
+                >相互作用强度 <output id="strength-val"></output>
+                <input
+                  type="range"
+                  data-rule="strength"
+                  min=".4"
+                  max="1.6"
+                  step=".05"
+                  aria-label="相互作用强度倍率"
+                />
+              </label>
+              <label class="slide"
+                >环境耗散 <output id="damping-val"></output>
+                <input
+                  type="range"
+                  data-rule="damping"
+                  min="0"
+                  max=".15"
+                  step=".005"
+                  aria-label="环境耗散系数"
+                />
+              </label>
+              <div class="rule-note" id="rule-note"></div>
+            </div>
           </div>
 
           <div class="result">
@@ -309,12 +349,35 @@
               />
             </div>
             <div class="group">
+              <button type="button" id="step" aria-label="前进 1 飞秒" hidden>+1 fs</button>
               <button type="button" id="wm-restart" aria-label="回到起点">回到起点</button
               ><button type="button" id="wm-break" hidden>拆开调整</button
               ><button type="button" id="wm-main">开始实验</button>
             </div>
           </div>
         </div>
+        <section id="comparison" hidden aria-label="预测与模拟对照">
+          <div class="plot-panel">
+            <div class="legend">
+              <b id="plot-measure">核间距 / Å</b>
+              <span class="forecast-key">模型预测</span>
+              <span class="actual-key">独立模拟</span>
+              <span class="ref-key" hidden></span>
+              <button type="button" id="error-mode" aria-pressed="false" disabled>查看误差</button>
+            </div>
+            <canvas id="chart" aria-label="核间距随时间变化，可用上方时间轴选择时刻"></canvas>
+          </div>
+          <div class="verdict">
+            <b id="analysis-title"></b>
+            <p id="analysis-message"></p>
+            <div id="pair-actions" class="group">
+              <button type="button" id="pin" disabled>设为对照</button>
+              <button type="button" id="unpin" hidden>移除对照</button>
+              <button type="button" id="export" disabled>导出 CSV</button>
+              <button type="button" id="collect" hidden>收录并查看 H₂</button>
+            </div>
+          </div>
+        </section>
         <div class="stepbar">
           <span class="note">实验记录</span>
           <div class="group" id="wm-trail"></div>
