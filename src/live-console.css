@@ -722,7 +722,7 @@
   #bench.wc-split #ws-pages {
     min-width: 52px;
   }
-  #bench.wc-split #ws-pages button {
+  #bench.wc-split #ws-pages button[data-sheet] {
     height: 35px;
   }
   #bench.wc-split .ws-top button {

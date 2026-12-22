@@ -53,7 +53,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <button id="ws-dock" aria-pressed="true" title="切换控制面板与完整视口">展开视口</button>
  ${btn('import', 'upload', '导入场景 JSON', '导入')}${btn('save', 'download', '导出场景、操作和逐帧数据', '导出')}
  <button id="ws-menu-btn">${ic('stack')}研究工具 <small>⌄</small></button>
- <div id="ws-menu" hidden><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
+ <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
    tools,
  )
    .map(([k, v]) => `<button data-research="${k}">${v}</button>`)
@@ -66,7 +66,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div id="ws-samples" hidden></div>
  <div class="ws-section">场景对象 <small id="ws-count"></small>${btn('undo', 'undo', '撤销上一次编辑 Ctrl + Z')}</div>
  <div id="ws-tree"></div>
- <div id="ws-page-actions">${btn('rename', 'pencil', '重命名当前页', '改名')}${btn('close', 'x', '关闭当前页', '关闭页')}</div>
+ <div id="ws-page-actions">${btn('rename', 'pencil', '重命名当前页', '改名')}${btn('close', 'trash', '删除当前页', '删除页')}</div>
  </aside>
  <section class="ws-middle">
  <div class="ws-tools">
@@ -94,7 +94,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="object">属性</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
  <section id="ws-console" aria-label="实时控制面板" hidden></section>
  <div id="ws-detail"></div></aside>
- </div><dialog id="ws-dialog"><form method="dialog"><strong></strong><input maxlength="28" aria-label="页名称" required/><div><button value="cancel" formnovalidate>取消</button><button value="ok">确认</button></div></form></dialog>`;
+ </div><dialog id="ws-dialog" aria-labelledby="ws-dialog-title" aria-describedby="ws-dialog-info">
+ <form method="dialog"><strong id="ws-dialog-title"></strong><p id="ws-dialog-info" hidden></p>
+ <input maxlength="28" aria-label="页名称" required/>
+ <div><button type="button" id="ws-dialog-cancel">取消</button><button type="submit" value="ok">确认</button></div></form></dialog>`;
   const key = 'world-lab.live.v1';
   let pages = [],
     index = 0,
@@ -106,6 +109,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     left = 'objects',
     serial = 1;
   let undo = [],
+    removedPage = null,
     traces = '',
     previous = '',
     moved = null,
@@ -302,11 +306,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('pages').innerHTML = pages
       .map(
         (p, i) =>
-          `<button data-sheet="${i}" aria-pressed="${i === index}" title="双击改名">${ic('simulate')}<span>${safe(p.name)}</span></button>`,
+          `<div class="ws-sheet">
+            <button data-sheet="${i}" aria-pressed="${i === index}" title="双击改名">${ic('simulate')}<span>${safe(p.name)}</span></button>
+            <button type="button" data-delete-sheet="${i}" aria-label="删除「${safe(p.name)}」" title="删除「${safe(p.name)}」">${ic('x')}</button>
+          </div>`,
       )
       .join('');
     $('pages')
-      .querySelectorAll('button')
+      .querySelectorAll('[data-sheet]')
       .forEach((b) => {
         b.onclick = () => {
           if (+b.dataset.sheet !== index) open(+b.dataset.sheet);
@@ -314,9 +321,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         b.ondblclick = () => rename();
       });
     $('pages')
+      .querySelectorAll('[data-delete-sheet]')
+      .forEach((b) => {
+        b.onclick = () => pageDialog(pages[+b.dataset.deleteSheet]);
+      });
+    $('pages')
       .querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-    $('close').disabled = pages.length < 2;
+      ?.parentElement.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    $('restore-page').hidden = !removedPage;
+    $('restore-page').title = removedPage ? '恢复「' + removedPage.page.name + '」' : '';
   }
   function showLevel(level) {
     opt.level = level === 'atom' ? 'atom' : 'micro';
@@ -1515,34 +1528,83 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (!loading) display();
   }
 
-  function confirmName(close = false) {
+  function pageDialog(deleteTarget = null) {
+    const box = $('dialog');
+    if (box.open || moved) return;
+    const current = pg(),
+      wasPlaying = playing;
+    const target = deleteTarget || current;
+    const deleting = !!deleteTarget;
+    const field = box.querySelector('input');
+    const info = $('dialog-info');
     pause();
-    const box = $('dialog'),
-      field = box.querySelector('input');
-    box.querySelector('strong').textContent = close
-      ? '关闭「' + pg().name + '」并移除此页的时间轴？'
-      : '重命名场景';
-    field.hidden = close;
-    field.required = !close;
-    field.value = pg().name;
+    desk.holdAuto(true);
+    box.classList.toggle('ws-delete', deleting);
+    $('dialog-title').textContent = deleting ? '删除「' + target.name + '」？' : '重命名场景';
+    info.hidden = !deleting;
+    info.textContent = deleting
+      ? [
+          '将移除第 ' +
+            (pages.indexOf(target) + 1) +
+            ' 页的场景和时间轴（' +
+            fmt(target.end * D.DT, 1) +
+            ' fs）。样本库和其他页面不受影响。',
+          pages.length === 1 ? '删除后将新建一个空白页。' : '',
+          '刷新或再次删除前，可在「研究工具」恢复此页。',
+        ].join('')
+      : '';
+    field.hidden = deleting;
+    field.required = !deleting;
+    field.value = target.name;
+    box.querySelector('[value="ok"]').textContent = deleting ? '删除此页' : '保存名称';
     box.returnValue = '';
     box.onclose = () => {
-      if (box.returnValue !== 'ok') return;
-      if (close) {
-        pages.splice(index, 1);
-        open(Math.max(0, index - 1));
-      } else if (field.value.trim()) {
-        pg().name = field.value.trim();
-        pageHeader();
+      box.onclose = null;
+      let deleted = false;
+      if (box.returnValue === 'ok' && pages.includes(target)) {
+        if (deleting) {
+          const result = N.removePage(pages, index, target, nextName);
+          pages = result.pages;
+          index = result.index;
+          removedPage = result.removed;
+          deleted = true;
+        } else if (field.value.trim()) {
+          target.name = field.value.trim();
+        }
+      }
+      if (pg() !== current) open(index);
+      else {
+        if (wasPlaying && !playing && !hidden) control();
+        if (box.returnValue === 'ok') pageHeader();
         persist();
       }
+      desk.holdAuto(false);
+      if (deleted)
+        flash(
+          failed
+            ? '本次删除未保存，请检查浏览器存储'
+            : '已删除「' + target.name + '」 · 可在研究工具中恢复',
+        );
     };
     box.showModal();
-    if (!close) field.select();
+    if (deleting) $('dialog-cancel').focus();
+    else field.select();
   }
-  const rename = () => confirmName();
+  const rename = () => pageDialog();
+  $('dialog-cancel').onclick = () => $('dialog').close('cancel');
   $('rename').onclick = rename;
-  $('close').onclick = () => confirmName(true);
+  $('close').onclick = () => pageDialog(pg());
+  $('restore-page').onclick = () => {
+    if (!removedPage || moved) return;
+    $('menu').hidden = true;
+    const restored = N.restorePage(pages, removedPage);
+    pages = restored.pages;
+    removedPage = null;
+    // Show the recovered frame before resuming any simulation.
+    pages[restored.index].running = false;
+    open(restored.index);
+    flash(failed ? '已恢复到当前会话，请导出备份' : '已恢复「' + pg().name + '」及时间轴');
+  };
   $('new').onclick = () => newPage(N.page(nextName()));
   for (const [key, name, make, uid] of [
     ['spatial', '三维双氢', LiveControls.defaultScene, '2'],

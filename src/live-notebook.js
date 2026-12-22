@@ -29,6 +29,30 @@ const LiveNotebook = (() => {
       selected: w.bodies[0]?.id || 0,
     };
   }
+  // Only the returned pages and index are persisted. The removed page stays
+  // in the caller's memory for one undo and is never part of another export.
+  function removePage(pages, index, target, nextName) {
+    const at = pages.indexOf(target);
+    if (at < 0 || !Number.isInteger(index) || !pages[index]) {
+      throw new RangeError('目标场景已变化，请重新选择');
+    }
+    const remaining = pages.slice();
+    remaining.splice(at, 1);
+    if (!remaining.length) remaining.push(page(nextName()));
+    return {
+      pages: remaining,
+      index: index === at ? Math.max(0, at - 1) : remaining.indexOf(pages[index]),
+      removed: { at, page: target },
+    };
+  }
+  function restorePage(pages, removed) {
+    if (!removed?.page || pages.includes(removed.page)) throw new Error('没有可恢复的场景');
+    const next = pages.slice();
+    const index = Math.min(removed.at, next.length);
+    // Never replace a page the player may already have edited, even a blank one.
+    next.splice(index, 0, removed.page);
+    return { pages: next, index };
+  }
   const stamp = (n, id) => n + '-' + id;
   function lookup(page, o) {
     return o?.origin || page.refs[stamp(o?.born, o?.id)];
@@ -627,6 +651,8 @@ const LiveNotebook = (() => {
     stamp,
     lookup,
     page,
+    removePage,
+    restorePage,
     Tape,
     predict,
     compare,

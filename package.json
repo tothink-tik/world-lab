@@ -1,6 +1,6 @@
 {
   "name": "world-lab",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "description": "三维世界模拟工具与 AI 学习环境",
   "type": "commonjs",

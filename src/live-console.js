@@ -328,9 +328,15 @@ function createLiveConsole({
     text(find('outcome'), caption);
     overlay(dirty ? result.paths : null);
   }
+  let autoHeld = false;
+  function holdAuto(value) {
+    autoHeld = value;
+    scheduleAuto();
+  }
   function scheduleAuto() {
     clearTimeout(timeout);
     if (
+      !autoHeld &&
       active &&
       find('auto').checked &&
       dirty &&
@@ -857,5 +863,5 @@ function createLiveConsole({
   find('substep').onchange = formulaReadout;
   find('arrows').onchange = formulaReadout;
 
-  return { activate, refresh, step, pick, optPeer, observeStart, observeEnd };
+  return { activate, refresh, step, pick, optPeer, observeStart, observeEnd, holdAuto };
 }

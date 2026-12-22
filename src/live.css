@@ -155,15 +155,35 @@ body:has(#bench:not([hidden])) > header {
   scrollbar-width: none;
   min-width: 92px;
 }
-#bench #ws-pages button {
+#ws-pages .ws-sheet {
+  position: relative;
+  flex: none;
+}
+#bench #ws-pages button[data-sheet] {
   border-radius: 7px 7px 0 0;
   height: 41px;
   background: #1b2531;
-  min-width: 95px;
-  max-width: 200px;
-  padding: 0 17px;
-  gap: 9px;
+  min-width: 110px;
+  max-width: 215px;
+  padding: 0 33px 0 12px;
+  gap: 7px;
   flex-shrink: 0;
+}
+#bench #ws-pages [data-delete-sheet] {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  justify-content: center;
+  color: #90a6b9;
+}
+#bench #ws-pages [data-delete-sheet]:is(:hover, :focus-visible),
+#bench #ws-close:hover {
+  background: #53333a;
+  color: #ffb8b4;
 }
 #ws-pages span {
   overflow: hidden;
@@ -1130,8 +1150,21 @@ body:has(#bench:not([hidden])) > header {
   background: #1d2e3e;
   color: #e2edf6;
   border: 1px solid #426074;
-  width: 320px;
+  width: min(368px, 92vw);
   padding: 21px;
+  overflow-wrap: anywhere;
+}
+#ws-dialog-info {
+  margin: 12px 0 0;
+  color: #bccedf;
+  line-height: 1.75;
+}
+#bench #ws-dialog.ws-delete [value='ok'] {
+  background: #a83943;
+  color: white;
+}
+#bench #ws-dialog.ws-delete [value='ok']:hover {
+  background: #c3414a;
 }
 #ws-dialog::backdrop {
   background: #080f18aa;
@@ -1326,11 +1359,11 @@ body:has(#bench:not([hidden])) > header {
     min-width: 60px;
     flex: 1;
   }
-  #bench #ws-pages button {
-    padding: 0 6px;
-    min-width: 66px;
+  #bench #ws-pages button[data-sheet] {
+    padding: 0 28px 0 6px;
+    min-width: 85px;
     gap: 3px;
-    max-width: 110px;
+    max-width: 126px;
   }
   #bench .ws-tools {
     padding-inline: 2px;
