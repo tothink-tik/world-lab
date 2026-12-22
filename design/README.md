@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.4　｜　接口版本 1.3　｜　本机离线运行**
+**集成 Demo v0.10　｜　接口版本 1.3　｜　本机离线运行**
+
+[分页工作台](../docs/live.md)使用本机推演与场景 JSON。[原子内部状态](../src/atomic-scale.js)保存粒子来源及相对坐标，[场景求解器](../src/live-dynamics.js)计算运动与约束，[实验记录](../src/live-notebook.js)保存操作并汇总测量。[控制面板](../src/live-console.js)把填入的字段与当前帧读数分开保存。[数据校验与预演模块](../src/live-controls.js)先在独立副本上调用同一求解器，应用时按稳定编号将整批修改写入当前帧。观察层级由视口控制。下面的 API 和 MCP 接口仍按原有单项实验契约工作。
 
 [打开集成工作台](../index.html)　·　[接入与验收](integration.md)　·　[工作流示例](contracts/example.flow.json)　·　[HTTP 契约](contracts/openapi.json)　·　[MCP 工具](contracts/mcp-tools.json)
 

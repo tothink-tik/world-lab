@@ -32,6 +32,7 @@ function createMaterialView({
     forecast: '预测',
     inquiry: '探究',
     specimen: '粒子',
+    counterpart: '候选',
     measurement: '实测',
   };
   const filters = { all: '全部', sample: '物质与实验', run: '推理记录', learn: '训练批次' };
@@ -74,8 +75,7 @@ function createMaterialView({
     last = L.all()[0]?.id;
   }
   function start() {
-    viewport.startAtoms();
-    tab('world');
+    tab('bench');
   }
   function go(key) {
     select(key);
@@ -184,6 +184,14 @@ function createMaterialView({
     <button class="btn">保存对比</button></form></details>`;
   }
   function dataCard(r) {
+    if (r.kind === 'counterpart')
+      return (
+        '<p class="ml-method">玩家声明的现实对应物，待复核。下表保留模拟样本的预测值。</p>' +
+        table(
+          ['对应性质', '预测值', '单位'],
+          r.propertiesUsed.map((p) => [p.label, number(p.value), p.unit]),
+        )
+      );
     if (r.kind === 'specimen' || r.kind === 'inquiry') {
       const src = r.kind === 'inquiry' ? r : L.get(r.parents[0]);
       if (!src) return '<p>缺少对应的报告</p>';
@@ -287,6 +295,12 @@ function createMaterialView({
   }
   function makeActions(r) {
     const box = $('ml-build');
+    if (r.kind === 'counterpart') {
+      box.innerHTML =
+        '<h2>对应依据</h2><p>这一条只记录现实候选。可返回原样本另存其他假设。</p>' +
+        chip(r.parents[0], '回到原样本');
+      return;
+    }
     if (['inquiry', 'specimen'].includes(r.kind)) {
       box.innerHTML =
         '<h2>继续探究</h2><p>查看完整报告并调整性质，重做时保留原有版本。</p><button class="btn primary" id="ml-open-inquiry">打开探究报告</button><button class="btn" id="ml-inquiry-md">导出报告 MD</button>';
@@ -297,7 +311,9 @@ function createMaterialView({
         if (entry)
           downloadable(
             'world-lab.inquiry.md',
-            Inquiry.report(entry.result, entry.followup),
+            Inquiry.report(entry.result, entry.followup) +
+              '\n' +
+              RealityScale.markdown(RealityScale.inquiry(entry.result)),
             'text/markdown;charset=utf-8',
           );
       };
@@ -463,7 +479,7 @@ function createMaterialView({
      <button class="btn primary" id="ml-begin">进入粒子组合</button></section>`
          : `<section class="box ml-content"><div class="ml-top"><h2>${safe(r.name)}</h2><button class="btn" id="ml-export">导出本步与来源</button></div>
        <small>${time(r)} · ${safe(r.id.slice(0, 8))}</small>
-       ${r.metrics ? valueCard(r) : dataCard(r)}<div class="ml-links-area">${links(r, rows)}</div></section>
+       ${r.metrics ? valueCard(r) : dataCard(r)}<div id="ml-reality"></div><div class="ml-links-area">${links(r, rows)}</div></section>
        <aside class="box" id="ml-build"></aside>`
      }</div>`;
     $('ml-new').onclick = start;
@@ -505,6 +521,44 @@ function createMaterialView({
     if (!r) {
       $('ml-begin').onclick = start;
       return;
+    }
+    if (['atom', 'molecule', 'p', 'e'].includes(r.kind)) {
+      const btn = document.createElement('button');
+      btn.className = 'btn primary';
+      btn.id = 'ml-place';
+      btn.textContent = '放入当前场景';
+      btn.onclick = () => document.dispatchEvent(new CustomEvent('live-sample', { detail: r.id }));
+      $('ml-reality').before(btn);
+    }
+    renderReality($('ml-reality'), RealityScale.material(r, L.get), safe, downloadable);
+    if (r.kind === 'specimen') {
+      const note = document.createElement('details');
+      note.className = 'rs-supplement';
+      note.innerHTML = `<summary>补充现实对应物与用途</summary>
+      <form id="rs-form"><p>填写可核对的依据。系统将另存一份带来源的玩家假设，保留原始预测。</p>
+      <label>观察尺度<select name="level">${RealityScale.levels
+        .slice(1)
+        .map((k, i) => `<option value="${i + 1}">${k}</option>`)
+        .join('')}</select></label>
+      ${Object.entries(RealityScale.declaration)
+        .map(
+          ([key, label]) =>
+            `<label>${safe(label)}<input name="${key}" required maxlength="${key === 'name' ? 56 : 240}"></label>`,
+        )
+        .join('')}
+      <button class="btn primary">另存候选记录</button></form>`;
+      $('ml-reality').append(note);
+      $('rs-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fields = Object.fromEntries(new FormData(e.target));
+        fields.level = Number(fields.level);
+        try {
+          go(L.save(RealityScale.annotate(r, fields), [r.id]).id);
+          toast('已保存玩家声明及原样本来源');
+        } catch (error) {
+          toast(error.message);
+        }
+      };
     }
     $('ml-export').onclick = () =>
       downloadable(`world-lab.${r.kind}-${r.id.slice(0, 8)}.json`, L.bundle(r.id));

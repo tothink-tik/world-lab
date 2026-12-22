@@ -1,0 +1,254 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "场景 01",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 8,
+          "rules": {
+            "electric": 1,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0
+          },
+          "bodies": [
+            {
+              "k": "p",
+              "x": -2.18,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0.078,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 1
+            },
+            {
+              "k": "e",
+              "x": -3.12,
+              "y": 0,
+              "z": 2.95,
+              "vx": 0.1,
+              "vy": 0,
+              "vz": -0.035,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 2
+            },
+            {
+              "k": "p",
+              "x": 2.18,
+              "y": 0,
+              "z": 1.25,
+              "vx": -0.078,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 3
+            },
+            {
+              "k": "e",
+              "x": 3.12,
+              "y": 0,
+              "z": 2.95,
+              "vx": -0.1,
+              "vy": 0,
+              "vz": -0.035,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 4
+            },
+            {
+              "k": "plane",
+              "x": 0,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 0.86,
+              "mu": 0.03,
+              "light": "mirror",
+              "separate": "block",
+              "id": 5
+            },
+            {
+              "k": "beam",
+              "x": -4.2,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "energy": 15,
+              "on": false,
+              "period": 3,
+              "last": -1000,
+              "id": 6
+            },
+            {
+              "k": "screen",
+              "x": 3.6,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "hits": 0,
+              "id": 7
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [
+            {
+              "when": "clock",
+              "at": 100,
+              "action": "open",
+              "target": 5,
+              "source": 0,
+              "value": 0,
+              "done": false
+            },
+            {
+              "when": "clock",
+              "at": 320,
+              "action": "on",
+              "target": 6,
+              "source": 0,
+              "value": 0,
+              "done": false
+            },
+            {
+              "when": "clock",
+              "at": 430,
+              "action": "pause",
+              "target": 0,
+              "source": 0,
+              "value": 0,
+              "done": false
+            }
+          ],
+          "stop": false
+        },
+        "action": "设置联动"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 1
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "bodies": [
+        {
+          "id": 1,
+          "k": "p",
+          "x": -2.18,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0.078,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 2,
+          "k": "e",
+          "x": -3.12,
+          "y": 0,
+          "z": 2.95,
+          "vx": 0.1,
+          "vy": 0,
+          "vz": -0.035
+        },
+        {
+          "id": 3,
+          "k": "p",
+          "x": 2.18,
+          "y": 0,
+          "z": 1.25,
+          "vx": -0.078,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 4,
+          "k": "e",
+          "x": 3.12,
+          "y": 0,
+          "z": 2.95,
+          "vx": -0.1,
+          "vy": 0,
+          "vz": -0.035
+        },
+        {
+          "id": 5,
+          "k": "plane",
+          "x": 0,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 6,
+          "k": "beam",
+          "x": -4.2,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 7,
+          "k": "screen",
+          "x": 3.6,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        }
+      ],
+      "events": [],
+      "comparison": {
+        "diverged": false,
+        "mae": 0
+      }
+    }
+  ],
+  "prediction": null
+}

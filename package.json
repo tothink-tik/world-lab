@@ -1,0 +1,21 @@
+{
+  "name": "world-lab",
+  "version": "0.10.0",
+  "private": true,
+  "description": "三维世界模拟工具与 AI 学习环境",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node scripts/serve.cjs",
+    "test": "node --test",
+    "train": "node scripts/train.js",
+    "evaluate": "node scripts/evaluate.js",
+    "bundle": "node scripts/bundle.cjs",
+    "cases": "node scripts/casebook.cjs",
+    "verify": "node scripts/verify-research.cjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

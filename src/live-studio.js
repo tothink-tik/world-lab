@@ -1,0 +1,1776 @@
+'use strict';
+function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
+  const D = LiveDynamics,
+    N = LiveNotebook,
+    L = ResearchLog,
+    P = WorldPhysics;
+  const $ = (id) => document.getElementById('ws-' + id),
+    root = document.getElementById('bench');
+  const fmt = (v, d = 3) => (Number.isFinite(v) ? String(+v.toFixed(d)) : '—');
+  const symbols = {
+    move: 'M3 12h18M12 3v18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+    rotate: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
+    orbit: 'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c-5 4-5 14 0 18M12 3c5 4 5 14 0 18',
+    cursor: 'M12 2v6m0 8v6M2 12h6m8 0h6M12 5a7 7 0 1 0 .01 0',
+    left: 'M4 5v14M20 5 8 12l12 7z',
+    step: 'M20 5v14M4 5l12 7-12 7z',
+    pause: 'M8 5v14M16 5v14',
+    home: 'M8 3H3v5M16 3h5v5M16 21h5v-5M8 21H3v-5M12 8a4 4 0 1 0 .01 0',
+    undo: 'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v1',
+    trash: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+    settings:
+      'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11M10 4a2 2 0 1 0 .01 0M15 10a2 2 0 1 0 .01 0M8 16a2 2 0 1 0 .01 0',
+    plane: 'M2 13 10 5l12 5-8 9-12-6M6 9l12 6M8 16l8-8',
+    gate: 'M3 3h18v18H3zM12 8a4 4 0 1 0 .01 0',
+    probe: 'M12 9a3 3 0 1 0 .1 0M7 5a9 9 0 0 0 0 14M17 5a9 9 0 0 1 0 14',
+    screen: 'M4 4h16v12H4zM12 16v5M7 21h10',
+    cell: 'M6 4v16m-3-12h3m-3 8h3M6 6h14v12H6M13 6v12m0-6h10',
+    beam: 'M4 18 14 8l3 3L7 21zM18 7l4-4m-7 1V1m5 9h3',
+    grid: 'M4 4h16v16H4zM9 4v16m6-16v16M4 9h16M4 15h16',
+    more: 'M5 12h.1M12 12h.1M19 12h.1',
+  };
+  const ic = (k) =>
+    Object.hasOwn(symbols, k)
+      ? `<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${['pause', 'more'].includes(k) ? 3 : 1.6}"><path d="${symbols[k]}"/></svg></i>`
+      : icon(k);
+  const btn = (id, sym, title, name = '') =>
+    `<button type="button" id="ws-${id}" title="${title}" aria-label="${title}">${ic(sym)}${name}</button>`;
+  const tag = (k) => `<i class="ws-glyph g-${k}">${symbols[k] ? ic(k) : D.symbols[k]}</i>`;
+  const tools = {
+    inquiry: 'AI 探究',
+    materials: '物质与数据',
+    edit: '双氢推理工作流',
+    report: '双氢实验档案',
+    learn: '训练与预测',
+    evidence: '校验数据',
+    system: '架构与接口',
+    world: '旧版档案回放',
+  };
+  root.classList.add('wc-split');
+  root.innerHTML = `<div class="ws-top"><strong>${document.querySelector('.brand svg').outerHTML}World Lab</strong>
+ <div id="ws-pages"></div>${btn('new', 'plus', '新建空白页', '新建页')}${btn('fork', 'copy', '复制当前页与时间轴', '复制页')}
+ <span class="ws-spacer"></span><span id="ws-status"></span>
+ <button id="ws-dock" aria-pressed="true" title="切换控制面板与完整视口">展开视口</button>
+ ${btn('import', 'upload', '导入场景 JSON', '导入')}${btn('save', 'download', '导出场景、操作和逐帧数据', '导出')}
+ <button id="ws-menu-btn">${ic('stack')}研究工具 <small>⌄</small></button>
+ <div id="ws-menu" hidden>${Object.entries(tools)
+   .map(([k, v]) => `<button data-research="${k}">${v}</button>`)
+   .join('')}</div>
+ <input id="ws-file" type="file" accept=".json" hidden></div>
+ <div class="ws-layout">
+ <aside class="ws-left">
+ <div class="ws-tabs"><button data-left="objects" aria-pressed="true">添加对象</button><button data-left="library">样本库</button></div>
+ <div id="ws-palette">${['p', 'e', 'h', 'ball', 'plane', 'beam', 'screen', 'gate', 'cell', 'probe'].map((k) => `<button draggable="true" data-add="${k}" title="点击放入或拖到视口 · ${D.labels[k]}">${tag(k)}<span>${D.labels[k]}</span></button>`).join('')}</div>
+ <div id="ws-samples" hidden></div>
+ <div class="ws-section">场景对象 <small id="ws-count"></small>${btn('undo', 'undo', '撤销上一次编辑 Ctrl + Z')}</div>
+ <div id="ws-tree"></div>
+ <div id="ws-page-actions">${btn('rename', 'pencil', '重命名当前页', '改名')}${btn('close', 'x', '关闭当前页', '关闭页')}</div>
+ </aside>
+ <section class="ws-middle">
+ <div class="ws-tools">
+ ${Object.entries({ move: '移动 G', rotate: '旋转 R', orbit: '环绕视角', cursor: '设置放置点' })
+   .map(([k, v]) => `<button data-pointer="${k}" title="${v}" aria-label="${v}">${ic(k)}</button>`)
+   .join('')}
+ <u></u>${btn('fit', 'home', '视角复位 F')}
+ <select id="ws-view" aria-label="切换视角"><option value="reset">自由视角</option><option value="top">顶视</option><option value="front">正视</option><option value="side">侧视</option></select>
+ ${btn('grid', 'grid', '切换参考网格')}${btn('labels', 'stack', '切换名称', '名称')}${btn('trails', 'graph', '切换运动轨迹', '轨迹')}
+ <span class="ws-spacer"></span>${btn('predict', 'predict', '预测未来 40 fs · H–H 使用本机训练模型', '推演未来')}
+ </div>
+ <div id="ws-space"><canvas id="ws-canvas" tabindex="0" aria-label="三维编辑视口。左键拖动对象或环绕，右键平移，滚轮缩放"></canvas>
+ <div id="ws-scale" role="group" aria-label="观察层级"><button data-scale="micro" title="跟踪质子和电子 · L" aria-pressed="true"><span class="ws-pair"><b>p⁺</b> <b>e⁻</b></span>微观</button><button data-scale="atom" title="把束缚对显示为氢原子 · L" aria-pressed="false"><b>H</b>原子</button></div>
+ <div class="ws-read"><span id="ws-runstate"></span><strong id="ws-time"></strong><small id="ws-pop"></small></div>
+ <div id="ws-pause-summary" hidden><button id="ws-see-summary">实验总结 ›</button><span id="ws-pause-text"></span></div><div id="ws-hint"></div><div id="ws-ahead" hidden></div>
+ <div id="ws-empty" hidden>从左侧拖入对象，搭建你的实验</div><div id="ws-flash" hidden></div></div>
+ <div id="ws-transport">${btn('play', 'pause', '继续计算或暂停 空格', '继续计算')}
+ <select id="ws-speed" aria-label="实时推演倍率"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+ <span id="ws-live-status"></span>
+ <div id="ws-history-range" hidden>${btn('rewind', 'left', '查看初态')}${btn('step', 'step', '计算下一步 0.1 fs')}<div class="ws-timeline"><div id="ws-ticks"></div><input type="range" min="0" max="400" step="1" value="0" id="ws-scrub" aria-label="回看已推演的帧"></div><span id="ws-end"></span></div><button id="ws-history" aria-pressed="false">时间轴</button><button id="ws-summary-open">实验总结</button></div>
+ <div class="ws-monitor"><div class="ws-chart"><div class="ws-section"><strong id="ws-trace-title">实时测量</strong><b id="ws-meter"></b></div><canvas id="ws-scope"></canvas></div>
+ <div class="ws-events"><div class="ws-section">事件记录 <small>点击回看</small>${btn('report', 'summary', '导出当前实验分析报告', '报告')}</div><div id="ws-log"></div></div></div>
+ </section>
+ <aside class="ws-right">
+ <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="object">属性</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
+ <section id="ws-console" aria-label="实时控制面板" hidden></section>
+ <div id="ws-detail"></div></aside>
+ </div><dialog id="ws-dialog"><form method="dialog"><strong></strong><input maxlength="28" aria-label="页名称" required/><div><button value="cancel" formnovalidate>取消</button><button value="ok">确认</button></div></form></dialog>`;
+  const key = 'world-lab.live.v1';
+  let pages = [],
+    index = 0,
+    playing = false,
+    forecast = null,
+    frameAt = 0,
+    elapsed = 0,
+    panel = 'controls',
+    left = 'objects',
+    serial = 1;
+  let undo = [],
+    traces = '',
+    previous = '',
+    moved = null,
+    loading = true,
+    tape,
+    hidden = true,
+    flashTimer,
+    failed = false;
+  const opt = {
+    level: 'micro',
+    tool: 'move',
+    grid: true,
+    labels: true,
+    trails: true,
+    cursor: null,
+    playing: false,
+  };
+  const pg = () => pages[index],
+    now = () => tape.now,
+    cur = () => D.byId(now(), pg().selected);
+  const record = (o) => L.get(N.lookup(pg(), o));
+  const flash = (t) => {
+    $('flash').textContent = t;
+    $('flash').hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => ($('flash').hidden = true), 3100);
+  };
+  const set = (el, s) => {
+    if (el.textContent !== s) el.textContent = s;
+  };
+  function persist() {
+    if (loading || moved) return;
+    if (tape && !hidden) pg().running = playing;
+    try {
+      localStorage.setItem(key, JSON.stringify({ pages, index, serial }));
+      failed = false;
+    } catch {
+      failed = true;
+    }
+    $('status').textContent = failed
+      ? '存储不足 · 请导出'
+      : L.status().includes('当前会话')
+        ? '档案仅本次有效'
+        : '本机保存';
+  }
+  let fresh = true;
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    if (data?.pages?.length) {
+      pages = data.pages.map(N.validate);
+      serial = data.serial;
+      index = data.index;
+      fresh = false;
+    }
+  } catch {
+    flash('旧工作区读取失败，已打开新页。');
+  }
+  if (!pages.length) pages = [N.page('场景 01', LiveControls.defaultScene())];
+  function pause() {
+    playing = false;
+    elapsed = 0;
+    opt.playing = false;
+    stateButton();
+  }
+  function stateButton() {
+    $('play').innerHTML = playing ? ic('pause') + '暂停' : ic('simulate') + '继续计算';
+    $('play').dataset.live = playing;
+    $('play').setAttribute('aria-pressed', String(playing));
+  }
+  function pushUndo() {
+    undo.push(structuredClone(pg()));
+    if (undo.length > 12) undo.shift();
+  }
+  function changed(action, apply, skip = false, metadata = false) {
+    if (!skip) pushUndo();
+    try {
+      tape.change(action, apply);
+    } catch (e) {
+      if (!skip) undo.pop();
+      flash(e.message);
+      return;
+    }
+    if (!metadata) forecast = null;
+    previous = '';
+    refresh();
+    persist();
+  }
+
+  const view = createSpaceCanvas($('canvas'), {
+    select,
+    pairWith(id, part) {
+      const host = D.byId(now(), id);
+      if (!host) return false;
+      const peer = part
+        ? A.members(host).find((p) => p.index === part.index && p.k === part.k)
+        : A.composite(host)
+          ? null
+          : A.members(host)[0];
+      return peer ? previewPeer(peer.uid) : false;
+    },
+    drop: (k, p) => {
+      if (k.startsWith('sample:')) insertSample(k.slice(7), p);
+      else if (Object.hasOwn(D.labels, k)) insert(k, p);
+    },
+    cursor: (p) => {
+      opt.cursor = p;
+      opt.tool = 'move';
+      toolMode();
+      flash('放置点已设置，下一件对象将放在这里');
+    },
+    camera: (camera) => {
+      pg().camera = structuredClone(camera);
+      persist();
+    },
+
+    begin: (id, part) => {
+      if (moved) return null;
+      pushUndo();
+      try {
+        moved = tape.beginDrag(id, part);
+        track(['p', 'e'].includes(moved.k) ? D.scale.identity(moved) : null);
+      } catch (e) {
+        undo.pop();
+        flash(e.message);
+        return null;
+      }
+      previous = '';
+      forecast = null;
+      if (part) flash('已取出' + D.labels[moved.k] + ' · 松手后重新计算相互作用');
+      refresh();
+      return moved;
+    },
+    drag: (id, values) => {
+      if (!moved || id !== moved.id) return;
+      tape.drag(id, values);
+      readings();
+      view.draw(tape, forecast, pg().selected, opt);
+    },
+    commit: () => {
+      if (!moved) return;
+      tape.endDrag(moved);
+      moved = null;
+      traces = '';
+      refresh();
+      persist();
+    },
+  });
+  function clearPairs(w, id) {
+    for (const k of Object.keys(w.pairs)) if (k.split('/').includes(String(id))) delete w.pairs[k];
+  }
+  function pageHeader() {
+    $('pages').innerHTML = pages
+      .map(
+        (p, i) =>
+          `<button data-sheet="${i}" aria-pressed="${i === index}" title="双击改名">${ic('simulate')}<span>${safe(p.name)}</span></button>`,
+      )
+      .join('');
+    $('pages')
+      .querySelectorAll('button')
+      .forEach((b) => {
+        b.onclick = () => {
+          if (+b.dataset.sheet !== index) open(+b.dataset.sheet);
+        };
+        b.ondblclick = () => rename();
+      });
+    $('pages')
+      .querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    $('close').disabled = pages.length < 2;
+  }
+  function showLevel(level) {
+    opt.level = level === 'atom' ? 'atom' : 'micro';
+    for (const b of $('scale').querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(b.dataset.scale === opt.level));
+  }
+  function changeLevel(level) {
+    if (level === opt.level) return;
+    pg().level = level;
+    showLevel(level);
+    $('flash').hidden = true;
+    previous = '';
+    if (panel === 'object') detail();
+    display();
+    view.draw(tape, forecast, pg().selected, opt);
+    persist();
+  }
+  for (const b of $('scale').querySelectorAll('button'))
+    b.onclick = () => changeLevel(b.dataset.scale);
+  function open(i, keepUndo = false) {
+    $('flash').hidden = true;
+    pause();
+    index = i;
+    forecast = null;
+    previous = '';
+    traces = '';
+    moved = null;
+    if (!keepUndo) undo = [];
+    const resume = pg().running === true;
+    tape = new N.Tape(pg());
+    editor.reset();
+    track(pg().particle);
+    syncTracked();
+    showLevel(pg().level);
+    panel = 'controls';
+    opt.cursor = null;
+    view.setCamera(structuredClone(pg().camera || view.init()));
+    $('view').value = 'reset';
+    pageHeader();
+    refresh();
+    if (!loading && resume && pg().end === pg().frame && now().bodies.length && !playing) control();
+    persist();
+  }
+  function newPage(p) {
+    pages.push(p);
+    open(pages.length - 1);
+  }
+  function nextName() {
+    return '场景 ' + String(++serial).padStart(2, '0');
+  }
+  const A = D.scale;
+  function track(uid) {
+    if (opt.particle !== uid) opt.peer = null;
+    pg().particle = opt.particle = uid || null;
+  }
+  function select(id, part = null) {
+    const o = D.byId(now(), id);
+    const uid =
+      part && ['e', 'p'].includes(part.k)
+        ? A.sites(o)[part.index]?.[part.k]
+        : o && (o.k === 'p' || o.k === 'e')
+          ? A.identity(o)
+          : null;
+    track(uid);
+    pg().selected = id;
+    if (panel !== 'controls' && (uid || panel !== 'summary')) panel = 'object';
+    refresh();
+    persist();
+  }
+  const editor = createLiveParticleEditor({
+    D,
+    now,
+    $,
+    safe,
+    fmt,
+    tag,
+    track,
+    preview(uid) {
+      opt.peer = uid;
+    },
+    section: (name, content) => section(name, content),
+    flash,
+    choose(uid) {
+      const host = uid ? A.find(now(), uid)?.host : cur();
+      if (!host) return;
+      pg().selected = host.id;
+      track(uid);
+      if (panel !== 'controls') panel = 'object';
+      refresh();
+      persist();
+    },
+    apply(action, uid, fn, metadata = false) {
+      changed(
+        action + ' ' + uid,
+        (w) => {
+          const host = fn(w);
+          pg().selected = host.id;
+          track(uid);
+        },
+        false,
+        metadata,
+      );
+    },
+  });
+  const desk = createLiveConsole({
+    root: $('console'),
+    safe,
+    tag,
+    now,
+    page: pg,
+    track,
+    undo: () => $('undo').click(),
+    canUndo: () => undo.length > 0,
+    current: () => LiveControls.keyOf(cur(), opt.particle),
+    choose(key) {
+      const item = LiveControls.resolve(now(), key);
+      if (!item) return;
+      pg().selected = item.host.id;
+      track(item.p?.uid);
+      refresh();
+      persist();
+    },
+    details() {
+      panel = 'object';
+      detail();
+      readings();
+    },
+    overlay(paths) {
+      opt.trial = paths;
+      $('empty').hidden = !!paths?.length || !!now().bodies.length;
+    },
+    commit(plan) {
+      if (moved) {
+        flash('请先松开抓取的对象');
+        return false;
+      }
+      const n = plan.changes.length + plan.added.length;
+      const at = now().frame;
+      changed('控制面板写入 ' + n + ' 项', (w) => {
+        Object.assign(w, plan.w);
+        if (plan.added.length) {
+          const item = LiveControls.resolve(w, plan.added[0]);
+          pg().selected = item.host.id;
+          track(item.p?.uid);
+        } else if (opt.particle) {
+          const current = A.find(w, opt.particle);
+          if (current) pg().selected = current.host.id;
+        }
+      });
+      if (plan.orbits.length) {
+        opt.trails = true;
+        toolMode();
+        changeLevel('micro');
+      }
+      if (!playing && now().bodies.length) control();
+      flash(fmt(at / 10, 1) + ' fs · 已应用 ' + n + ' 项');
+      persist();
+      return true;
+    },
+  });
+  const previewPeer = (uid) => (panel === 'controls' ? desk.pick(uid) : editor.previewPartner(uid));
+  function insertSample(id, p) {
+    const r = L.get(id);
+    if (!r) return flash('样本未找到，请检查本机物质档案');
+    const kind = { atom: 'h', molecule: 'm', p: 'p', e: 'e' }[r.kind];
+    if (!kind) return;
+    insert(kind, p, {
+      origin: id,
+      custom: !!r.state.custom,
+      ...N.sampleState(r),
+      ...(kind === 'h' ? { parts: r.state.parts } : {}),
+    });
+  }
+  function insert(k, p, extra = {}) {
+    const defaults = {
+      e: { x: 1.23 },
+      p: { x: -1.23 },
+      h: { x: -1.45, vx: 0.085 },
+      m: {},
+      plane: {},
+      cell: {},
+      screen: {},
+      ball: {},
+      beam: {},
+    };
+    if (k === 'h' && now().bodies.filter((o) => o.k === 'h').length % 2)
+      defaults.h = { x: 1.45, vx: -0.085 };
+    if (panel !== 'controls') panel = 'object';
+    const auto =
+      !now().bodies.length &&
+      !playing &&
+      pg().frame === 0 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    changed('放入' + D.labels[k], (w) => {
+      const pt = p || opt.cursor;
+      const o = D.add(w, k, { ...defaults[k], ...extra, ...(pt ? P.xyz(pt) : {}) });
+      if (!pt) {
+        const occupied = () =>
+          w.bodies.some(
+            (b) =>
+              b.id !== o.id &&
+              (b.k === k || (D.mobile(b) && D.mobile(o))) &&
+              P.norm(P.diff(o, b)) < 0.34,
+          );
+        for (let i = 0; i < 20 && occupied(); i++) o.y += 0.55;
+      }
+      pg().selected = o.id;
+      track(['p', 'e'].includes(k) ? A.identity(o) : null);
+      opt.cursor = null;
+    });
+    if (auto && now().bodies.length) control();
+  }
+  function duplicate() {
+    const o = cur();
+    if (!o) return;
+    if (opt.particle && A.composite(o)) {
+      const p = A.find(now(), opt.particle)?.state;
+      if (p) insert(p.k, null, { ...p, y: p.y + 0.85 });
+      return;
+    }
+    const { id, born, held, uid, ...clone } = o;
+    clone.origin = record(o)?.id || o.origin || null;
+    insert(o.k, null, { ...clone, y: o.y + 0.85 });
+  }
+  function erase() {
+    const o = cur();
+    if (opt.particle && A.composite(o))
+      return flash('已选中组分。请先取出组分，或返回整体再删除。');
+    if (o)
+      changed('移除' + D.labels[o.k], (w) => {
+        D.remove(w, o.id);
+        track(null);
+        pg().selected = w.bodies[0]?.id || 0;
+      });
+  }
+  function library() {
+    const rows = L.all()
+      .filter((r) => ['atom', 'molecule', 'e', 'p'].includes(r.kind))
+      .slice(0, 60);
+    $('samples').innerHTML =
+      rows
+        .map(
+          (r) =>
+            `<button data-sample="${safe(r.id)}" draggable="true">${tag({ atom: 'h', molecule: 'm', p: 'p', e: 'e' }[r.kind])}<span>${safe(r.name)}<small>${r.live ? fmt((r.live.before.frame + 1) / 10) + ' fs · ' : ''}${safe(r.id.slice(0, 6))}</small></span></button>`,
+        )
+        .join('') || '<p>形成的 H 和 H₂ 会自动收进这里，可跨页再放入。</p>';
+    $('samples')
+      .querySelectorAll('button')
+      .forEach((b) => {
+        b.onclick = () => insertSample(b.dataset.sample);
+        b.ondragstart = (e) => e.dataTransfer.setData('text/plain', 'sample:' + b.dataset.sample);
+      });
+  }
+  function archive(e, before) {
+    try {
+      const parents = e.inputs.map((o) => record(o)?.id).filter(Boolean);
+      const r = L.save(N.product(before, e.id), parents);
+      pg().refs[N.stamp(e.frame, e.id)] = r.id;
+    } catch (error) {
+      flash('本地样本未写入 · ' + error.message);
+    }
+  }
+  function caption(o) {
+    if (opt.level === 'micro' && D.scale.composite(o)) {
+      const name = o.k === 'h' ? '束缚对' : '氢分子';
+      return `<span class="ws-pair">${o.k === 'm' ? '2' : ''}<b>p⁺</b> ${o.k === 'm' ? '2' : ''}<b>e⁻</b></span> ${name}`;
+    }
+    return tag(o.k) + D.labels[o.k];
+  }
+  function tree() {
+    const w = now();
+    const key =
+      w.bodies.map((o) => o.k + o.id + o.pin).join('') + '/' + pg().selected + '/' + opt.particle;
+    if (previous === key) return;
+    previous = key;
+    const count = A.list(w).length;
+    set($('count'), w.bodies.length + (count ? ' · ' + count + ' 粒子' : ''));
+    $('tree').innerHTML =
+      w.bodies
+        .map(
+          (o) =>
+            `<div class="ws-entity"><button data-object="${o.id}" aria-pressed="${o === cur() && (!A.composite(o) || !opt.particle)}">${caption(o)}${o.owner ? `<span class="ws-owner-tag">${safe(o.owner)}</span>` : ''}<small>${o.pin ? '固定 ' : ''}${safe(A.identity(o).padStart(2, '0'))}</small></button>${editor.chips(o, opt.particle)}</div>`,
+        )
+        .join('') || '<p>空白场景</p>';
+    for (const b of $('tree').querySelectorAll('[data-object]'))
+      b.onclick = (event) => {
+        const host = D.byId(now(), +b.dataset.object);
+        if (event.shiftKey && host && D.charge(host) && previewPeer(A.identity(host))) return;
+        select(+b.dataset.object);
+      };
+    editor.bindChips($('tree'), previewPeer);
+  }
+  const fields = (o, keys, settings = {}) =>
+    `<div class="ws-vectors">${keys.map((k) => `<label><span class="a-${k.slice(-1)}">${k === 'a' ? 'Z' : k.slice(-1).toUpperCase()}</span><input aria-label="${settings.name} ${k}" type="number" step="${settings.step || 0.05}" min="${settings.min ?? -50}" max="${settings.max ?? 50}" data-attr="${k}" value="${fmt(o[k], 4)}"></label>`).join('')}</div>`;
+  const range = (o, k, label, unit, min, max, step, scope = 'attr') =>
+    `<label class="ws-range">${safe(label)} <small>${unit}</small><input type="number" min="${min}" max="${max}" step="${step}" value="${o[k]}" data-${scope}="${k}" aria-label="${safe(label)}"><input type="range" min="${min}" max="${max}" step="${step}" value="${o[k]}" data-${scope}="${k}" aria-label="${safe(label)}滑块"></label>`;
+  const dropdown = (o, k, name, choices) =>
+    `<label class="ws-choice">${name}<select data-attr="${k}">${Object.entries(choices)
+      .map(([v, t]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${t}</option>`)
+      .join('')}</select></label>`;
+  const toggle = (o, k, label) =>
+    `<label class="ws-check"><input type="checkbox" data-attr="${k}" ${o[k] ? 'checked' : ''}>${label}</label>`;
+  const section = (label, content) => `<div class="ws-block"><h3>${label}</h3>${content}</div>`;
+  function inspector(o) {
+    if (!o)
+      return section(
+        '编辑场景',
+        '<p>点击或拖入任意对象。它们共享空间、规则和时间轴。</p><p>拖空白处旋转，右键平移，滚轮缩放。按住 Alt 拖动调整高度。</p>',
+      );
+    const particle = editor.member(o, opt.particle);
+    if (particle && particle.index >= 0) return editor.markup(particle);
+    const row = record(o);
+    let html = `<div class="ws-section">${tag(o.k)}<b>${D.labels[o.k]} ${safe(A.identity(o))}</b><span class="ws-spacer"></span>${btn('dup', 'copy', '复制对象 Ctrl + D')}${btn('remove', 'trash', '删除对象 Delete')}</div>`;
+    if (particle) html += editor.markup(particle);
+    if (D.scale.composite(o)) {
+      const atom = opt.level === 'atom';
+      html += section(
+        atom ? '原子层级 · 净电荷 0' : '微观层级 · 束缚组分',
+        editor.chips(o, opt.particle) +
+          (atom
+            ? `<p>${o.k === 'h' ? 'H · 一颗氢原子。切回微观层级可追踪组成粒子。' : '拖动任一颗 H 可取出它。按住 Ctrl 拖动整个 H₂。'}</p>`
+            : `<div id="ws-components"></div><p>拖动单个粒子可取出，拖标签可移动整体。内部运动为简化模型示意。</p>`),
+      );
+    }
+    if (o.k === 'm')
+      html += section(
+        'H₂ · 实时动力学',
+        `
+      <div id="ws-motion"></div>
+      <label class="ws-delta">相对速度增量<input id="ws-dv" type="number" min="-1" max="1" step="0.01" value="0.08" aria-label="相对速度增量">Å/fs</label>
+      <div class="ws-nudge"><button data-impulse="radial" ${o.pin ? 'disabled' : ''}>径向推开</button><button data-impulse="tangent" ${o.pin ? 'disabled' : ''}>切向推动</button></div>
+      <p>${o.pin ? '先解除固定。' : '两端反向受推，质心速度不变。施力后继续运行。'}</p>`,
+      );
+    html += section(
+      D.scale.composite(o) ? '质心位置 · Å' : '位置 · Å',
+      fields(o, ['x', 'y', 'z'], { name: '位置' }) +
+        (D.mobile(o) ? toggle(o, 'pin', '固定在当前位置') : ''),
+    );
+    if (D.mobile(o))
+      html += section(
+        '速度 · Å/fs',
+        fields(o, ['vx', 'vy', 'vz'], { name: '速度', min: -6, max: 6, step: 0.01 }),
+      );
+    if (!['e', 'p', 'h', 'ball'].includes(o.k))
+      html += section(
+        '旋转 · °',
+        fields(o, ['rx', 'ry', 'a'], { name: '旋转', min: -360, max: 360, step: 5 }),
+      );
+    if (o.k === 'plane')
+      html += section(
+        '无限平面',
+        dropdown(o, 'solid', '运动接触', {
+          bounce: '碰撞反弹',
+          stick: '吸附固定',
+          pass: '允许穿过',
+        }) +
+          dropdown(o, 'separate', '跨面作用', { block: '隔离', allow: '允许相互作用' }) +
+          dropdown(o, 'light', '光路', { mirror: '反射', absorb: '吸收', transmit: '透射' }) +
+          range(o, 'rest', '恢复系数', '', 0, 1, 0.01) +
+          range(o, 'mu', '切向损失', '', 0, 1, 0.01),
+      );
+    if (o.k === 'gate')
+      html += section(
+        '小孔板',
+        range(o, 'aperture', '通光半径', 'Å', 0.04, 0.8, 0.01) +
+          '<p>只有穿过圆孔或板外的光束能够继续传播。此板不限制物体运动。</p>',
+      );
+    if (o.k === 'probe')
+      html += section(
+        '空间探测',
+        range(o, 'rad', '探测半径', 'Å', 0.1, 4, 0.05) +
+          '<p>每次有物体进入探测范围时，记录速度并发送一次事件。可以在联动中设置后续操作。</p>',
+      );
+    if (o.k === 'ball') html += section('碰撞体', range(o, 'radius', '半径', 'Å', 0.1, 0.8, 0.01));
+    if (o.k === 'beam')
+      html += section(
+        '定向脉冲',
+        toggle(o, 'on', '光源开启') +
+          range(o, 'energy', '光子能量', 'eV', 0.1, 25, 0.1) +
+          range(o, 'period', '脉冲间隔', 'fs', 0.5, 12, 0.1) +
+          '<p>沿局部 X 轴发射。默认世界中，H₂ 解离用 4.6 eV 阈值，H 电离用约 13.60 eV 阈值。忽略跃迁概率。</p>',
+      );
+    if (o.k === 'cell')
+      html += section(
+        '气样 · 298.15 K',
+        toggle(o, 'intake', '自动引用附近的 H₂') +
+          `<div id="ws-fill"></div>` +
+          range(o, 'amount', '指定气量', 'mmol', 1, 40, 0.1) +
+          range(o, 'target', '目标容积', 'L', 0.5, 3, 0.01) +
+          range(o, 'water', '平衡用水', 'kg', 0, 2, 0.05) +
+          '<p>距中心 1.15 Å 内可取样。仪器按示意尺寸显示，引用配方指定宏观总量。每步按当前容积重算气液平衡。</p>',
+      );
+    html += section('当前观测', '<div id="ws-reading"></div>');
+    if (row)
+      html += `<button id="ws-source" class="ws-wide">${ic('stack')}物质档案与现实用途</button>`;
+    if (o.k === 'cell') html += `<button id="ws-keep" class="ws-wide">保存气室与平衡数据</button>`;
+    return html;
+  }
+
+  function ruleView() {
+    const f = (...params) => range({ cross: 0, ...now().rules }, ...params, 'rule');
+    return (
+      section(
+        '作用强度',
+        f('electric', '电荷相互作用', '×', 0, 2, 0.01) +
+          f('cross', '跨组电荷作用', '×', 0, 1, 0.01) +
+          f('strength', '双氢势强度', '×', 0, 1.6, 0.01) +
+          f('field', '外电场 X', '模型值', -1, 1, 0.01) +
+          f('gravity', '重力 −Z', 'Å/fs²', 0, 0.1, 0.001),
+      ) +
+      section(
+        '环境耗散',
+        f('cooling', '电荷俘获耗散', 'fs⁻¹', 0, 1, 0.01) +
+          f('damping', '双氢耗散', 'fs⁻¹', 0, 0.15, 0.005),
+      ) +
+      '<button class="ws-wide" id="ws-reset">恢复默认规则</button><p>跨组电荷作用会改变已束缚粒子的相对运动，调为 0 可关闭。自由电荷之间仍按电荷相互作用计算。以 0.02 fs 步长推进。电子与质子使用缩放惯性和软化库仑势，双氢使用 Morse 势。俘获阈值和光致分解是简化规则，不能推算真实反应率。</p>'
+    );
+  }
+  const options = (data, first) =>
+    Object.entries(data)
+      .map(
+        ([k, s]) =>
+          `<option value="${safe(k)}" ${k === String(first) ? 'selected' : ''}>${safe(s)}</option>`,
+      )
+      .join('');
+  function links() {
+    const w = now();
+    const pick = (k, items) => `<select id="ws-${k}">${items}</select>`;
+    const present = Object.fromEntries(w.bodies.map((o) => [o.id, D.labels[o.k] + ' ' + o.id]));
+    return (
+      section(
+        '添加一次性联动',
+        `<form id="ws-link"><label>当${pick('when', options(D.conditions))}</label>
+  <label id="ws-at-row">时间 / fs<input type="number" id="ws-at" min="0" step=".1" value="${(w.frame / 10 + 5).toFixed(1)}"></label>
+  <label hidden id="ws-src-row">事件来源${pick('src', options({ 0: '任意对象', ...present }))}</label>
+  <label>执行${pick('action', options(D.actions))}</label>
+  <label id="ws-target-row">作用对象${pick('target', '')}</label>
+  <label id="ws-num-row"><span></span><input id="ws-num" type="number" step="any"></label>
+  <button class="ws-wide">添加联动</button></form>`,
+      ) +
+      section(
+        '本页联动',
+        `<div id="ws-links"></div><p>按列表顺序执行。回到触发前可改条件，也可手动改变对象。</p>`,
+      )
+    );
+  }
+  function rulesList() {
+    if (!$('links')) return;
+    const w = now(),
+      key = w.triggers.map((t) => +t.done).join(',');
+    if ($('links').dataset.key === key) return;
+    $('links').dataset.key = key;
+    $('links').innerHTML =
+      w.triggers
+        .map(
+          (t, i) =>
+            `<div class="ws-trigger"><span>${t.done ? '已执行' : '待触发'}　${t.when === 'clock' ? fmt(t.at / 10) + ' fs' : D.conditions[t.when] + (t.source ? ' #' + t.source : '')}<br>→ ${D.actions[t.action]}${t.target ? ' #' + t.target : ''}${['push', 'volume', 'field'].includes(t.action) ? ' · ' + fmt(t.value) : ''}</span><button data-tremove="${i}">×</button></div>`,
+        )
+        .join('') || '<p>暂无联动</p>';
+    $('links')
+      .querySelectorAll('button')
+      .forEach(
+        (b) =>
+          (b.onclick = () => changed('移除联动', (w) => w.triggers.splice(+b.dataset.tremove, 1))),
+      );
+  }
+  function bindLink() {
+    const form = $('link');
+    const show = () => {
+      const a = $('action').value,
+        c = $('when').value;
+      $('at-row').hidden = c !== 'clock';
+      $('src-row').hidden = c === 'clock';
+      const kind = {
+        open: 'plane',
+        shut: 'plane',
+        on: 'beam',
+        off: 'beam',
+        volume: 'cell',
+        push: 'mobile',
+      }[a];
+      const list = now().bodies.filter((o) => (kind === 'mobile' ? D.mobile(o) : o.k === kind));
+      $('target-row').hidden = !kind;
+      $('target').innerHTML =
+        options(
+          Object.fromEntries(list.map((o) => [o.id, D.labels[o.k] + ' ' + o.id])),
+          pg().selected,
+        ) || '<option value="">先添加对应对象</option>';
+      const input = $('num'),
+        range = {
+          field: [-1, 1, 0.12, '场强'],
+          push: [-6, 6, 0.15, '速度 / Å/fs'],
+          volume: [0.5, 3, 2, '目标容积 / L'],
+        }[a];
+      $('num-row').hidden = !range;
+      if (range) {
+        const [min, max, value, label] = range;
+        Object.assign(input, { min, max, value });
+        $('num-row').querySelector('span').textContent = label;
+      } else {
+        input.value = '';
+        input.removeAttribute('min');
+        input.removeAttribute('max');
+      }
+      input.required = !!range;
+      form.querySelector('button').disabled = !!kind && !list.length;
+    };
+    $('when').onchange = $('action').onchange = show;
+    show();
+    rulesList();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const when = $('when').value,
+        at = Math.round(+$('at').value * 10);
+      if (when === 'clock' && at <= now().frame)
+        return flash('时间须晚于当前帧，请先回看或设定更晚的时刻');
+      if (now().triggers.length >= 64) return flash('每页最多 64 条联动');
+      const t = {
+        when,
+        at,
+        action: $('action').value,
+        target: +$('target').value,
+        source: when === 'clock' ? 0 : +$('src').value,
+        value: +$('num').value,
+        done: false,
+      };
+      changed('设置联动', (w) => w.triggers.push(t));
+    };
+  }
+  function saveGas(o) {
+    const target = D.byId(now(), o.feed);
+    const r =
+      L.get(o.origin) ||
+      record(target) ||
+      L.get(pg().refs[Object.keys(pg().refs).find((k) => k.endsWith('-' + o.feed))]);
+    if (r?.kind !== 'molecule') return flash('请先用已收录的 H₂ 取样');
+    try {
+      let p = r;
+      for (const [kind, value] of [
+        ['gas', o.amount],
+        ['cell', o.volume],
+        ['solution', o.water],
+      ]) {
+        if (!value) continue;
+        p = L.save(Materials.transform(p, kind, value), [p.id]);
+      }
+      flash('已保存气室记录，可在物质与数据查看');
+    } catch (e) {
+      flash(e.message);
+    }
+  }
+  function detail() {
+    const o = cur();
+    opt.peer = null;
+    const controls = panel === 'controls';
+    $('detail').hidden = controls;
+    desk.activate(controls);
+    for (const b of root.querySelectorAll('[data-prop]'))
+      b.setAttribute('aria-pressed', b.dataset.prop === panel);
+    if (controls) {
+      $('detail').replaceChildren();
+      return;
+    }
+    $('detail').innerHTML =
+      panel === 'summary'
+        ? '<div id="ws-summary"></div><button id="ws-export-summary" class="ws-wide">导出本次实验报告</button>'
+        : panel === 'object'
+          ? inspector(o)
+          : panel === 'rules'
+            ? ruleView()
+            : links();
+    if (panel === 'summary') $('export-summary').onclick = () => $('report').click();
+    if (panel === 'object') editor.bind(o, opt.particle);
+    if (panel === 'link') bindLink();
+    if ($('dup')) {
+      $('dup').onclick = duplicate;
+      $('remove').onclick = erase;
+    }
+    for (const b of $('detail').querySelectorAll('[data-impulse]'))
+      b.onclick = () => {
+        const dv = $('dv').valueAsNumber;
+        if (!Number.isFinite(dv) || Math.abs(dv) > 1 || !dv)
+          return flash('请填入 −1 至 1 之间的非零速度增量');
+        const mode = b.dataset.impulse;
+        changed('推动 H₂', (w) => D.impulse(w, o.id, mode, dv));
+        if ($('dv')) $('dv').value = dv;
+        if (!playing) control();
+      };
+    if ($('source')) $('source').onclick = () => goRecord(record(o).id);
+    if ($('keep')) $('keep').onclick = () => saveGas(cur());
+    if ($('reset'))
+      $('reset').onclick = () =>
+        changed('恢复规则', (w) => {
+          w.rules = { ...D.rules };
+          w.pairs = {};
+        });
+    for (const el of $('detail').querySelectorAll('[data-attr],[data-rule]')) {
+      const k = el.dataset.attr || el.dataset.rule;
+      el.oninput = () => {
+        if (el.type === 'range') {
+          el.parentElement.querySelector('input[type=number]').value = el.value;
+        }
+      };
+      el.onchange = () => {
+        const value =
+          el.type === 'checkbox'
+            ? el.checked
+            : el.tagName === 'SELECT'
+              ? el.value
+              : el.value === ''
+                ? null
+                : D.clamp(+el.value, +el.min, +el.max);
+        if (value === null) {
+          detail();
+          return;
+        }
+        changed(el.dataset.rule ? '调整世界规则' : '编辑 ' + D.labels[o.k] + ' ' + o.id, (w) => {
+          if (el.dataset.rule) {
+            w.rules[k] = value;
+            w.pairs = {};
+          } else {
+            const t = D.byId(w, o.id);
+            t[k] = value;
+            if (['a', 'ry'].includes(k)) D.steer(t);
+            if (D.mobile(t)) clearPairs(w, t.id);
+            if (t.k === 'plane') w.pairs = {};
+            if (k === 'on' && value) t.last = -1000;
+            if (k === 'pin' && value) D.putV(t, P.V(0, 0, 0));
+          }
+        });
+      };
+    }
+  }
+  function updateSummary() {
+    const info = N.summarize(tape, forecast);
+    const status = playing ? '实时实验总结' : '实验总结';
+    const box = $('summary');
+    if (box) {
+      box.innerHTML =
+        section(
+          `${status} · ${info.fs.toFixed(1)} fs`,
+          `<p>初态　${safe(info.initial)}</p><p>当前　${safe(info.current)}</p>`,
+        ) +
+        section('干预与观察', info.rows.map((row) => `<p>${safe(row)}</p>`).join('')) +
+        '<p>基于本次模拟数据自动汇总。拖出组分属于手动干预，内部运动采用简化模型。</p>';
+    }
+    if (!playing && now().frame > 0) {
+      set($('pause-text'), info.rows[0]);
+      $('pause-summary').hidden = false;
+    } else $('pause-summary').hidden = true;
+  }
+  $('see-summary').onclick = () => {
+    panel = 'summary';
+    detail();
+    readings();
+  };
+  function readings() {
+    if (panel === 'summary' || !playing) updateSummary();
+    else $('pause-summary').hidden = true;
+    if (panel === 'summary') return;
+    if (panel === 'controls') {
+      desk.refresh();
+      opt.peer = desk.optPeer();
+      return;
+    }
+    const w = now(),
+      o = cur(),
+      target = $('reading');
+    if (panel === 'link') {
+      rulesList();
+      return;
+    }
+    if (panel === 'object') editor.read(o, opt.particle);
+    if (!target || !o) return;
+    const parts = $('components');
+    if (parts && D.scale.composite(o)) {
+      parts.innerHTML = D.scale
+        .components(o)
+        .map(
+          ({ p, e, distance }) =>
+            `<div class="ws-row"><span class="ws-pair"><b>p⁺ ${safe(p.uid)}</b> · <b>e⁻ ${safe(e.uid)}</b></span><b>${fmt(distance, 4)} Å</b></div>`,
+        )
+        .join('');
+    }
+
+    for (const el of $('detail').querySelectorAll('[data-attr]')) {
+      if (document.activeElement === el || document.activeElement?.type === 'range') continue;
+      const value = o[el.dataset.attr];
+      if (el.type === 'checkbox') el.checked = value;
+      else if (typeof value === 'number' && el.value !== fmt(value, 4)) el.value = fmt(value, 4);
+      else if (el.tagName === 'SELECT') el.value = value;
+    }
+    if ($('motion') && o.k === 'm') {
+      const info = D.molecule(o, w.rules.strength);
+      $('motion').innerHTML = [
+        ['键长', fmt(o.bond, 4) + ' Å'],
+        ['伸缩速度', fmt(o.rv, 4) + ' Å/fs'],
+        ['角速度', fmt(info.omega, 4) + ' rad/fs'],
+        [info.force >= 0 ? '吸引力' : '排斥力', fmt(Math.abs(info.force), 4) + ' eV/Å'],
+        ['相对能量', fmt(info.energy, 4) + ' eV'],
+      ]
+        .map(([name, v]) => `<div class="ws-row"><span>${name}</span><b>${v}</b></div>`)
+        .join('');
+    }
+
+    const g = D.gauge(w, o.id),
+      rows = [];
+    let note = '';
+    if (D.mobile(o)) {
+      rows.push(['速率', fmt(P.norm(D.vel(o))) + ' Å/fs']);
+      if (o.k === 'p' || o.k === 'e')
+        rows.push(['粒子编号', D.scale.identity(o)], ['电荷', D.charge(o) + ' e']);
+      if (g?.b) {
+        rows.push(['至 ' + D.symbols[g.b.k] + ' ' + A.identity(g.b), fmt(g.r) + ' Å']);
+        if (g.blocked) note = '两者之间有隔离平面。';
+        else if (g.atomic && !D.permitted(w, o, g.b)) note = '当前配对设置不允许这两颗粒子束缚。';
+        else if (g.atomic || g.pair) {
+          rows.push(
+            ['相对能量', fmt(g.energy) + ' eV'],
+            ['满足条件', fmt(g.time) + ' / ' + (g.atomic ? 0.5 : 8) + ' fs'],
+          );
+          note = g.atomic
+            ? '俘获要求 r < 0.76 Å，E < −0.4 eV，开启耗散。'
+            : '束缚要求 r < 1.9 Å 且 E < −0.01 eV。';
+        }
+      }
+      if (o.k === 'm') {
+        rows.push(['当前键长', fmt(o.bond, 4) + ' Å']);
+        note = '可添加光源照射，或把气室移到分子附近取样。';
+      } else if (o.k === 'h' && !g?.pair) note = '再放入一颗 H，调节两者的速度和间距。';
+      if (o.custom) note += ' 自定义样本，现实身份待核对。';
+    } else if (o.k === 'probe') {
+      rows.push(
+        ['进入次数', o.hits + ' 次'],
+        ['范围内', o.inside.length + ' 件'],
+        ['最近入射速率', fmt(o.lastSpeed) + ' Å/fs'],
+      );
+    } else if (o.k === 'gate') {
+      const blocked = w.bodies.filter(
+        (b) => b.k === 'beam' && D.ray(w, b).at(-1)?.target === o,
+      ).length;
+      rows.push(['遮挡光束', blocked + ' 束']);
+    } else if (o.k === 'beam') {
+      const beam = D.ray(w, o),
+        hit = beam.at(-1)?.target;
+      rows.push(
+        ['当前命中', hit ? D.labels[hit.k] + ' ' + hit.id : o.on ? '未命中' : '已关闭'],
+        ['反射次数', Math.max(0, beam.length - 1)],
+      );
+    } else if (o.k === 'screen') rows.push(['收到脉冲', o.hits + ' 次']);
+    else if (o.k === 'plane') {
+      const n = P.basis(o).n;
+      rows.push(['法向量', [n.x, n.y, n.z].map((x) => fmt(x, 2)).join(' / ')]);
+      note = '网格标记所在平面，作用范围无限。';
+    } else if (o.k === 'cell') {
+      const a = D.gas(o);
+      rows.push(
+        ['气相容积', fmt(o.volume) + ' L'],
+        ['氢分压', fmt(a.pressure) + ' kPa'],
+        ['余气量', fmt(a.gas, 5) + ' mmol'],
+        ['溶解量', fmt(a.liquid, 5) + ' mmol'],
+      );
+      const available = w.bodies.filter((b) => b.k === 'm'),
+        key = o.feed + '|' + available.map((m) => m.id).join(',');
+      const box = $('fill');
+      if (box.dataset.key !== key) {
+        box.dataset.key = key;
+        box.innerHTML = o.feed
+          ? `<p>已引用 H₂ ${o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
+          : available
+              .map(
+                (m) =>
+                  `<button class="ws-wide" data-feed="${m.id}">引用 H₂ ${m.id} 的配方</button>`,
+              )
+              .join('') || '<p>尚无氢分子</p>';
+        if ($('emptycell'))
+          $('emptycell').onclick = () =>
+            changed('移除气样', (w) =>
+              Object.assign(D.byId(w, o.id), { feed: null, intake: false, origin: null }),
+            );
+        box
+          .querySelectorAll('[data-feed]')
+          .forEach(
+            (b) =>
+              (b.onclick = () =>
+                changed('指定气样', (w) => D.fill(w, D.byId(w, o.id), D.byId(w, +b.dataset.feed)))),
+          );
+      }
+      $('keep').disabled = !o.feed;
+    }
+    const html =
+      rows
+        .map(
+          ([label, v]) => `<div class="ws-row"><span>${safe(label)}</span><b>${safe(v)}</b></div>`,
+        )
+        .join('') + (note ? `<p>${note}</p>` : '');
+    if (target.innerHTML !== html) target.innerHTML = html;
+  }
+
+  function monitor() {
+    const w = now(),
+      sel = cur(),
+      g = sel && D.gauge(w, sel.id);
+    const partner = sel?.k === 'm' ? undefined : g?.b?.id;
+    const active = A.find(w, opt.particle);
+    const internal = (opt.level === 'micro' || active?.partner) && D.scale.composite(sel);
+    const siteIndex = internal && active?.index >= 0 ? active.index : 0;
+    const label = internal
+      ? sel.k === 'm'
+        ? siteIndex === 1
+          ? '第二对 p⁺–e⁻ 间距'
+          : '第一对 p⁺–e⁻ 间距'
+        : 'p⁺–e⁻ 间距'
+      : sel?.k === 'cell'
+        ? '氢分压'
+        : partner
+          ? '两物体间距'
+          : sel?.k === 'm'
+            ? '键长'
+            : sel?.k === 'probe'
+              ? '进入次数'
+              : sel?.k === 'screen'
+                ? '脉冲计数'
+                : sel && D.mobile(sel)
+                  ? '速率'
+                  : '活动物体';
+    const unit = internal
+      ? ' Å'
+      : sel?.k === 'cell'
+        ? ' kPa'
+        : partner || sel?.k === 'm'
+          ? ' Å'
+          : ['probe', 'screen'].includes(sel?.k)
+            ? ' 次'
+            : sel && D.mobile(sel)
+              ? ' Å/fs'
+              : ' 件';
+    function series(s) {
+      if (!sel) return s.bodies.filter(D.mobile).length;
+      const a = D.byId(s, sel.id),
+        b = D.byId(s, partner);
+      if (!a) return null;
+      if (internal) return P.norm(D.scale.sites(a)[siteIndex].r);
+      if (a.k === 'cell') return D.gas(a).pressure;
+      if (partner) return b ? P.norm(P.diff(a, b)) : null;
+      if (a.k === 'm') return a.bond;
+      if (a.k === 'screen' || a.k === 'probe') return a.hits;
+      if (D.mobile(a)) return P.norm(D.vel(a));
+      return s.bodies.filter(D.mobile).length;
+    }
+    set($('trace-title'), label);
+    set($('meter'), fmt(series(w), 4) + unit);
+    const end = w.frame,
+      start = Math.max(0, end - 180),
+      future = forecast && end >= forecast.first && end <= forecast.last;
+    const a = tape.states.slice(start, end + 1).map(series);
+    const b = future
+      ? forecast.states
+          .slice(Math.max(0, start - forecast.first), end - forecast.first + 1)
+          .map(series)
+      : [];
+    const vals = [...a, ...b].filter(Number.isFinite);
+    const max = Math.max(...vals),
+      min = Math.min(...vals);
+    const span = Math.max(max - min, unit === ' Å' ? 0.01 : 0.0001);
+    const hi = (max + min + span) / 2;
+    const c = $('scope'),
+      W = c.clientWidth,
+      H = c.clientHeight,
+      ctx = c.getContext('2d');
+    if (!W || !H) return;
+    if (c.width !== W * 2 || c.height !== H * 2) {
+      c.width = W * 2;
+      c.height = H * 2;
+    }
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#253746';
+    for (let i = 0; i <= 3; i++) ctx.fillRect(0, 6 + ((H - 25) * i) / 3, W, 1);
+    const x = (i) => 3 + ((W - 12) * i) / Math.max(60, a.length - 1),
+      y = (v) => 7 + ((hi - v) / span) * (H - 27);
+    for (const [arr, color] of [
+      [a, '#65e4c1'],
+      [b, '#d6acff'],
+    ]) {
+      ctx.beginPath();
+      ctx.lineWidth = arr === a ? 1.8 : 1.25;
+      ctx.strokeStyle = color;
+      ctx.setLineDash(arr === a ? [] : [4, 5]);
+      let ok = false;
+      arr.forEach((v, j) => {
+        if (v === null) {
+          ok = false;
+          return;
+        }
+        ctx[ok ? 'lineTo' : 'moveTo'](x(j + a.length - arr.length), y(v));
+        ok = true;
+      });
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#91f5d7';
+    ctx.beginPath();
+    ctx.arc(x(a.length - 1), y(a.at(-1)), 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8397aa';
+    ctx.font = '10px Consolas';
+    ctx.fillText(fmt(start / 10) + ' fs', 1, H - 3);
+    ctx.fillText(fmt(end / 10) + ' fs', W - 53, H - 3);
+  }
+  function display() {
+    const p = pg(),
+      w = now();
+    set($('time'), (w.frame / 10).toFixed(1) + ' fs');
+    set(
+      $('live-status'),
+      (playing ? '实时计算' : w.frame < p.end ? '历史状态' : '暂停计算') +
+        '　' +
+        w.frame.toLocaleString('zh-CN') +
+        ' 步　·　' +
+        w.bodies.length +
+        ' 个对象',
+    );
+    set($('runstate'), playing ? '实时推演' : w.frame < p.end ? '历史帧' : '已暂停');
+    $('runstate').dataset.playing = playing;
+    const counts = {};
+    for (const b of w.bodies) {
+      if (opt.level === 'micro' && D.scale.composite(b)) {
+        const n = D.scale.sites(b).length;
+        for (const k of ['p', 'e']) counts[k] = (counts[k] || 0) + n;
+      } else counts[b.k] = (counts[b.k] || 0) + 1;
+    }
+    set(
+      $('pop'),
+      Object.entries(counts)
+        .map(([k, n]) => D.symbols[k] + ' × ' + n)
+        .join('   '),
+    );
+    $('end').textContent = fmt(p.end / 10) + ' fs';
+    $('scrub').max = p.end || 1;
+    $('scrub').value = w.frame;
+    $('scrub').disabled = !p.end;
+    $('scrub').style.setProperty('--frac', (w.frame / (p.end || 1)) * 100 + '%');
+    $('empty').hidden = !!w.bodies.length || !!opt.trial?.length;
+    set(
+      $('hint'),
+      opt.tool === 'cursor'
+        ? '点击视口设置放置点'
+        : w.frame < p.end
+          ? '从此帧继续会重新计算 · 可先复制页'
+          : opt.cursor
+            ? '放置点已设置 · Esc 取消'
+            : moved
+              ? playing
+                ? '正在拖动 · 其他对象继续推演'
+                : '正在编辑暂停帧'
+              : opt.trial
+                ? '琥珀虚线 · 输入预演'
+                : opt.particle && (panel === 'object' || panel === 'controls')
+                  ? 'Shift 点异号粒子选目标 · 右侧应用'
+                  : D.scale.composite(cur())
+                    ? opt.level === 'atom' && cur().k === 'h'
+                      ? '拖动 H · Alt 升降'
+                      : '拖组分取出 · Ctrl 拖整体 · Alt 升降'
+                    : playing
+                      ? '拖动物体 · Alt 升降 · 空格暂停'
+                      : '拖动物体 · Alt 升降 · 空格继续',
+    );
+    const events = w.events.slice(-50),
+      latest = events.at(-1);
+    const key = [
+      p.edits.length,
+      w.frame === 0,
+      latest?.frame,
+      latest?.type,
+      latest?.text,
+      events.length,
+    ].join('|');
+    if (traces !== key) {
+      traces = key;
+      const rows = events
+        .map((e) => [e.frame, e.text, e.type])
+        .concat(
+          p.edits
+            .filter((e) => e.state.frame > 0 && e.state.frame <= w.frame)
+            .map((e) => [e.state.frame, e.action, 'edit']),
+        )
+        .sort((a, b) => b[0] - a[0]);
+      $('log').innerHTML =
+        rows
+          .slice(0, 32)
+          .map(
+            ([n, text, kind]) =>
+              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${(n / 10).toFixed(1)} fs</b>${safe(text)}</button>`,
+          )
+          .join('') || '<p>碰撞、生成物与干预会记录在这里。</p>';
+      $('log')
+        .querySelectorAll('button')
+        .forEach((b) => (b.onclick = () => seek(+b.dataset.moment)));
+      $('ticks').innerHTML = rows
+        .slice(0, 48)
+        .map(
+          ([n, text]) => `<i title="${safe(text)}" style="left:${(100 * n) / (p.end || 1)}%"></i>`,
+        )
+        .join('');
+    }
+    for (const i of $('ticks').children)
+      if (!i.dataset.frame && p.end)
+        i.dataset.frame = String(Math.round((parseFloat(i.style.left) / 100) * p.end));
+    for (const i of $('ticks').children)
+      i.style.left = (+i.dataset.frame * 100) / (p.end || 1) + '%';
+    $('ahead').hidden = !forecast;
+    $('predict').setAttribute('aria-pressed', String(!!forecast));
+    if (forecast) {
+      const cmp = N.compare(w, forecast),
+        last = forecast.states.at(-1),
+        out = {};
+      for (const b of last.bodies.filter(D.mobile)) out[b.k] = (out[b.k] || 0) + 1;
+      const err = !cmp
+        ? '预测区间以外'
+        : cmp.diverged
+          ? '预测与当前组成不同'
+          : cmp.mae == null
+            ? '仅环境推演'
+            : '位置平均差 ' + fmt(cmp.mae, 5) + ' Å';
+      set(
+        $('ahead'),
+        `虚线 · ${fmt(forecast.last / 10)} fs 预测　${Object.entries(out)
+          .map(([k, v]) => D.symbols[k] + ' × ' + v)
+          .join('  ')}\n${err}　·　H–H 用 RBF，其余沿用规则`,
+      );
+    }
+    tree();
+    readings();
+    monitor();
+  }
+  function refresh() {
+    $('undo').disabled = !undo.length;
+    detail();
+    display();
+    view.draw(tape, forecast, pg().selected, opt);
+  }
+  function syncTracked() {
+    if (!opt.particle) return;
+    const item = A.find(now(), opt.particle);
+    if (!item) {
+      track(null);
+      return;
+    }
+    pg().selected = item.host.id;
+  }
+  function followSelection(id) {
+    const w = now();
+    if (D.byId(w, id) || !id) return;
+    const ev = w.events.filter((e) => e.frame === w.frame);
+    const event = ev.find((e) => e.parents?.includes(id) || (e.type === 'break' && e.id === id));
+    pg().selected = event?.children?.[0] || event?.id || w.bodies[0]?.id || 0;
+    syncTracked();
+    if (panel === 'object') detail();
+  }
+  function advance() {
+    if (pg().frame < pg().end) {
+      pushUndo();
+      tape.branch();
+      $('undo').disabled = false;
+      traces = '';
+    }
+    tape.advance(archive);
+    const w = now(),
+      ev = w.events.filter((e) => e.frame === w.frame);
+    followSelection(pg().selected);
+    if (ev.length) {
+      if (ev.some((e) => e.product)) {
+        library();
+        const made = ev.filter((e) => e.product);
+        if (made.every((e) => record(e.product)))
+          flash(
+            opt.level === 'micro' && made.every((e) => e.type === 'h')
+              ? '质子与电子已束缚 · 已存样本库 · 按 L 看原子'
+              : made.map((e) => e.text).join('　') + ' · 已存样本库',
+          );
+      }
+      if (ev.some((e) => e.product || e.type === 'break')) {
+        if (panel === 'link') detail();
+        else if (panel === 'object') $('partner')?.dispatchEvent(new Event('partners-changed'));
+      }
+      if (ev.length) persist();
+    }
+    if (w.stop) pause();
+  }
+  function control() {
+    if (playing) {
+      pause();
+      persist();
+    } else if (!now().bodies.length) {
+      flash('先放入对象');
+      return;
+    } else {
+      playing = true;
+      opt.playing = true;
+      elapsed = 0;
+      frameAt = performance.now();
+      stateButton();
+    }
+    display();
+  }
+  function seek(n) {
+    pause();
+    tape.seek(n);
+    syncTracked();
+    followSelection(pg().selected);
+    traces = '';
+    refresh();
+    persist();
+  }
+  function tick(time) {
+    if (hidden) return;
+    if (playing) {
+      elapsed += Math.min(100, time - frameAt) * 0.02 * Number($('speed').value);
+      const n = Math.floor(elapsed);
+      for (let i = 0; i < n && playing; i++) {
+        advance();
+        elapsed = Math.max(0, elapsed - 1);
+      }
+      if (n) {
+        display();
+        if (now().frame % 30 < n || !playing) persist();
+      }
+    }
+    frameAt = time;
+    opt.fraction = elapsed;
+    desk.step();
+    if (panel === 'controls') opt.peer = desk.optPeer();
+    view.draw(tape, forecast, pg().selected, opt, time);
+    loop = requestAnimationFrame(tick);
+  }
+  function toolMode() {
+    for (const b of root.querySelectorAll('[data-pointer]'))
+      b.setAttribute('aria-pressed', b.dataset.pointer === opt.tool);
+    for (const k of ['labels', 'grid', 'trails']) $(k).setAttribute('aria-pressed', opt[k]);
+    if (!loading) display();
+  }
+
+  function confirmName(close = false) {
+    pause();
+    const box = $('dialog'),
+      field = box.querySelector('input');
+    box.querySelector('strong').textContent = close
+      ? '关闭「' + pg().name + '」并移除此页的时间轴？'
+      : '重命名场景';
+    field.hidden = close;
+    field.required = !close;
+    field.value = pg().name;
+    box.returnValue = '';
+    box.onclose = () => {
+      if (box.returnValue !== 'ok') return;
+      if (close) {
+        pages.splice(index, 1);
+        open(Math.max(0, index - 1));
+      } else if (field.value.trim()) {
+        pg().name = field.value.trim();
+        pageHeader();
+        persist();
+      }
+    };
+    box.showModal();
+    if (!close) field.select();
+  }
+  const rename = () => confirmName();
+  $('rename').onclick = rename;
+  $('close').onclick = () => confirmName(true);
+  $('new').onclick = () => newPage(N.page(nextName()));
+  $('dock').onclick = () => {
+    const split = root.classList.toggle('wc-split');
+    $('dock').setAttribute('aria-pressed', String(split));
+    $('dock').textContent = split ? '展开视口' : '控制面板';
+    if (split) {
+      panel = 'controls';
+      detail();
+      readings();
+    }
+    root.scrollIntoView({ block: 'start' });
+  };
+  $('fork').onclick = () => newPage(tape.fork(nextName() + ' · 副本'));
+  $('undo').onclick = () => {
+    if (!undo.length) return;
+    pages[index] = undo.pop();
+    open(index, true);
+  };
+  $('import').onclick = () => {
+    $('file').click();
+  };
+  $('file').onchange = async () => {
+    const f = $('file').files[0];
+    if (!f) return;
+    try {
+      if (f.size > 48000000) throw Error('场景文件超过 48 MB');
+      const p = N.restore(JSON.parse(await f.text()));
+      p.name = p.name.slice(0, 23) + ' · 导入';
+      p.camera = null;
+      newPage(p);
+    } catch (e) {
+      flash('导入失败 · ' + e.message);
+    }
+    $('file').value = '';
+  };
+  $('save').onclick = () => {
+    persist();
+    downloadable('world-lab.scene.json', N.packet(tape, forecast));
+  };
+  $('report').onclick = () => {
+    const summary = N.summarize(tape, forecast);
+    const w = now(),
+      n = w.frame,
+      all = [];
+    for (const s of tape.history(n)) for (const e of s.events) if (e.frame === s.frame) all.push(e);
+    const report = [
+      '# 世界实验室 · ' + pg().name.replace(/[<>[\]`!]/g, ''),
+      '',
+      `截至 ${fmt(n / 10)} fs，当前有 ${w.bodies.length} 件对象。每 0.1 fs 采样，内部步长 0.02 fs。`,
+      '',
+      '## 本次实验总结',
+      '',
+      '初态　' + summary.initial,
+      '',
+      '当前　' + summary.current,
+      '',
+      ...summary.rows.map((row) => '- ' + row),
+      ...all
+        .filter((e) => e.type === 'controls' && Array.isArray(e.changes))
+        .flatMap((e) => [
+          '',
+          '### 控制面板 · ' + fmt(e.frame / 10) + ' fs',
+          '',
+          ...e.changes
+            .filter((c) => c && typeof c.label === 'string')
+            .map((c) => '- ' + c.label + '　' + c.from + ' → ' + c.to + ' ' + (c.unit || '')),
+          ...(Array.isArray(e.rows)
+            ? e.rows
+                .filter((r) => r?.data)
+                .map((r) => '- 新增 ' + D.labels[r.k] + '　' + JSON.stringify(r.data))
+            : []),
+        ]),
+      '',
+      '## 现场记录',
+      '',
+      ...w.bodies.map(
+        (o) =>
+          `- ${D.labels[o.k]} ${A.identity(o)}　位置 (${[o.x, o.y, o.z].map((v) => fmt(v)).join(', ')}) Å　${D.mobile(o) ? '速率 ' + fmt(P.norm(D.vel(o))) + ' Å/fs' : ''}${o.k === 'cell' ? '氢分压 ' + fmt(D.gas(o).pressure) + ' kPa，溶解量 ' + fmt(D.gas(o).liquid) + ' mmol' : ''}`,
+      ),
+      '',
+      ...w.bodies
+        .filter((o) => o.k === 'm')
+        .map((o) => {
+          const info = D.molecule(o, w.rules.strength);
+          return `- H₂ ${o.id}　键长 ${fmt(o.bond, 5)} Å，伸缩速度 ${fmt(o.rv, 5)} Å/fs，角速度 ${fmt(info.omega, 5)} rad/fs，相对能量 ${fmt(info.energy, 5)} eV`;
+        }),
+      '## 逐粒子归属',
+      '',
+      `跨组电荷作用系数 ${w.rules.cross || 0}。吸引项按简化模型计算，不代表形成化学键。`,
+      ...(pg().particle
+        ? D.connections(w, pg().particle).map(
+            (row) =>
+              `- 粒子 ${pg().particle} 与 ${D.symbols[row.peer.k]} ${row.peer.uid}　间距 ${fmt(row.r, 4)} Å，吸引项 ${fmt(row.force, 6)} eV/Å。${row.reason}。`,
+          )
+        : []),
+      '',
+      ...A.list(w).map((p) => '- ' + N.describeParticle(w, p)),
+      '',
+      '## 编辑与事件',
+      '',
+      ...pg()
+        .edits.filter((e) => e.state.frame <= n)
+        .map((e) => `- ${fmt(e.state.frame / 10)} fs　${e.action}`),
+      '',
+      ...all.map(
+        (e) =>
+          `- ${fmt(e.frame / 10)} fs　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
+      ),
+      '',
+      '## 分析',
+      '',
+      ...all
+        .filter((e) => e.product)
+        .map((e) =>
+          e.type === 'h'
+            ? `- 在第 ${fmt(e.frame / 10)} fs，带相反电荷的两个粒子靠近并通过连续俘获判定。关闭俘获耗散后，可以从同一初态复验。`
+            : `- 在第 ${fmt(e.frame / 10)} fs，两颗 H 连续 8 fs 满足间距及相对能量判据。检查隔离平面和耗散系数对结果的影响。`,
+        ),
+      ...w.bodies
+        .filter((o) => o.k === 'cell' && o.feed)
+        .map(
+          (o) =>
+            `- 气室 ${o.id} 指定 ${o.amount} mmol 气样，按当前有效容积 ${o.volume} L、298.15 K 计算。氢分压随气相空间扩大而下降，气液分配按亨利关系计算。`,
+        ),
+      ...w.bodies
+        .filter((o) => D.mobile(o))
+        .map((o) => {
+          const g = D.gauge(w, o.id);
+          return g?.b && g.blocked
+            ? `- ${D.labels[o.k]} ${A.identity(o)} 与 ${A.identity(g.b)} 被绝对平面隔开，跨面作用关闭。`
+            : ' ';
+        }),
+      '',
+      '## 适用范围',
+      '',
+      '电子俘获采用缩放质量和软化势，光致分解为能量阈值模型，气室引用宏观样品量。以上现象来自模拟，未经实物测量。',
+    ];
+    if (forecast) {
+      const cmp = N.compare(w, forecast);
+      report.push(
+        '',
+        `双氢预测使用离线训练的 RBF 力模型。其余项共享规则。${cmp?.mae != null ? '当前同身份物体的位置平均差 ' + fmt(cmp.mae, 6) + ' Å。' : cmp?.diverged ? '预测与推演组成不同。' : '当前无可配对坐标。'}`,
+      );
+    }
+    for (const o of w.bodies) {
+      const r = record(o);
+      if (r) report.push('', RealityScale.markdown(RealityScale.material(r, L.get)));
+    }
+    downloadable('world-lab.scene.md', report.join('\n'), 'text/markdown;charset=utf-8');
+  };
+  $('menu-btn').onclick = () => {
+    $('menu').hidden = !$('menu').hidden;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#ws-menu,#ws-menu-btn')) $('menu').hidden = true;
+  });
+  for (const b of root.querySelectorAll('[data-research]'))
+    b.onclick = () => {
+      $('menu').hidden = true;
+      tab(b.dataset.research);
+    };
+  for (const b of root.querySelectorAll('[data-add]')) {
+    b.onclick = () => insert(b.dataset.add);
+    b.ondragstart = (e) => e.dataTransfer.setData('text/plain', b.dataset.add);
+  }
+  for (const b of root.querySelectorAll('[data-left]'))
+    b.onclick = () => {
+      left = b.dataset.left;
+      for (const a of root.querySelectorAll('[data-left]')) a.setAttribute('aria-pressed', a === b);
+      $('palette').hidden = left !== 'objects';
+      $('samples').hidden = left === 'objects';
+      library();
+    };
+  for (const b of root.querySelectorAll('[data-prop]'))
+    b.onclick = () => {
+      panel = b.dataset.prop;
+      detail();
+      readings();
+    };
+  for (const b of root.querySelectorAll('[data-pointer]'))
+    b.onclick = () => {
+      opt.tool = b.dataset.pointer;
+      toolMode();
+    };
+  for (const k of ['labels', 'grid', 'trails'])
+    $(k).onclick = () => {
+      opt[k] = !opt[k];
+      toolMode();
+    };
+  $('history').onclick = () => {
+    const show = $('history-range').hidden;
+    $('history-range').hidden = !show;
+    $('live-status').hidden = show;
+    $('history').setAttribute('aria-pressed', String(show));
+  };
+  $('summary-open').onclick = () => $('see-summary').click();
+  $('play').onclick = control;
+  $('rewind').onclick = () => seek(0);
+  $('step').onclick = () => {
+    pause();
+    advance();
+    display();
+    persist();
+  };
+  $('scrub').oninput = (e) => seek(e.target.valueAsNumber);
+  $('view').onchange = (e) => view.orient(e.target.value);
+  $('fit').onclick = () => {
+    view.orient('reset');
+    $('view').value = 'reset';
+  };
+  $('predict').onclick = () => {
+    forecast = forecast ? null : N.predict(now());
+    display();
+    if (forecast) flash('紫色虚线为预测，实线为实际推演');
+  };
+  document.addEventListener('keydown', (e) => {
+    if (moved || hidden || e.target.closest('input,textarea,select,dialog') || $('dialog').open)
+      return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (k === 'd') {
+        e.preventDefault();
+        duplicate();
+      }
+      if (k === 'z') {
+        e.preventDefault();
+        $('undo').click();
+      }
+      return;
+    }
+    if (k === ' ') {
+      e.preventDefault();
+      if (!e.repeat) control();
+    }
+    if (k === 'delete' || k === 'backspace') {
+      e.preventDefault();
+      erase();
+    }
+    if (k === 'l' && !e.repeat) changeLevel(opt.level === 'micro' ? 'atom' : 'micro');
+    if (k === 'f') view.orient(cur() ? 'focus' : 'reset', cur());
+    if (k === 'escape') {
+      $('menu').hidden = true;
+      opt.cursor = null;
+      opt.tool = 'move';
+      toolMode();
+    }
+    if (k === 'g' || k === 'r') {
+      opt.tool = k === 'g' ? 'move' : 'rotate';
+      toolMode();
+    }
+    if (k === 'arrowleft' || k === 'arrowright') {
+      e.preventDefault();
+      if (k === 'arrowleft') seek(now().frame - 1);
+      else $('step').click();
+    }
+  });
+  let loop;
+  new ResizeObserver(() => {
+    if (tape && !hidden) monitor();
+  }).observe($('scope'));
+  function enter() {
+    if (!hidden) return;
+    hidden = false;
+    if (!tape) {
+      open(index);
+      toolMode();
+    } else if (pg().running && !playing && pg().frame === pg().end && now().bodies.length)
+      control();
+    library();
+    refresh();
+    loop = requestAnimationFrame(tick);
+  }
+  function leave() {
+    desk.activate(false);
+    pg().running = playing;
+    pause();
+    hidden = true;
+    cancelAnimationFrame(loop);
+    persist();
+  }
+  window.addEventListener('pagehide', persist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !hidden) persist();
+    frameAt = performance.now();
+  });
+  L.ready.then(() => {
+    loading = false;
+    library();
+    if (!hidden) {
+      detail();
+      readings();
+      if (
+        !playing &&
+        pg().frame === pg().end &&
+        now().bodies.length &&
+        (fresh || pg().running === true) &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+        control();
+      persist();
+    }
+    fresh = false;
+  });
+  document.addEventListener('live-sample', (e) => {
+    tab('bench');
+    insertSample(e.detail);
+  });
+  document.addEventListener('live-legacy', (e) => {
+    const w = D.blank();
+    for (const old of e.detail) {
+      if (!Object.hasOwn(D.labels, old.k)) continue;
+      const { x, y, z, k, vx = 0, vy = 0, vz = 0, rx = 0, ry = 0, a = 0 } = old;
+      D.add(w, k, {
+        x,
+        y,
+        z,
+        vx,
+        vy,
+        vz,
+        rx,
+        ry,
+        a,
+        origin: old.originId || null,
+        ...(k === 'plane' ? { solid: old.solid, light: old.light, separate: old.separate } : {}),
+      });
+    }
+    tab('bench');
+    newPage(N.page(nextName(), w));
+  });
+  return { enter, leave };
+}

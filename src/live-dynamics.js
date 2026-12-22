@@ -1,0 +1,1101 @@
+'use strict';
+// Each tick integrates the current editable world. The renderer never decides a reaction.
+const LiveDynamics = (() => {
+  const node = typeof module === 'object' && module.exports;
+  const P = node ? require('./physics.js') : WorldPhysics;
+  const A = node ? require('./atomic-scale.js') : AtomicScale;
+  const H = node ? require('./hydrogen.js') : Hydrogen;
+  const M = node ? require('./materials.js') : Materials;
+  const PP = node ? require('./particles.js') : ParticlePhysics;
+  const weights = node ? require('./weights.js') : HydrogenWeights;
+  const learned = H.fittedAcceleration(weights);
+  const { V, xyz, diff, offset, times, inner, unit, norm, basis } = P;
+  const DT = 0.1,
+    sub = 5,
+    historySize = 2400;
+  const labels = {
+    p: '质子',
+    e: '电子',
+    h: '氢原子',
+    m: '氢分子',
+    ball: '碰撞球',
+    plane: '绝对平面',
+    beam: '光源',
+    gate: '小孔板',
+    probe: '探针',
+    screen: '光屏',
+    cell: '活塞气室',
+  };
+  const symbols = {
+    p: 'p⁺',
+    e: 'e⁻',
+    h: 'H',
+    m: 'H₂',
+    ball: '●',
+    plane: '▱',
+    beam: '↣',
+    gate: '◉',
+    probe: '◎',
+    screen: '▥',
+    cell: '◫',
+  };
+  const moving = ['p', 'e', 'h', 'm', 'ball'];
+  // Reduced inertial masses for the capture sandbox, in eV fs² / Å².
+  // Their sum matches the original Morse simulator. They are not the measured masses.
+  const masses = { ...A.masses, h: H.MASS, m: 2 * H.MASS, ball: 240 };
+  const rules = {
+    electric: 1,
+    cross: 0.02,
+    strength: 1,
+    damping: 0.055,
+    cooling: 0.26,
+    gravity: 0,
+    field: 0,
+  };
+  const vel = (o) => V(o.vx, o.vy, o.vz);
+  const putV = (o, v) => Object.assign(o, { vx: v.x, vy: v.y, vz: v.z });
+  const mass = (o) => masses[o.k] || Infinity;
+  const charge = (o) => (o.k === 'p' ? 1 : o.k === 'e' ? -1 : 0);
+  const mobile = (o) => moving.includes(o.k);
+  const pos = (o, p) => Object.assign(o, xyz(p));
+  const byId = (w, id) => w.bodies.find((o) => o.id === id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const round = (v) => Number(v.toFixed(4));
+  function blank() {
+    return {
+      frame: 0,
+      next: 1,
+      rules: { ...rules },
+      bodies: [],
+      pairs: {},
+      events: [],
+      triggers: [],
+    };
+  }
+  function add(w, k, props = {}) {
+    if (!Object.hasOwn(labels, k) || w.bodies.length >= 48) throw Error('每页最多容纳 48 件对象');
+    const common = { k, x: 0, y: 0, z: 1.25, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, a: 0, pin: false };
+    const defs = {
+      plane: { ...P.newPlane(0, 0, 1.25, 0, 90), rest: 0.86, mu: 0.03 },
+      screen: { x: 3.6, ry: 90, hits: 0 },
+      gate: { x: -1.5, ry: 90, aperture: 0.32 },
+      probe: { rad: 0.85, hits: 0, inside: [], lastSpeed: 0 },
+      beam: { x: -4.2, z: 1.25, energy: 15, on: true, period: 3, last: -1000 },
+      ball: { z: 3.1, radius: 0.28, vz: -0.13, vx: 0.052 },
+      m: { bond: H.EQUILIBRIUM, rv: 0, angular: V(0, 0, 0) },
+      cell: {
+        x: 2.7,
+        y: 1.2,
+        z: 1.25,
+        volume: 1.36,
+        target: 1.36,
+        amount: 20,
+        water: 0,
+        intake: true,
+        feed: null,
+      },
+    };
+    const o = { ...common, ...defs[k], ...props, k, id: w.next++ };
+    delete o.uid;
+    A.initialize(o);
+    w.bodies.push(o);
+    return o;
+  }
+  const held = (o) => o.pin || o.held;
+  // Taking a constituent out of its parent's rigid representation makes it an
+  // independent body. Start exactly at the modelled position and velocity.
+  function take(w, id, part, reason = 'drag') {
+    let o = byId(w, id);
+    if (!o) throw Error('对象已变化，请重新选择');
+    if (part) {
+      const depth = Number(o.k === 'm') + Number(part.k !== 'h');
+      if (w.bodies.length + depth > 48) throw Error('本页剩余空间不足，无法展开组分');
+      if (!A.composite(o) || !A.sites(o)[part.index] || !['h', 'p', 'e'].includes(part.k))
+        throw Error('所选组分不存在');
+      if (o.k === 'm') {
+        const sites = A.sites(o),
+          dv = A.relativeVelocity(o),
+          pairs = A.components(o);
+        remove(w, o.id);
+        const kids = pairs.map(({ center }, i) => {
+          const child = add(w, 'h', { ...center, custom: !!o.custom });
+          child.sites = [sites[i]];
+          putV(child, offset(vel(o), dv, i === 0 ? -0.5 : 0.5));
+          return child;
+        });
+        metric(
+          w,
+          reason === 'escape' ? 'break' : 'extract',
+          reason === 'escape' ? '组分超出范围 · H₂ 拆为两个 H' : '手动取出组分 · H₂ 拆为两个 H',
+          o,
+          {
+            children: kids.map((k) => k.id),
+            reason,
+          },
+        );
+        o = kids[part.index];
+      }
+      if (part.k !== 'h') {
+        const pair = A.components(o)[0];
+        remove(w, o.id);
+        const kids = [pair.p, pair.e].map((item) => {
+          const child = add(w, item.k, { ...item, custom: !!o.custom });
+          child.uid = item.uid;
+          return child;
+        });
+        metric(
+          w,
+          reason === 'escape' ? 'break' : 'extract',
+          reason === 'escape'
+            ? '失去束缚 · e⁻ ' + pair.e.uid + ' 离开 p⁺ ' + pair.p.uid
+            : '手动取出组分 · H 拆为质子与电子',
+          o,
+          {
+            children: kids.map((k) => k.id),
+            reason,
+          },
+        );
+        o = kids.find((k) => k.k === part.k);
+      }
+    }
+    o.held = true;
+    for (const key of Object.keys(w.pairs))
+      if (key.split('/').includes(String(o.id))) delete w.pairs[key];
+    return o;
+  }
+  function move(w, id, values) {
+    const o = byId(w, id);
+    if (!o?.held) throw Error('没有抓取这个对象');
+    if ('x' in values) pos(o, values);
+    else {
+      o.a = values.a;
+      o.ry = values.ry;
+      steer(o);
+    }
+  }
+  function drop(w, id, start) {
+    const o = byId(w, id);
+    if (!o) return;
+    delete o.held;
+    const distance = norm(diff(o, start));
+    const action = distance > 0.0001 ? '移动 ' + round(distance) + ' Å' : '调整朝向';
+    metric(w, 'move', labels[o.k] + ' ' + A.identity(o) + ' · ' + action, o, {
+      from: xyz(start),
+      distance,
+      angle: [o.a, o.ry],
+    });
+  }
+  // Pairing is a constraint on capture. It never creates a bond or changes a force.
+  const targetOf = (w, uid) => w.targets?.[uid] ?? 'auto';
+  function permitted(w, a, b) {
+    const x = A.identity(a),
+      y = A.identity(b);
+    const left = targetOf(w, x),
+      right = targetOf(w, y);
+    return (left === 'auto' || left === y) && (right === 'auto' || right === x);
+  }
+  function unlink(targets, uid) {
+    const peer = targets[uid];
+    if (peer && targets[peer] === uid) delete targets[peer];
+    delete targets[uid];
+  }
+  function discard(w, id) {
+    const o = byId(w, id);
+    if (!o) return;
+    const targets = { ...w.targets };
+    for (const p of A.members(o)) unlink(targets, p.uid);
+    if (w.targets) w.targets = targets;
+    remove(w, id);
+  }
+  function release(w, uid, reason = 'assign') {
+    const p = A.find(w, uid);
+    if (!p) throw Error('未找到这颗粒子');
+    if (p.partner === null) return p.host;
+    const free = take(w, p.host.id, { k: p.k, index: p.index }, reason);
+    delete free.held;
+    return free;
+  }
+  function assign(w, uid, to) {
+    const source = A.find(w, uid);
+    if (!source) throw Error('粒子已移除');
+    const auto = to === 'auto',
+      free = to === 'free';
+    const peer = auto || free ? null : A.find(w, to);
+    if (!auto && !free && (!peer || peer.k === source.k)) throw Error('请选择同页另一种电荷的粒子');
+    if (targetOf(w, uid) === to) return source.host;
+    const changed = [uid, to, targetOf(w, uid), targetOf(w, to)];
+    const targets = { ...w.targets };
+    unlink(targets, uid);
+    if (peer) {
+      unlink(targets, to);
+      targets[uid] = to;
+      targets[to] = uid;
+    } else if (free) targets[uid] = 'free';
+    // Work on a copy so capacity errors cannot leave a half-released molecule.
+    const work = {
+      ...w,
+      bodies: w.bodies.map((o) => ({ ...o })),
+      pairs: { ...w.pairs },
+      events: [...w.events],
+      targets,
+    };
+    if (!auto && source.partner !== to) {
+      release(work, uid);
+      if (peer) release(work, to);
+    }
+    const affected = new Set(changed.map((x) => A.find(work, x)?.host.id).filter(Boolean));
+    for (const key of Object.keys(work.pairs))
+      if (key.split('/').some((id) => affected.has(+id))) delete work.pairs[key];
+    const o = A.find(work, uid).host;
+    const label = auto
+      ? '自动配对'
+      : free
+        ? '保持自由'
+        : '仅与 ' + symbols[peer.k] + ' ' + to + ' 配对';
+    metric(work, 'assign', symbols[source.k] + ' ' + uid + ' · ' + label, o, {
+      uid,
+      to,
+      previous: targetOf(w, uid),
+    });
+    Object.assign(w, work);
+    return o;
+  }
+  const coordinateKeys = ['x', 'y', 'z', 'vx', 'vy', 'vz'];
+  function editParticle(w, uid, patch) {
+    const selected = A.find(w, uid);
+    if (!selected) throw Error('粒子已移除');
+    const { k, index, host } = selected;
+    const entries = Object.entries(patch);
+    if (
+      !entries.length ||
+      entries.some(([key, value]) =>
+        key === 'owner'
+          ? typeof value !== 'string' || !A.validGroup(value)
+          : !coordinateKeys.includes(key) ||
+            !Number.isFinite(value) ||
+            Math.abs(value) > (key.startsWith('v') ? 6 : 50),
+      )
+    )
+      throw Error('分组限 24 字，位置范围 ±50 Å，速度范围 ±6 Å/fs');
+    const update = { ...patch };
+    if ('owner' in update) update.owner = update.owner.trim();
+    const physical = coordinateKeys.some((key) => Object.hasOwn(update, key));
+    let result = host;
+    if (index < 0) {
+      Object.assign(host, update);
+    } else {
+      const sites = A.sites(host),
+        s = sites[index];
+      const revised = { ...s };
+      if ('owner' in update) revised[k + 'Owner'] = update.owner;
+      if (physical) {
+        // Move only the selected constituent. Reconstruct centre and relative
+        // coordinates so every other particle keeps its instantaneous state.
+        const pairs = A.components(host),
+          pair = pairs[index],
+          old = pair[k],
+          next = { ...old, ...update };
+        const fraction = A.masses[k] / (A.masses.p + A.masses.e);
+        const delta = diff(next, old),
+          dv = diff(vel(next), vel(old));
+        const direction = k === 'e' ? 1 : -1;
+        revised.r = offset(s.r, delta, direction);
+        revised.v = offset(s.v, dv, direction);
+        const mu = (A.masses.p * A.masses.e) / (A.masses.p + A.masses.e);
+        const energy =
+          (mu * inner(revised.v, revised.v)) / 2 -
+          (2.8 * s.strength) / Math.hypot(norm(revised.r), 0.38);
+        const shift = times(delta, fraction),
+          kick = times(dv, fraction);
+        const atomMove = host.k === 'h' ? 1 : 0.5;
+        let d, relative;
+        if (host.k === 'm') {
+          const side = index === 0 ? -1 : 1;
+          d = offset(diff(pairs[1].center, pairs[0].center), shift, side);
+          relative = offset(A.relativeVelocity(host), kick, side);
+        }
+        if (energy >= 0 || norm(revised.r) > 2.5 || (d && (norm(d) < 0.28 || norm(d) > 1.9))) {
+          result = release(w, uid, 'particle');
+          Object.assign(result, update);
+        } else {
+          pos(host, offset(host, shift, atomMove));
+          putV(host, offset(vel(host), kick, atomMove));
+          if (d) {
+            host.bond = norm(d);
+            host.rv = inner(relative, unit(d));
+            host.angular = offset(V(0, 0, 0), P.cross(d, relative));
+            setAxis(host, unit(d));
+          }
+        }
+      }
+      if (result === host) host.sites = sites.map((x, i) => (i === index ? revised : x));
+    }
+    if (physical)
+      for (const key of Object.keys(w.pairs))
+        if (key.split('/').includes(String(result.id))) delete w.pairs[key];
+    const message = physical
+      ? '单独调整 ' +
+        entries
+          .filter(([k]) => k !== 'owner')
+          .map(([name, value]) => name + '=' + round(value))
+          .join('、')
+      : '所属方改为 ' + (update.owner || '未分组');
+    metric(w, 'particle', symbols[k] + ' ' + uid + ' · ' + message, result, { uid, update });
+    return result;
+  }
+  function validParticles(w) {
+    const list = A.list(w),
+      members = new Map(list.map((p) => [p.uid, p]));
+    if (members.size !== list.length || list.some((p) => !A.validId(p.uid))) return false;
+    if (w.targets === undefined) return true;
+    if (!w.targets || typeof w.targets !== 'object' || Array.isArray(w.targets)) return false;
+    for (const [uid, value] of Object.entries(w.targets)) {
+      const p = members.get(uid);
+      if (!p) return false;
+      if (value === 'free') {
+        if (p.partner !== null) return false;
+        continue;
+      }
+      const target = members.get(value);
+      if (
+        !target ||
+        target.k === p.k ||
+        w.targets[value] !== uid ||
+        (p.partner !== null && p.partner !== value)
+      )
+        return false;
+    }
+    return true;
+  }
+
+  function seed(transverse = 0) {
+    const w = blank();
+    for (const side of [-1, 1]) {
+      add(w, 'p', { x: side * 2.18, vx: -side * 0.078, vz: side * transverse });
+      add(w, 'e', { x: side * 3.12, z: 2.95, vx: -side * 0.1, vz: -0.035 + side * transverse });
+    }
+    return w;
+  }
+  const metric = (w, type, text, o, extra = {}) => {
+    const e = { frame: w.frame, type, text, ...(o ? { id: o.id, ...xyz(o) } : {}), ...extra };
+    w.events.push(e);
+    if (w.events.length > 100) w.events.shift();
+    return e;
+  };
+  const dist = (plane, p) => inner(plane.n, diff(p, plane.o));
+  const walls = (w) => w.bodies.filter((o) => o.k === 'plane').map((o) => ({ o, n: basis(o).n }));
+  function separated(sides, a, b) {
+    return sides.some((s) => s.o.separate === 'block' && dist(s, a) * dist(s, b) < 0);
+  }
+  function remove(w, id) {
+    w.bodies = w.bodies.filter((o) => o.id !== id);
+    for (const key in w.pairs) if (key.split('/').includes(String(id))) delete w.pairs[key];
+  }
+  const identity = (a, b) => Math.min(a.id, b.id) + '/' + Math.max(a.id, b.id);
+  function contact(a, b, w) {
+    const r = Math.max(1e-6, norm(diff(a, b))),
+      v = diff(vel(a), vel(b));
+    const kinetic = (((mass(a) * mass(b)) / (mass(a) + mass(b))) * inner(v, v)) / 2;
+    const atomic = charge(a) * charge(b) === -1,
+      pair = a.k === 'h' && b.k === 'h';
+    const potential = atomic
+      ? (-2.8 * w.rules.electric) / Math.hypot(r, 0.38)
+      : pair
+        ? H.potential(r) * w.rules.strength
+        : 0;
+    return {
+      r,
+      energy: kinetic + potential,
+      kinetic,
+      potential,
+      atomic,
+      pair,
+      time: w.pairs[identity(a, b)] || 0,
+    };
+  }
+  function gauge(w, id) {
+    const a = byId(w, id);
+    if (!a) return null;
+    if (a.k === 'cell') return gas(a);
+    if (!mobile(a)) return null;
+    const scored = w.bodies
+      .filter((b) => mobile(b) && a !== b)
+      .map((b) => ({ b, ...contact(a, b, w) }));
+    // Measure the designated partner even if another opposite charge is closer.
+    const priority = (c) => (c.atomic ? (permitted(w, a, c.b) ? 2 : 1) : Number(c.pair));
+    const nearest = scored.sort((x, y) => priority(y) - priority(x) || x.r - y.r)[0];
+    if (nearest) nearest.blocked = separated(walls(w), a, nearest.b);
+    return nearest;
+  }
+  function gas(o) {
+    const n = o.feed ? o.amount * 0.001 : 0;
+    const pressure = n / (o.volume / (8.31446261815324 * 298.15) + (0.00078 * o.water) / 100);
+    const liquid = 0.00078 * pressure * o.water * 10;
+    return { pressure, liquid, gas: n * 1000 - liquid, total: n * 1000 };
+  }
+
+  // Cross-site forces are evaluated at the actual particle positions. A bound
+  // site's relative motion responds to all external charges. The existing H-H
+  // model already advances the centres of neutral sites, so only a free charge
+  // can also exchange centre-of-mass momentum with a composite here.
+  function chargeFactor(scale, r2) {
+    return (2.8 * scale) / Math.pow(r2 + 0.38 * 0.38, 1.5);
+  }
+  function crossKick(parts, sides, rules, dt) {
+    const scale = (rules.cross || 0) * rules.electric;
+    if (!scale || !parts.some(A.composite)) return;
+    const sites = [],
+      free = [];
+    for (const o of parts) {
+      if (charge(o)) free.push({ host: o, state: o, q: charge(o), v: V(0, 0, 0) });
+      else if (A.composite(o)) {
+        const states = A.components(o);
+        states.forEach((pair, index) => {
+          const site = { o, index, center: V(0, 0, 0) };
+          for (const k of ['p', 'e'])
+            site[k] = { host: o, state: pair[k], site, q: charge(pair[k]), v: V(0, 0, 0) };
+          sites.push(site);
+        });
+      }
+    }
+    const addImpulse = (part, impulse, sign, exchange) => {
+      if (held(part.host)) return;
+      part.v = offset(part.v, impulse, sign / mass(part.state));
+      if (exchange && part.site)
+        part.site.center = offset(part.site.center, impulse, sign / H.MASS);
+    };
+    function interact(a, b, exchange) {
+      if ((held(a.host) && held(b.host)) || separated(sides, a.state, b.state)) return;
+      const d = diff(b.state, a.state);
+      const impulse = times(d, -a.q * b.q * dt * chargeFactor(scale, inner(d, d)));
+      addImpulse(a, impulse, 1, exchange);
+      addImpulse(b, impulse, -1, exchange);
+    }
+    for (let i = 0; i < sites.length; i++) {
+      const a = sites[i];
+      for (const b of free) {
+        interact(a.p, b, true);
+        interact(a.e, b, true);
+      }
+      for (let j = i + 1; j < sites.length; j++) {
+        const b = sites[j];
+        interact(a.p, b.p, false);
+        interact(a.p, b.e, false);
+        interact(a.e, b.p, false);
+        interact(a.e, b.e, false);
+      }
+    }
+    for (const a of free) if (!held(a.host)) putV(a.host, offset(vel(a.host), a.v));
+    for (const { o, index, p, e, center } of sites) {
+      if (held(o)) continue;
+      const dv = diff(e.v, p.v);
+      o.sites = A.sites(o).map((s, i) => (i === index ? { ...s, v: offset(s.v, dv) } : s));
+      putV(o, offset(vel(o), center, o.k === 'h' ? 1 : 0.5));
+      if (o.k === 'm' && inner(center, center) > 0) {
+        const axis = basis(o).i;
+        const sign = index === 0 ? -1 : 1;
+        o.rv += sign * inner(axis, center);
+        o.angular = offset(o.angular || V(0, 0, 0), P.cross(axis, center), sign * o.bond);
+      }
+    }
+  }
+  // These readings describe the corresponding pair term, not the resultant
+  // force, a probability of capture, or the number of chemical bonds.
+  function connections(w, uid) {
+    const source = A.find(w, uid);
+    if (!source) return [];
+    const sides = walls(w);
+    const target = targetOf(w, uid);
+    return A.list(w)
+      .filter((peer) => peer.k !== source.k)
+      .map((peer) => {
+        const bond = source.partner === peer.uid;
+        const cross = !bond && (source.index >= 0 || peer.index >= 0);
+        const r = norm(diff(source.state, peer.state));
+        const blocked = !bond && separated(sides, source.state, peer.state);
+        const strength = blocked
+          ? 0
+          : bond
+            ? A.sites(source.host)[source.index].strength
+            : w.rules.electric * (cross ? w.rules.cross || 0 : 1);
+        const force = r * chargeFactor(strength, r * r);
+        const designated = target === peer.uid;
+        const c = !bond && !cross ? contact(source.host, peer.host, w) : null;
+        let reason;
+        if (bond) reason = '已束缚';
+        else if (blocked) reason = '隔离平面阻挡';
+        else if (cross && !w.rules.cross) reason = '跨组作用已关';
+        else if (!w.rules.electric) reason = '电荷作用已关';
+        else if (cross) reason = '跨组作用';
+        else if (held(source.host) || held(peer.host)) reason = '固定或抓取中';
+        else if (!permitted(w, source.host, peer.host))
+          reason =
+            target === 'free' || targetOf(w, peer.uid) === 'free' ? '保持自由' : '另有指定目标';
+        else if (!w.rules.cooling) reason = '耗散已关';
+        else if (r >= 0.76) reason = '间距过大';
+        else if (c.energy >= -0.4) reason = '相对能量过高';
+        else reason = '满足俘获条件';
+        return {
+          peer,
+          bond,
+          cross,
+          designated,
+          blocked,
+          r,
+          force,
+          reason,
+          time: c?.time || 0,
+          energy: c?.energy,
+        };
+      });
+  }
+  function kick(parts, sides, rules, dt, predict) {
+    // v0.8 replay keeps its sequential damping. All new scenes evaluate each
+    // charge pair from the same velocities, including when cross is set to zero.
+    const initial = rules.cross !== undefined && parts.length > 2 ? [] : null;
+    for (const a of parts) {
+      if (!held(a)) {
+        a.vz -= rules.gravity * dt;
+        a.vx += (charge(a) * rules.field * dt) / mass(a);
+      }
+      if (initial) initial.push(vel(a));
+    }
+    for (let i = 0; i < parts.length; i++)
+      for (let j = i + 1; j < parts.length; j++) {
+        const a = parts[i],
+          b = parts[j],
+          q = charge(a) * charge(b),
+          pair = a.k === 'h' && b.k === 'h';
+        if (!(q || pair) || separated(sides, a, b)) continue;
+        const d = diff(b, a),
+          r = Math.max(norm(d), 1e-6);
+        const f = pair
+          ? H.MASS * (predict ? learned(r) : H.referenceAcceleration(r)) * rules.strength
+          : (-q * 2.8 * r * rules.electric) / Math.pow(r * r + 0.38 * 0.38, 1.5);
+        const damping = pair
+          ? rules.damping * clamp((2 - r) / 0.6, 0, 1)
+          : q === -1
+            ? rules.cooling * clamp((1.9 - r) / 1.3, 0, 1)
+            : 0;
+        const ia = held(a) ? 0 : 1 / mass(a),
+          ib = held(b) ? 0 : 1 / mass(b);
+        if (!ia && !ib) continue;
+        const impulse = offset(
+          times(d, (dt * f) / r),
+          q && initial ? diff(initial[j], initial[i]) : diff(vel(b), vel(a)),
+          (1 - Math.exp(-dt * damping)) / (ia + ib),
+        );
+        if (ia) putV(a, offset(vel(a), impulse, ia));
+        if (ib) putV(b, offset(vel(b), impulse, -ib));
+      }
+  }
+  // h = r × dr/dt is angular momentum per reduced mass. A central Morse
+  // force and purely radial dissipation exert no torque.
+  function molecule(o, strength = 1) {
+    const h = norm(o.angular || V(0, 0, 0));
+    const tangential = h / o.bond;
+    return {
+      omega: tangential / o.bond,
+      energy: (H.MASS / 4) * (o.rv ** 2 + tangential ** 2) + strength * H.potential(o.bond),
+      force: H.MASS * strength * H.referenceAcceleration(o.bond),
+    };
+  }
+  function setAxis(o, n) {
+    o.a = (Math.atan2(n.y, n.x) * 180) / Math.PI;
+    o.ry = (-Math.asin(clamp(n.z, -1, 1)) * 180) / Math.PI;
+  }
+  function steer(o) {
+    if (o.k !== 'm' || !o.angular) return;
+    const n = basis(o).i;
+    o.angular = offset(o.angular, n, -inner(o.angular, n));
+  }
+  function impulse(w, id, mode, delta) {
+    const o = byId(w, id);
+    if (
+      o?.k !== 'm' ||
+      o.pin ||
+      !['radial', 'tangent'].includes(mode) ||
+      !Number.isFinite(delta) ||
+      Math.abs(delta) > 1
+    )
+      throw Error('请选中未固定的 H₂，速度增量应在 ±1 Å/fs 以内');
+    if (mode === 'radial') o.rv += delta;
+    else {
+      const h = o.angular || V(0, 0, 0);
+      const normal = norm(h) > 1e-9 ? unit(h) : basis(o).j;
+      o.angular = offset(h, normal, delta * o.bond);
+    }
+    metric(
+      w,
+      'impulse',
+      (mode === 'radial' ? '径向' : '切向') + '相对速度增量 ' + round(delta) + ' Å/fs',
+      o,
+      { mode, delta },
+    );
+  }
+  function vibrate(o, rules, dt) {
+    const r = o.bond,
+      n = basis(o).i,
+      h = o.angular || V(0, 0, 0),
+      h2 = inner(h, h);
+    const outward = h2 / (r * r * r);
+    o.rv += (outward - 2 * H.referenceAcceleration(r) * rules.strength) * dt;
+    o.rv *= Math.exp(-rules.damping * dt);
+    o.bond = clamp(r + o.rv * dt, 0.28, 2.5);
+    if (h2 > 1e-24) {
+      const angle = (Math.sqrt(h2) * dt) / (r * o.bond);
+      const next = offset(
+        times(n, Math.cos(angle)),
+        P.cross(h, n),
+        Math.sin(angle) / Math.sqrt(h2),
+      );
+      setAxis(o, unit(next));
+    }
+  }
+
+  function travel(w, o, sides, dt) {
+    if (o.pin) return;
+    if (o.k === 'm') vibrate(o, w.rules, dt);
+    if (o.held) return;
+    const last = xyz(o);
+    pos(o, offset(o, vel(o), dt));
+    for (const s of sides) {
+      const plane = s.o;
+      if (plane.solid === 'pass') continue;
+      const n = times(s.n, dist(s, last) >= 0 ? 1 : -1);
+      const gap = inner(diff(o, plane), n) - (o.radius || 0.025),
+        v = vel(o),
+        u = inner(n, v);
+      if (gap >= 0 || u >= -1e-9) continue;
+      pos(o, offset(o, n, -gap));
+      const stuck = plane.solid === 'stick';
+      const tang = offset(v, n, -u);
+      putV(
+        o,
+        stuck
+          ? V(0, 0, 0)
+          : offset(times(tang, Math.max(0, 1 - plane.mu)), n, -u * (u < -0.003 ? plane.rest : 0)),
+      );
+      if (stuck) o.pin = true;
+      if (!o.lastHit || w.frame - o.lastHit > 4) {
+        metric(w, 'hit', `${symbols[o.k]}${stuck ? ' 吸附于' : ' 撞到'}平面 ${plane.id}`, o, {
+          target: plane.id,
+        });
+        o.lastHit = w.frame;
+      }
+      if (stuck) break;
+    }
+  }
+  function bump(w, a, b) {
+    const delta = diff(b, a),
+      r = norm(delta),
+      total = (a.radius || 0.14) + (b.radius || 0.14);
+    if (r >= total) return;
+    const n = r ? times(delta, 1 / r) : V(1, 0, 0),
+      ia = held(a) ? 0 : 1 / mass(a),
+      ib = held(b) ? 0 : 1 / mass(b);
+    if (!ia && !ib) return;
+    const d = (total - r) / (ia + ib);
+    pos(a, offset(a, n, -ia * d));
+    pos(b, offset(b, n, ib * d));
+    const closing = inner(diff(vel(a), vel(b)), n);
+    if (closing <= 0) return;
+    const u = (1.91 * closing) / (ia + ib);
+    putV(a, offset(vel(a), n, -u * ia));
+    putV(b, offset(vel(b), n, u * ib));
+    if (closing > 0.005)
+      metric(w, 'hit', `${symbols[a.k]} 与 ${symbols[b.k]} 碰撞`, a, { target: b.id });
+  }
+  function reactions(w, parts, sides) {
+    const used = new Set(),
+      pairs = {};
+    for (let i = 0; i < parts.length; i++)
+      for (let j = i + 1; j < parts.length; j++) {
+        const a = parts[i],
+          b = parts[j];
+        if (used.has(a) || used.has(b) || held(a) || held(b) || separated(sides, a, b)) continue;
+        if (!(charge(a) * charge(b) === -1 || (a.k === 'h' && b.k === 'h'))) continue;
+        if (charge(a) && !permitted(w, a, b)) continue;
+        const c = contact(a, b, w),
+          atom = c.atomic,
+          goal = atom ? 0.5 : 8;
+        const valid = atom
+          ? w.rules.cooling > 0 && w.rules.electric > 0 && c.r < 0.76 && c.energy < -0.4
+          : c.r < 1.9 && c.energy < -0.01;
+        if (!valid) continue;
+        const key = identity(a, b),
+          time = round(c.time + DT);
+        if (time < goal) {
+          pairs[key] = time;
+          continue;
+        }
+        const f = mass(b) / (mass(a) + mass(b)),
+          d = diff(b, a),
+          dv = diff(vel(b), vel(a));
+        const center = offset(a, d, f),
+          velocity = offset(vel(a), dv, f);
+        const k = atom ? 'h' : 'm';
+        const mod = !!(
+          a.custom ||
+          b.custom ||
+          (atom ? w.rules.electric !== 1 : w.rules.strength !== 1)
+        );
+        remove(w, a.id);
+        remove(w, b.id);
+        used.add(a);
+        used.add(b);
+        const o = add(w, k, { ...center, custom: mod, born: w.frame });
+        putV(o, velocity);
+        if (atom)
+          o.parts = [a, b].map((x) => ({
+            ...P.model(x.k, 0, 0, 0),
+            ...diff(x, center),
+            vx: x.vx,
+            vy: x.vy,
+            vz: x.vz,
+          }));
+        if (!atom) {
+          o.bond = c.r;
+          o.rv = inner(dv, unit(d));
+          // Canonicalize signed zeros so JSON round trips preserve a site exactly.
+          o.angular = offset(V(0, 0, 0), P.cross(d, dv));
+          setAxis(o, unit(d));
+        }
+        o.sites = atom ? [A.pair(a, b, w.rules.electric)] : [...A.sites(a), ...A.sites(b)];
+        metric(w, k, atom ? 'p⁺ + e⁻ → H' : 'H + H → H₂', o, {
+          parents: [a.id, b.id],
+          energy: c.energy,
+          r: c.r,
+          time,
+          custom: mod,
+          inputs: [{ ...a }, { ...b }],
+          product: { ...o },
+          strength: w.rules.strength,
+        });
+      }
+    const ids = new Set(w.bodies.map((o) => o.id));
+    w.pairs = Object.fromEntries(
+      Object.entries(pairs).filter(([key]) => key.split('/').every((n) => ids.has(+n))),
+    );
+  }
+
+  function ray(w, src) {
+    const line = [];
+    if (!src.on) return line;
+    let start = xyz(src),
+      dir = basis(src).i;
+    for (let i = 0; i < 8; i++) {
+      let distance = 13,
+        target,
+        n;
+      for (const o of w.bodies) {
+        if (o === src) continue;
+        let t = Infinity,
+          normal;
+        if (o.k === 'plane' || o.k === 'screen' || o.k === 'gate') {
+          if (o.k === 'plane' && o.light === 'transmit') continue;
+          const q = basis(o);
+          normal = q.n;
+          const den = inner(dir, q.n);
+          if (Math.abs(den) < 1e-8) continue;
+          t = inner(diff(o, start), q.n) / den;
+          const d = diff(offset(start, dir, t), o);
+          if (o.k !== 'plane' && (Math.abs(inner(d, q.i)) > 1 || Math.abs(inner(d, q.j)) > 0.86))
+            continue;
+          if (o.k === 'gate' && norm(d) < o.aperture) continue;
+        } else if (['h', 'm', 'ball'].includes(o.k)) {
+          const r = o.radius || (o.k === 'h' ? 0.38 : 0.54),
+            v = diff(o, start);
+          const dot = inner(dir, v),
+            delta = r * r - inner(v, v) + dot * dot;
+          if (delta >= 0) t = dot - Math.sqrt(delta);
+        }
+        if (t > 1e-5 && t < distance) {
+          distance = t;
+          target = o;
+          n = normal;
+        }
+      }
+      const end = offset(start, dir, distance);
+      line.push({ start, end, dir, target });
+      if (target?.k !== 'plane' || target.light !== 'mirror') break;
+      start = end;
+      dir = offset(dir, n, -2 * inner(dir, n));
+    }
+    return line;
+  }
+  function irradiate(w, s) {
+    if (!s.on || w.frame - s.last + 1e-7 < s.period / DT) return;
+    const beam = ray(w, s).at(-1),
+      o = beam?.target;
+    s.last = w.frame;
+    if (!o) return;
+    if (o.k === 'gate') {
+      metric(w, 'blocked', '光束被小孔板遮挡', o, { ...beam.end, source: s.id });
+      return;
+    }
+    if (o.k === 'screen') {
+      o.hits++;
+      metric(w, 'light', '光屏 ' + o.id + ' 接收脉冲', o, { ...beam.end, source: s.id });
+      return;
+    }
+    const atom = o.k === 'h';
+    if (!atom && o.k !== 'm') return;
+    const threshold = atom ? PP.hydrogen().ionizationEv : 4.6 * w.rules.strength;
+    if (s.energy < threshold || held(o) || w.bodies.length >= 48) {
+      metric(
+        w,
+        'probe',
+        held(o) ? '目标已固定' : s.energy < threshold ? '光子能量低于模型阈值' : '对象数量已达上限',
+        o,
+        { source: s.id, threshold },
+      );
+      return;
+    }
+    const axis = atom ? beam.dir : basis(o).i;
+    remove(w, o.id);
+    const a = add(w, atom ? 'p' : 'h', { ...xyz(o), custom: !!o.custom });
+    const b = add(w, atom ? 'e' : 'h', { ...xyz(o), custom: !!o.custom });
+    const sites = A.sites(o);
+    if (atom) {
+      a.uid = sites[0].p;
+      b.uid = sites[0].e;
+      if (sites[0].pOwner) a.owner = sites[0].pOwner;
+      if (sites[0].eOwner) b.owner = sites[0].eOwner;
+    } else {
+      a.sites = [sites[0]];
+      b.sites = [sites[1]];
+    }
+    const ma = mass(a),
+      mb = mass(b),
+      mu = (ma * mb) / (ma + mb);
+    const r = atom ? 0.6 : Math.max(0.5, o.bond);
+    const depth = atom
+      ? (2.8 * w.rules.electric) / Math.hypot(r, 0.38)
+      : -H.potential(r) * w.rules.strength;
+    const u = Math.sqrt((2 * Math.max(0, s.energy - threshold + depth)) / mu);
+    for (const [obj, f] of [
+      [a, -mb / (ma + mb)],
+      [b, ma / (ma + mb)],
+    ]) {
+      pos(obj, offset(o, axis, r * f));
+      const impulse = atom ? times(axis, u) : offset(A.relativeVelocity(o), axis, u - o.rv);
+      putV(obj, offset(vel(o), impulse, f));
+    }
+    metric(w, 'break', atom ? '光致电离 · H → p⁺ + e⁻' : '光致解离 · H₂ → H + H', o, {
+      source: s.id,
+      threshold,
+      energy: s.energy,
+      children: [a.id, b.id],
+    });
+  }
+  function fill(w, o, m) {
+    if (o.k !== 'cell' || m?.k !== 'm') throw Error('仅可用 H₂ 作为气样模板');
+    o.feed = m.id;
+    o.custom = !!m.custom;
+    o.origin = m.origin || null;
+    metric(w, 'fill', `气室 ${o.id} 取样 H₂ · ${o.amount} mmol`, o, { source: m.id });
+  }
+  function operate(w, t) {
+    const o = byId(w, t.target);
+    if (t.action === 'pause') w.stop = true;
+    else if (t.action === 'field') w.rules.field = t.value;
+    else if (!o) return false;
+    else if (t.action === 'open' || t.action === 'shut') {
+      if (o.k !== 'plane') return false;
+      const open = t.action === 'open';
+      o.separate = open ? 'allow' : 'block';
+      o.solid = open ? 'pass' : 'bounce';
+      o.light = open ? 'transmit' : 'mirror';
+    } else if (t.action === 'on' || t.action === 'off') {
+      if (o.k !== 'beam') return false;
+      o.on = t.action === 'on';
+      if (o.on) o.last = -1000;
+    } else if (t.action === 'push' && mobile(o)) {
+      o.vx = t.value;
+      o.pin = false;
+    } else if (t.action === 'volume' && o.k === 'cell') o.target = t.value;
+    else return false;
+    return true;
+  }
+  const conditions = {
+    clock: '到达时间',
+    sense: '进入探针范围',
+    blocked: '小孔板遮光',
+    hit: '发生碰撞',
+    light: '光屏收到脉冲',
+    h: '形成 H',
+    m: '形成 H₂',
+    break: '发生解离或电离',
+    fill: '气室取样',
+  };
+  const actions = {
+    pause: '暂停',
+    field: '设置电场',
+    open: '平面放行',
+    shut: '平面阻挡',
+    on: '打开光源',
+    off: '关闭光源',
+    push: '设置 X 速度',
+    volume: '调整容积',
+  };
+  // The cutoff matches the editable model's internal range. Rebuild by UID
+  // because one molecular split can change both original host IDs.
+  function releaseEscaped(w, parts) {
+    if (!w.rules.cross) return parts;
+    const escaped = [];
+    for (const o of parts)
+      if (A.composite(o) && !held(o)) {
+        for (const s of A.sites(o)) if (inner(s.r, s.r) > 2.5 ** 2) escaped.push(s.e);
+      }
+    if (!escaped.length) return parts;
+    for (const uid of escaped) {
+      const member = A.find(w, uid);
+      if (!member || member.index < 0) continue;
+      if (w.bodies.length + (member.host.k === 'm' ? 2 : 1) > 48) {
+        w.stop = true;
+        metric(w, 'limit', '粒子超出束缚范围，空间不足。请移除其他对象后继续。', member.host, {
+          uid,
+        });
+        continue;
+      }
+      release(w, uid, 'escape');
+    }
+    return w.bodies.filter(mobile);
+  }
+  function step(w, predict = false) {
+    w.frame++;
+    w.stop = false;
+    // Existing molecules also respond to changes in the potential well.
+    for (const o of w.bodies.slice()) {
+      if (o.k !== 'm' || held(o) || w.bodies.length >= 48) continue;
+      const energy = molecule(o, w.rules.strength).energy;
+      if (w.rules.strength > 0 && (energy < 0 || o.rv <= 0)) continue;
+      remove(w, o.id);
+      const axis = basis(o).i;
+      const children = [-1, 1].map((side, i) => {
+        const part = add(w, 'h', { ...offset(o, axis, (side * o.bond) / 2), custom: true });
+        part.sites = [A.sites(o)[i]];
+        putV(part, offset(vel(o), A.relativeVelocity(o), side / 2));
+        return part.id;
+      });
+      metric(w, 'break', '失去束缚 · H₂ → H + H', o, { children, energy });
+    }
+    const sides = walls(w),
+      parts = w.bodies.filter(mobile),
+      dt = DT / sub;
+    crossKick(parts, sides, w.rules, DT / 2);
+    for (let i = 0; i < sub; i++) {
+      kick(parts, sides, w.rules, dt / 2, predict);
+      for (const o of parts) travel(w, o, sides, dt);
+      for (let j = 0; j < parts.length; j++)
+        for (let k = j + 1; k < parts.length; k++) {
+          const a = parts[j],
+            b = parts[k];
+          if (
+            (a.k === 'ball' || b.k === 'ball' || a.k === 'm' || b.k === 'm') &&
+            !separated(sides, a, b)
+          )
+            bump(w, a, b);
+        }
+      kick(parts, sides, w.rules, dt / 2, predict);
+    }
+    for (const o of parts) A.advance(o, dt, sub);
+    crossKick(parts, sides, w.rules, DT / 2);
+    reactions(w, releaseEscaped(w, parts), sides);
+    for (const o of w.bodies.slice()) {
+      if (o.k === 'beam') irradiate(w, o);
+      if (o.k === 'cell') {
+        o.volume = round(o.volume + clamp(o.target - o.volume, -0.02, 0.02));
+        if (!o.feed && o.intake) {
+          const m = w.bodies.find(
+            (m) => m.k === 'm' && norm(diff(o, m)) <= 1.15 && !separated(sides, o, m),
+          );
+          if (m) fill(w, o, m);
+        }
+      }
+    }
+    for (const probe of w.bodies.filter((b) => b.k === 'probe')) {
+      const inside = w.bodies.filter((o) => mobile(o) && norm(diff(probe, o)) <= probe.rad);
+      for (const o of inside) {
+        if (probe.inside.includes(o.id)) continue;
+        probe.hits++;
+        probe.lastSpeed = norm(vel(o));
+        metric(w, 'sense', symbols[o.k] + ' ' + o.id + ' 进入探针 ' + probe.id, o, {
+          target: probe.id,
+          speed: probe.lastSpeed,
+        });
+      }
+      probe.inside = inside.map((o) => o.id);
+    }
+    const events = w.events.filter((e) => e.frame === w.frame);
+    for (const t of w.triggers) {
+      if (
+        t.done ||
+        !(t.when === 'clock'
+          ? w.frame >= t.at
+          : events.some(
+              (e) =>
+                e.type === t.when &&
+                (!t.source || e.id === t.source || e.target === t.source || e.source === t.source),
+            ))
+      )
+        continue;
+      t.done = true;
+      const ok = operate(w, t);
+      metric(
+        w,
+        'trigger',
+        `${conditions[t.when]} → ${actions[t.action]}${ok ? '' : ' · 目标已失效'}`,
+        byId(w, t.target),
+        { ok },
+      );
+    }
+    return w;
+  }
+
+  return {
+    scale: A,
+    editParticle,
+    assign,
+    permitted,
+    validParticles,
+    connections,
+    targetOf,
+    discard,
+    blank,
+    seed,
+    labels,
+    symbols,
+    rules,
+    DT,
+    historySize,
+    take,
+    move,
+    drop,
+    molecule,
+    impulse,
+    steer,
+    vel,
+    putV,
+    mass,
+    charge,
+    mobile,
+    add,
+    byId,
+    remove: discard,
+    step,
+    ray,
+    gas,
+    fill,
+    contact,
+    gauge,
+    actions,
+    conditions,
+    metric,
+    identity,
+    clamp,
+    round,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = LiveDynamics;

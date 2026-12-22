@@ -1,0 +1,923 @@
+'use strict';
+function createSpaceCanvas(canvas, api) {
+  const D = LiveDynamics,
+    P = WorldPhysics;
+  const { V, diff, inner, offset, times, norm, unit, basis } = P;
+  const ctx = canvas.getContext('2d', { alpha: false }),
+    tau = 2 * Math.PI;
+  const colors = {
+    p: '#ff8057',
+    e: '#54cdff',
+    h: '#76eadd',
+    m: '#6af8c4',
+    plane: '#9faafe',
+    beam: '#ffba60',
+    gate: '#ffbd67',
+    probe: '#e39cff',
+    screen: '#6ab1ee',
+    ball: '#f7bb59',
+    cell: '#73d8e9',
+  };
+  const axes = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)],
+    axisColors = ['#ff746a', '#71db91', '#69b2ff'];
+  const init = () => ({ yaw: 0.34, pitch: 0.38, zoom: 1, center: V(0, 0, 1.28) });
+  let cam = init(),
+    W = 0,
+    H = 0,
+    S,
+    forward,
+    right,
+    up,
+    items = [],
+    gizmos = [],
+    down = null,
+    oldDraw;
+  const setCamera = (c) => {
+    cam = c || init();
+  };
+  function view() {
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    const px = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(W * px) || canvas.height !== Math.round(H * px)) {
+      canvas.width = Math.round(W * px);
+      canvas.height = Math.round(H * px);
+    }
+    ctx.setTransform(px, 0, 0, px, 0, 0);
+    S = Math.min(W / 10.7, H / 6.9) * cam.zoom;
+    const a = cam.yaw,
+      b = cam.pitch;
+    right = V(Math.cos(a), Math.sin(a), 0);
+    forward = V(-Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), -Math.sin(b));
+    up = P.cross(right, forward);
+  }
+  function proj(o) {
+    const d = diff(o, cam.center),
+      depth = inner(d, forward);
+    const f = (S * 20) / Math.max(3, 20 + depth);
+    return { x: W / 2 + inner(d, right) * f, y: H * 0.52 - inner(d, up) * f, d: depth, f };
+  }
+  function world(x, y, point) {
+    const eye = offset(cam.center, forward, -20);
+    const direction = offset(
+      offset(times(forward, 20), right, (x - W / 2) / S),
+      up,
+      (H * 0.52 - y) / S,
+    );
+    const normal = Math.abs(forward.z) > 0.14 ? axes[2] : forward;
+    if (Math.abs(inner(direction, normal)) < 0.1) return point;
+    return offset(eye, direction, inner(diff(point, eye), normal) / inner(direction, normal));
+  }
+  function path(points) {
+    ctx.beginPath();
+    for (const [i, q] of points.entries())
+      if (i === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+  }
+  function line(list, c, l = 1, a = 1, dash = []) {
+    if (list.length < 2) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.setLineDash(dash);
+    ctx.lineWidth = l;
+    ctx.strokeStyle = c;
+    ctx.globalAlpha = a;
+    path(list);
+    ctx.stroke();
+    ctx.restore();
+  }
+  const seg = (a, b, ...args) => line([proj(a), proj(b)], ...args);
+  function dot(p, r, c, alpha = 1) {
+    ctx.save();
+    ctx.fillStyle = c;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, tau);
+    ctx.fill();
+    ctx.restore();
+  }
+  function ring(p, r, c, alpha = 1, width = 1, dash = []) {
+    ctx.save();
+    ctx.strokeStyle = c;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, tau);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function halo(p, r, color, alpha = 0.4) {
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(0.4, color + '60');
+    g.addColorStop(1, color + '00');
+    dot(p, r, g, alpha);
+  }
+  function polygon(points, c, alpha, border, width = 1) {
+    ctx.save();
+    path(points);
+    ctx.closePath();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = c;
+    ctx.fill();
+    if (border) {
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function text(s, p, color, size = 11, align = 'center', bold = false) {
+    ctx.save();
+    ctx.font = `${bold ? 600 : 400} ${size}px 'Segoe UI', 'Microsoft YaHei UI',sans-serif`;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(s, p.x, p.y);
+    ctx.restore();
+  }
+  function sphere(p, r, k) {
+    const c = colors[k],
+      dark = { p: '#9e3627', e: '#0a5ca9', h: '#147c82', m: '#0c875e', ball: '#925527' }[k];
+    halo(p, r * 2.3, c, 0.29);
+    const g = ctx.createRadialGradient(p.x - r * 0.34, p.y - r * 0.5, r * 0.04, p.x, p.y, r * 1.05);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.17, c);
+    g.addColorStop(0.45, c);
+    g.addColorStop(0.86, dark);
+    g.addColorStop(0.96, c);
+    g.addColorStop(1, dark);
+    dot(p, r, g);
+    ring(p, r, '#ffffff', 0.24);
+  }
+  function floor(t) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#101821');
+    bg.addColorStop(1, '#151f2b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    halo({ x: W * 0.51, y: H * 0.5 }, Math.min(W * 0.79, H * 0.96), '#2b5066', 0.29);
+    if (!t.grid) return;
+    const N = 13;
+    for (let j = -N * 2; j <= N * 2; j++) {
+      const v = j / 2,
+        alpha = j % 2 === 0 ? 0.38 : 0.15;
+      seg(V(v, -N, 0), V(v, N, 0), v === 0 ? '#5cd789' : '#43607a', 1, v === 0 ? 0.53 : alpha);
+      seg(V(-N, v, 0), V(N, v, 0), v === 0 ? '#ed776d' : '#43607a', 1, v === 0 ? 0.53 : alpha);
+    }
+    for (let i = -6; i <= 6; i++)
+      for (let j = -6; j <= 6; j++) dot(proj(V(i, j, 0)), 1, '#84afc9', 0.46);
+    const p = proj(V(0, 0, 0));
+    ring(p, 6, '#d6e9ed', 0.65);
+    dot(p, 1.5, '#efffff');
+  }
+  function plane(o, sel) {
+    const b = basis(o),
+      screen = o.k === 'screen' || o.k === 'gate',
+      a = screen ? 1 : 2.3,
+      h = screen ? 0.86 : 2.8;
+    const pt = (x, y) => proj(offset(offset(o, b.i, x), b.j, y));
+    const corners = [pt(-a, -h), pt(a, -h), pt(a, h), pt(-a, h)];
+    const free = o.solid === 'pass' && o.separate === 'allow';
+    const color = screen ? colors.screen : free ? '#6de8bf' : colors.plane;
+    if (o.k === 'gate') {
+      const points = Array.from({ length: 65 }, (_, i) =>
+        pt(o.aperture * Math.cos((i * tau) / 64), o.aperture * Math.sin((i * tau) / 64)),
+      );
+      ctx.save();
+      path(corners);
+      ctx.closePath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (const p of points) ctx.lineTo(p.x, p.y);
+      ctx.fillStyle = '#bf95674d';
+      ctx.fill('evenodd');
+      ctx.restore();
+      line([...corners, corners[0]], colors.gate, sel ? 2 : 1);
+      line(points, colors.gate, 2);
+      items.push({ o, p: proj(o), r: 17, corners });
+      return;
+    }
+    polygon(
+      corners,
+      color,
+      screen ? 0.22 : free ? 0.035 : 0.104,
+      sel ? '#e1e8ff' : color,
+      sel ? 1.7 : 1,
+    );
+    for (let i = -4; i <= 4; i++) {
+      line([pt(i * 0.2 * a, -h), pt(i * 0.2 * a, h)], color, 1, 0.22);
+      line([pt(-a, i * 0.2 * h), pt(a, i * 0.2 * h)], color, 1, 0.22);
+    }
+    for (const p of corners) {
+      dot(p, 3, color);
+      dot(p, 1.5, '#19273a');
+    }
+    const end = proj(offset(o, b.n, 0.76));
+    line([proj(o), end], color, 1.5, 0.95, [3, 3]);
+    dot(end, 3, color);
+    items.push({ o, p: proj(o), r: 16, corners });
+  }
+  function lightPath(w, s) {
+    const beam = D.ray(w, s),
+      c = colors.beam;
+    for (const { start, end, target } of beam) {
+      const a = proj(start),
+        b = proj(end);
+      line([a, b], c, 10, 0.08);
+      line([a, b], c, 4, 0.25);
+      line([a, b], '#ffe194', 1.36, 0.95);
+      const pulse = Math.max(0, 1 - (w.frame - s.last) / Math.max(1, Math.min(5, s.period / D.DT)));
+      if (pulse) line([a, b], '#fffdda', 3 + pulse * 5, pulse * 0.85);
+      if (target) {
+        halo(b, 20, c, 0.9);
+        dot(b, 3, '#fff6ce');
+      }
+    }
+  }
+  function chamber(o, w) {
+    const b = basis(o),
+      piston = -0.99 + 0.64 * o.volume;
+    const v = (x, y, z) => proj(offset(offset(offset(o, b.i, x), b.j, y), b.n, z));
+    const rect = (x) => [
+      v(x, -0.66, -0.76),
+      v(x, 0.66, -0.76),
+      v(x, 0.66, 0.76),
+      v(x, -0.66, 0.76),
+    ];
+    const a = rect(-1),
+      end = rect(1),
+      head = rect(piston),
+      c = colors.cell;
+    polygon(a, c, 0.08, c);
+    for (let i = 0; i < 4; i++) line([a[i], end[i]], c, 1.15, 0.64);
+    if (o.feed) {
+      const gas = D.gas(o);
+      const opacity = 0.07 + 0.42 * (1 - Math.exp(-gas.pressure / 60));
+      for (let j = 0; j < 4; j++)
+        polygon([a[j], a[(j + 1) % 4], head[(j + 1) % 4], head[j]], '#49c4ed', opacity * 0.6);
+    }
+    polygon(end, c, 0.07, c);
+    polygon(head, '#79def7', 0.27, '#b1e7ff', 2);
+    line([v(piston, 0, 0), v(1.53, 0, 0)], '#84a5b5', 6);
+    if (o.water > 0) {
+      const z = -0.75 + o.water * 0.22;
+      polygon(
+        [v(-1, -0.65, z), v(-1, 0.65, z), v(piston, 0.65, z), v(piston, -0.65, z)],
+        '#4f9cfa',
+        0.52,
+        '#93cbff',
+      );
+    }
+    const g = D.gas(o);
+    text(o.feed ? g.pressure.toFixed(2) + ' kPa' : '等待 H₂', v(0, 0, 1.16), c, 13, 'center', true);
+  }
+
+  function bondDisplay(o, w, sel) {
+    const n = basis(o).i;
+    const { force } = D.molecule(o, w.rules.strength);
+    const centers = [offset(o, n, -o.bond / 2), offset(o, n, o.bond / 2)];
+    const marks = centers.map(proj),
+      p = proj(o);
+    const color = force >= 0 ? '#5fe3c4' : '#ffac70';
+    const width = Math.max(1.2, p.f * 0.046);
+    line(marks, color, width * 3, 0.27);
+    line(marks, color, width, 0.95);
+    if (sel) {
+      const digits = o.bond.toFixed(4) + ' Å';
+      const y = Math.max(...marks.map((v) => v.y)) + Math.max(22, 0.23 * p.f) + 9;
+      const x = p.x;
+      ctx.fillStyle = '#0a1623db';
+      ctx.beginPath();
+      ctx.roundRect(x - 47, y - 11, 94, 22, 5);
+      ctx.fill();
+      text(digits, { x, y }, color, 12, 'center', true);
+    }
+    return centers;
+  }
+  // Show the actual velocities of the two sites, including the tangential part.
+  function velocityArrow(pos, vel, r) {
+    const start = proj(pos),
+      end = proj(offset(pos, vel, 3));
+    const px = Math.hypot(end.x - start.x, end.y - start.y);
+    if (px < 1.5) return;
+    const a = offset2(start, end, r + 3),
+      b = offset2(start, end, r + 3 + Math.min(80, px));
+    const tail = offset2(b, a, Math.min(6, px * 0.55));
+    const x = (tail.y - b.y) * 0.57,
+      y = (b.x - tail.x) * 0.57;
+    line([a, b], '#b1e6ff', 1.6, 0.92);
+    polygon(
+      [b, { x: tail.x + x, y: tail.y + y }, { x: tail.x - x, y: tail.y - y }],
+      '#b1e6ff',
+      0.95,
+    );
+  }
+  function microBody(o, w, sel) {
+    const pairs = D.scale.components(o);
+    const p = proj(o);
+    let reach = 0;
+    if (pairs.length === 2) bondDisplay(o, w, sel);
+    for (const [index, { center, p: proton, e: electron }] of pairs.entries()) {
+      const q = proj(center),
+        a = proj(proton),
+        b = proj(electron);
+      const pr = Math.max(7, a.f * 0.154),
+        er = Math.max(5.5, b.f * 0.091);
+      halo(q, q.f * 0.68, colors.h, 0.19);
+      line([a, b], '#abdecf', 1.1, 0.68, [3, 3]);
+      halo(a, pr * 3.7, colors.p, 0.25);
+      halo(b, er * 4, colors.e, 0.35);
+      sphere(a, pr, 'p');
+      text('+', a, '#fff', Math.max(11, pr * 1.3), 'center', true);
+      // Keep both signs legible even when their projections coincide.
+      if (Math.hypot(a.x - b.x, a.y - b.y) < pr + er) {
+        ring(b, er + 2, colors.e, 0.95, 1.6);
+        const label = { x: a.x - pr - 7, y: a.y - pr - 4 };
+        line([a, label], colors.p, 1, 0.8);
+        text('+', label, colors.p, 15, 'center', true);
+      }
+      sphere(b, er, 'e');
+      text('−', b, '#fff', Math.max(10, er * 1.6), 'center', true);
+      for (const [point, r] of [
+        [a, pr],
+        [b, er],
+      ]) {
+        items.push({
+          o,
+          p: point,
+          r: Math.max(12, r + 4),
+          part: { index, k: point === a ? 'p' : 'e' },
+        });
+        reach = Math.max(reach, Math.hypot(point.x - p.x, point.y - p.y) + r);
+      }
+      if (sel) ring(q, pr + 6, '#b6ffe6', 0.85, 1, [2, 4]);
+    }
+    items.push({ o, p, r: Math.max(13, p.f * 0.15) });
+    return reach;
+  }
+  function body(o, w, sel, micro) {
+    if (micro && D.scale.composite(o)) return microBody(o, w, sel);
+    const p = proj(o),
+      c = colors[o.k],
+      f = p.f;
+    let r = Math.max(
+      7,
+      f * ({ e: 0.118, p: 0.205, h: 0.215, m: 0.19, ball: o.radius, beam: 0.14 }[o.k] || 0.2),
+    );
+    if (o.k === 'probe') {
+      const b = basis(o);
+      for (const [u, v] of [
+        [b.i, b.j],
+        [b.j, b.n],
+        [b.n, b.i],
+      ]) {
+        const points = Array.from({ length: 65 }, (_, i) =>
+          proj(
+            offset(
+              offset(o, u, o.rad * Math.cos((i * tau) / 64)),
+              v,
+              o.rad * Math.sin((i * tau) / 64),
+            ),
+          ),
+        );
+        line(points, c, 1.2, o.inside.length ? 0.95 : 0.65, [4, 3]);
+      }
+      if (o.inside.length) halo(p, o.rad * f, c, 0.29);
+      ring(p, 6, c);
+      dot(p, 2, c);
+      r = 9;
+    } else if (o.k === 'beam') {
+      const n = basis(o).i,
+        a = proj(offset(o, n, -0.52)),
+        b = proj(offset(o, n, 0.17));
+      line([a, b], '#030b14', 24);
+      line([a, b], '#657a93', 20);
+      line([a, b], '#313e51', 16);
+      line([p, b], c, 17);
+      dot(b, 6, o.on ? '#fffccb' : '#635240');
+      r = 17;
+    } else if (o.k === 'cell') {
+      chamber(o, w);
+      r = 32;
+    } else if (o.k === 'm') {
+      const points = bondDisplay(o, w, sel);
+      const dv = D.scale.relativeVelocity(o);
+      r = 0;
+      for (const i of [0, 1].sort((i, j) => proj(points[j]).d - proj(points[i]).d)) {
+        const v = points[i],
+          q = proj(v);
+        const radius = Math.max(8, q.f * 0.173);
+        if (sel && !o.pin) velocityArrow(v, offset(D.vel(o), dv, i === 0 ? -0.5 : 0.5), radius);
+        sphere(q, radius, 'm');
+        text('H', q, '#0b4335', Math.max(12, radius * 1.15), 'center', true);
+        if (sel) ring(q, radius + 4, '#c2ffe9', 0.85, 1);
+        items.push({ o, p: q, r: Math.max(14, radius + 4), part: { index: i, k: 'h' } });
+        r = Math.max(r, radius + Math.hypot(q.x - p.x, q.y - p.y));
+      }
+    } else {
+      if (o.k === 'h' && sel && !o.pin) velocityArrow(o, D.vel(o), r);
+      if (o.k === 'e' || o.k === 'p') halo(p, r * 4, c, 0.28);
+      sphere(p, r, o.k);
+      if (o.k === 'h') text('H', p, '#103b39', Math.max(10, r * 1.2), 'center', true);
+      if (o.k === 'p' || o.k === 'e')
+        text(
+          o.k === 'p' ? '+' : '−',
+          { x: p.x, y: p.y + 0.1 },
+          '#fff',
+          Math.max(12, r * 1.2),
+          'center',
+          true,
+        );
+    }
+    items.push({ o, p, r: o.k === 'm' ? 14 : Math.max(16, r + 6) });
+    if (sel && o.k !== 'cell' && o.k !== 'm') {
+      ring(p, r + 7, '#cbfff1', 0.9, 1.25);
+      ring(p, r + 11, '#a1e2db', 0.4, 1, [2, 5]);
+    }
+    return r;
+  }
+  function tip(o, sel, r, used, micro) {
+    const c = colors[o.k],
+      p = proj(o);
+    const showPair = micro && D.scale.composite(o);
+    const desc = showPair
+      ? o.k === 'h'
+        ? 'p⁺  ' + D.scale.sites(o)[0].p + '   ·   e⁻  ' + D.scale.sites(o)[0].e + '   束缚'
+        : '2p⁺ · 2e⁻   分子'
+      : D.symbols[o.k] + '  ' + D.labels[o.k] + ' ' + String(D.scale.identity(o)).padStart(2, '0');
+    const title = (o.pin ? '▸ ' : '') + desc + (o.owner ? ' · ' + o.owner : '');
+    ctx.font = '12px "Segoe UI","Microsoft YaHei UI",sans-serif';
+    const w = ctx.measureText(title).width + 20,
+      dir = p.x > W * 0.5 ? -1 : 1;
+    let x = D.clamp(p.x + dir * (r + 22) + (dir < 0 ? -w : 0), 7, W - w - 7),
+      y = p.y - r - 29;
+    if (y < 10) y = p.y + r + 22;
+    for (
+      let i = 0;
+      i < 7 && used.some((m) => Math.abs(m.y - y) < 26 && m.x < x + w && m.x + m.w > x);
+      i++
+    )
+      y += 28;
+    if (y > H - 24 || p.x < 0 || p.x > W || p.y < 0 || p.y > H) return;
+    used.push({ x, w, y });
+    const corner = { x: dir === 1 ? x : x + w, y: y + 11 };
+    line([offset2(p, corner, r + 3), corner], c, 0.85, 0.63);
+    ctx.fillStyle = sel ? '#244244' : '#111d2aef';
+    ctx.strokeStyle = sel ? '#76e4c8' : '#394a5a';
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+    text(title, { x: x + w / 2, y: y + 11.5 }, sel ? '#d6fff5' : c, 12);
+    items.push({ o, box: { x, y, w, h: 22 } });
+  }
+  const offset2 = (a, b, r) => {
+    const t = r / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  };
+  function axesAt(center, handle = false) {
+    const list = axes
+      .map((axis, j) => {
+        const d = { x: inner(axis, right), y: -inner(axis, up) },
+          v = handle ? 84 : 26;
+        const p = { x: center.x + d.x * v, y: center.y + d.y * v };
+        return { p, j, depth: inner(axis, forward) };
+      })
+      .sort((a, b) => b.depth - a.depth);
+    for (const { p, j } of list) {
+      if (handle && Math.hypot(p.x - center.x, p.y - center.y) < 23) continue;
+      const c = axisColors[j],
+        ch = 'XYZ'[j];
+      line([center, p], c, handle ? 2 : 1.6);
+      if (handle) {
+        const q = offset2(p, center, 11),
+          x = (p.y - q.y) * 0.4,
+          y = (q.x - p.x) * 0.4;
+        polygon([p, { x: q.x + x, y: q.y + y }, { x: q.x - x, y: q.y - y }], c, 1);
+        text(
+          ch,
+          offset2(center, p, Math.hypot(p.x - center.x, p.y - center.y) + 11),
+          c,
+          12,
+          'center',
+          true,
+        );
+        gizmos.push({ a: offset2(center, p, 14), b: p, j });
+      } else {
+        dot(p, 8, c);
+        text(ch, p, '#121b25', 10, 'center', true);
+      }
+    }
+    if (handle) {
+      dot(center, 4, '#ffffff');
+      ring(center, 7, '#fff', 0.78);
+    }
+  }
+  function paths(states, start, end, predicted, alpha, micro = false) {
+    const paths = new Map();
+    for (let i = start; i <= end; i++) {
+      const state = states[i];
+      if (!state) continue;
+      for (const o of state.bodies) {
+        if (!D.mobile(o)) continue;
+        if (!predicted && micro && D.scale.composite(o)) {
+          for (const pair of D.scale.components(o))
+            for (const part of [pair.p, pair.e]) {
+              const key = part.k + part.uid;
+              if (!paths.has(key)) paths.set(key, { k: part.k, list: [] });
+              paths.get(key).list.push(proj(part));
+            }
+          continue;
+        }
+        if (o.k === 'm') {
+          const axis = basis(o).i;
+          for (const k of [-1, 1]) {
+            const key = 'm' + o.id + '/' + k;
+            if (!paths.has(key)) paths.set(key, { k: 'm', list: [] });
+            paths.get(key).list.push(proj(offset(o, axis, k * o.bond * 0.5)));
+          }
+          continue;
+        }
+
+        const key = o.k + D.scale.identity(o);
+        if (!paths.has(key)) paths.set(key, { k: o.k, list: [] });
+        paths.get(key).list.push(proj(o));
+      }
+    }
+    for (const { k, list } of paths.values()) {
+      if (list.length < 2) continue;
+      if (predicted) {
+        line(list, '#d8c0ff', 1.4, 0.72 * alpha, [4, 5]);
+        ring(list.at(-1), 4, '#d8c0ff', 0.9);
+      } else {
+        for (let j = 0; j < 8; j++) {
+          const p = list.slice(
+            Math.floor((list.length * j) / 8),
+            Math.floor((list.length * (j + 1)) / 8) + 1,
+          );
+          line(p, colors[k], 2, 0.1 + 0.084 * j);
+          line(p, colors[k], 5, 0.04 + 0.012 * j);
+        }
+      }
+    }
+  }
+  function drawChargeLinks(w, opt) {
+    const p = D.scale.find(w, opt.particle);
+    if (!p || opt.level !== 'micro') return false;
+    const a = proj(p.state),
+      rows = D.connections(w, p.uid);
+    // Use the same particle positions as the renderer. Only the actual
+    // interaction term changes the line width. A highlighted preview is a guide.
+    const focus = opt.peer || D.targetOf(w, p.uid);
+    for (const row of rows) {
+      const selected = focus === row.peer.uid;
+      if (!selected && (!row.force || row.bond)) continue;
+      const b = proj(row.peer.state);
+      const strength = Math.min(1, Math.sqrt(Math.abs(row.force)));
+      const color = row.blocked ? '#ff8b79' : selected ? '#ffe19a' : '#75cef8';
+      const width = selected ? 2.1 : 1 + strength * 1.45;
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const alpha = selected ? 1 : 0.36 + strength * 0.55;
+      line([a, b], color, width, alpha, row.blocked || !row.force ? [2, 6] : [6, 4]);
+      if (selected)
+        ring(b, Math.max(13, b.f * (p.k === 'e' ? 0.17 : 0.12)) + 5, color, 0.96, 1.8, [5, 3]);
+      if (length > (selected ? 95 : 165)) {
+        const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 - 9 };
+        const label =
+          (selected ? D.symbols[row.peer.k] + ' ' + row.peer.uid + '  ' : '') +
+          (row.blocked ? '隔离' : row.r.toFixed(2) + ' Å');
+        text(label, mid, color, 11, 'center', selected);
+      }
+    }
+    return rows.length > 0;
+  }
+  function draw(tape, forecast, selected, opt, time = performance.now()) {
+    oldDraw = [tape, forecast, selected, opt];
+    view();
+    if (!W || !H) return;
+    let w = tape.now;
+    if (opt.playing && opt.fraction != null && w.frame > 0) {
+      const before = tape.states[w.frame - 1];
+      const bodies = w.bodies.map((o) => {
+        const start = D.byId(before, o.id);
+        if (
+          !start ||
+          start.k !== o.k ||
+          o.held ||
+          start.held ||
+          w.frame === tape.page.edits.at(-1)?.state.frame
+        )
+          return o;
+        const result = { ...o };
+        for (const k of ['x', 'y', 'z', 'bond', 'volume'])
+          if (Number.isFinite(o[k]))
+            result[k] = o[k] * opt.fraction + start[k] * (1 - opt.fraction);
+        if (o.k === 'm') {
+          const u = basis(start).i,
+            v = basis(o).i;
+          const n = unit(offset(u, diff(v, u), opt.fraction));
+          result.a = (Math.atan2(n.y, n.x) * 180) / Math.PI;
+          result.ry = (-Math.asin(D.clamp(n.z, -1, 1)) * 180) / Math.PI;
+          result.rv = start.rv + (o.rv - start.rv) * opt.fraction;
+        }
+        if (opt.level === 'micro' && D.scale.composite(o)) {
+          const was = D.scale.sites(start);
+          result.sites = D.scale
+            .sites(o)
+            .map((s, i) => ({ ...s, r: offset(was[i].r, diff(s.r, was[i].r), opt.fraction) }));
+        }
+        return result;
+      });
+      w = { ...w, bodies };
+    }
+    const cur = D.byId(w, selected);
+    items = [];
+    gizmos = [];
+    floor(opt);
+    const order = w.bodies.slice().sort((a, b) => proj(b).d - proj(a).d);
+    for (const o of order) {
+      if (!D.mobile(o)) continue;
+      const p = proj({ ...o, z: 0 });
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(1, Math.abs(Math.sin(cam.pitch)) + 0.08);
+      halo({ x: 0, y: 0 }, p.f * (o.k === 'm' ? 0.85 : 0.52), '#000000', 0.47);
+      ring({ x: 0, y: 0 }, p.f * 0.235, colors[o.k], 0.35);
+      ctx.restore();
+      if (opt.grid) line([p, proj(o)], colors[o.k], 0.95, 0.28, [3, 4]);
+    }
+    for (const o of order) if (['plane', 'screen', 'gate'].includes(o.k)) plane(o, o === cur);
+    if (forecast && w.frame >= forecast.first && w.frame < forecast.last)
+      paths(forecast.states, w.frame - forecast.first, forecast.states.length - 1, true, 1);
+    if (opt.trails) {
+      let start = Math.max(0, w.frame - 144);
+      // Never connect two positions across a user edit.
+      for (let i = w.frame; i > start; i--)
+        if (tape.edits.has(i)) {
+          start = i;
+          break;
+        }
+      paths(tape.states, start, w.frame, false, 1, opt.level === 'micro');
+    }
+    for (const o of order) if (o.k === 'beam') lightPath(w, o);
+    const gauge = D.gauge(w, selected);
+    const links = drawChargeLinks(w, opt);
+    if (!links && cur && gauge?.b && !gauge.blocked) {
+      const a = proj(cur),
+        b = proj(gauge.b);
+      line([a, b], gauge.time ? '#67e7b7' : '#bed3e3', 1, gauge.time ? 0.9 : 0.44, [3, 5]);
+      if (Math.hypot(a.x - b.x, a.y - b.y) > 122)
+        text(
+          gauge.r.toFixed(2) + ' Å',
+          { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 14 },
+          '#d5e7ef',
+          11,
+        );
+    }
+    const labels = [];
+    if (opt.trial) {
+      for (const trial of opt.trial) {
+        const pts = trial.points.map(proj);
+        if (!pts.length) continue;
+        line(pts, '#ffc675', 2.2, 0.95, [5, 4]);
+        ring(pts[0], 7, '#ffcf83', 0.82, 1.5, [3, 3]);
+        ring(pts.at(-1), 4, '#ffcf83', 1, 1.8);
+      }
+    }
+    for (const o of order) {
+      let r = 10;
+      if (!['screen', 'gate', 'plane'].includes(o.k))
+        r = body(o, w, o === cur, opt.level === 'micro');
+      if (o === cur && opt.particle && D.scale.composite(o)) {
+        const member = D.scale.members(o).find((p) => p.uid === opt.particle);
+        if (member) {
+          const point = proj(
+            opt.level === 'micro' ? member.state : D.scale.components(o)[member.index].center,
+          );
+          const radius = Math.max(
+            10,
+            point.f * (opt.level === 'atom' ? 0.21 : member.k === 'e' ? 0.11 : 0.17),
+          );
+          ring(point, radius + 4, '#ffe6a5', 1, 2);
+          ring(point, radius + 8, '#ffd980', 0.75, 1, [2, 3]);
+        }
+      }
+      labels.push([o, o === cur, r]);
+    }
+    for (const e of w.events.slice(-14)) {
+      if (!['h', 'm', 'break', 'hit', 'light'].includes(e.type)) continue;
+      const age = (w.frame - e.frame) / 17;
+      if (age > 1 || age < 0 || !Number.isFinite(e.x)) continue;
+      const p = proj(e),
+        c = e.type === 'break' ? '#ffc55a' : e.type === 'hit' ? '#e8b5ff' : '#68f8d3';
+      ring(p, 13 + age * p.f * 1.15, c, (1 - age) * 0.8, 2);
+      halo(p, p.f * 0.9, c, (1 - age) * 0.6);
+      for (let i = 0; i < 15; i++) {
+        const phi = i * 2.39996,
+          r = (1.15 + 0.4 * Math.cos(i * 1.55)) * age * p.f;
+        dot({ x: p.x + Math.sin(phi) * r, y: p.y + Math.cos(phi) * r }, 2, c, 1 - age);
+      }
+    }
+    const used = [];
+    for (const [o, sel, r] of labels)
+      if (opt.labels || sel) tip(o, sel, r, used, opt.level === 'micro');
+    if (opt.cursor) {
+      const p = proj(opt.cursor);
+      ring(p, 8, '#ffb577');
+      line(
+        [
+          { x: p.x - 13, y: p.y },
+          { x: p.x + 13, y: p.y },
+        ],
+        '#ffd4ac',
+      );
+      line(
+        [
+          { x: p.x, y: p.y - 13 },
+          { x: p.x, y: p.y + 13 },
+        ],
+        '#ffd4ac',
+      );
+    }
+    if (cur && opt.tool === 'move' && !opt.playing) axesAt(proj(cur), true);
+    axesAt({ x: W - 51, y: 55 });
+    const bar = D.clamp(Math.pow(2, Math.round(Math.log2(68 / S))), 0.0625, 16);
+    const px = bar * S;
+    line(
+      [
+        { x: 19, y: H - 26 },
+        { x: 19, y: H - 20 },
+        { x: 19 + px, y: H - 20 },
+        { x: 19 + px, y: H - 26 },
+      ],
+      '#9eb5c6',
+      1.1,
+    );
+    text(`${bar} Å`, { x: 19 + px / 2, y: H - 34 }, '#a3becf', 11);
+  }
+
+  function loc(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function close(p, a, b) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      t = D.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+  }
+  function pick(p) {
+    const list = [...items].reverse();
+    for (const it of list) {
+      const r = it.box;
+      if (r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return it;
+    }
+    const hits = list.filter((it) => it.p && Math.hypot(p.x - it.p.x, p.y - it.p.y) < it.r);
+    hits.sort(
+      (a, b) =>
+        Number(!!b.part) - Number(!!a.part) ||
+        Math.hypot(p.x - a.p.x, p.y - a.p.y) - Math.hypot(p.x - b.p.x, p.y - b.p.y),
+    );
+    if (hits.length) return hits[0];
+    for (const it of list)
+      if (it.corners) {
+        let inside = false;
+        for (let i = 0; i < it.corners.length; i++) {
+          const a = it.corners[i],
+            b = it.corners[(i + 1) % it.corners.length];
+          if (close(p, a, b) < 6) return it;
+          if (a.y > p.y !== b.y > p.y && p.x < a.x + ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y))
+            inside = !inside;
+        }
+        if (inside) return it;
+      }
+  }
+  const redraw = () => {
+    if (oldDraw) draw(...oldDraw);
+  };
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  canvas.onpointerdown = (e) => {
+    if (!oldDraw || down) return;
+    const p = loc(e),
+      [tape, , id, opt] = oldDraw,
+      axis = gizmos.find((a) => close(p, a.a, a.b) < 9);
+    const picked = axis && !e.shiftKey ? null : pick(p);
+    if (e.button === 0 && e.shiftKey && picked?.o && api.pairWith(picked.o.id, picked.part)) return;
+    const hit = axis ? D.byId(tape.now, id) : picked?.o;
+    const mode =
+      e.button !== 0
+        ? 'pan'
+        : e.shiftKey || opt.tool === 'cursor'
+          ? 'cursor'
+          : hit && opt.tool !== 'orbit'
+            ? opt.tool
+            : 'orbit';
+    if (mode === 'cursor') {
+      api.cursor(world(p.x, p.y, V(0, 0, 1.25)));
+      return;
+    }
+    if (mode === 'move' || mode === 'rotate')
+      api.select(hit.id, mode === 'move' && !e.ctrlKey && !e.metaKey ? picked?.part : null);
+    canvas.setPointerCapture(e.pointerId);
+    down = {
+      p,
+      mode,
+      start: structuredClone(cam),
+      item: hit && { ...hit },
+      part: mode === 'move' && !e.ctrlKey && !e.metaKey ? picked?.part : null,
+      axis: axis?.j,
+      base: hit && world(p.x, p.y, hit),
+    };
+  };
+  canvas.onpointermove = (e) => {
+    const p = loc(e);
+    if (!down) {
+      canvas.style.cursor = pick(p) || gizmos.some((a) => close(p, a.a, a.b) < 9) ? 'move' : 'grab';
+      return;
+    }
+    const { start, mode, item, axis, base } = down;
+    const dx = p.x - down.p.x,
+      dy = p.y - down.p.y;
+    if (!down.drag && Math.hypot(dx, dy) < 3) return;
+    if (!down.drag && item && ['move', 'rotate'].includes(mode)) {
+      const current = api.begin(item.id, down.part);
+      if (!current) {
+        down = null;
+        return;
+      }
+      Object.assign(item, current);
+      Object.assign(base, world(down.p.x, down.p.y, current));
+    }
+    down.drag = true;
+    if (mode === 'orbit') {
+      cam.yaw = start.yaw - dx * 0.008;
+      cam.pitch = D.clamp(start.pitch + dy * 0.008, -1.55, Math.PI / 2);
+      redraw();
+    } else if (mode === 'pan') {
+      cam.center = offset(offset(start.center, right, -dx / S), up, dy / S);
+      redraw();
+    } else if (item) {
+      if (mode === 'rotate') {
+        api.drag(item.id, { a: (item.a + dx * 0.54) % 360, ry: (item.ry + dy * 0.54) % 360 });
+        return;
+      }
+      let v;
+      if (axis != null) {
+        const a = proj(item),
+          b = proj(offset(item, axes[axis])),
+          u = b.x - a.x,
+          k = b.y - a.y;
+        v = offset(item, axes[axis], (dx * u + dy * k) / (u * u + k * k || 1));
+      } else if (e.altKey) v = offset(item, axes[2], -dy / S);
+      else v = offset(item, diff(world(p.x, p.y, item), base));
+      api.drag(
+        item.id,
+        Object.fromEntries(['x', 'y', 'z'].map((key) => [key, D.round(D.clamp(v[key], -50, 50))])),
+      );
+    }
+  };
+  function upPointer() {
+    if (!down) return;
+    if (down.drag && ['move', 'rotate'].includes(down.mode)) api.commit();
+    if (down.drag && ['orbit', 'pan'].includes(down.mode)) api.camera(cam);
+    if (!down.drag && !down.item && down.mode === 'orbit') api.select(0);
+    down = null;
+  }
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = upPointer;
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    cam.zoom = D.clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.18, 7);
+    redraw();
+    api.camera(cam);
+  };
+  canvas.ondragover = (e) => {
+    e.preventDefault();
+  };
+  canvas.ondrop = (e) => {
+    e.preventDefault();
+    const p = loc(e);
+    api.drop(e.dataTransfer.getData('text/plain'), world(p.x, p.y, V(0, 0, 1.25)));
+  };
+  function orient(kind, o) {
+    if (kind === 'reset') cam = init();
+    else if (kind === 'focus' && o) {
+      cam.center = P.xyz(o);
+      cam.zoom = 1.75;
+    } else if (kind === 'top') {
+      cam.pitch = Math.PI / 2;
+      cam.yaw = 0;
+    } else if (kind === 'front') {
+      cam.pitch = 0;
+      cam.yaw = 0;
+    } else if (kind === 'side') {
+      cam.pitch = 0;
+      cam.yaw = Math.PI / 2;
+    }
+    redraw();
+    api.camera(cam);
+  }
+  return { draw, init, orient, setCamera, proj, redraw, colors };
+}

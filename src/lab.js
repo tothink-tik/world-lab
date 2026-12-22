@@ -481,32 +481,6 @@
   }
   all('[data-case]').forEach((b) => (b.onclick = () => loadTrial(b.dataset.case)));
   q('#use-sample').onclick = () => loadTrial('B', sampleData.h);
-  function transferPair(pair) {
-    // Preserve the geometry, including the orientation of separating planes.
-    const direction = unit(diff(pair.r, pair.l));
-    const atoms = [pair.l, pair.r].map((h, i) => {
-      const v = times(direction, i === 0 ? 0.085 : -0.085);
-      return {
-        ...structuredClone(h),
-        vx: roundVelocity(v.x),
-        vy: roundVelocity(v.y),
-        vz: roundVelocity(v.z),
-      };
-    });
-    const planes = structuredClone(planeList());
-    pause();
-    frame = 0;
-    track = null;
-    savedPair = null;
-    editTool = 'move';
-    mode = 'pair';
-    s = scenes.pair;
-    cam = s.cam;
-    s.a = [...atoms, ...planes];
-    s.rules = { ...Hydrogen.DEFAULTS };
-    s.sel = 0;
-    record('粒子台 · 原位导入');
-  }
   const roundVelocity = (v) => Math.round(v * 1000) / 1000;
   function archivePair() {
     if (!track?.run || frame !== Hydrogen.FRAMES || track.archived) return;
@@ -1449,43 +1423,11 @@
       main.disabled = !!gate?.locked;
     } else {
       main.disabled = false;
-      if (p?.k === 'm') {
-        head = '双氢初态 · 核间距 ' + p.d.toFixed(2) + ' Å';
-        extra = p.barrier
-          ? '将保留隔离平面，运行后检查反射。'
-          : '将按当前布局推演，初速沿两核连线相向设置。';
-        button = '推演双氢实验';
-        doIt = () => transferPair(p);
-      } else if (p?.barrier) {
-        head = '绝对平面隔开了粒子';
-        extra = '组合规则示例　·　仅同侧可组合';
-        button = '演示合成';
-        main.disabled = true;
-      } else if (p) {
-        head = '粒间距 ' + p.d.toFixed(2) + ' Å　·　' + names[p.k] + '示例';
-        extra = p.d ? '合成将保留制备时的位置、速度和自旋。' : '请先分开位置重合的电荷。';
-        button = '演示合成';
-        main.disabled = !p.d || p.l.locked || p.r.locked;
-        doIt = () => {
-          const z = model(
-            p.k,
-            round((p.l.x + p.r.x) / 2),
-            round((p.l.y + p.r.y) / 2),
-            round((p.l.z + p.r.z) / 2),
-          );
-          z.parts = [p.l, p.r].map((o) => ({
-            ...structuredClone(o),
-            preparedBz: s.bz ?? 0,
-            x: round(o.x - z.x),
-            y: round(o.y - z.y),
-            z: round(o.z - z.z),
-          }));
-          z.originId = ResearchLog.logAtom(s.a, s.bz ?? 0, [p.i, p.j], z.parts);
-          s.a = s.a.filter((o, i) => i !== p.i && i !== p.j);
-          s.a.push(z);
-          s.sel = s.a.length - 1;
-          record('合成 ' + glyph[z.k]);
-        };
+      if (p) {
+        head = '粒间距 ' + p.d.toFixed(2) + ' Å';
+        extra = '将当前摆放和速度复制到新页，连续推演相互作用。';
+        button = '在新场景推演';
+        doIt = () => document.dispatchEvent(new CustomEvent('live-legacy', { detail: s.a }));
       } else if (compound(o)) {
         const stored =
           samples.includes(o.k) && (!o.originId || sampleData[o.k + 'Id'] === o.originId);

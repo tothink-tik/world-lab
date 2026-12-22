@@ -64,8 +64,15 @@ function verify(packet) {
       for (const [key, x] of Object.entries(value))
         equivalent(row[key], JSON.parse(JSON.stringify(x)), row.id + '.' + key, kind === 'run');
     }
-    if (kind === 'inquiry') {
-      const result = I.run(row.result.spec);
+    if ((kind === 'molecule' || kind === 'atom') && row.live) {
+      matches(require('../src/live-notebook.js').product(row.live.before, row.live.id));
+    } else if (kind === 'counterpart') {
+      assert.equal(parents.length, 1);
+      matches(require('../src/reality.js').annotate(parents[0], row.claim));
+    } else if (kind === 'inquiry') {
+      const result = I.run(row.result.spec, {
+        legacyOrder: row.result.method === 'RBF-kernel-ridge/1',
+      });
       const followup = row.followup ? I.review(result, row.followup.proposal) : null;
       matches({ result, followup });
     } else if (kind === 'specimen') {

@@ -495,7 +495,7 @@ const Inquiry = (() => {
       verify: () => (solve ? solve(x) : (rows.find((r) => r.x === x)?.y ?? null)),
     };
   }
-  function probe(spec, train, pool) {
+  function probe(spec, train, pool, legacyOrder) {
     const predict = committee(train, spec);
     const focus = spec.fields.map((f) => spec.question.includes(f.label));
     let best;
@@ -505,7 +505,10 @@ const Inquiry = (() => {
       p.ambiguity.forEach((gap, i) => {
         const proximity = 1 - Math.abs(p.x - spec.x) / (spec.hi - spec.lo);
         const score = (gap + 0.18 * p.variance) * (1 + 2 * proximity ** 3) * (focus[i] ? 1.5 : 1);
-        if (!best || score > best.score) best = { candidate, i, p, score };
+        // Proportional outputs have the same normalized score up to roundoff.
+        // Keep input order on ties so Chrome and Node ask about the same quantity.
+        const epsilon = legacyOrder ? 0 : 1e-12 * Math.max(1, score);
+        if (!best || score > best.score + epsilon) best = { candidate, i, p, score };
       });
     }
     return best;
@@ -601,7 +604,7 @@ const Inquiry = (() => {
     spec.question = '只改变' + best.label + '，' + spec.fields[field].label + '的偏差是否缩小？';
     return spec;
   }
-  function run(draft) {
+  function run(draft, { legacyOrder = false } = {}) {
     const spec = structuredClone(draft);
     validate(spec);
     const { fields, x, lo, hi } = spec;
@@ -609,7 +612,7 @@ const Inquiry = (() => {
     const prior = committee(train, spec)(x).y;
     const trace = [];
     for (let round = 1; round <= spec.rounds && pool.length; round++) {
-      const { candidate, i, p } = probe(spec, train, pool);
+      const { candidate, i, p } = probe(spec, train, pool, legacyOrder);
       const f = fields[i];
       const before = committee(train, spec)(x).y;
       const measured = read(candidate);
@@ -682,7 +685,7 @@ const Inquiry = (() => {
     return {
       version,
       spec,
-      method: 'RBF-kernel-ridge/1',
+      method: legacyOrder ? 'RBF-kernel-ridge/1' : 'RBF-kernel-ridge/2',
       train,
       trace,
       findings,

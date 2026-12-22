@@ -439,11 +439,12 @@ function createInquiryView({ safe, icon, toast, downloadable, viewRecord }) {
     <button id="iq-md" class="btn">${icon('download')}报告 MD</button>
     <button id="iq-json" class="btn">数据 JSON</button><button id="iq-csv" class="btn">训练 CSV</button>${record ? '<button id="iq-log" class="iq-text">查看档案 →</button>' : ''}</div>
     <div id="iq-saved"></div></section>
-    <div id="iq-metric">${details()}</div>${traceCard()}${advisor()}`;
+    <div id="iq-metric">${details()}</div><div id="iq-reality"></div>${traceCard()}${advisor()}`;
     if (!result) {
       $('iq-try').onclick = execute;
       return;
     }
+    renderReality($('iq-reality'), RealityScale.inquiry(result), safe, downloadable);
     function focus() {
       focusBtns().forEach(
         (b) =>
@@ -498,7 +499,7 @@ function createInquiryView({ safe, icon, toast, downloadable, viewRecord }) {
     $('iq-md').onclick = () =>
       downloadable(
         'world-lab.inquiry.md',
-        I.report(result, followup),
+        I.report(result, followup) + '\n' + RealityScale.markdown(RealityScale.inquiry(result)),
         'text/markdown;charset=utf-8',
       );
     $('iq-json').onclick = () =>

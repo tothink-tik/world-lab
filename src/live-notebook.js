@@ -1,0 +1,580 @@
+'use strict';
+const LiveNotebook = (() => {
+  const node = typeof module !== 'undefined' && module.exports;
+  const D = node ? require('./live-dynamics.js') : LiveDynamics;
+  const P = node ? require('./physics.js') : WorldPhysics;
+  const H = node ? require('./hydrogen.js') : Hydrogen;
+  const PP = node ? require('./particles.js') : ParticlePhysics;
+  const M = node ? require('./materials.js') : Materials;
+  const version = 'world-lab/live-1';
+  const clean = (w) => ({ ...w, events: [] });
+  function snapshot(w) {
+    return {
+      ...w,
+      rules: { ...w.rules },
+      bodies: w.bodies.map((o) => ({ ...o })),
+      events: [...w.events],
+      pairs: { ...w.pairs },
+      triggers: w.triggers.map((t) => ({ ...t })),
+    };
+  }
+  function page(name, w = D.blank()) {
+    return {
+      name,
+      level: 'micro',
+      edits: [{ state: structuredClone(w), action: '初态' }],
+      frame: w.frame,
+      end: w.frame,
+      refs: {},
+      selected: w.bodies[0]?.id || 0,
+    };
+  }
+  const stamp = (n, id) => n + '-' + id;
+  function lookup(page, o) {
+    return o?.origin || page.refs[stamp(o?.born, o?.id)];
+  }
+  class Tape {
+    constructor(p) {
+      this.page = p;
+      this.states = [];
+      this.recent = new Set();
+      this.edits = new Map(p.edits.map((e) => [e.state.frame, e.state]));
+      this.build(p.frame);
+    }
+    get now() {
+      return this.states[this.page.frame];
+    }
+    // Keep a bounded, dense window for charts and one sparse checkpoint per 60 fs.
+    // Full exports and old seeks deterministically replay evicted frames from edits.
+    remember(world) {
+      const i = world.frame;
+      this.states[i] = world;
+      if (i % 600 === 0) return;
+      this.recent.delete(i);
+      this.recent.add(i);
+      if (this.recent.size > D.historySize) {
+        const oldest = this.recent.values().next().value;
+        this.recent.delete(oldest);
+        delete this.states[oldest];
+      }
+    }
+    replayFrame(i, previous) {
+      if (this.states[i]) return this.states[i];
+      const edit = this.edits.get(i);
+      if (edit) return snapshot(edit);
+      const w = D.step(snapshot(previous));
+      const move = this.page.moves?.[i];
+      if (move) D.move(w, move.id, move.values);
+      return w;
+    }
+    *history(until = this.page.end) {
+      let state;
+      for (let i = 0; i <= until; i++) {
+        state = this.replayFrame(i, state);
+        yield state;
+      }
+    }
+    build(target) {
+      let start = Math.floor(Math.max(0, target - 180) / 600) * 600;
+      while (start > 0 && !this.states[start] && !this.edits.has(start)) start -= 600;
+      for (let i = start; i <= target; i++) this.remember(this.replayFrame(i, this.states[i - 1]));
+    }
+    seek(t) {
+      this.page.frame = D.clamp(Math.round(t), 0, this.page.end);
+      this.build(this.page.frame);
+      return this.now;
+    }
+    advance(onNew) {
+      const before = this.now,
+        at = ++this.page.frame;
+      const now = this.replayFrame(at, before);
+      this.remember(now);
+      if (at > this.page.end) {
+        this.page.end = at;
+        if (onNew)
+          for (const event of now.events)
+            if (event.frame === at && event.product) onNew(event, before);
+      }
+      return true;
+    }
+
+    beginDrag(id, part) {
+      let start;
+      this.change(part ? '拖出组分' : '抓取对象', (w) => {
+        start = { ...D.take(w, id, part) };
+      });
+      this.page.selected = start.id;
+      return start;
+    }
+    drag(id, values) {
+      const n = this.page.frame;
+      const frame = snapshot(this.now);
+      D.move(frame, id, values);
+      this.remember(frame);
+      if (this.edits.has(n)) {
+        const entry = this.page.edits.at(-1);
+        entry.state = snapshot(frame);
+        this.edits.set(n, entry.state);
+      } else {
+        this.page.moves ??= {};
+        this.page.moves[n] = { id, values: { ...values } };
+      }
+    }
+    endDrag(start) {
+      this.change('放下' + D.labels[start.k], (w) => D.drop(w, start.id, start));
+    }
+    branch() {
+      if (this.page.frame < this.page.end)
+        this.change('从历史帧重新推演', (w) => {
+          for (const o of w.bodies) delete o.held;
+        });
+    }
+    change(action, apply) {
+      const p = this.page,
+        n = p.frame,
+        w = snapshot(this.now);
+      apply(w);
+      w.stop = false;
+      p.end = n;
+      if (p.moves) for (const k of Object.keys(p.moves)) if (+k >= n) delete p.moves[k];
+      this.states.length = n + 1;
+      for (const key of this.recent) if (key > n) this.recent.delete(key);
+      this.remember(w);
+      for (const key of Object.keys(p.refs)) if (+key.split('-')[0] > n) delete p.refs[key];
+      p.edits = p.edits.filter((e) => e.state.frame < n);
+      p.edits.push({ state: snapshot(w), action });
+      this.edits = new Map(p.edits.map((e) => [e.state.frame, e.state]));
+      return w;
+    }
+    fork(name) {
+      const p = structuredClone(this.page);
+      p.name = name;
+      return p;
+    }
+  }
+  function predict(w, frames = 400) {
+    const states = [snapshot(w)],
+      first = w.frame;
+    for (let i = 0; i < frames; i++) {
+      const next = D.step(snapshot(states.at(-1)), true);
+      states.push(next);
+      if (next.stop) break;
+    }
+    return { first, states, last: states.at(-1).frame };
+  }
+  function compare(w, forecast) {
+    const model = forecast?.states[w.frame - forecast.first];
+    if (!model) return null;
+    const items = w.bodies.filter(D.mobile);
+    const expected = model.bodies.filter(D.mobile);
+    const aligned = items.map((o) => [o, expected.find((p) => p.id === o.id && p.k === o.k)]);
+    if (items.length !== expected.length || aligned.some((pair) => !pair[1]))
+      return { diverged: true };
+    return {
+      diverged: false,
+      mae: items.length
+        ? aligned.reduce((s, [o, p]) => s + P.norm(P.diff(o, p)), 0) / items.length
+        : null,
+    };
+  }
+  function product(before, id) {
+    const next = D.step(snapshot(clean(before)));
+    const e = next.events.find((x) => x.product && x.id === id);
+    if (!e) throw Error('该时间点没有形成这种物质');
+    const live = { before: clean(snapshot(before)), id };
+    const parts = e.inputs.map((o) => ({
+      ...P.model(o.k, 0, 0, 0),
+      ...P.diff(o, e.product),
+      vx: o.vx,
+      vy: o.vy,
+      vz: o.vz,
+    }));
+    let result;
+    if (e.type === 'h') {
+      result = M.atom(
+        parts,
+        parts.map((p) => ({
+          kind: p.k,
+          state: { massKg: PP.value(p.k, 'massKg'), chargeC: PP.value(p.k, 'chargeC') },
+        })),
+      );
+      result.state.custom = e.custom;
+      result.method =
+        '按软化库仑势推进。俘获需要开启耗散，连续 0.5 fs 满足 r < 0.76 Å 且模型相对能量 < −0.4 eV。组成后的质量和电离阈值另按标准氢近似计算。';
+      if (e.custom)
+        result.comparison = {
+          ...result.comparison,
+          type: '自定义世界',
+          reason: '相互作用已修改。标准氢仅作参照。',
+          delta: null,
+          calculated: null,
+        };
+    } else {
+      const dx = 1e-5,
+        r = H.EQUILIBRIUM,
+        a = H.referenceAcceleration;
+      const wave =
+        Math.sqrt(((a(r + dx) - a(r - dx)) * e.strength) / dx) / (2 * Math.PI * 2.99792458e-5);
+      const prototype = {
+        ...P.model('m', 0, 0, 1.25),
+        parts: parts.map((p, i) => ({
+          ...p,
+          parts: e.inputs[i].parts || [P.model('p', 0, 0, 0), P.model('e', 0.52, 0, 0)],
+        })),
+        observation: { r: e.r, energy: e.energy, source: '连续推演' },
+      };
+      const reference = 4401.21;
+      result = M.molecule(
+        {
+          simulate: { result: 'bound', endDistance: e.r, endEnergy: e.energy },
+          reality: {
+            source: 'NIST · H₂',
+            url: 'https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740&Mask=1000#Diatomic',
+            state: e.custom ? 'custom' : 'estimate',
+            reference,
+            calculated: wave,
+            unit: 'cm⁻¹',
+            reason: '谐振波数取自孤立双氢势的局部曲率，未模拟光谱强度。',
+          },
+        },
+        [null, null],
+        prototype,
+      );
+      result.method =
+        '连续 8 fs 的每次采样均满足 r < 1.9 Å 且相对能量 < −0.01 eV。后续按质心和键振动推进，忽略分子结合能对质量的修正。';
+    }
+    result.metrics.push(
+      { label: '生成时刻', value: e.frame * D.DT, unit: 'fs' },
+      { label: '生成前间距', value: e.r, unit: 'Å' },
+      { label: '相对能量', value: e.energy, unit: 'eV' },
+    );
+    return { ...result, live };
+  }
+
+  function sampleState(record) {
+    if (!record.live) return {};
+    const { before, id } = record.live;
+    const event = D.step(snapshot(clean(before))).events.find((e) => e.product && e.id === id);
+    if (!event) return {};
+    const o = event.product;
+    return {
+      sites: D.scale.sites(o),
+      ...(o.k === 'm' ? { bond: o.bond, rv: o.rv, a: o.a, ry: o.ry, angular: o.angular } : {}),
+    };
+  }
+  function validate(p) {
+    const fail = () => {
+      throw Error('场景数据不完整或格式不符');
+    };
+    if (
+      !p ||
+      (p.level !== undefined && !['micro', 'atom'].includes(p.level)) ||
+      (p.particle != null && !D.scale.validId(p.particle)) ||
+      typeof p.name !== 'string' ||
+      !Array.isArray(p.edits) ||
+      !p.edits.length ||
+      p.edits.length > 100000 ||
+      !p.refs ||
+      typeof p.refs !== 'object'
+    )
+      fail();
+    if (
+      !Number.isInteger(p.end) ||
+      !Number.isInteger(p.frame) ||
+      p.frame < 0 ||
+      p.frame > p.end ||
+      p.end > 1000000 ||
+      p.edits[0].state.frame !== 0
+    )
+      fail();
+    if (p.moves !== undefined) {
+      if (!p.moves || typeof p.moves !== 'object' || Array.isArray(p.moves)) fail();
+      for (const [frame, m] of Object.entries(p.moves)) {
+        if (
+          !/^\d+$/.test(frame) ||
+          +frame > p.end ||
+          !Number.isSafeInteger(m?.id) ||
+          !m.values ||
+          typeof m.values !== 'object'
+        )
+          fail();
+        const keys = 'x' in m.values ? ['x', 'y', 'z'] : ['a', 'ry'];
+        if (!keys.every((k) => Number.isFinite(m.values[k]) && Math.abs(m.values[k]) <= 360))
+          fail();
+      }
+    }
+    let prev = -1;
+    for (const edit of p.edits) {
+      const w = edit.state;
+      if (
+        typeof edit.action !== 'string' ||
+        !Number.isInteger(w.frame) ||
+        w.frame <= prev ||
+        w.frame > p.end ||
+        !Array.isArray(w.bodies) ||
+        w.bodies.length > 48 ||
+        !Array.isArray(w.events) ||
+        w.events.length > 100 ||
+        !Array.isArray(w.triggers) ||
+        w.triggers.length > 64 ||
+        !w.pairs ||
+        !Number.isSafeInteger(w.next)
+      )
+        fail();
+      prev = w.frame;
+      // Files created before cross-site forces were added replay with that term off.
+      if (!w.rules || w.rules.cross < 0 || w.rules.cross > 1) fail();
+      for (const k of Object.keys(D.rules)) {
+        if (k === 'cross' && !Object.hasOwn(w.rules, k)) continue;
+        if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
+      }
+      const seen = new Set();
+      for (const o of w.bodies) {
+        if (
+          !Object.hasOwn(D.labels, o.k) ||
+          !D.scale.valid(o) ||
+          !Number.isSafeInteger(o.id) ||
+          o.id <= 0 ||
+          o.id >= w.next ||
+          seen.has(o.id)
+        )
+          fail();
+        seen.add(o.id);
+        const params = {
+          gate: ['aperture'],
+          probe: ['rad', 'hits', 'lastSpeed'],
+          m: ['bond', 'rv'],
+          beam: ['last', 'energy', 'period'],
+          ball: ['radius'],
+          plane: ['mu', 'rest'],
+          screen: ['hits'],
+          cell: ['volume', 'target', 'water', 'amount'],
+        };
+        for (const k of ['x', 'y', 'z', 'a', 'rx', 'ry', 'vx', 'vy', 'vz', ...(params[o.k] || [])])
+          if (!Number.isFinite(o[k]) || Math.abs(o[k]) > 1e6) fail();
+        if (
+          o.k === 'cell' &&
+          (o.volume < 0.5 ||
+            o.target < 0.5 ||
+            o.amount < 0 ||
+            o.water < 0 ||
+            (o.feed != null && !Number.isSafeInteger(o.feed)))
+        )
+          fail();
+        if (
+          o.k === 'plane' &&
+          (!['pass', 'stick', 'bounce'].includes(o.solid) ||
+            !['mirror', 'transmit', 'absorb'].includes(o.light) ||
+            !['allow', 'block'].includes(o.separate))
+        )
+          fail();
+        if (
+          o.k === 'm' &&
+          (o.bond <= 0 ||
+            (o.angular !== undefined &&
+              !['x', 'y', 'z'].every(
+                (k) => Number.isFinite(o.angular?.[k]) && Math.abs(o.angular[k]) < 1e4,
+              )))
+        )
+          fail();
+        if (o.k === 'beam' && (o.period < 0.5 || o.energy < 0)) fail();
+        if (o.k === 'probe' && (!Array.isArray(o.inside) || o.rad <= 0)) fail();
+        if (o.k === 'gate' && (o.aperture <= 0 || o.aperture > 0.8)) fail();
+      }
+      if (!D.validParticles(w)) fail();
+      for (const e of w.events)
+        if (!Number.isInteger(e.frame) || typeof e.text !== 'string' || typeof e.type !== 'string')
+          fail();
+      for (const t of w.triggers)
+        if (
+          !Object.hasOwn(D.actions, t.action) ||
+          !Object.hasOwn(D.conditions, t.when) ||
+          !Number.isSafeInteger(t.at) ||
+          !Number.isSafeInteger(t.target) ||
+          !Number.isSafeInteger(t.source) ||
+          !Number.isFinite(t.value) ||
+          Math.abs(t.value) > 20
+        )
+          fail();
+    }
+    return p;
+  }
+  function describeParticle(w, p) {
+    const target = D.targetOf(w, p.uid);
+    const partner = p.k === 'e' ? 'p⁺' : 'e⁻';
+    const location =
+      p.index < 0
+        ? '自由粒子'
+        : (p.host.k === 'm' ? `H₂ ${p.host.id} · 第 ${p.index + 1} 个 H` : `H ${p.host.id}`) +
+          `，组分搭档 ${partner} ${p.partner}`;
+    const rule =
+      target === 'free'
+        ? '保持自由'
+        : target === 'auto'
+          ? '自动配对'
+          : `仅与 ${partner} ${target} 配对`;
+    return `${D.symbols[p.k]} ${p.uid}　${p.state.owner || '未分组'}　${location}。${rule}。`;
+  }
+  function summarize(tape, forecast = null) {
+    const w = tape.now;
+    const fmt = (x, n = 4) => Number(x.toFixed(n));
+    function composition(world) {
+      const counts = new Map();
+      for (const o of world.bodies) counts.set(o.k, (counts.get(o.k) || 0) + 1);
+      return (
+        Array.from(counts, ([k, n]) => `${D.symbols[k]} ${D.labels[k]} × ${n}`).join('、') ||
+        '空场景'
+      );
+    }
+    const rows = [];
+    const changes = w.events.filter((e) =>
+      ['move', 'impulse', 'extract', 'assign', 'particle', 'controls'].includes(e.type),
+    );
+    const last = changes.at(-1);
+    if (last) rows.push(`最近干预发生在 ${fmt(last.frame / 10)} fs。${last.text}。`);
+    const reaction = w.events
+      .filter((e) => e.product || e.type === 'break' || e.type === 'extract')
+      .at(-1);
+    if (reaction) {
+      const outcome = reaction.product
+        ? `判据持续满足 ${fmt(reaction.time)} fs，形成时的相对能量为 ${fmt(reaction.energy)} eV。`
+        : reaction.type === 'extract'
+          ? reaction.reason === 'assign'
+            ? '这次拆分由修改配对目标引起。'
+            : reaction.reason === 'particle'
+              ? '调整后的内部状态超出束缚模型范围。'
+              : '这次拆分由拖动引起。'
+          : reaction.reason === 'escape'
+            ? '组分间距超过 2.5 Å，按简化模型释放，保留原编号与速度。'
+            : '这是模型计算出的解离或电离。';
+      rows.push(`${fmt(reaction.frame / 10)} fs，${reaction.text}。${outcome}`);
+    }
+    const selectedParticle = D.scale.find(w, tape.page.particle);
+    if (selectedParticle) {
+      rows.push(describeParticle(w, selectedParticle));
+      const others = D.connections(w, selectedParticle.uid).filter((row) => !row.bond);
+      const strongest = others.filter((r) => r.force > 0).sort((a, b) => b.force - a.force)[0];
+      if (strongest)
+        rows.push(
+          `当前搭档之外，${D.symbols[strongest.peer.k]} ${strongest.peer.uid} 的吸引项最大。间距 ${fmt(strongest.r)} Å，吸引项 ${fmt(strongest.force, 6)} eV/Å。它仅表示该对粒子的相互作用。`,
+        );
+    }
+    const current =
+      w.bodies.find((o) => o.id === tape.page.selected && o.k === 'm') ||
+      w.bodies.find((o) => o.k === 'm');
+    if (current) {
+      const motion = D.molecule(current, w.rules.strength);
+      const recent = tape.states
+        .slice(Math.max(0, w.frame - 100), w.frame + 1)
+        .map((s) => D.byId(s, current.id)?.bond)
+        .filter(Number.isFinite);
+      rows.push(
+        `H₂ ${current.id} 的键长为 ${fmt(current.bond)} Å，角速度为 ${fmt(motion.omega)} rad/fs，相对能量为 ${fmt(motion.energy)} eV。`,
+      );
+      if (recent.length > 1) {
+        const min = fmt(Math.min(...recent)),
+          max = fmt(Math.max(...recent));
+        const range =
+          min === max
+            ? '键长在当前显示精度下保持 ' + min + ' Å。'
+            : '键长介于 ' + min + ' 和 ' + max + ' Å 之间。';
+        rows.push('最近 ' + fmt((recent.length - 1) / 10) + ' fs 内，' + range);
+      }
+    } else {
+      const selected = D.byId(w, tape.page.selected);
+      const g = selected && D.gauge(w, selected.id);
+      if (g?.b)
+        rows.push(
+          `所选对象与 ${D.labels[g.b.k]} ${D.scale.identity(g.b)} 相距 ${fmt(g.r)} Å。${g.blocked ? '平面隔断了相互作用。' : g.atomic || g.pair ? '当前连续满足束缚判据 ' + fmt(g.time) + ' fs。' : ''}`,
+        );
+    }
+    for (const o of w.bodies) {
+      if (o.k === 'cell' && o.feed)
+        rows.push(
+          `气室 ${o.id} 的氢分压为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
+        );
+      if (o.k === 'probe' || o.k === 'screen')
+        rows.push(
+          `${D.labels[o.k]} ${o.id} 累计记录 ${o.hits} 次${o.k === 'probe' ? '进入' : '光脉冲'}。`,
+        );
+    }
+    const cmp = compare(w, forecast);
+    if (cmp)
+      rows.push(
+        cmp.diverged
+          ? '当前组成与预测不同。'
+          : cmp.mae != null
+            ? `同一对象的预测位置与模拟位置平均相差 ${fmt(cmp.mae, 6)} Å。`
+            : '未找到可比较的位置。',
+      );
+    if (!rows.length) rows.push(w.events.at(-1)?.text || '当前还没有记录到碰撞、束缚或测量事件。');
+    return {
+      fs: fmt(w.frame / 10),
+      initial: composition(tape.states[0]),
+      current: composition(w),
+      rows,
+    };
+  }
+  function packet(tape, prediction) {
+    const page = tape.page;
+    const frames = Array.from(tape.history(), (w) => ({
+      frame: w.frame,
+      fs: w.frame / 10,
+      bodies: w.bodies.map((o) => ({
+        id: o.id,
+        k: o.k,
+        ...P.xyz(o),
+        vx: o.vx,
+        vy: o.vy,
+        vz: o.vz,
+        ...(D.scale.composite(o) ? { components: D.scale.components(o) } : {}),
+        ...(o.k === 'p' || o.k === 'e' ? { uid: D.scale.identity(o), owner: o.owner || '' } : {}),
+        ...(o.k === 'm'
+          ? { bond: o.bond, rv: o.rv, angular: o.angular, ...D.molecule(o, w.rules.strength) }
+          : {}),
+        ...(o.k === 'cell' ? D.gas(o) : {}),
+      })),
+      cross: w.rules.cross || 0,
+      ...(w.targets ? { targets: { ...w.targets } } : {}),
+      events: w.events.filter((e) => e.frame === w.frame),
+      comparison: compare(w, prediction),
+    }));
+    return {
+      version,
+      page: structuredClone(page),
+      summary: summarize(tape, prediction),
+      frames,
+      prediction: prediction
+        ? {
+            model: 'RBF H-H / shared environment',
+            first: prediction.first,
+            frames: prediction.states.map((w) =>
+              w.bodies.map((o) => ({ id: o.id, k: o.k, ...P.xyz(o) })),
+            ),
+          }
+        : null,
+    };
+  }
+  function restore(bundle) {
+    if (bundle?.version !== version) throw Error('请打开世界实验室导出的场景 JSON');
+    return validate(structuredClone(bundle.page));
+  }
+  return {
+    version,
+    snapshot,
+    stamp,
+    lookup,
+    page,
+    Tape,
+    predict,
+    compare,
+    product,
+    sampleState,
+    describeParticle,
+    summarize,
+    packet,
+    restore,
+    validate,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = LiveNotebook;
