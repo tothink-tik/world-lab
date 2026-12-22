@@ -10,6 +10,7 @@ function createLiveConsole({
   details,
   track,
   commit,
+  initial,
   overlay,
   undo,
   canUndo,
@@ -59,6 +60,7 @@ function createLiveConsole({
   </div>
 </div>
 <div id="wc-scroll">
+  <div id="wc-editor"></div>
   <section id="wc-orbit" class="wc-group" hidden>
     <div class="wc-orbit-title"><button type="button" aria-pressed="false" id="wc-circle">环绕初态</button><small id="wc-orbit-info">按质心计算切向速度</small></div>
     <div id="wc-orbit-setup" hidden>
@@ -97,17 +99,16 @@ function createLiveConsole({
     <div id="wc-answer"></div>
     <div class="wc-eq-tools"><button type="button" id="wc-record-model">记入本页</button><button type="button" id="wc-save-model">导出结果</button></div>
   </details>
-  <div id="wc-editor"></div>
-  <details id="wc-world" class="wc-group"><summary>世界规则 <small>全场生效</small></summary><div id="wc-laws"></div><button type="button" id="wc-defaults">填入默认规则</button></details>
+  <details id="wc-world" class="wc-group"><summary>微观规则 <small>Å · fs</small></summary><div id="wc-laws"></div><button type="button" id="wc-defaults">填入默认规则</button></details>
   <details id="wc-batch" class="wc-group"><summary>批量添加 <small>粘贴表格或 CSV</small></summary>
-    <p>每行填类型、X、Y、Z。运动物体可再填 VX、VY、VZ。单位为 Å 和 Å/fs，留空的速度组按零处理。</p>
+    <p>每行填类型、X、Y、Z。运动物体可再填 VX、VY、VZ。新球用 m、m/s，可再填质量 kg。例：ball,0,0,2,1,0,3,2。粒子用 Å、Å/fs。省略速度组时按零处理。</p>
     <textarea id="wc-rows" rows="4" spellcheck="false" aria-label="批量添加数据" placeholder="p, -1, 0, 1.25, 0.08, 0, 0&#10;e, 1, 0, 1.25, -0.08, 0, 0"></textarea>
     <p>可用 p、e、H、H2 或左侧对象的中文名。应用时添加到本页。</p>
   </details>
 </div>
 <div class="wc-foot">
   <div id="wc-note" role="status"></div>
-  <div class="wc-actions"><label title="数值稳定 0.6 秒后写入当前场景。批量新增、环绕设置及拆分须手动确认。"><input type="checkbox" id="wc-auto">即时写入</label><button type="button" id="wc-clear">清空输入</button><button type="button" id="wc-apply">应用并演算</button></div>
+  <div class="wc-actions"><label title="数值稳定 0.6 秒后写入当前场景。批量新增、环绕设置及拆分须手动确认。"><input type="checkbox" id="wc-auto">即时写入</label><button type="button" id="wc-clear" title="清空输入">清空</button><button type="button" id="wc-hold" title="写入本帧并保持暂停">仅应用</button><button type="button" id="wc-apply">应用并演算</button></div>
 </div>`;
   const val = (target, k) =>
     Object.hasOwn(form.patches[target.key] || {}, k) ? form.patches[target.key][k] : target.data[k];
@@ -150,18 +151,61 @@ function createLiveConsole({
         `<div class="wc-members">${A.composite(t.host) ? `<button type="button" data-whole="${t.host.id}" aria-pressed="${!t.p}">${D.symbols[t.host.k]} ${t.host.id}</button>${chips}` : `<span>自由${D.labels[t.k]}</span>`}${t.p ? '<span class="ws-spacer"></span><button type="button" id="wc-links">作用明细 ↗</button>' : ''}</div>`,
       );
     }
+    const si = D.macro.isBall(t.host);
+    const env = C.resolve(now(), 'macro');
+    if (si) {
+      rows.push(
+        `<section class="wc-group wc-mechanics"><div class="wc-heading">宏观力学 <small>米 · 千克 · 秒</small></div>${input(t, 'massKg')}${input(env, 'gravity')}<div class="wc-presets"><span>重力 −Z</span><button data-gravity="0">失重</button><button data-gravity="1.62">月球</button><button data-gravity="9.81">地球</button></div></section>`,
+      );
+    }
+    if (t.k === 'ball' && !si)
+      rows.push(
+        '<div class="wc-group"><div class="wc-heading">旧版碰撞体 · 缩放单位</div><p>「研究工具 → 抛体与碰撞」用千克和秒。此页保留旧参数。</p></div>',
+      );
     const vectors =
       matrix(t, C.axes) +
       (t.schema.vx
-        ? `<div class="wc-heading">速度<small>Å/fs</small></div>` + matrix(t, C.speeds)
+        ? `<div class="wc-heading"><span id="wc-vel-label">初速度</span><small>${t.schema.vx.unit}</small><button type="button" id="wc-initial" title="保留本页，在副本中修改物体首次出现时的速度">复制初态</button></div>` +
+          matrix(t, C.speeds)
         : '') +
       (t.schema.rx
         ? `<div class="wc-heading">旋转<small>°</small></div>` + matrix(t, C.angles)
         : '');
-    rows.push(group(A.composite(t.host) && !t.p ? '质心位置' : '位置', 'Å', vectors));
-    const rest = Object.keys(t.schema).filter(
-      (k) => ![...C.axes, ...C.speeds, ...C.angles].includes(k),
-    );
+    rows.push(group(A.composite(t.host) && !t.p ? '质心位置' : '位置', t.schema.x.unit, vectors));
+    if (si) {
+      rows.push(
+        group(
+          '持续外力',
+          'N',
+          matrix(t, ['fx', 'fy', 'fz']) +
+            '<div class="wc-heading">角速度<small>rad/s</small></div>' +
+            matrix(t, ['wx', 'wy', 'wz']),
+        ),
+      );
+      rows.push(
+        group(
+          '球体与接触',
+          '均匀实心球',
+          ['radius', 'rest', 'mu', 'cd', 'pin'].map((k) => input(t, k)).join('') +
+            '<p>恢复系数取接触双方较小值。表面摩擦可使小球转动。</p>',
+        ),
+      );
+    }
+    if (env && D.isSI(now(), t.host))
+      rows.push(
+        group(
+          '宏观环境',
+          '所有宏观球共用',
+          (si ? '' : input(env, 'gravity')) +
+            ['gx', 'gy', 'air'].map((k) => input(env, k)).join('') +
+            '<div class="wc-presets"><span>空气密度</span><button data-air="0">真空</button><button data-air="1.225">空气</button></div><div class="wc-heading">风速<small>m/s</small></div>' +
+            matrix(env, ['windX', 'windY', 'windZ']) +
+            '<p>重力 −Z 填负值可向上加速。空气密度为 0 时无风阻。每步推进 0.05 秒，微观物体另按 Å 和 fs 演算。</p>',
+        ),
+      );
+    const rest = si
+      ? []
+      : Object.keys(t.schema).filter((k) => ![...C.axes, ...C.speeds, ...C.angles].includes(k));
     if (rest.length)
       rows.push(
         group(
@@ -218,6 +262,12 @@ function createLiveConsole({
     const was = focused?.dataset?.param,
       owner = focused?.dataset?.key;
     find('editor').innerHTML = fields(t);
+    if (find('initial'))
+      find('initial').onclick = () => {
+        if (!dirty) initial();
+      };
+    for (const el of find('window').options)
+      el.textContent = D.timeLabel(D.isSI(now(), t?.host) ? now() : {}, +el.value);
     const world = C.resolve(now(), 'world');
     find('laws').innerHTML = Object.keys(C.rules)
       .map((k) => input(world, k))
@@ -280,6 +330,8 @@ function createLiveConsole({
     text(note, err || labels.join(' · '));
     find('clear').disabled = !dirty;
     find('apply').disabled = !dirty || !!err || !valid;
+    find('hold').disabled = find('apply').disabled;
+    if (find('initial')) find('initial').disabled = dirty;
     find('apply').textContent = split ? '拆分并演算' : '应用并演算';
     find('apply').title = pausedDraft ? '确认并从当前帧应用' : 'Enter 写入并继续计算';
     root.dataset.dirty = dirty ? 'yes' : 'no';
@@ -311,9 +363,10 @@ function createLiveConsole({
     if (!result) return;
     drawCurve(result.samples);
     text(find('live'), fmt(C.measure(now(), selection, selectedMetric, result.peer)));
-    text(find('frame'), fmt(result.frame / 10, 1) + ' fs 起算');
+    const clock = D.isSI(now(), C.resolve(now(), selection)?.host) ? now() : {};
+    text(find('frame'), D.timeLabel(clock, result.frame) + ' 起算');
     text(find('start'), fmt(result.samples[0]));
-    text(find('end-label'), '+' + fmt(result.frames / 10, 1) + ' fs');
+    text(find('end-label'), '+' + D.timeLabel(clock, result.frames));
     text(find('end'), fmt(result.samples.at(-1)));
     const rel = selection.startsWith('p:') ? C.counterpart(pending.w, selection) : null;
     const caption =
@@ -410,7 +463,7 @@ function createLiveConsole({
       t = C.resolve(w, key);
     find('undo').disabled = !canUndo();
     const opts = C.targets(w);
-    const code = JSON.stringify([key, opts, t?.host.id, t?.host.feed]);
+    const code = JSON.stringify([key, opts, t?.host.id, t?.host.feed, !!w.macro]);
     if (force || code !== signature) {
       const change = selection !== key;
       signature = code;
@@ -427,13 +480,18 @@ function createLiveConsole({
       redrawFields(t);
       start(true);
     }
+    if (find('vel-label')) {
+      const first = w.frame === (t?.host.createdFrame ?? t?.host.born ?? 0);
+      text(find('vel-label'), first ? '初速度' : '当前速度');
+      find('initial').hidden = first;
+    }
     for (const el of root.querySelectorAll('[data-param]')) {
       const id = el.dataset.key,
         k = el.dataset.param;
       const modified = Object.hasOwn(form.patches[id] || {}, k);
       if (el.hasAttribute('data-edited') !== modified) el.toggleAttribute('data-edited', modified);
       if (modified || document.activeElement === el) continue;
-      const value = id === 'world' ? (w.rules[k] ?? 0) : t?.data[k];
+      const value = id === 'world' ? (w.rules[k] ?? 0) : id === 'macro' ? w.macro?.[k] : t?.data[k];
       if (value == null) continue;
       if (el.type === 'checkbox') el.checked = !!value;
       else {
@@ -491,8 +549,15 @@ function createLiveConsole({
         el.setAttribute('aria-invalid', 'true');
       }
     }
+    if (id === 'macro' && D.macro.isBall(C.resolve(now(), selection)?.host))
+      changeMetric({ gx: 'x', gy: 'y', gravity: 'z' }[k] || 'drag', C.resolve(now(), selection));
     if (id === selection) {
-      if (k === 'partner') changeMetric('gap', t);
+      if (D.macro.isBall(t.host) && ['fx', 'fy', 'fz', 'massKg', 'wx', 'wy', 'wz'].includes(k))
+        changeMetric(
+          k === 'massKg' ? 'momentum' : k.startsWith('f') ? 'v' + k[1] : 'rotational',
+          t,
+        );
+      else if (k === 'partner') changeMetric('gap', t);
       else if (k === 'amount' || k === 'target' || k === 'water' || k === 'feed' || k === 'volume')
         changeMetric('pressure', t);
       else changeMetric(k, t);
@@ -524,7 +589,7 @@ function createLiveConsole({
     find('rows').removeAttribute('aria-invalid');
     refresh(true);
   }
-  function apply(auto = false) {
+  function apply(auto = false, run = true) {
     if (!active || !dirty) return;
     clearTimeout(timeout);
     try {
@@ -542,7 +607,7 @@ function createLiveConsole({
         start(true);
         return;
       }
-      if (!commit(plan)) return;
+      if (!commit(plan, run)) return;
       clear();
     } catch (e) {
       err = e.message;
@@ -605,6 +670,7 @@ function createLiveConsole({
   };
   find('clear').onclick = clear;
   find('apply').onclick = () => apply();
+  find('hold').onclick = () => apply(false, false);
   find('auto').onchange = () => {
     status();
     scheduleAuto();
@@ -622,6 +688,13 @@ function createLiveConsole({
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.gravity !== undefined || b.dataset.air !== undefined) {
+      const k = b.dataset.air === undefined ? 'gravity' : 'air';
+      const el = find('editor').querySelector('[data-key="macro"][data-param="' + k + '"]');
+      el.value = b.dataset[k];
+      update('macro', k, el.value, el);
+      return;
+    }
     if (b.dataset.peerChoice) pick(b.dataset.peerChoice);
     if (b.id === 'wc-links') details();
     if (b.dataset.member) {
@@ -722,7 +795,10 @@ function createLiveConsole({
     const model = body ? modelFor(w, body, item) : '请选择一个对象';
     const rows = [`<p>${safe(model)}</p>`];
     if (body)
-      rows.push(row('实算坐标 Å', vector(item.data)), row('速度 Å/fs', vector(D.vel(item.data))));
+      rows.push(
+        row('实算坐标 ' + item.schema.x.unit, vector(item.data)),
+        row('速度 ' + (item.schema.vx?.unit || '—'), vector(D.vel(item.data))),
+      );
     if (body) {
       const instrument = LiveAudit.instrument(w, item);
       rows.push('<code>' + safe(instrument.formula) + '</code>');
@@ -791,12 +867,15 @@ function createLiveConsole({
     }
     if (data) {
       rows.push(
-        `<h4>实算 ${data.start.frame} → ${data.frame} 帧 · ${D.DT} fs</h4>`,
+        `<h4>实算 ${data.start.frame} → ${data.frame} 帧 · ${data.start.si ? '0.05 s' : '0.1 fs'}</h4>`,
         row('上帧位置', vector(data.start.position)),
         row('预演位置', vector(data.sample?.position)),
         row('实算位置', vector(data.actual?.position)),
-        row('同求解器位置差 Å', data.error == null ? '组成已变化' : fmt(data.error, 9)),
-        row('Δv / Δt　Å/fs²', vector(data.delta)),
+        row(
+          data.start.si ? '同求解器位置差 m' : '同求解器位置差 Å',
+          data.error == null ? '组成已变化' : fmt(data.error, 9),
+        ),
+        row(data.start.si ? 'Δv / Δt　m/s²' : 'Δv / Δt　Å/fs²', vector(data.delta)),
       );
       const s = data.trace?.steps[Number(find('substep').value)];
       if (s)
@@ -819,15 +898,20 @@ function createLiveConsole({
       rows.push(
         '<p>应用待填参数后，点「实算一步」或继续计算，查看同一帧的预演和实际输入输出。</p>',
       );
-    rows.push(
-      '<h4>判定与数值常量</h4><p>自由异号对须允许配对、可接触、已启用耗散，间距 &lt; 0.76 Å 且相对能 &lt; −0.4 eV 持续 0.5 fs。两颗 H 的距离与能量阈值为 1.9 Å、−0.01 eV，持续 8 fs。</p>',
-      row('模拟质量 p / e', params.mass.p + ' / ' + params.mass.e + ' eV·fs²/Å²'),
-      row('耦合 / 软化', params.coupling + ' eV·Å / ' + params.softening + ' Å'),
-      row('模拟质量比', fmt(params.mass.p / params.mass.e)),
-      row('现实质量比', fmt(ref.ratio, 7)),
-      row('现实 e²/(4πε₀)', fmt(ref.coupling, 6) + ' eV·Å'),
-      '<p>现实值仅供对照。内部复算检查数值一致性，不能证明量子态或化学机理。</p>',
-    );
+    if (body && D.isSI(w, body))
+      rows.push(
+        '<h4>宏观演算</h4><p>每帧 12 个子步，先计算重力、外力和相对风阻，再求接触时刻、反弹与摩擦冲量。自由加速度不含支持力，实测 Δv / Δt 包含碰撞。势能以原点为零。</p>',
+      );
+    else
+      rows.push(
+        '<h4>判定与数值常量</h4><p>自由异号对须允许配对、可接触、已启用耗散，间距 &lt; 0.76 Å 且相对能 &lt; −0.4 eV 持续 0.5 fs。两颗 H 的距离与能量阈值为 1.9 Å、−0.01 eV，持续 8 fs。</p>',
+        row('模拟质量 p / e', params.mass.p + ' / ' + params.mass.e + ' eV·fs²/Å²'),
+        row('耦合 / 软化', params.coupling + ' eV·Å / ' + params.softening + ' Å'),
+        row('模拟质量比', fmt(params.mass.p / params.mass.e)),
+        row('现实质量比', fmt(ref.ratio, 7)),
+        row('现实 e²/(4πε₀)', fmt(ref.coupling, 6) + ' eV·Å'),
+        '<p>现实值仅供对照。内部复算检查数值一致性，不能证明量子态或化学机理。</p>',
+      );
     find('proof').innerHTML = rows.join('');
   }
   function modelFor(w, o, item) {
@@ -837,6 +921,7 @@ function createLiveConsole({
       return `双氢 Morse 势 · 键长 ${fmt(o.bond)} Å · 转速 ${fmt(D.molecule(o, w.rules.strength).omega)} rad/fs。组分电荷按相对坐标积分。`;
     if (o.k === 'cell')
       return `P = n / [V/(RT) + kH·m水/100] · ${fmt(D.gas(o).pressure)} kPa，298.15 K，液相 ${fmt(D.gas(o).liquid)} mmol`;
+    if (D.macro.isBall(o)) return '均匀实心球。平动和自转按质量、受力与接触冲量实时更新。';
     if (o.k === 'ball') return '重力加速度与碰撞冲量。平面法向速度按恢复系数反向，切向有损失。';
     if (o.k === 'plane') return '无限平面按带符号距离检测穿越，反射光线 d′ = d − 2(d·n)n。';
     if (o.k === 'beam')

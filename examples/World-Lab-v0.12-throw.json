@@ -1,0 +1,196 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "抛体与碰撞",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 3,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "ball",
+              "x": -1.8,
+              "y": 0,
+              "z": 1.5,
+              "vx": 2.2,
+              "vy": 0,
+              "vz": 3.5,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 1,
+              "radius": 0.25,
+              "rest": 0.8,
+              "mu": 0.35,
+              "cd": 0.47,
+              "fx": 0,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 1.2,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 1
+            },
+            {
+              "k": "plane",
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 0.85,
+              "mu": 0.42,
+              "light": "mirror",
+              "separate": "block",
+              "id": 2
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [],
+          "macro": {
+            "gravity": 9.81,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          }
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 1
+  },
+  "summary": {
+    "fs": 0,
+    "seconds": 0,
+    "initial": "● 碰撞球 × 1、▱ 绝对平面 × 1",
+    "current": "● 碰撞球 × 1、▱ 绝对平面 × 1",
+    "rows": [
+      "球 1 · 1 kg，高度 1.5 m，速度 (2.2, 0, 3.5) m/s。",
+      "重力 9.81 N，空气阻力 0 N，动量大小 4.134 kg·m/s。平动 8.545 J，转动 0.018 J，重力势能 14.715 J，机械能 23.278 J。"
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "seconds": 0,
+      "macro": {
+        "gravity": 9.81,
+        "gx": 0,
+        "gy": 0,
+        "air": 0,
+        "windX": 0,
+        "windY": 0,
+        "windZ": 0
+      },
+      "bodies": [
+        {
+          "id": 1,
+          "k": "ball",
+          "x": -1.8,
+          "y": 0,
+          "z": 1.5,
+          "vx": 2.2,
+          "vy": 0,
+          "vz": 3.5,
+          "units": "SI",
+          "massKg": 1,
+          "radius": 0.25,
+          "omega": {
+            "x": 0,
+            "y": 1.2,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 4.1340053217188775,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "acceleration": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "momentum": {
+            "x": 2.2,
+            "y": 0,
+            "z": 3.5
+          },
+          "density": 15.278874536821954,
+          "kinetic": 8.545,
+          "rotational": 0.018,
+          "potential": 14.715,
+          "energy": 23.278
+        },
+        {
+          "id": 2,
+          "k": "plane",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        }
+      ],
+      "cross": 0.02,
+      "exchange": true,
+      "electricField": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "events": [],
+      "comparison": null
+    }
+  ],
+  "prediction": null
+}

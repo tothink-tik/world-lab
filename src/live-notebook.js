@@ -12,6 +12,7 @@ const LiveNotebook = (() => {
     return {
       ...w,
       rules: { ...w.rules },
+      ...(w.macro ? { macro: { ...w.macro } } : {}),
       bodies: w.bodies.map((o) => ({ ...o })),
       events: [...w.events],
       pairs: { ...w.pairs },
@@ -176,6 +177,18 @@ const LiveNotebook = (() => {
       return p;
     }
   }
+  function initialPage(tape, name) {
+    const p = tape.fork(name),
+      id = p.selected,
+      body = D.byId(tape.now, id);
+    const first = p.edits.find((e) => D.byId(e.state, id))?.state.frame;
+    p.frame = Math.min(p.frame, body?.createdFrame ?? body?.born ?? first ?? 0);
+    p.running = false;
+    const start = new Tape(p);
+    if (!D.byId(start.now, id)) throw Error('初始对象无法定位');
+    start.change('复制对象初态', () => {});
+    return p;
+  }
   function predict(w, frames = 400) {
     const states = [snapshot(w)],
       first = w.frame;
@@ -194,12 +207,17 @@ const LiveNotebook = (() => {
     const aligned = items.map((o) => [o, expected.find((p) => p.id === o.id && p.k === o.k)]);
     if (items.length !== expected.length || aligned.some((pair) => !pair[1]))
       return { diverged: true };
-    return {
-      diverged: false,
-      mae: items.length
-        ? aligned.reduce((s, [o, p]) => s + P.norm(P.diff(o, p)), 0) / items.length
-        : null,
-    };
+    const mean = (pairs) =>
+      pairs.length ? pairs.reduce((s, [o, p]) => s + P.norm(P.diff(o, p)), 0) / pairs.length : null;
+    const balls = aligned.filter(([o]) => D.macro.isBall(o));
+    if (balls.length)
+      return {
+        diverged: false,
+        mae: mean(balls),
+        unit: ' m',
+        microMae: mean(aligned.filter(([o]) => !D.macro.isBall(o))),
+      };
+    return { diverged: false, mae: mean(aligned) };
   }
   function product(before, id) {
     const next = D.step(snapshot(clean(before)));
@@ -323,7 +341,13 @@ const LiveNotebook = (() => {
         )
           fail();
         const keys = 'x' in m.values ? ['x', 'y', 'z'] : ['a', 'ry'];
-        if (!keys.every((k) => Number.isFinite(m.values[k]) && Math.abs(m.values[k]) <= 360))
+        if (
+          !keys.every(
+            (k) =>
+              Number.isFinite(m.values[k]) &&
+              Math.abs(m.values[k]) <= (keys.length === 3 ? D.positionLimit : 360),
+          )
+        )
           fail();
       }
     }
@@ -360,6 +384,7 @@ const LiveNotebook = (() => {
         if (['fieldY', 'fieldZ'].includes(k) && Math.abs(w.rules[k]) > 1) fail();
         if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
       }
+      if (!D.macro.valid(w)) fail();
       const seen = new Set();
       for (const o of w.bodies) {
         if (
@@ -367,6 +392,10 @@ const LiveNotebook = (() => {
           !D.scale.valid(o) ||
           !Number.isSafeInteger(o.id) ||
           o.id <= 0 ||
+          (o.createdFrame !== undefined &&
+            (!Number.isSafeInteger(o.createdFrame) ||
+              o.createdFrame < 0 ||
+              o.createdFrame > w.frame)) ||
           o.id >= w.next ||
           seen.has(o.id)
         )
@@ -383,7 +412,11 @@ const LiveNotebook = (() => {
           cell: ['volume', 'target', 'water', 'amount'],
         };
         for (const k of ['x', 'y', 'z', 'a', 'rx', 'ry', 'vx', 'vy', 'vz', ...(params[o.k] || [])])
-          if (!Number.isFinite(o[k]) || Math.abs(o[k]) > 1e6) fail();
+          if (
+            !Number.isFinite(o[k]) ||
+            Math.abs(o[k]) > (['x', 'y', 'z'].includes(k) || D.macro.isBall(o) ? 1e12 : 1e6)
+          )
+            fail();
         if (
           o.k === 'cell' &&
           (o.volume < 0.5 ||
@@ -395,7 +428,11 @@ const LiveNotebook = (() => {
           fail();
         if (
           o.k === 'plane' &&
-          (!['pass', 'stick', 'bounce'].includes(o.solid) ||
+          (o.mu < 0 ||
+            o.mu > 1 ||
+            o.rest < 0 ||
+            o.rest > 1 ||
+            !['pass', 'stick', 'bounce'].includes(o.solid) ||
             !['mirror', 'transmit', 'absorb'].includes(o.light) ||
             !['allow', 'block'].includes(o.separate))
         )
@@ -407,6 +444,13 @@ const LiveNotebook = (() => {
               !['x', 'y', 'z'].every(
                 (k) => Number.isFinite(o.angular?.[k]) && Math.abs(o.angular[k]) < 1e4,
               )))
+        )
+          fail();
+        if (
+          o.k === 'ball' &&
+          (o.radius <= 0 ||
+            (o.massScale !== undefined &&
+              (!Number.isFinite(o.massScale) || o.massScale < 0.1 || o.massScale > 1e5)))
         )
           fail();
         if (o.k === 'beam' && (o.period < 0.5 || o.energy < 0)) fail();
@@ -454,7 +498,8 @@ const LiveNotebook = (() => {
           !Number.isSafeInteger(t.target) ||
           !Number.isSafeInteger(t.source) ||
           !Number.isFinite(t.value) ||
-          Math.abs(t.value) > 20
+          Math.abs(t.value) >
+            (t.action === 'push' && D.macro.isBall(D.byId(w, t.target)) ? 1000 : 20)
         )
           fail();
     }
@@ -488,6 +533,28 @@ const LiveNotebook = (() => {
       );
     }
     const rows = [];
+    const ball = D.byId(w, tape.page.selected);
+    if (D.macro.isBall(ball)) {
+      const s = D.macro.read(w.macro, ball);
+      const v = [ball.vx, ball.vy, ball.vz].map((x) => fmt(x)).join(', ');
+      rows.push(`球 ${ball.id} · ${ball.massKg} kg，高度 ${fmt(ball.z)} m，速度 (${v}) m/s。`);
+      rows.push(
+        `重力 ${fmt(P.norm(s.weight))} N，空气阻力 ${fmt(P.norm(s.drag))} N，动量大小 ${fmt(P.norm(s.momentum))} kg·m/s。平动 ${fmt(s.kinetic)} J，转动 ${fmt(s.rotational)} J，重力势能 ${fmt(s.potential)} J，机械能 ${fmt(s.energy)} J。`,
+      );
+      const hit = w.events
+        .filter((e) => e.type === 'hit' && (e.id === ball.id || e.target === ball.id))
+        .at(-1);
+      if (hit)
+        rows.push(
+          '最近接触发生在 ' +
+            (Number.isFinite(hit.seconds)
+              ? fmt(hit.seconds, 5) + ' s'
+              : D.timeLabel(w, hit.frame)) +
+            '。' +
+            hit.text +
+            '。',
+        );
+    }
     const changes = w.events.filter(
       (e) =>
         e.reason !== 'exchange' &&
@@ -510,7 +577,7 @@ const LiveNotebook = (() => {
           ' eV。该对照未参与配对。',
       );
     const last = changes.at(-1);
-    if (last) rows.push(`最近干预发生在 ${fmt(last.frame / 10)} fs。${last.text}。`);
+    if (last) rows.push(`最近干预发生在 ${D.timeLabel(w, last.frame)}。${last.text}。`);
     const reaction = w.events
       .filter((e) => e.product || e.type === 'break' || e.type === 'extract')
       .at(-1);
@@ -566,7 +633,7 @@ const LiveNotebook = (() => {
       const g = selected && D.gauge(w, selected.id);
       if (g?.b)
         rows.push(
-          `所选对象与 ${D.labels[g.b.k]} ${D.scale.identity(g.b)} 相距 ${fmt(g.r)} Å。${g.blocked ? '平面隔断了相互作用。' : g.atomic || g.pair ? '当前连续满足束缚判据 ' + fmt(g.time) + ' fs。' : ''}`,
+          `所选对象与 ${D.labels[g.b.k]} ${D.scale.identity(g.b)} 相距 ${fmt(g.r)} ${D.macro.isBall(selected) ? 'm' : 'Å'}。${g.blocked ? '平面隔断了相互作用。' : g.atomic || g.pair ? '当前连续满足束缚判据 ' + fmt(g.time) + ' fs。' : ''}`,
         );
     }
     for (const o of w.bodies) {
@@ -585,12 +652,13 @@ const LiveNotebook = (() => {
         cmp.diverged
           ? '当前组成与预测不同。'
           : cmp.mae != null
-            ? `同一对象的预测位置与模拟位置平均相差 ${fmt(cmp.mae, 6)} Å。`
+            ? `同一对象的预测位置与模拟位置平均相差 ${fmt(cmp.mae, 6)}${cmp.unit || ' Å'}。`
             : '未找到可比较的位置。',
       );
     if (!rows.length) rows.push(w.events.at(-1)?.text || '当前还没有记录到碰撞、束缚或测量事件。');
     return {
       fs: fmt(w.frame / 10),
+      ...(w.macro ? { seconds: fmt(w.frame * D.macro.dt) } : {}),
       initial: composition(tape.states[0]),
       current: composition(w),
       rows,
@@ -601,6 +669,7 @@ const LiveNotebook = (() => {
     const frames = Array.from(tape.history(), (w) => ({
       frame: w.frame,
       fs: w.frame / 10,
+      ...(w.macro ? { seconds: w.frame * D.macro.dt, macro: { ...w.macro } } : {}),
       bodies: w.bodies.map((o) => ({
         id: o.id,
         k: o.k,
@@ -608,13 +677,28 @@ const LiveNotebook = (() => {
         vx: o.vx,
         vy: o.vy,
         vz: o.vz,
+        ...(D.macro.isBall(o)
+          ? {
+              units: 'SI',
+              massKg: o.massKg,
+              radius: o.radius,
+              omega: P.V(o.wx, o.wy, o.wz),
+              externalForce: P.V(o.fx, o.fy, o.fz),
+              ...D.macro.read(w.macro, o),
+            }
+          : {}),
         ...(D.scale.composite(o) ? { components: D.scale.components(o) } : {}),
         ...(o.k === 'p' || o.k === 'e' ? { uid: D.scale.identity(o), owner: o.owner || '' } : {}),
         ...(o.k === 'm'
           ? { bond: o.bond, rv: o.rv, angular: o.angular, ...D.molecule(o, w.rules.strength) }
           : {}),
         ...(o.k === 'probe'
-          ? { hits: o.hits, lastSpeed: o.lastSpeed, ...(o.meter ? { meter: o.meter } : {}) }
+          ? {
+              hits: o.hits,
+              lastSpeed: o.lastSpeed,
+              speedUnit: o.siSpeed ? 'm/s' : 'Å/fs',
+              ...(o.meter ? { meter: o.meter } : {}),
+            }
           : {}),
         ...(o.k === 'cell' ? D.gas(o) : {}),
       })),
@@ -648,6 +732,7 @@ const LiveNotebook = (() => {
   return {
     version,
     snapshot,
+    initialPage,
     stamp,
     lookup,
     page,

@@ -9,6 +9,7 @@
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
+| 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心位置、速度、自转、动量、非接触合力、机械能和接触事件 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
 | 性质探究 | `POST /v1/inquire` | `world_inquire` | 直接传入[性质定义](contracts/example.inquiry.json)。返回预测、复验值、现实对照、训练数据、逐轮问题和 Markdown 报告 |
 | 列模板 | `GET /v1/templates` | `world_templates` | 空参数，返回四份可复制的流程 |
@@ -35,6 +36,12 @@
 
 ```json
 {"id":"C07","x":10,"params":{"initial":16,"rate":0.15}}
+```
+
+使用 `world_macro` 可直接复算[宏观力学](../docs/live.md#宏观力学)。输入 1 至 12 个均匀实心球、0 至 8 个绝对平面和 1 至 200 步。每个球必须有 `x,y,z,massKg`。其余参数见 [OpenAPI](contracts/openapi.json)。坐标、质量、时间、外力使用 m、kg、s、N，平面角度用度，角速度用 rad/s。重力向量为 (gx, gy, −gravity)，默认 (0, 0, −9.81)。`air` 为介质密度，默认 0。每步 0.05 s，首帧保留输入。下例在一秒时球心为 (1, 0, 5.095) m。
+
+```json
+{"steps":20,"balls":[{"x":0,"y":0,"z":10,"massKg":2,"fx":4}],"environment":{"gravity":9.81},"planes":[{"z":0,"ry":0}]}
 ```
 
 使用 `world_integrate` 时，每行按类型和 XYZ 输入，可附速度三分量。按顺序从 1 编号，H 的组分可用 `H1.1e` 等标识。每步 0.1 fs，每步内含 5 个小步，允许 1 至 200 步。结果的第 0 帧是设置环绕参数后的初态。下例跟踪第 2 行的电子。

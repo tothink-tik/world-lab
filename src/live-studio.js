@@ -53,7 +53,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <button id="ws-dock" aria-pressed="true" title="切换控制面板与完整视口">展开视口</button>
  ${btn('import', 'upload', '导入场景 JSON', '导入')}${btn('save', 'download', '导出场景、操作和逐帧数据', '导出')}
  <button id="ws-menu-btn">${ic('stack')}研究工具 <small>⌄</small></button>
- <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
+ <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
    tools,
  )
    .map(([k, v]) => `<button data-research="${k}">${v}</button>`)
@@ -62,7 +62,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div class="ws-layout">
  <aside class="ws-left">
  <div class="ws-tabs"><button data-left="objects" aria-pressed="true">添加对象</button><button data-left="library">样本库</button></div>
- <div id="ws-palette">${['p', 'e', 'h', 'ball', 'plane', 'beam', 'screen', 'gate', 'cell', 'probe'].map((k) => `<button draggable="true" data-add="${k}" title="点击放入或拖到视口 · ${D.labels[k]}">${tag(k)}<span>${D.labels[k]}</span></button>`).join('')}</div>
+ <div id="ws-palette">${['p', 'e', 'h', 'ball', 'plane', 'beam', 'screen', 'gate', 'cell', 'probe'].map((k) => `<button draggable="true" data-add="${k}" title="${k === 'ball' ? '宏观力学 · 质量、重力、初速度' : '点击放入或拖到视口 · ' + D.labels[k]}">${tag(k)}<span>${D.labels[k]}</span></button>`).join('')}</div>
  <div id="ws-samples" hidden></div>
  <div class="ws-section">场景对象 <small id="ws-count"></small>${btn('undo', 'undo', '撤销上一次编辑 Ctrl + Z')}</div>
  <div id="ws-tree"></div>
@@ -78,8 +78,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  ${btn('grid', 'grid', '切换参考网格')}${btn('labels', 'stack', '切换名称', '名称')}${btn('trails', 'graph', '切换运动轨迹', '轨迹')}
  <span class="ws-spacer"></span>${btn('predict', 'predict', '预测未来 40 fs · H–H 使用本机训练模型', '推演未来')}
  </div>
- <div id="ws-space"><div id="ws-nav"><button type="button" id="ws-nav-toggle" aria-expanded="false">镜头 · WASD</button><div id="ws-nav-keys" hidden><p>W/S 前后　A/D 左右　Q/E 降升</p><p>方向键环绕　Shift 加速　F 聚焦</p><p>G 移动对象　X/Y/Z 锁轴　方向键微调</p><p>回车确认　Esc 取消　Shift + ←/→ 逐帧</p><div id="ws-steps"></div></div></div><div id="ws-motion" hidden></div><canvas id="ws-canvas" tabindex="0" aria-label="三维编辑视口。左键拖动对象或环绕，右键平移，滚轮缩放"></canvas>
+ <div id="ws-space"><div id="ws-nav"><button type="button" id="ws-nav-toggle" aria-expanded="false">镜头 · WASD</button><div id="ws-nav-keys" hidden><p>W/S 前后　A/D 左右　Q/E 降升</p><p>方向键全周环绕　Shift 加速　F 聚焦</p><p>G 移动对象　X/Y/Z 锁轴　方向键微调</p><p>回车确认　Esc 取消　Shift + ←/→ 逐帧</p><div id="ws-steps"></div></div></div><div id="ws-motion" hidden></div><canvas id="ws-canvas" tabindex="0" aria-label="三维编辑视口。左键拖动对象或环绕，右键平移，滚轮缩放"></canvas>
  <div id="ws-scale" role="group" aria-label="观察层级"><button data-scale="micro" title="跟踪质子和电子 · L" aria-pressed="true"><span class="ws-pair"><b>p⁺</b> <b>e⁻</b></span>微观</button><button data-scale="atom" title="把束缚对显示为氢原子 · L" aria-pressed="false"><b>H</b>原子</button></div>
+ <div id="ws-motion-info" hidden><button id="ws-follow" type="button" aria-pressed="false" title="让镜头跟随选中的小球，手动平移可退出">跟随小球</button><span id="ws-height"></span></div>
  <div class="ws-read"><span id="ws-runstate"></span><strong id="ws-time"></strong><small id="ws-pop"></small></div>
  <div id="ws-pause-summary" hidden><button id="ws-see-summary">实验总结 ›</button><span id="ws-pause-text"></span></div><div id="ws-hint"></div><div id="ws-ahead" hidden></div>
  <div id="ws-empty" hidden>从左侧拖入对象，搭建你的实验</div><div id="ws-flash" hidden></div></div>
@@ -166,6 +167,29 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
   } catch {
     flash('旧工作区读取失败，已打开新页。');
+  }
+  const starters = {
+    macro: ['抛体与碰撞', LiveControls.macroScene],
+    mass: ['轻重球对照', LiveControls.massScene],
+  };
+  const starter = new URLSearchParams(location.search).get('scene');
+  if (Object.hasOwn(starters, starter)) {
+    const at = pages.findIndex(
+      (p) => p.macroStarter === starter && p.edits.at(-1).state.bodies.some(D.macro.isBall),
+    );
+    if (at >= 0) index = at;
+    else {
+      const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
+      const p = N.page(name, starters[starter][1]());
+      p.macroStarter = starter;
+      index = pages.push(p) - 1;
+    }
+    fresh = false;
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('scene');
+      history.replaceState(history.state, '', url);
+    }
   }
   if (!pages.length) pages = [N.page('场景 01', LiveControls.defaultScene())];
   function pause() {
@@ -261,6 +285,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (!moved) return;
       moved = null;
       $('undo').click();
+    },
+    freeCamera: () => {
+      opt.follow = false;
+      $('follow').setAttribute('aria-pressed', 'false');
     },
     camera: (camera) => {
       pg().camera = structuredClone(camera);
@@ -366,7 +394,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     showLevel(pg().level);
     panel = 'controls';
     opt.cursor = null;
-    view.setCamera(structuredClone(pg().camera || view.init()));
+    opt.follow = false;
+    const defaultCamera = view.init();
+    if (now().bodies.filter(D.macro.isBall).length > 1) {
+      defaultCamera.yaw = -1.04;
+      defaultCamera.pitch = 0.42;
+    }
+    view.setCamera(structuredClone(pg().camera || defaultCamera));
     $('view').value = 'reset';
     pageHeader();
     refresh();
@@ -509,11 +543,18 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       opt.trial = paths;
       $('empty').hidden = !!paths?.length || !!now().bodies.length;
     },
-    commit(plan) {
+    initial() {
+      if (moved) return flash('请先松开对象');
+      const copy = N.initialPage(tape, nextName() + ' · 初态');
+      newPage(copy);
+      flash('已复制初态，原页的轨迹保留');
+    },
+    commit(plan, run = true) {
       if (moved) {
         flash('请先松开抓取的对象');
         return false;
       }
+      if (!run) pause();
       const n = plan.changes.length + plan.added.length;
       const at = now().frame;
       changed('控制面板写入 ' + n + ' 项', (w) => {
@@ -532,8 +573,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         toolMode();
         changeLevel('micro');
       }
-      if (!playing && now().bodies.length) control();
-      flash(fmt(at / 10, 1) + ' fs · 已应用 ' + n + ' 项');
+      if (run && !playing && now().bodies.length) control();
+      flash(D.timeLabel(now(), at) + ' · 已应用 ' + n + ' 项' + (run ? '' : ' · 已暂停'));
       persist();
       return true;
     },
@@ -557,7 +598,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       p: { x: -1.23 },
       h: { x: -1.45, vx: 0.085 },
       m: {},
-      plane: {},
+      plane: now().macro ? { z: 0, ry: 0, mu: 0.42 } : {},
       cell: {},
       screen: {},
       ball: {},
@@ -566,12 +607,20 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (k === 'h' && now().bodies.filter((o) => o.k === 'h').length % 2)
       defaults.h = { x: 1.45, vx: -0.085 };
     if (panel !== 'controls') panel = 'object';
+    if (k === 'ball') {
+      panel = 'controls';
+      if (!root.classList.contains('wc-split')) $('dock').click();
+      if (!now().bodies.some((o) => o.k === 'ball' && !D.macro.isBall(o))) pause();
+    }
     const auto =
+      k !== 'ball' &&
+      k !== 'plane' &&
       !now().bodies.length &&
       !playing &&
       pg().frame === 0 &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     changed('放入' + D.labels[k], (w) => {
+      if (k === 'ball') D.macro.enable(w);
       const pt = p || opt.cursor;
       const o = D.add(w, k, { ...defaults[k], ...extra, ...(pt ? P.xyz(pt) : {}) });
       if (!pt) {
@@ -588,6 +637,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       track(['p', 'e'].includes(k) ? A.identity(o) : null);
       opt.cursor = null;
     });
+    if (k === 'ball')
+      flash(
+        now().macro
+          ? '已暂停 · 填入质量、重力与初速度，添加绝对平面可接住小球'
+          : '旧版碰撞球使用微观单位，请从研究工具新建抛体与碰撞页',
+      );
     if (auto && now().bodies.length) control();
   }
   function duplicate() {
@@ -598,7 +653,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (p) insert(p.k, null, { ...p, y: p.y + 0.85 });
       return;
     }
-    const { id, born, held, uid, ...clone } = o;
+    const { id, born, createdFrame, held, uid, ...clone } = o;
     clone.origin = record(o)?.id || o.origin || null;
     insert(o.k, null, { ...clone, y: o.y + 0.85 });
   }
@@ -672,7 +727,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     editor.bindChips($('tree'), previewPeer);
   }
   const fields = (o, keys, settings = {}) =>
-    `<div class="ws-vectors">${keys.map((k) => `<label><span class="a-${k.slice(-1)}">${k === 'a' ? 'Z' : k.slice(-1).toUpperCase()}</span><input aria-label="${settings.name} ${k}" type="number" step="${settings.step || 0.05}" min="${settings.min ?? -50}" max="${settings.max ?? 50}" data-attr="${k}" value="${fmt(o[k], 4)}"></label>`).join('')}</div>`;
+    `<div class="ws-vectors">${keys.map((k) => `<label><span class="a-${k.slice(-1)}">${k === 'a' ? 'Z' : k.slice(-1).toUpperCase()}</span><input aria-label="${settings.name} ${k}" type="number" step="${settings.step || 0.05}" min="${settings.min ?? -D.positionLimit}" max="${settings.max ?? D.positionLimit}" data-attr="${k}" value="${fmt(o[k], 4)}"></label>`).join('')}</div>`;
   const range = (o, k, label, unit, min, max, step, scope = 'attr') =>
     `<label class="ws-range">${safe(label)} <small>${unit}</small><input type="number" min="${min}" max="${max}" step="${step}" value="${o[k]}" data-${scope}="${k}" aria-label="${safe(label)}"><input type="range" min="${min}" max="${max}" step="${step}" value="${o[k]}" data-${scope}="${k}" aria-label="${safe(label)}滑块"></label>`;
   const dropdown = (o, k, name, choices) =>
@@ -713,14 +768,20 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       <p>${o.pin ? '先解除固定。' : '两端反向受推，质心速度不变。施力后继续运行。'}</p>`,
       );
     html += section(
-      D.scale.composite(o) ? '质心位置 · Å' : '位置 · Å',
+      D.scale.composite(o) ? '质心位置 · Å' : D.isSI(now(), o) ? '位置 · m' : '位置 · Å',
       fields(o, ['x', 'y', 'z'], { name: '位置' }) +
         (D.mobile(o) ? toggle(o, 'pin', '固定在当前位置') : ''),
     );
     if (D.mobile(o))
       html += section(
-        '速度 · Å/fs',
-        fields(o, ['vx', 'vy', 'vz'], { name: '速度', min: -6, max: 6, step: 0.01 }),
+        (now().frame === (o.createdFrame ?? o.born ?? 0) ? '初速度' : '当前速度') +
+          (D.macro.isBall(o) ? ' · m/s' : ' · Å/fs'),
+        fields(o, ['vx', 'vy', 'vz'], {
+          name: '速度',
+          min: D.macro.isBall(o) ? -1000 : -6,
+          max: D.macro.isBall(o) ? 1000 : 6,
+          step: 0.01,
+        }),
       );
     if (!['e', 'p', 'h', 'ball'].includes(o.k))
       html += section(
@@ -749,10 +810,36 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (o.k === 'probe')
       html += section(
         '空间探测',
-        range(o, 'rad', '探测半径', 'Å', 0.1, 4, 0.05) +
-          '<p>每次有物体进入探测范围时，记录速度并发送一次事件。可以在联动中设置后续操作。</p>',
+        range(
+          o,
+          'rad',
+          '探测半径',
+          now().macro ? 'm' : 'Å',
+          now().macro ? 0.01 : 0.1,
+          now().macro ? 100 : 4,
+          0.05,
+        ) + '<p>每次有物体进入探测范围时，记录速度并发送一次事件。可以在联动中设置后续操作。</p>',
       );
-    if (o.k === 'ball') html += section('碰撞体', range(o, 'radius', '半径', 'Å', 0.1, 0.8, 0.01));
+    if (D.macro.isBall(o))
+      html += section(
+        '宏观力学',
+        Object.entries(LiveControls.sphere)
+          .map(([k, s]) => range(o, k, s.name, s.unit, s.min, s.max, s.step))
+          .join(''),
+      );
+    else if (o.k === 'ball')
+      html += section(
+        '旧版碰撞体',
+        range(
+          { ...o, massScale: D.mass(o) },
+          'massScale',
+          '模拟质量',
+          'eV·fs²/Å²',
+          0.1,
+          100000,
+          0.1,
+        ) + range(o, 'radius', '半径', 'Å', 0.1, 0.8, 0.01),
+      );
     if (o.k === 'beam')
       html += section(
         '定向脉冲',
@@ -782,8 +869,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const f = (...params) =>
       range({ cross: 0, fieldY: 0, fieldZ: 0, ...now().rules }, ...params, 'rule');
     return (
+      (now().macro
+        ? section(
+            '宏观环境 · 所有宏观球',
+            Object.entries(LiveControls.macroRules)
+              .map(([k, s]) => range(now().macro, k, s.name, s.unit, s.min, s.max, s.step, 'macro'))
+              .join(''),
+          )
+        : '') +
       section(
-        '作用强度',
+        '微观作用强度',
         f('electric', '电荷相互作用', '×', 0, 2, 0.01) +
           f('cross', '跨组电荷作用', '×', 0, 1, 0.01) +
           `<label class="ws-check"><input type="checkbox" data-rule="exchange" ${now().rules.exchange ? 'checked' : ''}>允许竞争重配</label>` +
@@ -791,7 +886,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           f('field', '外电场 X', 'V/Å', -1, 1, 0.01) +
           f('fieldY', '外电场 Y', 'V/Å', -1, 1, 0.01) +
           f('fieldZ', '外电场 Z', 'V/Å', -1, 1, 0.01) +
-          f('gravity', '重力 −Z', 'Å/fs²', 0, 0.1, 0.001),
+          f('gravity', '微观重力 −Z', 'Å/fs²', -10, 10, 0.001),
       ) +
       section(
         '环境耗散',
@@ -816,7 +911,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       section(
         '添加一次性联动',
         `<form id="ws-link"><label>当${pick('when', options(D.conditions))}</label>
-  <label id="ws-at-row">时间 / fs<input type="number" id="ws-at" min="0" step=".1" value="${(w.frame / 10 + 5).toFixed(1)}"></label>
+  <label id="ws-at-row">时间 / ${w.macro ? 's' : 'fs'}<input type="number" id="ws-at" min="0" step="${w.macro ? 0.05 : 0.1}" value="${((w.frame + 50) * (w.macro ? D.macro.dt : D.DT)).toFixed(2)}"></label>
   <label hidden id="ws-src-row">事件来源${pick('src', options({ 0: '任意对象', ...present }))}</label>
   <label>执行${pick('action', options(D.actions))}</label>
   <label id="ws-target-row">作用对象${pick('target', '')}</label>
@@ -839,7 +934,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       w.triggers
         .map(
           (t, i) =>
-            `<div class="ws-trigger"><span>${t.done ? '已执行' : '待触发'}　${t.when === 'clock' ? fmt(t.at / 10) + ' fs' : D.conditions[t.when] + (t.source ? ' #' + t.source : '')}<br>→ ${D.actions[t.action]}${t.target ? ' #' + t.target : ''}${['push', 'volume', 'field'].includes(t.action) ? ' · ' + fmt(t.value) : ''}</span><button data-tremove="${i}">×</button></div>`,
+            `<div class="ws-trigger"><span>${t.done ? '已执行' : '待触发'}　${t.when === 'clock' ? D.timeLabel(now(), t.at) : D.conditions[t.when] + (t.source ? ' #' + t.source : '')}<br>→ ${D.actions[t.action]}${t.target ? ' #' + t.target : ''}${['push', 'volume', 'field'].includes(t.action) ? ' · ' + fmt(t.value) : ''}</span><button data-tremove="${i}">×</button></div>`,
         )
         .join('') || '<p>暂无联动</p>';
     $('links')
@@ -851,7 +946,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   function bindLink() {
     const form = $('link');
-    const show = () => {
+    const show = (event) => {
       const a = $('action').value,
         c = $('when').value;
       $('at-row').hidden = c !== 'clock';
@@ -869,12 +964,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       $('target').innerHTML =
         options(
           Object.fromEntries(list.map((o) => [o.id, D.labels[o.k] + ' ' + o.id])),
-          pg().selected,
+          event?.target === $('target') ? +$('target').value : pg().selected,
         ) || '<option value="">先添加对应对象</option>';
       const input = $('num'),
         range = {
           field: [-1, 1, 0.12, '场强'],
-          push: [-6, 6, 0.15, '速度 / Å/fs'],
+          push: D.macro.isBall(D.byId(now(), +$('target').value))
+            ? [-1000, 1000, 1, '速度 / m/s']
+            : [-6, 6, 0.15, '速度 / Å/fs'],
           volume: [0.5, 3, 2, '目标容积 / L'],
         }[a];
       $('num-row').hidden = !range;
@@ -890,13 +987,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       input.required = !!range;
       form.querySelector('button').disabled = !!kind && !list.length;
     };
-    $('when').onchange = $('action').onchange = show;
+    $('target').onchange = $('when').onchange = $('action').onchange = show;
     show();
     rulesList();
     form.onsubmit = (e) => {
       e.preventDefault();
       const when = $('when').value,
-        at = Math.round(+$('at').value * 10);
+        at = Math.round(+$('at').value / (now().macro ? D.macro.dt : D.DT));
       if (when === 'clock' && at <= now().frame)
         return flash('时间须晚于当前帧，请先回看或设定更晚的时刻');
       if (now().triggers.length >= 64) return flash('每页最多 64 条联动');
@@ -977,10 +1074,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       $('reset').onclick = () =>
         changed('恢复规则', (w) => {
           w.rules = { ...D.rules };
+          if (w.macro) w.macro = { ...D.macro.environment };
           w.pairs = {};
         });
-    for (const el of $('detail').querySelectorAll('[data-attr],[data-rule]')) {
-      const k = el.dataset.attr || el.dataset.rule;
+    for (const el of $('detail').querySelectorAll('[data-attr],[data-rule],[data-macro]')) {
+      const k = el.dataset.attr || el.dataset.rule || el.dataset.macro;
       el.oninput = () => {
         if (el.type === 'range') {
           el.parentElement.querySelector('input[type=number]').value = el.value;
@@ -999,20 +1097,36 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           detail();
           return;
         }
-        changed(el.dataset.rule ? '调整世界规则' : '编辑 ' + D.labels[o.k] + ' ' + o.id, (w) => {
-          if (el.dataset.rule) {
-            w.rules[k] = value;
-            w.pairs = {};
-          } else {
-            const t = D.byId(w, o.id);
-            t[k] = value;
-            if (['a', 'ry'].includes(k)) D.steer(t);
-            if (D.mobile(t)) clearPairs(w, t.id);
-            if (t.k === 'plane') w.pairs = {};
-            if (k === 'on' && value) t.last = -1000;
-            if (k === 'pin' && value) D.putV(t, P.V(0, 0, 0));
-          }
-        });
+        changed(
+          el.dataset.rule || el.dataset.macro
+            ? '调整世界规则'
+            : '编辑 ' + D.labels[o.k] + ' ' + o.id,
+          (w) => {
+            if (el.dataset.macro) {
+              w.macro[k] = value;
+            } else if (el.dataset.rule) {
+              w.rules[k] = value;
+              w.pairs = {};
+            } else {
+              const t = D.byId(w, o.id);
+              if (
+                D.macro.isBall(t) &&
+                t.pin &&
+                ['vx', 'vy', 'vz', 'wx', 'wy', 'wz'].includes(k) &&
+                value
+              )
+                throw Error('请先解除固定');
+              if (D.macro.isBall(t) && k === 'pin' && value)
+                Object.assign(t, { wx: 0, wy: 0, wz: 0 });
+              t[k] = value;
+              if (['a', 'ry'].includes(k)) D.steer(t);
+              if (D.mobile(t)) clearPairs(w, t.id);
+              if (t.k === 'plane') w.pairs = {};
+              if (k === 'on' && value) t.last = -1000;
+              if (k === 'pin' && value) D.putV(t, P.V(0, 0, 0));
+            }
+          },
+        );
       };
     }
   }
@@ -1023,7 +1137,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (box) {
       box.innerHTML =
         section(
-          `${status} · ${info.fs.toFixed(1)} fs`,
+          `${status} · ${D.timeLabel(now())}`,
           `<p>初态　${safe(info.initial)}</p><p>当前　${safe(info.current)}</p>`,
         ) +
         section('干预与观察', info.rows.map((row) => `<p>${safe(row)}</p>`).join('')) +
@@ -1070,7 +1184,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
 
     for (const el of $('detail').querySelectorAll('[data-attr]')) {
       if (document.activeElement === el || document.activeElement?.type === 'range') continue;
-      const value = o[el.dataset.attr];
+      const value = el.dataset.attr === 'massScale' ? D.mass(o) : o[el.dataset.attr];
       if (el.type === 'checkbox') el.checked = value;
       else if (typeof value === 'number' && el.value !== fmt(value, 4)) el.value = fmt(value, 4);
       else if (el.tagName === 'SELECT') el.value = value;
@@ -1092,11 +1206,24 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       rows = [];
     let note = '';
     if (D.mobile(o)) {
-      rows.push(['速率', fmt(P.norm(D.vel(o))) + ' Å/fs']);
+      rows.push(['速率', fmt(P.norm(D.vel(o))) + (D.macro.isBall(o) ? ' m/s' : ' Å/fs')]);
+      if (D.macro.isBall(o)) {
+        const r = D.macro.read(w.macro, o);
+        rows.push(
+          ['质量', fmt(o.massKg) + ' kg'],
+          ['重力大小', fmt(P.norm(r.weight)) + ' N'],
+          ['自由加速度', fmt(P.norm(r.acceleration)) + ' m/s²'],
+          ['动量大小', fmt(P.norm(r.momentum)) + ' kg·m/s'],
+          ['机械能', fmt(r.energy) + ' J'],
+        );
+      }
       if (o.k === 'p' || o.k === 'e')
         rows.push(['粒子编号', D.scale.identity(o)], ['电荷', D.charge(o) + ' e']);
       if (g?.b) {
-        rows.push(['至 ' + D.symbols[g.b.k] + ' ' + A.identity(g.b), fmt(g.r) + ' Å']);
+        rows.push([
+          '至 ' + D.symbols[g.b.k] + ' ' + A.identity(g.b),
+          fmt(g.r) + (D.macro.isBall(o) ? ' m' : ' Å'),
+        ]);
         if (g.blocked) note = '两者之间有隔离平面。';
         else if (g.atomic && !D.permitted(w, o, g.b)) note = '当前配对设置不允许这两颗粒子束缚。';
         else if (g.atomic || g.pair) {
@@ -1118,7 +1245,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       rows.push(
         ['进入次数', o.hits + ' 次'],
         ['范围内', o.inside.length + ' 件'],
-        ['最近入射速率', fmt(o.lastSpeed) + ' Å/fs'],
+        ['最近入射速率', fmt(o.lastSpeed) + (o.siSpeed ? ' m/s' : ' Å/fs')],
       );
     } else if (o.k === 'gate') {
       const blocked = w.bodies.filter(
@@ -1209,17 +1336,21 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                 : sel && D.mobile(sel)
                   ? '速率'
                   : '活动物体';
-    const unit = internal
-      ? ' Å'
-      : sel?.k === 'cell'
-        ? ' kPa'
-        : partner || sel?.k === 'm'
-          ? ' Å'
-          : ['probe', 'screen'].includes(sel?.k)
-            ? ' 次'
-            : sel && D.mobile(sel)
-              ? ' Å/fs'
-              : ' 件';
+    const unit = D.macro.isBall(sel)
+      ? partner
+        ? ' m'
+        : ' m/s'
+      : internal
+        ? ' Å'
+        : sel?.k === 'cell'
+          ? ' kPa'
+          : partner || sel?.k === 'm'
+            ? ' Å'
+            : ['probe', 'screen'].includes(sel?.k)
+              ? ' 次'
+              : sel && D.mobile(sel)
+                ? ' Å/fs'
+                : ' 件';
     function series(s) {
       if (!sel) return s.bodies.filter(D.mobile).length;
       const a = D.byId(s, sel.id),
@@ -1289,13 +1420,31 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     ctx.fill();
     ctx.fillStyle = '#8397aa';
     ctx.font = '10px Consolas';
-    ctx.fillText(fmt(start / 10) + ' fs', 1, H - 3);
-    ctx.fillText(fmt(end / 10) + ' fs', W - 53, H - 3);
+    ctx.fillText(D.timeLabel(w, start), 1, H - 3);
+    ctx.fillText(D.timeLabel(w, end), W - 53, H - 3);
   }
   function display() {
     const p = pg(),
       w = now();
-    set($('time'), (w.frame / 10).toFixed(1) + ' fs');
+    set(
+      $('time'),
+      D.timeLabel(w) +
+        (w.macro && w.bodies.some((o) => D.mobile(o) && !D.macro.isBall(o))
+          ? ' · ' + D.timeLabel({}, w.frame)
+          : ''),
+    );
+    const ball = D.macro.isBall(cur()) ? cur() : null;
+    if (!ball) opt.follow = false;
+    $('scale').hidden =
+      !!ball || (!!w.macro && !w.bodies.some((o) => D.mobile(o) && !D.macro.isBall(o)));
+    $('motion-info').hidden = !ball;
+    $('follow').setAttribute('aria-pressed', String(!!opt.follow));
+    if (ball) set($('height'), 'Z ' + fmt(ball.z, 2) + ' m');
+    $('step').title = '计算下一步 ' + D.timeLabel(w, 1);
+    $('predict').title = '推演未来 ' + D.timeLabel(w, 400);
+    for (const id of ['step', 'predict'])
+      if ($(id).getAttribute('aria-label') !== $(id).title)
+        $(id).setAttribute('aria-label', $(id).title);
     set(
       $('live-status'),
       (playing ? '实时计算' : w.frame < p.end ? '历史状态' : '暂停计算') +
@@ -1320,7 +1469,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         .map(([k, n]) => D.symbols[k] + ' × ' + n)
         .join('   '),
     );
-    $('end').textContent = fmt(p.end / 10) + ' fs';
+    $('end').textContent = D.timeLabel(w, p.end);
     $('scrub').max = p.end || 1;
     $('scrub').value = w.frame;
     $('scrub').disabled = !p.end;
@@ -1363,7 +1512,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (traces !== key) {
       traces = key;
       const rows = events
-        .map((e) => [e.frame, e.text, e.type])
+        .map((e) => [e.frame, e.text, e.type, e.seconds])
         .concat(
           p.edits
             .filter((e) => e.state.frame > 0 && e.state.frame <= w.frame)
@@ -1374,8 +1523,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         rows
           .slice(0, 32)
           .map(
-            ([n, text, kind]) =>
-              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${(n / 10).toFixed(1)} fs</b>${safe(text)}</button>`,
+            ([n, text, kind, seconds]) =>
+              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${Number.isFinite(seconds) ? fmt(seconds, 5) + ' s' : D.timeLabel(w, n)}</b>${safe(text)}</button>`,
           )
           .join('') || '<p>碰撞、生成物与干预会记录在这里。</p>';
       $('log')
@@ -1406,10 +1555,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           ? '预测与当前组成不同'
           : cmp.mae == null
             ? '仅环境推演'
-            : '位置平均差 ' + fmt(cmp.mae, 5) + ' Å';
+            : (cmp.unit ? '球位置平均差 ' : '位置平均差 ') + fmt(cmp.mae, 5) + (cmp.unit || ' Å');
       set(
         $('ahead'),
-        `虚线 · ${fmt(forecast.last / 10)} fs 预测　${Object.entries(out)
+        `虚线 · ${D.timeLabel(w, forecast.last)} 预测　${Object.entries(out)
           .map(([k, v]) => D.symbols[k] + ' × ' + v)
           .join('  ')}\n${err}　·　H–H 用 RBF，其余沿用规则`,
       );
@@ -1547,8 +1696,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           '将移除第 ' +
             (pages.indexOf(target) + 1) +
             ' 页的场景和时间轴（' +
-            fmt(target.end * D.DT, 1) +
-            ' fs）。样本库和其他页面不受影响。',
+            D.timeLabel(target.edits.at(-1).state, target.end) +
+            '）。样本库和其他页面不受影响。',
           pages.length === 1 ? '删除后将新建一个空白页。' : '',
           '刷新或再次删除前，可在「研究工具」恢复此页。',
         ].join('')
@@ -1605,6 +1754,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     open(restored.index);
     flash(failed ? '已恢复到当前会话，请导出备份' : '已恢复「' + pg().name + '」及时间轴');
   };
+  for (const [key, [label, make]] of Object.entries(starters))
+    $(key).onclick = () => {
+      $('menu').hidden = true;
+      if (!root.classList.contains('wc-split')) $('dock').click();
+      const p = N.page(nextName() + ' · ' + label, make());
+      opt.trails = true;
+      toolMode();
+      newPage(p);
+    };
   $('new').onclick = () => newPage(N.page(nextName()));
   for (const [key, name, make, uid] of [
     ['spatial', '三维双氢', LiveControls.defaultScene, '2'],
@@ -1666,7 +1824,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const report = [
       '# 世界实验室 · ' + pg().name.replace(/[<>[\]`!]/g, ''),
       '',
-      `截至 ${fmt(n / 10)} fs，当前有 ${w.bodies.length} 件对象。每 0.1 fs 采样，内部步长 0.02 fs。`,
+      `截至 ${D.timeLabel(w, n)}，当前有 ${w.bodies.length} 件对象。${w.macro ? `宏观球每帧 0.05 s，分 12 步。重力向量 (${w.macro.gx}, ${w.macro.gy}, ${-w.macro.gravity}) m/s²，空气密度 ${w.macro.air} kg/m³。微观模型独立计时。` : ''}微观每帧 0.1 fs，内部步长 0.02 fs。`,
       '',
       '## 本次实验总结',
       '',
@@ -1679,7 +1837,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         .filter((e) => e.type === 'controls' && Array.isArray(e.changes))
         .flatMap((e) => [
           '',
-          '### 控制面板 · ' + fmt(e.frame / 10) + ' fs',
+          '### 控制面板 · ' + D.timeLabel(w, e.frame),
           '',
           ...e.changes
             .filter((c) => c && typeof c.label === 'string')
@@ -1695,7 +1853,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       '',
       ...w.bodies.map(
         (o) =>
-          `- ${D.labels[o.k]} ${A.identity(o)}　位置 (${[o.x, o.y, o.z].map((v) => fmt(v)).join(', ')}) Å　${D.mobile(o) ? '速率 ' + fmt(P.norm(D.vel(o))) + ' Å/fs' : ''}${o.k === 'cell' ? '氢分压 ' + fmt(D.gas(o).pressure) + ' kPa，溶解量 ' + fmt(D.gas(o).liquid) + ' mmol' : ''}`,
+          `- ${D.labels[o.k]} ${A.identity(o)}　位置 (${[o.x, o.y, o.z].map((v) => fmt(v)).join(', ')}) ${D.isSI(w, o) ? 'm' : 'Å'}　${D.mobile(o) ? '速率 ' + fmt(P.norm(D.vel(o))) + (D.macro.isBall(o) ? ' m/s' : ' Å/fs') : ''}${D.macro.isBall(o) ? '　质量 ' + o.massKg + ' kg，半径 ' + o.radius + ' m，外力 (' + [o.fx, o.fy, o.fz].join(', ') + ') N，机械能 ' + fmt(D.macro.read(w.macro, o).energy) + ' J' : ''}${o.k === 'cell' ? '氢分压 ' + fmt(D.gas(o).pressure) + ' kPa，溶解量 ' + fmt(D.gas(o).liquid) + ' mmol' : ''}`,
       ),
       '',
       ...w.bodies
@@ -1720,11 +1878,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       '',
       ...pg()
         .edits.filter((e) => e.state.frame <= n)
-        .map((e) => `- ${fmt(e.state.frame / 10)} fs　${e.action}`),
+        .map((e) => `- ${D.timeLabel(e.state)}　${e.action}`),
       '',
       ...all.map(
         (e) =>
-          `- ${fmt(e.frame / 10)} fs　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
+          `- ${Number.isFinite(e.seconds) ? fmt(e.seconds, 5) + ' s' : D.timeLabel(w, e.frame)}　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
       ),
       '',
       '## 分析',
@@ -1759,7 +1917,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const cmp = N.compare(w, forecast);
       report.push(
         '',
-        `双氢预测使用离线训练的 RBF 力模型。其余项共享规则。${cmp?.mae != null ? '当前同身份物体的位置平均差 ' + fmt(cmp.mae, 6) + ' Å。' : cmp?.diverged ? '预测与推演组成不同。' : '当前无可配对坐标。'}`,
+        `双氢预测使用离线训练的 RBF 力模型。其余项共享规则。${cmp?.mae != null ? '当前同身份物体的位置平均差 ' + fmt(cmp.mae, 6) + (cmp.unit || ' Å') + '。' : cmp?.diverged ? '预测与推演组成不同。' : '当前无可配对坐标。'}`,
       );
     }
     for (const o of w.bodies) {
@@ -1807,6 +1965,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       opt[k] = !opt[k];
       toolMode();
     };
+  $('follow').onclick = () => {
+    opt.follow = !opt.follow;
+    $('follow').setAttribute('aria-pressed', String(opt.follow));
+    if (opt.follow) view.orient('track', cur());
+    $('canvas').focus({ preventScroll: true });
+  };
   $('history').onclick = () => {
     const show = $('history-range').hidden;
     $('history-range').hidden = !show;
@@ -1828,6 +1992,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('canvas').focus({ preventScroll: true });
   };
   $('fit').onclick = () => {
+    opt.follow = false;
+    $('follow').setAttribute('aria-pressed', 'false');
     view.orient('reset');
     $('view').value = 'reset';
   };

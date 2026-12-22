@@ -20,6 +20,7 @@ function createSpaceCanvas(canvas, api) {
   };
   const axes = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)],
     axisColors = ['#ff746a', '#71db91', '#69b2ff'];
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const init = () => ({ yaw: 0.34, pitch: 0.38, zoom: 1, center: V(0, 0, 1.28) });
   let cam = init(),
     W = 0,
@@ -421,6 +422,13 @@ function createSpaceCanvas(canvas, api) {
       if (o.k === 'h' && sel && !o.pin) velocityArrow(o, D.vel(o), r);
       if (o.k === 'e' || o.k === 'p') halo(p, r * 4, c, 0.28);
       sphere(p, r, o.k);
+      if (D.macro.isBall(o)) {
+        if (sel && !o.pin) velocityArrow(o, times(D.vel(o), 0.1), r);
+        const marker = V(o.mx, o.my, o.mz);
+        const visible = inner(marker, forward) < 0 ? marker : times(marker, -1);
+        const dot = proj(offset(o, visible, o.radius * 0.94));
+        ring(dot, Math.max(1.6, r * 0.15), '#492a08', 0.95, 2);
+      }
       if (o.k === 'h') text('H', p, '#103b39', Math.max(10, r * 1.2), 'center', true);
       if (o.k === 'p' || o.k === 'e')
         text(
@@ -439,7 +447,7 @@ function createSpaceCanvas(canvas, api) {
     }
     return r;
   }
-  function tip(o, sel, r, used, micro) {
+  function tip(o, sel, r, used, micro, groupCenter) {
     const c = colors[o.k],
       p = proj(o);
     const showPair = micro && D.scale.composite(o);
@@ -448,10 +456,21 @@ function createSpaceCanvas(canvas, api) {
         ? 'p⁺  ' + D.scale.sites(o)[0].p + '   ·   e⁻  ' + D.scale.sites(o)[0].e + '   束缚'
         : '2p⁺ · 2e⁻   分子'
       : D.symbols[o.k] + '  ' + D.labels[o.k] + ' ' + String(D.scale.identity(o)).padStart(2, '0');
-    const title = (o.pin ? '▸ ' : '') + desc + (o.owner ? ' · ' + o.owner : '');
+    const title =
+      (o.pin ? '▸ ' : '') +
+      desc +
+      (D.macro.isBall(o) ? ' · ' + o.massKg + ' kg' : '') +
+      (o.owner ? ' · ' + o.owner : '');
     ctx.font = '12px "Segoe UI","Microsoft YaHei UI",sans-serif';
     const w = ctx.measureText(title).width + 20,
-      dir = p.x > W * 0.5 ? -1 : 1;
+      dir =
+        D.macro.isBall(o) && groupCenter != null && p.x > w + 40 && p.x < W - w - 40
+          ? p.x > groupCenter
+            ? 1
+            : -1
+          : p.x > W * 0.5
+            ? -1
+            : 1;
     let x = D.clamp(p.x + dir * (r + 22) + (dir < 0 ? -w : 0), 7, W - w - 7),
       y = p.y - r - 29;
     if (y < 10) y = p.y + r + 22;
@@ -634,6 +653,7 @@ function createSpaceCanvas(canvas, api) {
       w = { ...w, bodies };
     }
     const cur = D.byId(w, selected);
+    if (opt.follow && D.macro.isBall(cur) && !cur.held && !grab) cam.center = P.xyz(cur);
     items = [];
     gizmos = [];
     floor(opt);
@@ -671,7 +691,7 @@ function createSpaceCanvas(canvas, api) {
       line([a, b], gauge.time ? '#67e7b7' : '#bed3e3', 1, gauge.time ? 0.9 : 0.44, [3, 5]);
       if (Math.hypot(a.x - b.x, a.y - b.y) > 122)
         text(
-          gauge.r.toFixed(2) + ' Å',
+          gauge.r.toFixed(2) + (D.macro.isBall(cur) ? ' m' : ' Å'),
           { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 14 },
           '#d5e7ef',
           11,
@@ -743,9 +763,11 @@ function createSpaceCanvas(canvas, api) {
         dot({ x: p.x + Math.sin(phi) * r, y: p.y + Math.cos(phi) * r }, 2, c, 1 - age);
       }
     }
+    const centers = labels.filter(([o]) => D.macro.isBall(o)).map(([o]) => proj(o).x);
+    const groupCenter = centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
     const used = [];
     for (const [o, sel, r] of labels)
-      if (opt.labels || sel) tip(o, sel, r, used, opt.level === 'micro');
+      if (opt.labels || sel) tip(o, sel, r, used, opt.level === 'micro', groupCenter);
     if (opt.cursor) {
       const p = proj(opt.cursor);
       ring(p, 8, '#ffb577');
@@ -778,7 +800,12 @@ function createSpaceCanvas(canvas, api) {
       '#9eb5c6',
       1.1,
     );
-    text(`${bar} Å`, { x: 19 + px / 2, y: H - 34 }, '#a3becf', 11);
+    text(
+      `${bar} ${w.macro ? (cur && !D.isSI(w, cur) ? 'Å' : 'm') : 'Å'}`,
+      { x: 19 + px / 2, y: H - 34 },
+      '#a3becf',
+      11,
+    );
   }
 
   function loc(e) {
@@ -828,12 +855,14 @@ function createSpaceCanvas(canvas, api) {
     lastTime = 0,
     fast = false;
   function navText() {
+    const [tape, , selected] = oldDraw || [];
+    const unitLabel = tape && D.isSI(tape.now, D.byId(tape.now, selected)) ? 'm' : 'Å';
     if (grab) {
       const label = grab.axis == null ? '自由移动' : 'XYZ'[grab.axis] + ' 轴';
-      return `${label} · ${['x', 'y', 'z'].map((k) => grab.pos[k].toFixed(2)).join('  ')} Å · 回车确认 / Esc 取消`;
+      return `${label} · ${['x', 'y', 'z'].map((k) => grab.pos[k].toFixed(2)).join('  ')} ${unitLabel} · 回车确认 / Esc 取消`;
     }
     const eye = offset(cam.center, forward, -20);
-    return `镜头 XYZ  ${[eye.x, eye.y, eye.z].map((v) => v.toFixed(2)).join('  ')} Å`;
+    return `镜头 XYZ  ${[eye.x, eye.y, eye.z].map((v) => v.toFixed(2)).join('  ')} ${unitLabel}`;
   }
   function fly(seconds) {
     const axis = (p, n) => Number(heldKeys.has(p)) - Number(heldKeys.has(n));
@@ -843,13 +872,10 @@ function createSpaceCanvas(canvas, api) {
       axes[2],
       axis('e', 'q'),
     );
+    if (norm(move) && oldDraw?.[3].follow) api.freeCamera();
     cam.center = offset(cam.center, move, amount / Math.max(1, norm(move)));
     cam.yaw += axis('arrowleft', 'arrowright') * seconds * 1.3;
-    cam.pitch = D.clamp(
-      cam.pitch + axis('arrowdown', 'arrowup') * seconds * 1.3,
-      -1.56,
-      Math.PI / 2,
-    );
+    cam.pitch = wrap(cam.pitch + axis('arrowdown', 'arrowup') * seconds * 1.3);
     view();
     api.motion(navText());
   }
@@ -871,7 +897,9 @@ function createSpaceCanvas(canvas, api) {
     api.motion(cancel ? '已取消移动' : '移动已写入时间轴');
   }
   function setGrab(target) {
-    grab.pos = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, D.clamp(target[k], -50, 50)]));
+    grab.pos = Object.fromEntries(
+      ['x', 'y', 'z'].map((k) => [k, D.clamp(target[k], -D.positionLimit, D.positionLimit)]),
+    );
     api.drag(grab.id, grab.pos);
     api.motion(navText());
   }
@@ -1038,9 +1066,10 @@ function createSpaceCanvas(canvas, api) {
     down.drag = true;
     if (mode === 'orbit') {
       cam.yaw = start.yaw - dx * 0.008;
-      cam.pitch = D.clamp(start.pitch + dy * 0.008, -1.55, Math.PI / 2);
+      cam.pitch = wrap(start.pitch + dy * 0.008);
       redraw();
     } else if (mode === 'pan') {
+      api.freeCamera();
       cam.center = offset(offset(start.center, right, -dx / S), up, dy / S);
       redraw();
     } else if (item) {
@@ -1059,7 +1088,12 @@ function createSpaceCanvas(canvas, api) {
       else v = offset(item, diff(world(p.x, p.y, item), base));
       api.drag(
         item.id,
-        Object.fromEntries(['x', 'y', 'z'].map((key) => [key, D.round(D.clamp(v[key], -50, 50))])),
+        Object.fromEntries(
+          ['x', 'y', 'z'].map((key) => [
+            key,
+            D.round(D.clamp(v[key], -D.positionLimit, D.positionLimit)),
+          ]),
+        ),
       );
     }
   };
@@ -1086,7 +1120,10 @@ function createSpaceCanvas(canvas, api) {
     api.drop(e.dataTransfer.getData('text/plain'), world(p.x, p.y, V(0, 0, 1.25)));
   };
   function orient(kind, o) {
-    if (kind === 'reset') cam = init();
+    if (kind === 'reset') {
+      api.freeCamera();
+      cam = init();
+    } else if (kind === 'track' && o) cam.center = P.xyz(o);
     else if (kind === 'focus' && o) {
       cam.center = P.xyz(o);
       cam.zoom = 1.75;

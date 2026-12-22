@@ -1,6 +1,412 @@
 {
   "tools": [
     {
+      "name": "world_macro",
+      "description": "均匀实心球的三维运动、外力、重力、风阻与接触，自定义球和平面，使用 SI 单位，力不含接触冲量",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "balls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "z": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "massKg": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000000
+                },
+                "vx": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                },
+                "vy": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                },
+                "vz": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                },
+                "pin": {
+                  "type": "boolean"
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "maximum": 100
+                },
+                "rest": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "mu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 2
+                },
+                "cd": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5
+                },
+                "fx": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "fy": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "fz": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "wx": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "wy": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "wz": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "z",
+                "massKg"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "environment": {
+            "type": "object",
+            "properties": {
+              "gravity": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "gx": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "gy": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "air": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "windX": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "windY": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "windZ": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "planes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "z": {
+                  "type": "number",
+                  "minimum": -1000000000,
+                  "maximum": 1000000000
+                },
+                "rx": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "ry": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "a": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "mu": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "rest": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "solid": {
+                  "type": "string",
+                  "enum": [
+                    "bounce",
+                    "stick",
+                    "pass"
+                  ]
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "steps",
+          "balls"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "dt": {
+            "type": "number"
+          },
+          "substeps": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "number"
+                },
+                "balls": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "number"
+                      },
+                      "massKg": {
+                        "type": "number"
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "velocity": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "omega": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "momentum": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "force": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "energy": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "massKg",
+                      "position",
+                      "velocity",
+                      "omega",
+                      "momentum",
+                      "force",
+                      "energy"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "contacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 100
+                }
+              },
+              "required": [
+                "seconds",
+                "balls",
+                "contacts"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 201
+          }
+        },
+        "required": [
+          "dt",
+          "substeps",
+          "frames"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "world_model",
       "description": "按案例编号和数值输入计算物性或计量关系，附公式、观测量及适用范围",
       "inputSchema": {
@@ -204,8 +610,8 @@
               },
               "gravity": {
                 "type": "number",
-                "minimum": 0,
-                "maximum": 0.1
+                "minimum": -10,
+                "maximum": 10
               },
               "cooling": {
                 "type": "number",

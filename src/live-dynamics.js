@@ -3,6 +3,11 @@
 const LiveDynamics = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
+  const macro = node ? require('./macro-physics.js') : MacroPhysics;
+  const positionLimit = 1e9;
+  const isSI = (w, o) => macro.isBall(o) || (Boolean(w.macro) && ['plane', 'probe'].includes(o?.k));
+  const timeLabel = (w, frame = w.frame) =>
+    w.macro ? (frame * macro.dt).toFixed(2) + ' s' : (frame / 10).toFixed(1) + ' fs';
   const A = node ? require('./atomic-scale.js') : AtomicScale;
   const H = node ? require('./hydrogen.js') : Hydrogen;
   const M = node ? require('./materials.js') : Materials;
@@ -58,7 +63,12 @@ const LiveDynamics = (() => {
   };
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const putV = (o, v) => Object.assign(o, { vx: v.x, vy: v.y, vz: v.z });
-  const mass = (o) => masses[o.k] || Infinity;
+  const mass = (o) =>
+    macro.isBall(o)
+      ? o.massKg
+      : o.k === 'ball'
+        ? (o.massScale ?? masses.ball)
+        : masses[o.k] || Infinity;
   const charge = (o) => (o.k === 'p' ? 1 : o.k === 'e' ? -1 : 0);
   const mobile = (o) => moving.includes(o.k);
   const pos = (o, p) => Object.assign(o, xyz(p));
@@ -85,7 +95,7 @@ const LiveDynamics = (() => {
       gate: { x: -1.5, ry: 90, aperture: 0.32 },
       probe: { rad: 0.85, hits: 0, inside: [], lastSpeed: 0 },
       beam: { x: -4.2, z: 1.25, energy: 15, on: true, period: 3, last: -1000 },
-      ball: { z: 3.1, radius: 0.28, vz: -0.13, vx: 0.052 },
+      ball: w.macro ? { ...macro.sphere, z: 2.5 } : { z: 3.1, radius: 0.28, vz: -0.13, vx: 0.052 },
       m: { bond: H.EQUILIBRIUM, rv: 0, angular: V(0, 0, 0) },
       cell: {
         x: 2.7,
@@ -99,7 +109,15 @@ const LiveDynamics = (() => {
         feed: null,
       },
     };
-    const o = { ...common, ...defs[k], ...props, k, id: w.next++ };
+    const o = {
+      ...common,
+      ...defs[k],
+      ...props,
+      k,
+      id: w.next++,
+      ...(w.frame ? { createdFrame: w.frame } : {}),
+    };
+    if (!w.frame) delete o.createdFrame;
     delete o.uid;
     A.initialize(o);
     w.bodies.push(o);
@@ -188,7 +206,8 @@ const LiveDynamics = (() => {
     if (!o) return;
     delete o.held;
     const distance = norm(diff(o, start));
-    const action = distance > 0.0001 ? '移动 ' + round(distance) + ' Å' : '调整朝向';
+    const action =
+      distance > 0.0001 ? '移动 ' + round(distance) + (isSI(w, o) ? ' m' : ' Å') : '调整朝向';
     metric(w, 'move', labels[o.k] + ' ' + A.identity(o) + ' · ' + action, o, {
       from: xyz(start),
       distance,
@@ -283,10 +302,10 @@ const LiveDynamics = (() => {
           ? typeof value !== 'string' || !A.validGroup(value)
           : !coordinateKeys.includes(key) ||
             !Number.isFinite(value) ||
-            Math.abs(value) > (key.startsWith('v') ? 6 : 50),
+            Math.abs(value) > (key.startsWith('v') ? 6 : positionLimit),
       )
     )
-      throw Error('分组限 24 字，位置范围 ±50 Å，速度范围 ±6 Å/fs');
+      throw Error('分组限 24 字，坐标绝对值不超过 10⁹ Å，速度范围 ±6 Å/fs');
     const update = { ...patch };
     if ('owner' in update) update.owner = update.owner.trim();
     const physical = coordinateKeys.some((key) => Object.hasOwn(update, key));
@@ -428,7 +447,7 @@ const LiveDynamics = (() => {
     if (a.k === 'cell') return gas(a);
     if (!mobile(a)) return null;
     const scored = w.bodies
-      .filter((b) => mobile(b) && a !== b)
+      .filter((b) => mobile(b) && a !== b && macro.isBall(a) === macro.isBall(b))
       .map((b) => ({ b, ...contact(a, b, w) }));
     // Measure the designated partner even if another opposite charge is closer.
     const priority = (c) => (c.atomic ? (permitted(w, a, c.b) ? 2 : 1) : Number(c.pair));
@@ -1122,8 +1141,9 @@ const LiveDynamics = (() => {
       metric(w, 'break', '失去束缚 · H₂ → H + H', o, { children, energy });
     }
     const sides = walls(w),
-      parts = w.bodies.filter(mobile),
+      parts = w.bodies.filter((o) => mobile(o) && !macro.isBall(o)),
       dt = DT / sub;
+    if (w.macro) macro.step(w, sides, metric);
     crossKick(parts, sides, w.rules, DT / 2);
     const e = trace && A.find(w, trace.e),
       p = trace && A.find(w, trace.p);
@@ -1169,6 +1189,7 @@ const LiveDynamics = (() => {
         if (probe.inside.includes(o.id)) continue;
         probe.hits++;
         probe.lastSpeed = norm(vel(o));
+        probe.siSpeed = macro.isBall(o);
         metric(w, 'sense', symbols[o.k] + ' ' + o.id + ' 进入探针 ' + probe.id, o, {
           target: probe.id,
           speed: probe.lastSpeed,
@@ -1203,6 +1224,10 @@ const LiveDynamics = (() => {
   }
 
   return {
+    macro,
+    positionLimit,
+    isSI,
+    timeLabel,
     scale: A,
     internalField,
     exchangeOptions,

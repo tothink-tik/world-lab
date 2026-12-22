@@ -135,7 +135,7 @@ function createLiveParticleEditor({
     );
     if (p.index < 0) return controls;
     function axes(keys, name) {
-      return `<div class="ws-vectors">${keys.map((k) => `<label><span class="a-${k.slice(-1)}">${k.slice(-1).toUpperCase()}</span><input type="number" aria-label="${name} ${k}" data-component="${k}" value="${fmt(p.state[k], 5)}" step="${k.startsWith('v') ? 0.01 : 0.05}" min="${k.startsWith('v') ? -6 : -50}" max="${k.startsWith('v') ? 6 : 50}"></label>`).join('')}</div>`;
+      return `<div class="ws-vectors">${keys.map((k) => `<label><span class="a-${k.slice(-1)}">${k.slice(-1).toUpperCase()}</span><input type="number" aria-label="${name} ${k}" data-component="${k}" value="${fmt(p.state[k], 5)}" step="${k.startsWith('v') ? 0.01 : 0.05}" min="${k.startsWith('v') ? -6 : -D.positionLimit}" max="${k.startsWith('v') ? 6 : D.positionLimit}"></label>`).join('')}</div>`;
     }
     return (
       `<div class="ws-section">${tag(p.k)}<b>${D.labels[p.k]} ${safe(p.uid)}</b><span class="ws-spacer"></span><button id="ws-back-host">返回整体</button></div>` +

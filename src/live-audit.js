@@ -90,7 +90,7 @@ const LiveAudit = (() => {
     const near = (fn) =>
       w.bodies
         .filter((b) => b !== o && D.mobile(b))
-        .map((b) => ({ id: b.id, ...fn(b) }))
+        .map((b) => ({ id: b.id, si: D.macro.isBall(b), ...fn(b) }))
         .sort((a, b) => a.distance - b.distance)[0];
     if (item.p) {
       const q = D.charge(item.p.state);
@@ -132,17 +132,33 @@ const LiveAudit = (() => {
       const n = P.basis(o).n;
       record('平面法向', n);
       record('恢复系数', o.rest);
-      record('切向损失', o.mu);
+      record(w.macro ? '摩擦系数' : '切向损失', o.mu);
       const s = near((b) => {
         const signed = inner(diff(b, o), n);
         return { distance: Math.abs(signed), signed, vn: inner(n, D.vel(b)) };
       });
       if (s) {
         record('最近物体编号', s.id);
-        record('有向距离 Å', s.signed);
-        record('法向速度 Å/fs', s.vn);
+        record(s.si ? '有向距离 m' : '有向距离 Å', s.signed);
+        record(s.si ? '法向速度 m/s' : '法向速度 Å/fs', s.vn);
       }
       return output('d = (x − x₀) · n　 vₙ = v · n');
+    }
+    if (D.macro.isBall(o)) {
+      const r = D.macro.read(w.macro, o);
+      record('质量 kg', o.massKg);
+      record('平均密度 kg/m³', r.density);
+      record('重力 N', r.weight);
+      record('空气阻力 N', r.drag);
+      record('非接触合力 N', r.force);
+      record('自由加速度 m/s²', r.acceleration);
+      record('动量 kg·m/s', r.momentum);
+      record('转动惯量 kg·m²', D.macro.inertia(o));
+      record('平动动能 J', r.kinetic);
+      record('转动动能 J', r.rotational);
+      record('重力势能 J', r.potential);
+      record('机械能 J', r.energy);
+      return output('F = mg + F外 − ½ρCᴅπr²|v−u|(v−u)　I = ⅖mr²　E = ½mv² + ½Iω² − mg·x');
     }
     if (o.k === 'ball') {
       const v = D.vel(o);
@@ -179,10 +195,10 @@ const LiveAudit = (() => {
     }
     if (o.k === 'probe') {
       const s = near((b) => ({ distance: norm(diff(b, o)) }));
-      if (s) record('最近中心距离 Å', s.distance);
-      record('探测半径 Å', o.rad);
+      if (s) record(s.si ? '最近中心距离 m' : '最近中心距离 Å', s.distance);
+      record(w.macro ? '探测半径 m' : '探测半径 Å', o.rad);
       record('上帧末区域内物体数', o.inside.length);
-      record('最近一次进入速度 Å/fs', o.lastSpeed);
+      record(o.siSpeed ? '最近一次进入速度 m/s' : '最近一次进入速度 Å/fs', o.lastSpeed);
       return output('命中条件 |x − x探针| ≤ R，按新进入的编号累计');
     }
     const n = P.basis(o).n;
@@ -215,6 +231,7 @@ const LiveAudit = (() => {
     if (!item) return null;
     const x = item.data;
     return {
+      si: D.isSI(w, item.host),
       position: xyz(x),
       velocity: D.vel(x),
       type: item.k,
@@ -253,7 +270,9 @@ const LiveAudit = (() => {
     const actual = read(w, key);
     const next = actual && sample;
     const error = next ? norm(diff(sample.position, actual.position)) : null;
-    const delta = actual ? times(diff(actual.velocity, start.velocity), 1 / D.DT) : null;
+    const delta = actual
+      ? times(diff(actual.velocity, start.velocity), 1 / (start.si ? D.macro.dt : D.DT))
+      : null;
     const events = w.events
       .filter((e) => e.frame === w.frame)
       .map((e) => ({ type: e.type, text: e.text, energy: e.energy, r: e.r, time: e.time }));

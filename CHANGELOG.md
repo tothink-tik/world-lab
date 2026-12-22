@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.11.1) · [操作手册](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.12) · [操作手册](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.12 · 2026-12-23
+
+- **[抛体与碰撞](https://tothink-tik.github.io/world-lab/?v=0.12&scene=macro)**　放入碰撞球时暂停。每个球独立设置质量、半径、初速度、外力、角速度、恢复系数、摩擦和风阻系数。环境可调三轴重力、介质密度和风速。新球采用 SI 单位，已有旧球保留原尺度。
+- **[轻重球对照](https://tothink-tik.github.io/world-lab/?v=0.12&scene=mass)**　两球各受 4 N 水平力，0.5 秒时的水平速度为 2 和 1 m/s。无风阻时两球同时接触地面。[操作说明和初态文件](docs/live.md#宏观力学)附推导和复算步骤。
+- **编辑与观测**　新加「仅应用」「复制初态」「跟随小球」。镜头可连续上下翻转，取消原有 ±50 的手动移动限制。汇总与逐帧导出包含速度、动量、能量、重力和接触数据。
+- **本机接口**　[协议 1.5](design/integration.md)增加 `POST /v1/macro` 和 `world_macro`，使用与浏览器相同的求解器。
+- **验证与范围**　[宏观测试](tests/macro.test.js)覆盖自由落体、质量对照、弹性碰撞、高速接触、斜面、自转、风阻和存档。微观粒子与宏观球独立计时，不互换冲量。宏观接触限于球和平面。
 
 ## v0.11.1 · 2026-12-23
 

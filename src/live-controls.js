@@ -27,9 +27,31 @@ const LiveControls = (() => {
     field: number('电场 X', -1, 1, 'V/Å'),
     fieldY: number('电场 Y', -1, 1, 'V/Å'),
     fieldZ: number('电场 Z', -1, 1, 'V/Å'),
-    gravity: number('重力 −Z', 0, 0.1, 'Å/fs²', 0.001),
+    gravity: number('微观重力 −Z', -10, 10, 'Å/fs²', 0.001),
     cooling: number('俘获耗散', 0, 1, 'fs⁻¹'),
     damping: number('双氢耗散', 0, 0.15, 'fs⁻¹', 0.005),
+  };
+  const macroRules = {
+    gravity: number('重力 −Z', -10000, 10000, 'm/s²', 0.1),
+    gx: number('重力 X', -10000, 10000, 'm/s²'),
+    gy: number('重力 Y', -10000, 10000, 'm/s²'),
+    air: number('空气密度', 0, 10000, 'kg/m³'),
+    windX: number('风速 X', -10000, 10000, 'm/s'),
+    windY: number('风速 Y', -10000, 10000, 'm/s'),
+    windZ: number('风速 Z', -10000, 10000, 'm/s'),
+  };
+  const sphere = {
+    massKg: number('质量', 0.001, 1e6, 'kg', 0.1),
+    radius: number('半径', 0.01, 100, 'm'),
+    rest: number('恢复系数', 0, 1),
+    mu: number('摩擦系数', 0, 2),
+    cd: number('阻力系数', 0, 5),
+    ...Object.fromEntries(
+      axes.map((a) => ['f' + a, number('持续外力 ' + a.toUpperCase(), -1e5, 1e5, 'N', 0.1)]),
+    ),
+    ...Object.fromEntries(
+      axes.map((a) => ['w' + a, number('角速度 ' + a.toUpperCase(), -10000, 10000, 'rad/s', 0.1)]),
+    ),
   };
   const specific = {
     m: { bond: number('键长', 0.28, 2.5, 'Å'), rv: number('伸缩速度', -1, 1, 'Å/fs') },
@@ -46,7 +68,10 @@ const LiveControls = (() => {
       period: number('脉冲间隔', 0.5, 12, 'fs', 0.1),
     },
     gate: { aperture: number('通光半径', 0.04, 0.8, 'Å') },
-    ball: { radius: number('球半径', 0.1, 0.8, 'Å') },
+    ball: {
+      massScale: number('模拟质量', 0.1, 1e5, 'eV·fs²/Å²', 0.1),
+      radius: number('球半径', 0.1, 0.8, 'Å'),
+    },
     probe: { rad: number('探测半径', 0.1, 4, 'Å') },
     cell: {
       intake: flag('自动取样'),
@@ -60,6 +85,8 @@ const LiveControls = (() => {
     uid ? 'p:' + uid : !o ? '' : D.charge(o) ? 'p:' + A.identity(o) : 'o:' + o.id;
   const nameOf = (p) => D.labels[p.k] + ' ' + p.uid;
   function resolve(w, key) {
+    if (key === 'macro' && w.macro)
+      return { key, label: '宏观环境', data: w.macro, schema: macroRules };
     if (key === 'world')
       return {
         key,
@@ -70,18 +97,35 @@ const LiveControls = (() => {
     const p = key.startsWith('p:') ? A.find(w, key.slice(2)) : null;
     const host = p?.host || (key.startsWith('o:') ? D.byId(w, Number(key.slice(2))) : null);
     if (!host || key !== keyOf(host, p?.uid)) return null;
-    const k = p?.k || host.k;
+    const k = p?.k || host.k,
+      si = D.isSI(w, host);
     const data = { ...(p?.state || host) },
       schema = {};
-    for (const a of axes) schema[a] = number('位置 ' + a.toUpperCase(), -50, 50, 'Å', 0.05);
+    for (const a of axes)
+      schema[a] = number(
+        '位置 ' + a.toUpperCase(),
+        -D.positionLimit,
+        D.positionLimit,
+        si ? 'm' : 'Å',
+        0.05,
+      );
     if (D.mobile(host)) {
-      for (const a of speeds) schema[a] = number('速度 ' + a[1].toUpperCase(), -6, 6, 'Å/fs');
+      for (const a of speeds)
+        schema[a] = number(
+          '速度 ' + a[1].toUpperCase(),
+          si ? -1000 : -6,
+          si ? 1000 : 6,
+          si ? 'm/s' : 'Å/fs',
+        );
       if (!p || p.index < 0) schema.pin = flag('固定位置');
     }
     if (!['p', 'e', 'h', 'ball'].includes(k))
       for (const [i, a] of angles.entries())
         schema[a] = number('旋转 ' + 'XYZ'[i], -360, 360, '°', 1);
-    Object.assign(schema, specific[k]);
+    Object.assign(schema, D.macro.isBall(host) ? sphere : specific[k]);
+    if (si && k === 'probe') schema.rad = number('探测半径', 0.01, 100, 'm');
+    if (si && k === 'plane') schema.mu = number('摩擦系数', 0, 1);
+    if (k === 'ball' && !si) data.massScale = D.mass(host);
     if (k === 'cell') {
       const feeds = { none: '未取样' };
       for (const b of w.bodies) if (b.k === 'm') feeds[b.id] = 'H₂ ' + b.id;
@@ -145,7 +189,7 @@ const LiveControls = (() => {
     m: 'm',
     ...Object.fromEntries(Object.entries(D.labels).map(([k, v]) => [v, k])),
   };
-  function parseRows(text = '') {
+  function parseRows(text = '', si = true) {
     const rows = [];
     const lines = text.trim().split(/\r?\n/);
     if (lines.length > 49) throw Error('每页最多 48 件对象');
@@ -159,14 +203,22 @@ const LiveControls = (() => {
       if (!i && ['类型', 'type', 'kind'].includes(type)) continue;
       const k = Object.hasOwn(aliases, type) ? aliases[type] : type;
       const moving = D.mobile({ k });
-      if (!Object.hasOwn(D.labels, k) || !(parts.length === 3 || (moving && parts.length === 6)))
+      if (
+        !Object.hasOwn(D.labels, k) ||
+        !(
+          parts.length === 3 ||
+          (moving && parts.length === 6) ||
+          (si && k === 'ball' && parts.length === 7)
+        )
+      )
         throw Error(`第 ${i + 1} 行请填类型和三轴位置，运动物体可再填三轴速度`);
       const data = {};
       try {
         [...axes, ...(moving ? speeds : [])].forEach((key, j) => {
-          const limit = j < 3 ? 50 : 6;
+          const limit = j < 3 ? D.positionLimit : si && k === 'ball' ? 1000 : 6;
           data[key] = parse(number(key, -limit, limit), parts[j] ?? 0);
         });
+        if (parts.length === 7) data.massKg = parse(sphere.massKg, parts[6]);
       } catch (e) {
         throw Error(`第 ${i + 1} 行 · ${e.message}`);
       }
@@ -183,6 +235,10 @@ const LiveControls = (() => {
     if ((attrs.pin ?? o.pin) && speeds.some((k) => attrs[k]))
       throw Error('请先解除固定，或在同一批中取消固定');
     Object.assign(o, attrs);
+    if (D.macro.isBall(o) && (attrs.pin ?? o.pin)) {
+      if (attrs.wx || attrs.wy || attrs.wz) throw Error('请先解除固定，再设置角速度');
+      Object.assign(o, { wx: 0, wy: 0, wz: 0 });
+    }
     if (attrs.pin === true) D.putV(o, P.V(0, 0, 0));
     if (angles.some((a) => Object.hasOwn(attrs, a))) D.steer(o);
     if (attrs.on === true) o.last = -1000;
@@ -202,7 +258,8 @@ const LiveControls = (() => {
       changes = [],
       plans = [],
       pairings = new Map();
-    const rows = parseRows(text);
+    const rows = parseRows(text, !w.bodies.some((o) => o.k === 'ball' && !D.macro.isBall(o)));
+    if (rows.some((r) => r.k === 'ball')) D.macro.enable(w);
     for (const [key, patch] of Object.entries(patches)) {
       const item = resolve(w, key);
       if (!item) throw Error(`目标 ${key.slice(2)} 已变化，请清除或修正输入`);
@@ -247,6 +304,10 @@ const LiveControls = (() => {
       }
     for (const { key, values, item } of plans) {
       if (key === 'world') continue;
+      if (key === 'macro') {
+        Object.assign(w.macro, values);
+        continue;
+      }
       if (!item.p) editObject(w, item.host, values);
       else {
         const uid = item.p.uid,
@@ -391,6 +452,28 @@ const LiveControls = (() => {
       };
     });
   }
+  function massScene() {
+    const w = D.blank();
+    D.macro.enable(w);
+    for (const massKg of [1, 2])
+      D.add(w, 'ball', {
+        x: -1.5,
+        y: massKg === 1 ? -0.8 : 0.8,
+        z: 1.8,
+        fx: 4,
+        massKg,
+        rest: 0.75,
+      });
+    D.add(w, 'plane', { z: 0, ry: 0, mu: 0.45, rest: 0.85 });
+    return w;
+  }
+  function macroScene() {
+    const w = D.blank();
+    D.macro.enable(w);
+    D.add(w, 'ball', { x: -1.8, z: 1.5, vx: 2.2, vz: 3.5, wy: 1.2 });
+    D.add(w, 'plane', { z: 0, ry: 0, rest: 0.85, mu: 0.42 });
+    return w;
+  }
   function defaultScene(spatial = true) {
     const w = D.seed(0.02);
     w.rules.cooling = 0.02;
@@ -443,10 +526,23 @@ const LiveControls = (() => {
     if (['gate', 'plane', 'beam'].includes(item.k)) names.hitLight = ['光束命中', '束'];
     if (item.k === 'beam') names.energy = ['光子能量', 'eV'];
     if (['screen', 'probe'].includes(item.k)) names.hits = ['累计命中', '次'];
-    if (D.mobile(item.host)) names.speed = ['速率', 'Å/fs'];
-    for (const k of axes) names[k] = ['位置 ' + k.toUpperCase(), 'Å'];
+    const length = item.schema.x.unit,
+      speedUnit = item.schema.vx?.unit;
+    if (D.macro.isBall(item.host))
+      Object.assign(names, {
+        z: ['高度 Z', 'm'],
+        kinetic: ['平动动能', 'J'],
+        potential: ['重力势能', 'J'],
+        rotational: ['转动动能', 'J'],
+        energy: ['机械能', 'J'],
+        momentum: ['动量大小', 'kg·m/s'],
+        acceleration: ['自由加速度', 'm/s²'],
+        drag: ['阻力大小', 'N'],
+      });
+    if (D.mobile(item.host)) names.speed = ['速率', speedUnit];
+    for (const k of axes) names[k] ??= ['位置 ' + k.toUpperCase(), length];
     if (D.mobile(item.host))
-      for (const k of speeds) names[k] = ['速度 ' + k[1].toUpperCase(), 'Å/fs'];
+      for (const k of speeds) names[k] = ['速度 ' + k[1].toUpperCase(), speedUnit];
     if (item.k === 'plane') names.targets = ['接触次数', '次'];
     names.count = ['对象数量', '件'];
     return names;
@@ -472,6 +568,15 @@ const LiveControls = (() => {
         ? D.connections(w, key.slice(2)).find((r) => r.peer.uid === peer)
         : counterpart(w, key);
       return rel ? (kind === 'gap' ? rel.r : rel.force) : null;
+    }
+    if (
+      D.macro.isBall(o) &&
+      ['energy', 'rotational', 'kinetic', 'potential', 'momentum', 'acceleration', 'drag'].includes(
+        kind,
+      )
+    ) {
+      const v = D.macro.read(w.macro, o)[kind];
+      return typeof v === 'number' ? v : P.norm(v);
     }
     if (kind === 'speed') return P.norm(D.vel(o));
     if (kind === 'pressure' || kind === 'liquid') return D.gas(o)[kind];
@@ -499,7 +604,7 @@ const LiveControls = (() => {
     const keys = Array.from(
       new Set(
         [key, ...prepared.changes.map((c) => c.key), ...prepared.added].filter(
-          (x) => x && x !== 'world',
+          (x) => x && x !== 'world' && x !== 'macro',
         ),
       ),
     ).slice(0, 48);
@@ -539,6 +644,10 @@ const LiveControls = (() => {
     };
   }
   return {
+    macroRules,
+    sphere,
+    macroScene,
+    massScene,
     defaultScene,
     exchangeScene,
     orbitDraft,

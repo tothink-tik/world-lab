@@ -21,7 +21,7 @@ const page = read('index.html')
   .replace('</body>', () => `${scripts.join('\n')}\n</body>`);
 if (!scripts.length || /<script src=|<link rel="stylesheet"/.test(page))
   throw new Error('发现尚未内嵌的脚本或样式');
-const target = path.resolve(process.argv[2] || 'World-Lab-v0.11.1.html');
+const target = path.resolve(process.argv[2] || 'World-Lab-v0.12.html');
 if (path.extname(target) !== '.html' || target === path.join(root, 'index.html'))
   throw new Error('请指定新的 HTML 输出文件');
 const html = process.argv.includes('--cases')

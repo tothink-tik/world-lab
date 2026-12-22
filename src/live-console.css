@@ -765,3 +765,85 @@
     grid-template-columns: minmax(0, 1fr) 45px;
   }
 }
+#bench .wc-mechanics {
+  background: linear-gradient(110deg, #123a393d, transparent);
+  border-left: 2px solid var(--accent);
+}
+#bench .wc-mechanics .wc-heading {
+  color: var(--accent);
+}
+#bench .wc-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 11px;
+}
+#bench .wc-presets span {
+  margin-right: auto;
+}
+#bench .wc-presets button,
+#bench #wc-initial {
+  border: 1px solid var(--edge);
+  height: 23px;
+  min-height: 0;
+  padding: 0 8px;
+  font-size: 11px;
+  color: #92ebcf;
+}
+#bench #wc-initial {
+  margin-left: auto;
+}
+#bench .wc-actions button {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+#bench .wc-actions {
+  gap: 4px;
+}
+#bench #wc-apply {
+  padding-inline: 9px;
+}
+#bench #ws-motion-info {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #384c5e;
+  background: #101c29ed;
+  border-radius: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 12px;
+  padding: 3px 10px 3px 3px;
+}
+#bench #ws-follow {
+  height: 28px;
+  color: #cee3f7;
+  padding: 0 10px;
+}
+#bench #ws-follow[aria-pressed='true'] {
+  color: #bcf9e9;
+  background: #20504c;
+}
+#ws-height {
+  color: #ffcc7c;
+  font:
+    12px Consolas,
+    monospace;
+  white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  #bench.wc-split #ws-motion-info {
+    left: 16px;
+    top: 64px;
+    transform: none;
+  }
+  #bench.wc-split #ws-height {
+    display: none;
+  }
+  #bench.wc-split #ws-motion-info {
+    padding: 2px;
+  }
+}

@@ -943,6 +943,7 @@ body:has(#bench:not([hidden])) > header {
 }
 #ws-log button b {
   color: var(--dim);
+  white-space: nowrap;
   min-width: 58px;
   font: 12px Consolas;
 }

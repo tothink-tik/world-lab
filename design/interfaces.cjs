@@ -88,7 +88,80 @@ function simulateLive({ rows, steps, follow, rules = {}, orbit }) {
   return { follow, dt: D.DT, substeps: K.constants.substeps, frames, events, stopped: w.stop };
 }
 
+const siInput = object({
+  steps: { type: 'integer', minimum: 1, maximum: 200 },
+  balls: list(
+    object({
+      x: num11(-D.positionLimit, D.positionLimit),
+      y: num11(-D.positionLimit, D.positionLimit),
+      z: num11(-D.positionLimit, D.positionLimit),
+      massKg: num11(C.sphere.massKg.min, C.sphere.massKg.max),
+    }),
+    12,
+    1,
+  ),
+});
+const trial = C.macroScene();
+const schemaOf = (id) => C.resolve(trial, 'o:' + id).schema;
+function optionalFields(schema, specs) {
+  for (const [k, s] of Object.entries(specs))
+    schema.properties[k] =
+      s.type === 'checkbox'
+        ? { type: 'boolean' }
+        : s.type === 'select'
+          ? pick(...Object.keys(s.choices))
+          : num11(s.min, s.max);
+}
+optionalFields(siInput.properties.balls.items, schemaOf(1));
+siInput.properties.environment = object({});
+optionalFields(siInput.properties.environment, C.macroRules);
+const wallInput = object({});
+const { x, y, z, rx, ry, a, mu, rest, solid } = schemaOf(2);
+optionalFields(wallInput, { x, y, z, rx, ry, a, mu, rest, solid });
+siInput.properties.planes = list(wallInput, 8);
+function simulateMacro({ steps, balls, environment = {}, planes = [] }) {
+  const w = D.blank();
+  D.macro.enable(w);
+  Object.assign(w.macro, environment);
+  const objects = balls.map((b) => {
+    if (b.pin && (b.vx || b.vy || b.vz || b.wx || b.wy || b.wz))
+      throw new RangeError('固定球的速度和角速度应为零');
+    return D.add(w, 'ball', b);
+  });
+  for (const plane of planes) D.add(w, 'plane', { z: 0, ry: 0, mu: 0.42, ...plane });
+  const frames = [];
+  for (let i = 0; i <= steps; i++) {
+    if (i) D.step(w);
+    frames.push({
+      seconds: i * D.macro.dt,
+      balls: objects.map((o) => {
+        const s = D.macro.read(w.macro, o);
+        return {
+          id: o.id,
+          massKg: o.massKg,
+          position: { x: o.x, y: o.y, z: o.z },
+          velocity: D.vel(o),
+          omega: { x: o.wx, y: o.wy, z: o.wz },
+          momentum: s.momentum,
+          force: s.force,
+          energy: s.energy,
+        };
+      }),
+      contacts: w.events.filter((e) => e.frame === i && e.type === 'hit').map((e) => e.text),
+    });
+  }
+  return { dt: D.macro.dt, substeps: D.macro.substeps, frames };
+}
+
 const table = [
+  [
+    'world_macro',
+    'POST',
+    '/v1/macro',
+    '均匀实心球的三维运动、外力、重力、风阻与接触，自定义球和平面，使用 SI 单位，力不含接触冲量',
+    siInput,
+    simulateMacro,
+  ],
   [
     'world_model',
     'POST',
@@ -255,6 +328,32 @@ Object.assign(report.properties, {
 const point = { speed: number, result: S.sign, source: pick('sweep') };
 const vec = object({ x: number, y: number, z: number });
 const outputs = {
+  world_macro: object({
+    dt: number,
+    substeps: number,
+    frames: list(
+      object({
+        seconds: number,
+        balls: list(
+          object({
+            id: number,
+            massKg: number,
+            position: vec,
+            velocity: vec,
+            omega: vec,
+            momentum: vec,
+            force: vec,
+            energy: number,
+          }),
+          12,
+          1,
+        ),
+        contacts: list(text, 100),
+      }),
+      201,
+      1,
+    ),
+  }),
   world_model: object({
     id: text,
     x: number,
@@ -409,7 +508,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.4.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.5.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },
