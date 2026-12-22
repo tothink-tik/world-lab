@@ -8,20 +8,65 @@
       content="World Lab 是世界模拟工具与 AI 学习环境。调整三维世界的规则和初态，对照 AI 预测与独立模拟的结果。"
     />
     <title>World Lab · 世界实验室</title>
+    <link rel="stylesheet" href="design/studio.css" />
     <link rel="stylesheet" href="src/lab.css" />
     <link rel="stylesheet" href="src/experiment.css" />
+    <link rel="stylesheet" href="src/integration.css" />
+    <link rel="stylesheet" href="src/particles.css" />
     <script src="src/physics.js" defer></script>
+    <script src="src/particle-data.js" defer></script>
+    <script src="src/particles.js" defer></script>
+    <script src="src/particle-ui.js" defer></script>
     <script src="src/hydrogen.js" defer></script>
     <script src="src/weights.js" defer></script>
+    <script src="design/domain.js" defer></script>
+    <script src="design/engine.js" defer></script>
+    <script src="src/study.js" defer></script>
+    <link rel="stylesheet" href="src/materials.css" />
+    <script src="src/materials.js" defer></script>
+    <link rel="stylesheet" href="src/inquiry.css" />
+    <script src="src/inquiry.js" defer></script>
+    <script src="src/research-csv.js" defer></script>
+    <script src="src/inquiry-view.js" defer></script>
+    <script src="src/records.js" defer></script>
+    <script src="src/material-view.js" defer></script>
     <script src="src/experiment.js" defer></script>
     <script src="src/lab.js" defer></script>
+    <script src="src/learning-view.js" defer></script>
+    <script src="design/ui.js" defer></script>
   </head>
   <body>
-    <main>
-      <header>
-        <h1>World Lab<span>世界实验室</span></h1>
-        <small>世界模拟与 AI 学习 · 0.2</small>
-      </header>
+    <header>
+      <div class="brand">
+        <svg
+          width="33"
+          height="33"
+          viewBox="0 0 34 34"
+          aria-hidden="true"
+          fill="none"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M17 2 31 10 31 25 17 33 3 25 3 10Z M17 17 3 10 M17 17 31 10 M17 17 17 33"
+            stroke="#8AE6D7"
+            stroke-width="1.6"
+          />
+          <path d="M10 6 24 13.5V21L17 25 10 21 10 13.5 24 6" stroke="#8AE6D7" stroke-width="1.6" />
+          <circle cx="17" cy="17" r="3" fill="#B0F5E7" /></svg
+        >World Lab
+      </div>
+      <nav aria-label="主导航">
+        <button data-tab="world" aria-current="page"><i data-icon="simulate"></i>三维实验台</button>
+        <button data-tab="inquiry"><i data-icon="search"></i>AI 探究</button>
+        <button data-tab="materials"><i data-icon="stack"></i>物质与数据</button>
+        <button data-tab="edit"><i data-icon="stack"></i>推理工作流</button>
+        <button data-tab="report"><i data-icon="graph"></i>实验档案</button>
+        <button data-tab="learn"><i data-icon="predict"></i>AI 学习</button>
+        <button data-tab="system"><i data-icon="network"></i>架构与接口</button>
+      </nav>
+      <span class="device"><b></b> 本机运行 <em>v0.4</em></span>
+    </header>
+    <main id="world">
       <div id="wm-plane-lab" lang="zh-CN" aria-label="三维物理实验台">
         <div class="bar">
           <strong
@@ -47,6 +92,14 @@
             <button type="button" data-lab="mechanics" aria-pressed="false">碰撞实验</button
             ><button type="button" data-lab="optics" aria-pressed="false">光路实验</button
             ><button type="button" data-lab="atom" aria-pressed="false">粒子组合</button>
+          </div>
+          <div class="group" id="world-actions">
+            <button type="button" id="to-flow" title="把双氢初态和当前所有平面复制到工作流">
+              编辑推理步骤
+            </button>
+            <button type="button" id="world-report" title="用当前三维初态运行完整的双氢预测与复核">
+              生成实验报告
+            </button>
           </div>
         </div>
         <div class="strip">
@@ -78,7 +131,15 @@
             <button type="button" data-case="C">C　高速</button>
           </div>
           <button id="use-sample" type="button" hidden>用自制 H 实验</button>
-          <div class="tools">
+          <button
+            id="open-particles"
+            type="button"
+            aria-haspopup="dialog"
+            title="比较电子和质子的已知性质与实验界限"
+          >
+            粒子性质
+          </button>
+          <div class="wm-tools">
             <button type="button" data-tool="move" aria-pressed="true" aria-keyshortcuts="G">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path
@@ -302,6 +363,36 @@
               /></label>
               <div class="bound">重力加速度　9.81 m/s²</div>
             </div>
+            <div id="particle-card" hidden>
+              <div class="pc-heading">
+                <strong id="pt-name"></strong
+                ><button id="particle-details" type="button" aria-haspopup="dialog">
+                  全部性质
+                </button>
+              </div>
+              <div id="pt-base"></div>
+              <div class="pc-controls">
+                <label
+                  >自旋投影 Sᶻ<select id="particle-spin">
+                    <option value="">未指定</option>
+                    <option value="0.5">+½ ℏ</option>
+                    <option value="-0.5">−½ ℏ</option>
+                  </select></label
+                >
+                <label
+                  >磁场 Bᶻ · T<input
+                    type="number"
+                    id="particle-field"
+                    step="0.1"
+                    min="-100"
+                    max="100"
+                    value="0"
+                /></label>
+              </div>
+              <div id="pt-live"></div>
+              <div id="pt-note"></div>
+            </div>
+            <div id="h-reference" hidden></div>
             <div class="note" id="wm-other" hidden></div>
             <div class="pair-rules" hidden>
               <div class="caption">实验环境 <small id="pair-origin">标准 H × 2</small></div>
@@ -312,7 +403,7 @@
                   data-rule="strength"
                   min=".4"
                   max="1.6"
-                  step=".05"
+                  step=".001"
                   aria-label="相互作用强度倍率"
                 />
               </label>
@@ -323,7 +414,7 @@
                   data-rule="damping"
                   min="0"
                   max=".15"
-                  step=".005"
+                  step=".001"
                   aria-label="环境耗散系数"
                 />
               </label>
@@ -351,6 +442,7 @@
             <div class="group">
               <button type="button" id="step" aria-label="前进 1 飞秒" hidden>+1 fs</button>
               <button type="button" id="wm-restart" aria-label="回到起点">回到起点</button
+              ><button type="button" id="wm-product" hidden>查看物质档案</button
               ><button type="button" id="wm-break" hidden>拆开调整</button
               ><button type="button" id="wm-main">开始实验</button>
             </div>
@@ -390,5 +482,120 @@
       </footer>
       <p id="save-status" role="status"></p>
     </main>
+    <main id="materials" class="page" hidden></main>
+    <main id="inquiry" class="page" hidden></main>
+    <main id="learn" class="page" hidden></main>
+    <main id="edit" hidden>
+      <aside class="library">
+        <button class="new" id="new"><i data-icon="plus"></i>新建空白工作流</button>
+        <h3>内置工作流</h3>
+        <div id="templates"></div>
+        <h3>我的工作流 <span id="saved-count"></span></h3>
+        <div id="saved"></div>
+        <input id="upload" hidden type="file" accept=".json,application/json" />
+        <button class="import" id="import"><i data-icon="upload"></i>导入流程或报告</button>
+        <p id="local" class="subtle">副本保存在此浏览器。导出文件可跨设备使用。</p>
+      </aside>
+      <section class="work">
+        <div class="tools">
+          <div class="edit-title">
+            <div><span id="origin" class="badge"></span><span id="dirty"></span></div>
+            <label
+              ><input type="text" id="flow-name" maxlength="56" aria-label="工作流名称" /><i
+                data-icon="pencil"
+              ></i
+            ></label>
+          </div>
+          <div class="actions">
+            <button
+              class="btn"
+              id="export-flow"
+              title="导出工作流 JSON"
+              aria-label="导出工作流 JSON"
+            >
+              <i data-icon="download"></i>
+            </button>
+            <button class="btn" id="save"><i data-icon="copy"></i><span>保存副本</span></button>
+            <button class="btn primary" id="run"><i data-icon="play"></i>运行工作流</button>
+          </div>
+        </div>
+        <div class="task">
+          <label for="question">推理问题</label
+          ><input
+            id="question"
+            maxlength="240"
+            placeholder="填写研究问题，例如只改变初速度会发生什么？"
+          />
+        </div>
+        <div id="problems" role="status" hidden></div>
+        <div class="workflow">
+          <div class="stage">
+            <div class="lane-head">
+              <div class="caps">执行顺序 <span id="count"></span></div>
+              <span class="status" id="status"></span>
+            </div>
+            <ol id="steps"></ol>
+            <button class="add" id="add"><i data-icon="plus"></i>添加步骤</button>
+          </div>
+          <aside class="inspector">
+            <section>
+              <div class="setting-title">
+                <h2>世界初态</h2>
+                <button class="mini" id="reset">恢复默认</button>
+              </div>
+              <div id="bound-scene"></div>
+              <div id="atoms"></div>
+              <div id="settings"></div>
+              <div class="scene-links">
+                <button class="btn" id="bind">读取双氢场景</button>
+                <button class="btn" id="apply">载入三维台</button>
+              </div>
+            </section>
+            <section id="selected"></section>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <main id="report" class="page" hidden></main>
+    <main id="system" class="page" hidden></main>
+    <dialog id="particle-atlas" aria-labelledby="pt-title">
+      <div class="pt-toolbar">
+        <h2 id="pt-title">粒子性质</h2>
+        <button class="btn" id="pt-inquiry">AI 探究</button>
+        <button class="btn" id="pt-log" hidden>保存观测</button>
+        <button class="btn" id="pt-save">导出 JSON</button>
+        <button class="ico" id="pt-close" aria-label="关闭粒子性质">×</button>
+      </div>
+      <div class="pt-tools">
+        <div class="pt-switch" aria-label="显示范围">
+          <button data-species="e">电子 e⁻</button>
+          <button data-species="p">质子 p⁺</button>
+          <button data-species="both">并排比较</button>
+        </div>
+        <select id="pt-group" aria-label="性质分类"></select>
+        <input
+          id="pt-search"
+          type="search"
+          autocomplete="off"
+          placeholder="搜索性质、符号或单位"
+          aria-label="搜索性质"
+        />
+      </div>
+      <div id="pt-count" role="status"></div>
+      <div id="pt-body" tabindex="0"></div>
+      <div class="pt-footer">
+        ± 为来源给出的不确定度，&lt; / &gt; 为实验界限。数据含单位换算和条件测量。点击来源查看原文。
+      </div>
+    </dialog>
+    <dialog id="choose" aria-labelledby="pick-title">
+      <div class="setting-title">
+        <h2 id="pick-title">添加步骤</h2>
+        <button class="ico" aria-label="关闭" id="close"><i data-icon="x"></i></button>
+      </div>
+      <p class="muted">添加后可调整顺序。每种步骤在同一流程内可用一次。</p>
+      <div id="choices"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <noscript>请在浏览器中启用 JavaScript 后打开本机工作台。</noscript>
   </body>
 </html>

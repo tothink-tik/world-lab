@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>World Lab · 推理工作台</title>
+    <link rel="stylesheet" href="studio.css" />
+    <script defer src="../src/physics.js"></script>
+    <script defer src="../src/hydrogen.js"></script>
+    <script defer src="../src/weights.js"></script>
+    <script defer src="domain.js"></script>
+    <script defer src="../src/particle-data.js"></script>
+    <script defer src="../src/particles.js"></script>
+    <script defer src="../src/inquiry.js"></script>
+    <script defer src="engine.js"></script>
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          width="33"
+          height="33"
+          viewBox="0 0 34 34"
+          aria-hidden="true"
+          fill="none"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M17 2 31 10 31 25 17 33 3 25 3 10Z M17 17 3 10 M17 17 31 10 M17 17 17 33"
+            stroke="#8AE6D7"
+            stroke-width="1.6"
+          />
+          <path d="M10 6 24 13.5V21L17 25 10 21 10 13.5 24 6" stroke="#8AE6D7" stroke-width="1.6" />
+          <circle cx="17" cy="17" r="3" fill="#B0F5E7" /></svg
+        >World Lab
+      </div>
+      <nav aria-label="主导航">
+        <button data-tab="edit" aria-current="page"><i data-icon="stack"></i>推理工作流</button>
+        <button data-tab="report"><i data-icon="graph"></i>实验报告</button>
+        <button data-tab="system"><i data-icon="network"></i>架构与接口</button>
+      </nav>
+      <span class="device"><b></b> 本机运行 <em>设计原型</em></span>
+    </header>
+    <main id="edit">
+      <aside class="library">
+        <button class="new" id="new"><i data-icon="plus"></i>新建空白工作流</button>
+        <h3>内置工作流</h3>
+        <div id="templates"></div>
+        <h3>我的工作流 <span id="saved-count"></span></h3>
+        <div id="saved"></div>
+        <input id="upload" hidden type="file" accept=".json,application/json" />
+        <button class="import" id="import"><i data-icon="upload"></i>导入工作流</button>
+        <p id="local" class="subtle">副本保存在此浏览器。导出文件可跨设备使用。</p>
+      </aside>
+      <section class="work">
+        <div class="tools">
+          <div class="edit-title">
+            <div><span id="origin" class="badge"></span><span id="dirty"></span></div>
+            <label
+              ><input type="text" id="flow-name" maxlength="56" aria-label="工作流名称" /><i
+                data-icon="pencil"
+              ></i
+            ></label>
+          </div>
+          <div class="actions">
+            <button
+              class="btn"
+              id="export-flow"
+              title="导出工作流 JSON"
+              aria-label="导出工作流 JSON"
+            >
+              <i data-icon="download"></i>
+            </button>
+            <button class="btn" id="save"><i data-icon="copy"></i><span>保存副本</span></button>
+            <button class="btn primary" id="run"><i data-icon="play"></i>运行工作流</button>
+          </div>
+        </div>
+        <div class="task">
+          <label for="question">推理问题</label
+          ><input
+            id="question"
+            maxlength="240"
+            placeholder="填写研究问题，例如只改变初速度会发生什么？"
+          />
+        </div>
+        <div id="problems" role="status" hidden></div>
+        <div class="workflow">
+          <div class="stage">
+            <div class="lane-head">
+              <div class="caps">执行顺序 <span id="count"></span></div>
+              <span class="status" id="status"></span>
+            </div>
+            <ol id="steps"></ol>
+            <button class="add" id="add"><i data-icon="plus"></i>添加步骤</button>
+          </div>
+          <aside class="inspector">
+            <section>
+              <div class="setting-title">
+                <h2>世界初态</h2>
+                <button class="mini" id="reset">恢复默认</button>
+              </div>
+              <div id="atoms"></div>
+              <div id="settings"></div>
+            </section>
+            <section id="selected"></section>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <main id="report" class="page" hidden></main>
+    <main id="system" class="page" hidden></main>
+    <dialog id="choose" aria-labelledby="pick-title">
+      <div class="setting-title">
+        <h2 id="pick-title">添加步骤</h2>
+        <button class="ico" aria-label="关闭" id="close"><i data-icon="x"></i></button>
+      </div>
+      <p class="muted">添加后可调整顺序。每种步骤在同一流程内可用一次。</p>
+      <div id="choices"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <noscript>请在浏览器中启用 JavaScript 后打开本机工作台。</noscript>
+  </body>
+</html>

@@ -77,9 +77,10 @@ const PairExperiment = (() => {
     document.querySelectorAll('[data-rule]').forEach((el) => {
       el.value = scene.rules[el.dataset.rule];
     });
-    text('#strength-val', scene.rules.strength.toFixed(2) + ' ×');
+    text('#strength-val', Number(scene.rules.strength.toFixed(3)) + ' ×');
     text('#damping-val', scene.rules.damping.toFixed(3) + ' fs⁻¹');
-    text('#pair-origin', scene.a[0].parts?.length ? '自制 H × 2' : '标准 H × 2');
+    const made = scene.a.slice(0, 2).filter((h) => h.parts?.length).length;
+    text('#pair-origin', ['标准 H × 2', '自制 H + 标准 H', '自制 H × 2'][made]);
     text(
       '#rule-note',
       id === 'A'

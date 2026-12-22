@@ -1,0 +1,523 @@
+/* Shared shell, desktop viewport, scene and report hand-off. */
+#toast {
+  pointer-events: none;
+}
+body > header {
+  gap: 22px;
+}
+body > header .brand {
+  min-width: 173px;
+}
+body > header nav {
+  gap: 10px;
+}
+body > header nav button {
+  padding-inline: 13px;
+  white-space: nowrap;
+}
+#wm-plane-lab {
+  border-radius: 13px;
+  box-shadow: 0 2px 8px #13344d06;
+}
+#wm-plane-lab #world-report {
+  color: var(--on);
+  background: var(--ink);
+  border-color: var(--ink);
+  font-weight: 600;
+  padding-inline: 14px;
+}
+#wm-plane-lab #to-flow {
+  color: var(--ink);
+}
+#wm-plane-lab .bar {
+  gap: 9px;
+}
+#wm-plane-lab .bar #scene-kind {
+  margin-right: auto;
+}
+#wm-plane-lab .bar #world-actions {
+  margin-left: auto;
+}
+#wm-plane-lab .inspect {
+  font-size: 13px;
+}
+#wm-plane-lab .strip {
+  background: var(--fog);
+}
+#world footer {
+  font-size: 12px;
+}
+#report .report-tools select {
+  min-width: 0;
+  max-width: min(100%, 490px);
+  height: 36px;
+  background: white;
+  text-overflow: ellipsis;
+}
+#report .report-tools > div:first-child {
+  min-width: 0;
+}
+#report .report-tools .muted {
+  overflow-wrap: anywhere;
+}
+#report .report-tools .actions {
+  flex-wrap: wrap;
+}
+.run-bridge,
+.scene-links,
+.setting-pair,
+.range-limits,
+.toggle-record,
+.keys,
+.method-steps,
+.speed-test,
+.zones,
+.coords,
+.ticks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.run-bridge {
+  padding: 13px 18px 13px 20px;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+  border-radius: 11px;
+  background: #e5f2f1;
+  border: 1px solid #c7e3dd;
+}
+.run-bridge p {
+  font-size: 12px;
+  color: #496663;
+  margin-top: 3px;
+}
+.scene-links {
+  gap: 6px;
+  margin-top: 19px;
+  flex-wrap: wrap;
+}
+.scene-links button {
+  padding: 7px 8px;
+  font-size: 12px;
+  flex: 1;
+  white-space: nowrap;
+}
+.scene-links button:first-child {
+  color: #007b71;
+  background: #ebf7f3;
+  border-color: #b8e2d8;
+}
+#settings .plane-title {
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.spatial-summary {
+  background: #152d42;
+  border-radius: 9px;
+  margin: 14px 0;
+  color: #c6ddeb;
+  padding: 13px 15px;
+  font-size: 12px;
+}
+.spatial-summary .row {
+  font-size: 12px;
+  color: #9bddcc;
+}
+.spatial-summary .coords {
+  font-variant-numeric: tabular-nums;
+  margin: 9px 0;
+  justify-content: space-between;
+}
+.spatial-summary .coords b {
+  color: #fff;
+}
+.spatial-summary small {
+  color: #a3b8cc;
+}
+#bind,
+#apply,
+#to-flow,
+#world-report {
+  white-space: nowrap;
+}
+.study-layout {
+  display: grid;
+  grid-template-columns: minmax(265px, 27%) minmax(0, 1fr);
+  gap: 17px;
+  align-items: start;
+}
+.setting-pair {
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 13px;
+  color: #54647d;
+}
+.setting-pair b {
+  font-weight: 620;
+  color: var(--ink);
+}
+.toggle-record {
+  margin: 20px 0 6px;
+  font-size: 13px;
+}
+.toggle-record input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--teal);
+}
+.range-limits {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.range-limits input {
+  min-width: 0;
+  flex: 1;
+}
+#available,
+#refit-msg {
+  color: #60758d;
+  font-size: 12px;
+}
+#fit {
+  margin: 19px 0 10px;
+  width: 100%;
+}
+.method {
+  margin-top: 16px;
+}
+.method summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 600;
+}
+.method p {
+  margin-top: 12px;
+}
+#results .study-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+.study-tiles .tile strong {
+  font-variant-numeric: tabular-nums;
+}
+.experiment-plan {
+  padding: 32px;
+}
+.experiment-plan h2 {
+  font-size: 23px;
+  margin: 10px 0;
+}
+.ticks {
+  display: grid;
+  grid-template-columns: repeat(33, 1fr);
+  gap: 5px;
+  margin: 35px 0 14px;
+}
+.ticks span {
+  min-width: 0;
+  display: block;
+  height: 62px;
+  border-radius: 6px;
+}
+.known {
+  background: #128878;
+}
+.held {
+  background: #c4d4ea;
+}
+.keys {
+  font-size: 12px;
+  color: #495d75;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.keys b {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.experiment-plan .line {
+  margin: 30px 0;
+}
+.method-steps {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.method-steps p {
+  font-weight: 600;
+  margin: 0 !important;
+}
+.method-steps span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.method-steps b {
+  display: block;
+  color: var(--teal);
+  margin-bottom: 3px;
+  font-size: 16px;
+}
+.speed-map {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  gap: 25px;
+  align-items: start;
+  margin: 24px 20px 26px 0;
+}
+.rows {
+  display: grid;
+  gap: 16px;
+  white-space: nowrap;
+  line-height: 22px;
+}
+.map {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  height: 84px;
+  margin-left: 2px;
+  background: linear-gradient(
+    transparent 10px,
+    #d9e4e6 10px,
+    #d9e4e6 12px,
+    transparent 12px,
+    transparent 48px,
+    #d9e4e6 48px,
+    #d9e4e6 50px,
+    transparent 50px
+  );
+}
+.map button {
+  background: var(--c);
+  position: absolute;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 11px;
+  border-radius: 5px;
+  top: 0;
+  height: 22px;
+  width: clamp(10px, 1.6vw, 21px);
+  box-shadow: 0 0 0 1px white;
+}
+.map .validation {
+  top: 38px;
+  border-radius: 50%;
+}
+.map button:hover:not(:disabled),
+.map button:focus-visible {
+  background: var(--c);
+  z-index: 2;
+  outline: 2px solid #1b3452;
+  outline-offset: 2px;
+}
+.indicator {
+  position: absolute;
+  height: 73px;
+  top: -6px;
+  border-left: 2px solid #122c48;
+  pointer-events: none;
+}
+.indicator:before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -5px;
+  border: 5px solid transparent;
+  border-top-color: #122c48;
+}
+.low,
+.high {
+  position: absolute;
+  top: 68px;
+}
+.low {
+  left: 0;
+}
+.high {
+  right: 0;
+}
+.zones {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #526881;
+  margin-top: 12px;
+}
+.transition {
+  color: #096a63;
+  background: #e3f5ef;
+  padding: 4px 9px;
+}
+.speed-test {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #465c72;
+  margin: 12px 0;
+}
+.speed-test input[type='range'] {
+  min-width: 100px;
+  flex: 1;
+  accent-color: var(--teal);
+  margin: 0;
+  height: 8px;
+}
+#query-speed {
+  width: 108px;
+}
+#prediction .tag {
+  background: white;
+}
+@media (max-width: 1120px) {
+  body > header {
+    gap: 12px;
+    padding-inline: 18px;
+  }
+  body > header .brand {
+    min-width: 150px;
+  }
+  body > header nav {
+    gap: 0;
+  }
+  body > header nav button {
+    padding-inline: 9px;
+  }
+  body > header .device em {
+    display: none;
+  }
+}
+@media (max-width: 905px) {
+  body > header .device {
+    display: none;
+  }
+  body > header .brand {
+    min-width: 135px;
+    font-size: 19px;
+  }
+  body > header nav {
+    flex: 1;
+    justify-content: space-between;
+  }
+  body > header nav button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  #wm-plane-lab .bar #scene-kind {
+    display: none;
+  }
+  .study-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 740px) {
+  body > header {
+    gap: 7px;
+    padding: 10px 12px 0;
+    height: auto;
+  }
+  body > header .device {
+    display: flex;
+  }
+  body > header nav {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+  body > header nav button {
+    height: 44px;
+  }
+  #world {
+    padding: 10px 9px 15px;
+  }
+  #wm-plane-lab .bar #world-actions {
+    margin: 0;
+    flex: 1 0 100%;
+  }
+  #wm-plane-lab .bar #world-actions button {
+    flex: 1;
+    max-width: none;
+  }
+  #wm-plane-lab #world-actions button {
+    flex: 1;
+  }
+  .run-bridge {
+    padding: 12px;
+  }
+  .experiment-plan {
+    padding: 16px;
+  }
+  .ticks {
+    gap: 2px;
+  }
+  .method-steps p span {
+    font-size: 11px;
+  }
+  #results .study-tiles {
+    gap: 6px;
+  }
+  .study-tiles .tile {
+    padding: 10px;
+  }
+  .study-tiles .tile small,
+  .study-tiles .tile .muted {
+    font-size: 11px;
+  }
+  .study-tiles .tile strong {
+    font-size: 16px;
+  }
+}
+@media (max-width: 590px) {
+  body > header nav button {
+    flex-direction: column;
+    padding: 2px 0 8px;
+    gap: 3px;
+    font-size: 11px;
+    height: 49px;
+  }
+  body > header nav button[aria-current]:after {
+    left: 0;
+    right: 0;
+  }
+  #wm-plane-lab .bar .group {
+    flex: 1 0 100%;
+  }
+  #wm-plane-lab .bar button {
+    flex: 1;
+    padding-inline: 5px;
+  }
+  #wm-plane-lab .bar strong {
+    font-size: 13px;
+  }
+  #wm-plane-lab .bar .logo {
+    height: 24px;
+    width: 24px;
+  }
+  #wm-plane-lab .bar #scene-kind {
+    display: block;
+    font-size: 11px;
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .speed-test label {
+    width: 100%;
+  }
+  .zones {
+    gap: 4px;
+  }
+  .speed-map {
+    gap: 11px;
+    margin-right: 7px;
+  }
+  .map button {
+    width: 9px;
+    font-size: 8px;
+  }
+  #report .report-tools .actions button {
+    white-space: normal;
+  }
+}

@@ -1,0 +1,347 @@
+#wm-plane-lab #open-particles {
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 600;
+}
+#particle-card,
+#h-reference {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--edge);
+  padding-top: 9px;
+  font-size: 12px;
+  min-width: 0;
+}
+#wm-plane-lab .pc-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#wm-plane-lab #pt-name,
+#wm-plane-lab #h-reference strong {
+  font-size: 14px;
+}
+#wm-plane-lab #particle-details {
+  font-size: 12px;
+  min-height: 28px;
+  color: var(--ink);
+  background: var(--well);
+  padding: 4px 8px;
+}
+#pt-base,
+#pt-note,
+#h-reference small {
+  color: var(--mutedink);
+  font-size: 11px;
+  display: block;
+  margin-top: 4px;
+}
+#h-reference a {
+  color: var(--ink);
+  display: inline-block;
+  margin: 5px 0;
+}
+.pc-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 8px 0;
+}
+.pc-controls label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+#wm-plane-lab .pc-controls :is(input, select) {
+  width: 100%;
+  height: 30px;
+  font-size: 12px;
+  padding: 4px;
+  min-width: 0;
+}
+.pt-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.75;
+}
+.pt-metric span {
+  color: var(--mutedink, var(--muted));
+}
+.pt-metric b {
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#particle-atlas {
+  width: min(95vw, 960px);
+  max-width: 95vw;
+  height: min(90vh, 850px);
+  max-height: 94vh;
+  padding: 0;
+  overflow: hidden;
+}
+#particle-atlas[open] {
+  display: flex;
+  flex-direction: column;
+}
+#particle-atlas::backdrop {
+  background: #0a1b30a6;
+  backdrop-filter: blur(3px);
+}
+.pt-toolbar,
+.pt-tools,
+.pt-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pt-toolbar {
+  padding: 15px 23px;
+  color: white;
+  background: #142941;
+}
+.pt-toolbar h2 {
+  font-size: 19px;
+  color: inherit;
+  margin-right: auto;
+}
+#pt-close {
+  font-size: 25px;
+  width: 32px;
+  color: white;
+  justify-content: center;
+}
+#pt-close:hover {
+  background: #ffffff20;
+}
+#pt-log,
+#pt-save {
+  color: #95f1dd;
+  background: #1b3e50;
+  border: 1px solid #41847e;
+}
+#pt-log:hover,
+#pt-save:hover {
+  background: #205163;
+}
+.pt-tools {
+  padding: 16px 23px 7px;
+  flex-wrap: wrap;
+}
+.pt-switch {
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--wash);
+  padding: 3px;
+}
+.pt-switch button {
+  justify-content: center;
+  padding: 6px 14px;
+  font-weight: 600;
+}
+.pt-switch button[aria-pressed='true'] {
+  background: var(--teal);
+  color: white;
+}
+#particle-atlas :is(select, input) {
+  padding: 6px 10px;
+  border: 1px solid #c8d4dd;
+  min-width: 0;
+  min-height: 37px;
+  font-size: 13px;
+}
+#pt-search {
+  flex: 1;
+  min-width: 150px;
+}
+#pt-count,
+.pt-footer {
+  color: #556b80;
+  font-size: 12px;
+  padding: 4px 23px 12px;
+}
+.pt-footer {
+  padding: 10px 23px;
+  border-top: 1px solid var(--line);
+  background: var(--wash);
+}
+#pt-body {
+  overflow: auto;
+  padding: 0 23px 12px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+#pt-body:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.pt-line {
+  display: grid;
+  grid-template-columns: minmax(135px, 0.68fr) minmax(0, 2fr);
+  column-gap: 18px;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.comparing .pt-line {
+  grid-template-columns: minmax(135px, 0.68fr) repeat(2, minmax(0, 1fr));
+}
+.pt-head {
+  position: sticky;
+  top: 0;
+  background: #edf2f7;
+  color: #405770;
+  font-size: 13px;
+  z-index: 1;
+}
+.pt-item > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.pt-item:hover {
+  background: #fafcfe;
+}
+.pt-value b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.12px;
+}
+#pt-body h3 {
+  padding: 9px 13px;
+  background: #e4f6f1;
+  font-size: 13px;
+  color: #07695d;
+}
+#pt-body small {
+  color: #51657e;
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 2px 0;
+}
+#pt-body a {
+  font-size: 11px;
+  color: #0a776e;
+  text-decoration: none;
+}
+#pt-body a:hover {
+  text-decoration: underline;
+}
+.pt-state {
+  margin: 2px 0 13px;
+  border: 1px solid #c8e4dd;
+  border-radius: 10px;
+  background: #f6fbfa;
+  padding: 12px 15px;
+  font-size: 13px;
+}
+.pt-state summary {
+  font-weight: 600;
+  color: #096c63;
+  cursor: pointer;
+}
+.pt-state > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 37px;
+  margin: 9px 0;
+}
+@media (max-width: 720px) {
+  .pt-toolbar,
+  .pt-tools,
+  .pt-footer,
+  #pt-count {
+    padding-inline: 12px;
+  }
+  #pt-body {
+    padding-inline: 10px;
+    scrollbar-gutter: auto;
+  }
+  .pt-tools {
+    padding-top: 10px;
+    gap: 7px;
+  }
+  .pt-switch {
+    width: 100%;
+  }
+  .pt-switch button {
+    flex: 1;
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  #pt-count,
+  .pt-footer {
+    font-size: 11px;
+    padding-block: 5px;
+  }
+  #pt-search {
+    min-width: 100px;
+  }
+  #particle-atlas select {
+    max-width: 40%;
+  }
+  .pt-line,
+  .comparing .pt-line {
+    padding: 8px 6px;
+    column-gap: 9px;
+    grid-template-columns: 1fr;
+  }
+  .comparing .pt-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pt-head > span {
+    display: none;
+  }
+  .pt-item > span {
+    grid-column: 1/-1;
+    color: #506781;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .pt-value {
+    font-size: 12px;
+  }
+  .pt-state > div {
+    grid-template-columns: 1fr;
+  }
+  .pt-state {
+    font-size: 12px;
+  }
+}
+@media (max-width: 460px) {
+  .pt-toolbar {
+    gap: 5px;
+    padding: 10px 7px;
+  }
+  .pt-toolbar h2 {
+    font-size: 15px;
+  }
+  #pt-log,
+  #pt-save {
+    padding: 4px 6px;
+    font-size: 11px;
+    min-height: 31px;
+    white-space: nowrap;
+  }
+  #pt-close {
+    width: 25px;
+  }
+}
+@media (max-height: 500px) {
+  #particle-atlas[open] {
+    display: block;
+    overflow: auto;
+  }
+  #pt-body {
+    overflow: visible;
+  }
+  .pt-tools,
+  .pt-toolbar {
+    padding-block: 7px;
+  }
+}

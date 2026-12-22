@@ -1,54 +1,16 @@
-:root {
-  color-scheme: light dark;
-  --text: light-dark(#17333c, #e1f0ee);
-  --sub: light-dark(#44616b, #a5c2c5);
-  --green: light-dark(#066e64, #61e0c5);
-}
-body {
-  margin: 0;
-  background: light-dark(#f4f7f9, #0b151b);
-  font:
-    15px/1.55 system-ui,
-    'Microsoft YaHei',
-    sans-serif;
-  color: var(--text);
-}
-main {
-  max-width: 1190px;
+#world {
+  --sub: #52667a;
+  --green: #067569;
+  max-width: 1420px;
   margin: 0 auto;
-  padding: clamp(10px, 3vw, 36px);
+  padding: 18px clamp(10px, 2.6vw, 36px);
 }
-header,
-footer {
+#world footer {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
-}
-header {
-  margin-bottom: 15px;
-}
-header h1 {
-  margin: 0;
-  font-size: clamp(21px, 3vw, 27px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-header h1 span {
-  font-size: 0.7em;
-  font-weight: 500;
-  color: var(--sub);
-  margin-left: 0.6em;
-}
-header small {
-  font:
-    600 12px ui-monospace,
-    monospace;
-  color: var(--green);
-  letter-spacing: 0.1em;
-}
-footer {
   margin-top: 12px;
   color: var(--sub);
   font-size: 13px;
@@ -195,7 +157,7 @@ select:enabled {
   isolation: isolate;
   overflow: hidden;
   background: var(--floor);
-  min-height: clamp(416px, 46cqw, 471px);
+  min-height: clamp(370px, calc(100vh - 469px), 710px);
 }
 #wm-plane-lab .strip {
   position: relative;
@@ -256,13 +218,13 @@ select:enabled {
   letter-spacing: 0.2px;
   color: var(--mutedink);
 }
-#wm-plane-lab .tools {
+#wm-plane-lab .wm-tools {
   margin-left: auto;
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
 }
-#wm-plane-lab .tools svg,
+#wm-plane-lab .wm-tools svg,
 #wm-plane-lab .picker svg,
 #wm-plane-lab .insert svg {
   width: 16px;
@@ -574,7 +536,7 @@ select:enabled {
     font-size: 12px;
     padding: 5px 7px;
   }
-  #wm-plane-lab .tools kbd {
+  #wm-plane-lab .wm-tools kbd {
     display: none;
   }
   #wm-plane-lab .viewset {
@@ -666,10 +628,10 @@ select:enabled {
     font-size: 14px;
     gap: 6px;
   }
-  #wm-plane-lab .tools {
+  #wm-plane-lab .wm-tools {
     margin-left: 0;
   }
-  #wm-plane-lab .tools button {
+  #wm-plane-lab .wm-tools button {
     padding: 5px 7px;
   }
   #wm-plane-lab .logo {

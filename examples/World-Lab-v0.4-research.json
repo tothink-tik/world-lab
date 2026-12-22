@@ -1,0 +1,3724 @@
+{
+  "format": "world-lab/research-1",
+  "created": "2026-12-22T06:23:33.749Z",
+  "selection": null,
+  "catalogs": [
+    {
+      "version": "world-lab/particles-1",
+      "kind": "p",
+      "name": "质子",
+      "symbol": "p⁺",
+      "properties": [
+        {
+          "code": "chargeC",
+          "label": "电荷 q",
+          "group": "质量与电荷",
+          "value": 1.602176634e-19,
+          "unit": "C",
+          "uncertainty": 0,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "本模型采用整数倍基本电荷。SI 基本电荷为精确定义值。"
+        },
+        {
+          "code": "chargeE",
+          "label": "电荷数 Q",
+          "group": "质量与电荷",
+          "value": 1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "以正的基本电荷 e 为单位。"
+        },
+        {
+          "code": "massKg",
+          "label": "静止质量",
+          "group": "质量与电荷",
+          "value": 1.67262192595e-27,
+          "unit": "kg",
+          "uncertainty": 5.2e-37,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massU",
+          "label": "原子质量单位下的质量",
+          "group": "质量与电荷",
+          "value": 1.0072764665789,
+          "unit": "u",
+          "uncertainty": 8.3e-12,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "relativeMass",
+          "label": "相对原子质量",
+          "group": "质量与电荷",
+          "value": 1.0072764665789,
+          "unit": "",
+          "uncertainty": 8.3e-12,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "molarMass",
+          "label": "摩尔质量",
+          "group": "质量与电荷",
+          "value": 0.00100727646764,
+          "unit": "kg/mol",
+          "uncertainty": 3.1e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "restJ",
+          "label": "静能",
+          "group": "质量与电荷",
+          "value": 1.50327761802e-10,
+          "unit": "J",
+          "uncertainty": 4.7e-20,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "restMeV",
+          "label": "静能",
+          "group": "质量与电荷",
+          "value": 938.27208943,
+          "unit": "MeV",
+          "uncertainty": 2.9e-7,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "chargeMass",
+          "label": "荷质比 q/m",
+          "group": "质量与电荷",
+          "value": 95788331.43,
+          "unit": "C/kg",
+          "uncertainty": 0.03,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "moment",
+          "label": "磁矩 μ",
+          "group": "磁性",
+          "value": 1.41060679545e-26,
+          "unit": "J/T",
+          "uncertainty": 6e-36,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "沿自旋方向取符号，等价于 A·m²。"
+        },
+        {
+          "code": "bohrMoment",
+          "label": "以玻尔磁子表示的磁矩",
+          "group": "磁性",
+          "value": 0.0015210322023,
+          "unit": "μB",
+          "uncertainty": 4.5e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "nuclearMoment",
+          "label": "以核磁子表示的磁矩",
+          "group": "磁性",
+          "value": 2.79284734463,
+          "unit": "μN",
+          "uncertainty": 8.2e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "g",
+          "label": "带符号 g 因子",
+          "group": "磁性",
+          "value": 5.5856946893,
+          "unit": "",
+          "uncertainty": 1.6e-9,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "CODATA 符号约定。电子用玻尔磁子、质子用核磁子归一化。"
+        },
+        {
+          "code": "gyro",
+          "label": "旋磁比 |γ|",
+          "group": "磁性",
+          "value": 267522187.08,
+          "unit": "rad/(s·T)",
+          "uncertainty": 0.11,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "gyroMHz",
+          "label": "|γ| / 2π",
+          "group": "磁性",
+          "value": 42.577478461,
+          "unit": "MHz/T",
+          "uncertainty": 1.8e-8,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "compton",
+          "label": "康普顿波长",
+          "group": "长度与结构",
+          "value": 1.3214098536e-15,
+          "unit": "m",
+          "uncertainty": 4.1e-25,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "h/(mc)"
+        },
+        {
+          "code": "reducedCompton",
+          "label": "约化康普顿波长",
+          "group": "长度与结构",
+          "value": 2.10308910051e-16,
+          "unit": "m",
+          "uncertainty": 6.6e-26,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "ℏ/(mc)"
+        },
+        {
+          "code": "chargeRadius",
+          "label": "均方根电荷半径",
+          "group": "长度与结构",
+          "value": 8.4075e-16,
+          "unit": "m",
+          "uncertainty": 6.4e-19,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "0.84075 ± 0.00064 fm，描述电荷分布。"
+        },
+        {
+          "code": "partnerMass",
+          "label": "与另一粒子的质量比",
+          "group": "相对测量",
+          "value": 1836.152673426,
+          "unit": "",
+          "uncertainty": 3.2e-8,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "e⁻ 取 mₑ/mₚ，p⁺ 取 mₚ/mₑ。"
+        },
+        {
+          "code": "massMuon",
+          "label": "质量比 / μ 子",
+          "group": "相对测量",
+          "value": 8.88024338,
+          "unit": "",
+          "uncertainty": 2e-7,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massNeutron",
+          "label": "质量比 / 中子",
+          "group": "相对测量",
+          "value": 0.99862347797,
+          "unit": "",
+          "uncertainty": 4e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massTau",
+          "label": "质量比 / τ 子",
+          "group": "相对测量",
+          "value": 0.528051,
+          "unit": "",
+          "uncertainty": 0.000036,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "momentNeutron",
+          "label": "磁矩比 / 中子",
+          "group": "相对测量",
+          "value": -1.45989802,
+          "unit": "",
+          "uncertainty": 3.4e-7,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "dMassP",
+          "label": "质量比 · 氘核 / 质子",
+          "group": "相对测量",
+          "value": 1.9990075012699,
+          "unit": "",
+          "uncertainty": 8.4e-12,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "tMassP",
+          "label": "质量比 · 氚核 / 质子",
+          "group": "相对测量",
+          "value": 2.99371703403,
+          "unit": "",
+          "uncertainty": 1e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "alphaMassP",
+          "label": "质量比 · α 粒子 / 质子",
+          "group": "相对测量",
+          "value": 3.972599690252,
+          "unit": "",
+          "uncertainty": 7e-11,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "dMomentP",
+          "label": "磁矩比 · 氘核 / 质子",
+          "group": "相对测量",
+          "value": 0.3070122093,
+          "unit": "",
+          "uncertainty": 7.9e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "tMomentP",
+          "label": "磁矩比 · 氚核 / 质子",
+          "group": "相对测量",
+          "value": 1.0666399189,
+          "unit": "",
+          "uncertainty": 2.1e-9,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "shield",
+          "label": "质子磁屏蔽修正",
+          "group": "介质中的测量",
+          "value": 0.0000256715,
+          "unit": "",
+          "uncertainty": 4.1e-9,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "shieldGyro",
+          "label": "屏蔽后旋磁比",
+          "group": "介质中的测量",
+          "value": 267515319.4,
+          "unit": "rad/(s·T)",
+          "uncertainty": 1.1,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "shieldGyroMHz",
+          "label": "屏蔽后旋磁比 / 2π",
+          "group": "介质中的测量",
+          "value": 42.57638543,
+          "unit": "MHz/T",
+          "uncertainty": 1.7e-7,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "shieldMoment",
+          "label": "屏蔽后磁矩",
+          "group": "介质中的测量",
+          "value": 1.410570583e-26,
+          "unit": "J/T",
+          "uncertainty": 5.8e-35,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "shieldBohr",
+          "label": "屏蔽后磁矩 / 玻尔磁子",
+          "group": "介质中的测量",
+          "value": 0.0015209931551,
+          "unit": "",
+          "uncertainty": 6.2e-12,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "shieldNuclear",
+          "label": "屏蔽后磁矩 / 核磁子",
+          "group": "介质中的测量",
+          "value": 2.792775648,
+          "unit": "",
+          "uncertainty": 1.1e-8,
+          "relation": "=",
+          "confidence": null,
+          "source": "shield",
+          "note": "25 °C 球形纯水样品中的屏蔽质子。"
+        },
+        {
+          "code": "family",
+          "label": "粒子分类",
+          "group": "身份与量子数",
+          "value": "强子 · 重子 · 核子",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "pdg",
+          "label": "PDG 编号",
+          "group": "身份与量子数",
+          "value": 2212,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "anti",
+          "label": "反粒子",
+          "group": "身份与量子数",
+          "value": "反质子 p̄",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "antiPdg",
+          "label": "反粒子编号",
+          "group": "身份与量子数",
+          "value": -2212,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "spin",
+          "label": "自旋量子数 s",
+          "group": "身份与量子数",
+          "value": 0.5,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "spinNorm",
+          "label": "自旋角动量大小",
+          "group": "身份与量子数",
+          "value": "√3 / 2",
+          "unit": "ℏ",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "由 √[s(s+1)] ℏ 得到。"
+        },
+        {
+          "code": "projection",
+          "label": "任意给定轴上的投影",
+          "group": "身份与量子数",
+          "value": "−½ 或 +½",
+          "unit": "ℏ",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "取值由量子态和测量轴决定。"
+        },
+        {
+          "code": "statistics",
+          "label": "统计规律",
+          "group": "身份与量子数",
+          "value": "费米子 · 费米–狄拉克统计",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "相同费米子遵守泡利不相容原理。"
+        },
+        {
+          "code": "baryon",
+          "label": "重子数 B",
+          "group": "身份与量子数",
+          "value": 1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": ""
+        },
+        {
+          "code": "lepton",
+          "label": "轻子数 L",
+          "group": "身份与量子数",
+          "value": 0,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "electronLepton",
+          "label": "电子轻子数 Lₑ",
+          "group": "身份与量子数",
+          "value": 0,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "color",
+          "label": "色荷",
+          "group": "身份与量子数",
+          "value": "整体为色单态",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": ""
+        },
+        {
+          "code": "parity",
+          "label": "自旋与宇称 Jᴾ",
+          "group": "身份与量子数",
+          "value": "½⁺",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "isospin",
+          "label": "强同位旋 I",
+          "group": "身份与量子数",
+          "value": 0.5,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": ""
+        },
+        {
+          "code": "thirdIsospin",
+          "label": "强同位旋 I₃",
+          "group": "身份与量子数",
+          "value": 0.5,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": ""
+        },
+        {
+          "code": "flavor",
+          "label": "净奇异、粲、底、顶味数",
+          "group": "身份与量子数",
+          "value": "均为 0",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": "净味数不反映虚夸克对的丰度。"
+        },
+        {
+          "code": "structure",
+          "label": "内部结构",
+          "group": "长度与结构",
+          "value": "价夸克 uud、海夸克和胶子",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "doe",
+          "note": "uud 表示净价夸克组分。"
+        },
+        {
+          "code": "pdgRadius",
+          "label": "电荷半径 · PDG 汇总",
+          "group": "长度与结构",
+          "value": 0.8407,
+          "unit": "fm",
+          "uncertainty": 0.0006,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "与 CODATA 的数据选择和有效位数有差别。"
+        },
+        {
+          "code": "magneticRadius",
+          "label": "均方根磁半径",
+          "group": "长度与结构",
+          "value": 0.851,
+          "unit": "fm",
+          "uncertainty": 0.026,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "formFactors",
+          "label": "电与磁形状因子",
+          "group": "长度与结构",
+          "value": "Gᴱ(Q²)、Gᴹ(Q²)",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "detailP",
+          "note": "随动量转移改变。当前仅收录静态量与半径，尚无完整曲线。"
+        },
+        {
+          "code": "interactions",
+          "label": "相互作用",
+          "group": "相互作用与响应",
+          "value": "强、电磁、弱、引力",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "doe",
+          "note": "引力在标准模型之外。此项描述参与范围。"
+        },
+        {
+          "code": "weakCharge",
+          "label": "弱荷 Qᵂ · Qweak",
+          "group": "相互作用与响应",
+          "value": 0.0719,
+          "unit": "",
+          "uncertainty": 0.0045,
+          "relation": "=",
+          "confidence": null,
+          "source": "qweak",
+          "note": "Qweak 低能实验提取，不能直接外推到其他尺度。"
+        },
+        {
+          "code": "electricPolarizability",
+          "label": "电极化率 α",
+          "group": "相互作用与响应",
+          "value": 0.00115,
+          "unit": "fm³",
+          "uncertainty": 0.00004,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "magneticPolarizability",
+          "label": "磁极化率 β",
+          "group": "相互作用与响应",
+          "value": 0.000231,
+          "unit": "fm³",
+          "uncertainty": 0.000029,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "gammaE1E1",
+          "label": "自旋极化率 γE1E1",
+          "group": "相互作用与响应",
+          "value": -0.0003,
+          "unit": "fm⁴",
+          "uncertainty": 0.00007,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "gammaM1M1",
+          "label": "自旋极化率 γM1M1",
+          "group": "相互作用与响应",
+          "value": 0.00037,
+          "unit": "fm⁴",
+          "uncertainty": 0.00005,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "gammaE1M2",
+          "label": "自旋极化率 γE1M2",
+          "group": "相互作用与响应",
+          "value": -0.00012,
+          "unit": "fm⁴",
+          "uncertainty": 0.0001,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "gammaM1E2",
+          "label": "自旋极化率 γM1E2",
+          "group": "相互作用与响应",
+          "value": 0.0002,
+          "unit": "fm⁴",
+          "uncertainty": 0.00008,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "stability",
+          "label": "自由粒子稳定性",
+          "group": "稳定性与实验界限",
+          "value": "尚未观测到衰变",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "以下寿命下限仅针对指定通道。"
+        },
+        {
+          "code": "neutrality",
+          "label": "电中性检验 |qₚ + qₑ|/e",
+          "group": "稳定性与实验界限",
+          "value": 1e-21,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "实验上界。"
+        },
+        {
+          "code": "edm",
+          "label": "永久电偶极矩 |d|",
+          "group": "稳定性与实验界限",
+          "value": 2.1e-25,
+          "unit": "e·cm",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": null,
+          "source": "detailP",
+          "note": "由汞-199 原子电偶极矩和理论模型间接约束。"
+        },
+        {
+          "code": "lifeInvisible",
+          "label": "寿命下限 · 不可见衰变",
+          "group": "稳定性与实验界限",
+          "value": 9e+29,
+          "unit": "年",
+          "uncertainty": null,
+          "relation": ">",
+          "confidence": 0.9,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "lifeElectronPion",
+          "label": "部分寿命 · p → e⁺π⁰",
+          "group": "稳定性与实验界限",
+          "value": 2.4e+34,
+          "unit": "年",
+          "uncertainty": null,
+          "relation": ">",
+          "confidence": 0.9,
+          "source": "pdgP",
+          "note": "τ / 分支比"
+        },
+        {
+          "code": "lifeMuonPion",
+          "label": "部分寿命 · p → μ⁺π⁰",
+          "group": "稳定性与实验界限",
+          "value": 1.6e+34,
+          "unit": "年",
+          "uncertainty": null,
+          "relation": ">",
+          "confidence": 0.9,
+          "source": "pdgP",
+          "note": "τ / 分支比"
+        },
+        {
+          "code": "massCPT",
+          "label": "相对质量差的绝对值",
+          "group": "粒子与反粒子",
+          "value": 7e-10,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": 0.9,
+          "source": "pdgP",
+          "note": "分别约束质量差或电荷差时需对另一量作假设。"
+        },
+        {
+          "code": "chargeCPT",
+          "label": "电荷和的绝对值 / e",
+          "group": "粒子与反粒子",
+          "value": 7e-10,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": 0.9,
+          "source": "pdgP",
+          "note": "分别约束质量差或电荷差时需对另一量作假设。"
+        },
+        {
+          "code": "qmCPT",
+          "label": "反质子与质子荷质比之比的绝对值",
+          "group": "粒子与反粒子",
+          "value": 1.000000000003,
+          "unit": "",
+          "uncertainty": 1.6e-11,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        },
+        {
+          "code": "momentCPT",
+          "label": "磁矩和 / 质子磁矩",
+          "group": "粒子与反粒子",
+          "value": 2e-9,
+          "unit": "",
+          "uncertainty": 4e-9,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgP",
+          "note": ""
+        }
+      ],
+      "sources": [
+        {
+          "id": "nist",
+          "label": "CODATA 2022",
+          "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+        },
+        {
+          "id": "sm",
+          "label": "PDG · 电弱理论",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-standard-model.pdf"
+        },
+        {
+          "id": "shield",
+          "label": "NIST · 屏蔽",
+          "url": "https://physics.nist.gov/cuu/pdf/RevModPhys.97.025002.pdf#page=26"
+        },
+        {
+          "id": "pdgP",
+          "label": "PDG 2026 · 重子",
+          "url": "https://pdg.lbl.gov/2026/tables/rpp2026-sum-baryons.pdf"
+        },
+        {
+          "id": "ids",
+          "label": "PDG · 编号",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-monte-carlo-numbering.pdf"
+        },
+        {
+          "id": "quark",
+          "label": "PDG · 夸克模型",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-quark-model.pdf"
+        },
+        {
+          "id": "doe",
+          "label": "DOE · 质子",
+          "url": "https://www.energy.gov/science/doe-explainsprotons"
+        },
+        {
+          "id": "detailP",
+          "label": "PDG · 质子实验",
+          "url": "https://pdg.lbl.gov/2026/listings/rpp2026-list-p.pdf"
+        },
+        {
+          "id": "qweak",
+          "label": "Qweak · 2018",
+          "url": "https://www.nature.com/articles/s41586-018-0096-0"
+        }
+      ]
+    },
+    {
+      "version": "world-lab/particles-1",
+      "kind": "e",
+      "name": "电子",
+      "symbol": "e⁻",
+      "properties": [
+        {
+          "code": "chargeC",
+          "label": "电荷 q",
+          "group": "质量与电荷",
+          "value": -1.602176634e-19,
+          "unit": "C",
+          "uncertainty": 0,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "本模型采用整数倍基本电荷。SI 基本电荷为精确定义值。"
+        },
+        {
+          "code": "chargeE",
+          "label": "电荷数 Q",
+          "group": "质量与电荷",
+          "value": -1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "以正的基本电荷 e 为单位。"
+        },
+        {
+          "code": "massKg",
+          "label": "静止质量",
+          "group": "质量与电荷",
+          "value": 9.1093837139e-31,
+          "unit": "kg",
+          "uncertainty": 2.8e-40,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massU",
+          "label": "原子质量单位下的质量",
+          "group": "质量与电荷",
+          "value": 0.0005485799090441,
+          "unit": "u",
+          "uncertainty": 9.7e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "relativeMass",
+          "label": "相对原子质量",
+          "group": "质量与电荷",
+          "value": 0.0005485799090441,
+          "unit": "",
+          "uncertainty": 9.7e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "molarMass",
+          "label": "摩尔质量",
+          "group": "质量与电荷",
+          "value": 5.4857990962e-7,
+          "unit": "kg/mol",
+          "uncertainty": 1.7e-16,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "restJ",
+          "label": "静能",
+          "group": "质量与电荷",
+          "value": 8.187105788e-14,
+          "unit": "J",
+          "uncertainty": 2.6e-23,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "restMeV",
+          "label": "静能",
+          "group": "质量与电荷",
+          "value": 0.51099895069,
+          "unit": "MeV",
+          "uncertainty": 1.6e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "chargeMass",
+          "label": "荷质比 q/m",
+          "group": "质量与电荷",
+          "value": -175882000838,
+          "unit": "C/kg",
+          "uncertainty": 55,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "moment",
+          "label": "磁矩 μ",
+          "group": "磁性",
+          "value": -9.2847646917e-24,
+          "unit": "J/T",
+          "uncertainty": 2.9e-33,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "沿自旋方向取符号，等价于 A·m²。"
+        },
+        {
+          "code": "bohrMoment",
+          "label": "以玻尔磁子表示的磁矩",
+          "group": "磁性",
+          "value": -1.00115965218046,
+          "unit": "μB",
+          "uncertainty": 1.8e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "nuclearMoment",
+          "label": "以核磁子表示的磁矩",
+          "group": "磁性",
+          "value": -1838.281971877,
+          "unit": "μN",
+          "uncertainty": 3.2e-8,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "g",
+          "label": "带符号 g 因子",
+          "group": "磁性",
+          "value": -2.00231930436092,
+          "unit": "",
+          "uncertainty": 3.6e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "CODATA 符号约定。电子用玻尔磁子、质子用核磁子归一化。"
+        },
+        {
+          "code": "anomaly",
+          "label": "反常磁矩 aₑ",
+          "group": "磁性",
+          "value": 0.00115965218046,
+          "unit": "",
+          "uncertainty": 1.8e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "aₑ = |g|/2 − 1，采用 CODATA 2022 同一组推荐值。"
+        },
+        {
+          "code": "gyro",
+          "label": "旋磁比 |γ|",
+          "group": "磁性",
+          "value": 176085962784,
+          "unit": "rad/(s·T)",
+          "uncertainty": 55,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "gyroMHz",
+          "label": "|γ| / 2π",
+          "group": "磁性",
+          "value": 28024.9513861,
+          "unit": "MHz/T",
+          "uncertainty": 0.0000087,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "compton",
+          "label": "康普顿波长",
+          "group": "长度与结构",
+          "value": 2.42631023538e-12,
+          "unit": "m",
+          "uncertainty": 7.6e-22,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "h/(mc)"
+        },
+        {
+          "code": "reducedCompton",
+          "label": "约化康普顿波长",
+          "group": "长度与结构",
+          "value": 3.8615926744e-13,
+          "unit": "m",
+          "uncertainty": 1.2e-22,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "ℏ/(mc)"
+        },
+        {
+          "code": "classicalRadius",
+          "label": "经典电子半径",
+          "group": "长度与结构",
+          "value": 2.8179403205e-15,
+          "unit": "m",
+          "uncertainty": 1.3e-24,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "由电荷和质量导出的长度尺度，不能解释为电子的几何半径。"
+        },
+        {
+          "code": "partnerMass",
+          "label": "与另一粒子的质量比",
+          "group": "相对测量",
+          "value": 0.0005446170214889,
+          "unit": "",
+          "uncertainty": 9.4e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": "e⁻ 取 mₑ/mₚ，p⁺ 取 mₚ/mₑ。"
+        },
+        {
+          "code": "massMuon",
+          "label": "质量比 / μ 子",
+          "group": "相对测量",
+          "value": 0.0048363317,
+          "unit": "",
+          "uncertainty": 1.1e-10,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massNeutron",
+          "label": "质量比 / 中子",
+          "group": "相对测量",
+          "value": 0.00054386734416,
+          "unit": "",
+          "uncertainty": 2.2e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massTau",
+          "label": "质量比 / τ 子",
+          "group": "相对测量",
+          "value": 0.000287585,
+          "unit": "",
+          "uncertainty": 1.9e-8,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "momentNeutron",
+          "label": "磁矩比 / 中子",
+          "group": "相对测量",
+          "value": 960.92048,
+          "unit": "",
+          "uncertainty": 0.00023,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "momentP",
+          "label": "磁矩比 / 质子",
+          "group": "相对测量",
+          "value": -658.21068789,
+          "unit": "",
+          "uncertainty": 1.9e-7,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "momentMuon",
+          "label": "磁矩比 / μ 子",
+          "group": "相对测量",
+          "value": 206.7669881,
+          "unit": "",
+          "uncertainty": 0.0000046,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "momentD",
+          "label": "磁矩比 / 氘核",
+          "group": "相对测量",
+          "value": -2143.9234921,
+          "unit": "",
+          "uncertainty": 0.0000056,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massD",
+          "label": "质量比 / 氘核",
+          "group": "相对测量",
+          "value": 0.0002724437107629,
+          "unit": "",
+          "uncertainty": 4.7e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massHe3",
+          "label": "质量比 / 氦-3 核",
+          "group": "相对测量",
+          "value": 0.0001819543074649,
+          "unit": "",
+          "uncertainty": 5.3e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massT",
+          "label": "质量比 / 氚核",
+          "group": "相对测量",
+          "value": 0.0001819200062327,
+          "unit": "",
+          "uncertainty": 6.8e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "massAlpha",
+          "label": "质量比 / α 粒子",
+          "group": "相对测量",
+          "value": 0.0001370933554733,
+          "unit": "",
+          "uncertainty": 3.2e-15,
+          "relation": "=",
+          "confidence": null,
+          "source": "nist",
+          "note": ""
+        },
+        {
+          "code": "family",
+          "label": "粒子分类",
+          "group": "身份与量子数",
+          "value": "第一代带电轻子 · 基本粒子",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": ""
+        },
+        {
+          "code": "pdg",
+          "label": "PDG 编号",
+          "group": "身份与量子数",
+          "value": 11,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "anti",
+          "label": "反粒子",
+          "group": "身份与量子数",
+          "value": "正电子 e⁺",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "antiPdg",
+          "label": "反粒子编号",
+          "group": "身份与量子数",
+          "value": -11,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "ids",
+          "note": ""
+        },
+        {
+          "code": "spin",
+          "label": "自旋量子数 s",
+          "group": "身份与量子数",
+          "value": 0.5,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": ""
+        },
+        {
+          "code": "spinNorm",
+          "label": "自旋角动量大小",
+          "group": "身份与量子数",
+          "value": "√3 / 2",
+          "unit": "ℏ",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "由 √[s(s+1)] ℏ 得到。"
+        },
+        {
+          "code": "projection",
+          "label": "任意给定轴上的投影",
+          "group": "身份与量子数",
+          "value": "−½ 或 +½",
+          "unit": "ℏ",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "取值由量子态和测量轴决定。"
+        },
+        {
+          "code": "statistics",
+          "label": "统计规律",
+          "group": "身份与量子数",
+          "value": "费米子 · 费米–狄拉克统计",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "相同费米子遵守泡利不相容原理。"
+        },
+        {
+          "code": "baryon",
+          "label": "重子数 B",
+          "group": "身份与量子数",
+          "value": 0,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "quark",
+          "note": ""
+        },
+        {
+          "code": "lepton",
+          "label": "轻子数 L",
+          "group": "身份与量子数",
+          "value": 1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "electronLepton",
+          "label": "电子轻子数 Lₑ",
+          "group": "身份与量子数",
+          "value": 1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "color",
+          "label": "色荷",
+          "group": "身份与量子数",
+          "value": "无色荷",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "weakThirdLeft",
+          "label": "左手分量 T₃",
+          "group": "身份与量子数",
+          "value": -0.5,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "weakThirdRight",
+          "label": "右手分量 T₃",
+          "group": "身份与量子数",
+          "value": 0,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": ""
+        },
+        {
+          "code": "hyperchargeLeft",
+          "label": "左手分量弱超荷 Y",
+          "group": "身份与量子数",
+          "value": -1,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "约定 Q = T₃ + Y/2。"
+        },
+        {
+          "code": "hyperchargeRight",
+          "label": "右手分量弱超荷 Y",
+          "group": "身份与量子数",
+          "value": -2,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "约定 Q = T₃ + Y/2。"
+        },
+        {
+          "code": "structure",
+          "label": "内部结构",
+          "group": "长度与结构",
+          "value": "未发现内部结构",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "标准模型按点状基本粒子处理。"
+        },
+        {
+          "code": "interactions",
+          "label": "相互作用",
+          "group": "相互作用与响应",
+          "value": "电磁、弱、引力",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "sm",
+          "note": "引力在标准模型之外。此项描述参与范围。"
+        },
+        {
+          "code": "weakCharge",
+          "label": "弱荷 Qᵂ · E158",
+          "group": "相互作用与响应",
+          "value": -0.0403,
+          "unit": "",
+          "uncertainty": 0.0053,
+          "relation": "=",
+          "confidence": null,
+          "source": "e158",
+          "note": "低能电子散射实验提取，Q² = 0.026 GeV²，依赖定义及尺度。"
+        },
+        {
+          "code": "pdgAnomaly",
+          "label": "反常磁矩 · PDG 汇总",
+          "group": "相互作用与响应",
+          "value": 0.00115965218062,
+          "unit": "",
+          "uncertainty": 1.2e-13,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "实验汇总值，单列于 CODATA 推荐值之外。"
+        },
+        {
+          "code": "stability",
+          "label": "自由粒子稳定性",
+          "group": "稳定性与实验界限",
+          "value": "尚未观测到衰变",
+          "unit": "",
+          "uncertainty": null,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "以下寿命下限仅针对指定通道。"
+        },
+        {
+          "code": "neutrality",
+          "label": "电中性检验 |qₚ + qₑ|/e",
+          "group": "稳定性与实验界限",
+          "value": 1e-21,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": null,
+          "source": "pdgP",
+          "note": "实验上界。"
+        },
+        {
+          "code": "edm",
+          "label": "永久电偶极矩 |d|",
+          "group": "稳定性与实验界限",
+          "value": 4.1e-30,
+          "unit": "e·cm",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": 0.9,
+          "source": "pdgE",
+          "note": ""
+        },
+        {
+          "code": "lifeNuGamma",
+          "label": "寿命下限 · e⁻ → νγ",
+          "group": "稳定性与实验界限",
+          "value": 6.6e+28,
+          "unit": "年",
+          "uncertainty": null,
+          "relation": ">",
+          "confidence": 0.9,
+          "source": "detailE",
+          "note": "辐射衰变通道。"
+        },
+        {
+          "code": "massCPT",
+          "label": "相对质量差的绝对值",
+          "group": "粒子与反粒子",
+          "value": 8e-9,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": 0.9,
+          "source": "pdgE",
+          "note": ""
+        },
+        {
+          "code": "chargeCPT",
+          "label": "电荷和的绝对值 / e",
+          "group": "粒子与反粒子",
+          "value": 4e-8,
+          "unit": "",
+          "uncertainty": null,
+          "relation": "<",
+          "confidence": null,
+          "source": "pdgE",
+          "note": ""
+        },
+        {
+          "code": "gCPT",
+          "label": "g 因子相对差",
+          "group": "粒子与反粒子",
+          "value": -5e-13,
+          "unit": "",
+          "uncertainty": 2.1e-12,
+          "relation": "=",
+          "confidence": null,
+          "source": "pdgE",
+          "note": "按 PDG 比较正电子和电子的 g 因子。"
+        }
+      ],
+      "sources": [
+        {
+          "id": "nist",
+          "label": "CODATA 2022",
+          "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+        },
+        {
+          "id": "sm",
+          "label": "PDG · 电弱理论",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-standard-model.pdf"
+        },
+        {
+          "id": "pdgE",
+          "label": "PDG 2026 · 轻子",
+          "url": "https://pdg.lbl.gov/2026/tables/rpp2026-sum-leptons.pdf"
+        },
+        {
+          "id": "ids",
+          "label": "PDG · 编号",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-monte-carlo-numbering.pdf"
+        },
+        {
+          "id": "quark",
+          "label": "PDG · 夸克模型",
+          "url": "https://pdg.lbl.gov/2026/reviews/rpp2026-rev-quark-model.pdf"
+        },
+        {
+          "id": "e158",
+          "label": "SLAC E158 · PDG 2011",
+          "url": "https://pdg.lbl.gov/2011/reviews/rpp2011-rev-standard-model.pdf#page=14"
+        },
+        {
+          "id": "pdgP",
+          "label": "PDG 2026 · 重子",
+          "url": "https://pdg.lbl.gov/2026/tables/rpp2026-sum-baryons.pdf"
+        },
+        {
+          "id": "detailE",
+          "label": "PDG · 电子实验",
+          "url": "https://pdg.lbl.gov/2026/listings/rpp2026-list-electron.pdf"
+        }
+      ]
+    }
+  ],
+  "engine": "pair-v0.3/1",
+  "trajectoryModel": {
+    "name": "RBF-40",
+    "trajectories": 48,
+    "examples": 63896,
+    "range": [
+      0.0827,
+      6.4999
+    ],
+    "start": 0.1,
+    "spacing": 0.13,
+    "sigma": 0.15,
+    "ridge": 0.00001,
+    "coefficients": [
+      -2.09759676411,
+      1.63406960784,
+      -1.70759644774,
+      1.31175863453,
+      -1.1217360751,
+      0.919826688616,
+      -0.731167424968,
+      0.621020782756,
+      -0.475198553244,
+      0.410079155659,
+      -0.307944218812,
+      0.268133884097,
+      -0.200662997512,
+      0.176438949577,
+      -0.133638387441,
+      0.119015138472,
+      -0.0916743800364,
+      0.0817486260375,
+      -0.0638617289171,
+      0.056795001302,
+      -0.0446768386749,
+      0.0393341716982,
+      -0.0310391412375,
+      0.0271256726292,
+      -0.0215852851469,
+      0.0188566605206,
+      -0.015157278441,
+      0.0131514546906,
+      -0.0105533487756,
+      0.00902119142929,
+      -0.00716678334155,
+      0.00600489579053,
+      -0.00467871694105,
+      0.00379735372956,
+      -0.00282865435927,
+      0.00213915327388,
+      -0.00140918717055,
+      0.000888930287811,
+      -0.000414310175109,
+      0.000154564864031
+    ]
+  },
+  "records": [
+    {
+      "kind": "inquiry",
+      "name": "氢气样本 · 热性质 · 探究报告",
+      "result": {
+        "version": "world-lab/inquiry-1",
+        "spec": {
+          "name": "氢气样本 · 热性质",
+          "question": "缺少目标温度的记录时，定压摩尔热容和标准摩尔熵各是多少？",
+          "mode": "samples",
+          "variable": "温度",
+          "unit": "K",
+          "x": 800,
+          "lo": 250,
+          "hi": 1600,
+          "rounds": 5,
+          "parameters": [],
+          "fields": [
+            {
+              "label": "定压摩尔热容",
+              "unit": "J/(mol·K)",
+              "rule": "",
+              "reference": "cp"
+            },
+            {
+              "label": "标准摩尔熵",
+              "unit": "J/(mol·K)",
+              "rule": "",
+              "reference": "entropy"
+            }
+          ],
+          "source": "NIST-JANAF · H₂，0.1 MPa · https://janaf.nist.gov/tables/H-050.html",
+          "rows": [
+            {
+              "x": 250,
+              "y": [
+                28.344,
+                125.64
+              ]
+            },
+            {
+              "x": 300,
+              "y": [
+                28.849,
+                130.858
+              ]
+            },
+            {
+              "x": 350,
+              "y": [
+                29.081,
+                135.325
+              ]
+            },
+            {
+              "x": 400,
+              "y": [
+                29.181,
+                139.216
+              ]
+            },
+            {
+              "x": 450,
+              "y": [
+                29.229,
+                142.656
+              ]
+            },
+            {
+              "x": 500,
+              "y": [
+                29.26,
+                145.737
+              ]
+            },
+            {
+              "x": 600,
+              "y": [
+                29.327,
+                151.077
+              ]
+            },
+            {
+              "x": 700,
+              "y": [
+                29.441,
+                155.606
+              ]
+            },
+            {
+              "x": 900,
+              "y": [
+                29.881,
+                163.051
+              ]
+            },
+            {
+              "x": 1000,
+              "y": [
+                30.205,
+                166.216
+              ]
+            },
+            {
+              "x": 1100,
+              "y": [
+                30.581,
+                169.112
+              ]
+            },
+            {
+              "x": 1200,
+              "y": [
+                30.992,
+                171.79
+              ]
+            },
+            {
+              "x": 1300,
+              "y": [
+                31.423,
+                174.288
+              ]
+            },
+            {
+              "x": 1400,
+              "y": [
+                31.861,
+                176.633
+              ]
+            },
+            {
+              "x": 1500,
+              "y": [
+                32.298,
+                178.846
+              ]
+            },
+            {
+              "x": 1600,
+              "y": [
+                32.725,
+                180.944
+              ]
+            }
+          ]
+        },
+        "method": "RBF-kernel-ridge/1",
+        "train": [
+          {
+            "x": 250,
+            "y": [
+              28.344,
+              125.64
+            ]
+          },
+          {
+            "x": 500,
+            "y": [
+              29.26,
+              145.737
+            ]
+          },
+          {
+            "x": 1100,
+            "y": [
+              30.581,
+              169.112
+            ]
+          },
+          {
+            "x": 1600,
+            "y": [
+              32.725,
+              180.944
+            ]
+          },
+          {
+            "x": 700,
+            "y": [
+              29.441,
+              155.606
+            ]
+          },
+          {
+            "x": 900,
+            "y": [
+              29.881,
+              163.051
+            ]
+          },
+          {
+            "x": 1400,
+            "y": [
+              31.861,
+              176.633
+            ]
+          },
+          {
+            "x": 350,
+            "y": [
+              29.081,
+              135.325
+            ]
+          },
+          {
+            "x": 1300,
+            "y": [
+              31.423,
+              174.288
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "round": 1,
+            "field": 1,
+            "x": 700,
+            "predicted": [
+              29.763094601569254,
+              157.51892368984218
+            ],
+            "alternative": [
+              29.77576712533431,
+              151.23819872604182
+            ],
+            "measured": [
+              29.441,
+              155.606
+            ],
+            "before": [
+              29.933691111316534,
+              161.15087492377523
+            ],
+            "after": [
+              29.543478152856615,
+              158.789792716281
+            ],
+            "question": "温度为 700 K 时，标准摩尔熵更接近 157.5189 还是 151.2382 J/(mol·K)？",
+            "outcome": "读取样本得到 155.606 J/(mol·K)。目标预测从 161.1509 更新为 158.7898 J/(mol·K)。"
+          },
+          {
+            "round": 2,
+            "field": 0,
+            "x": 900,
+            "predicted": [
+              29.769793408127477,
+              162.02629883299028
+            ],
+            "alternative": [
+              30.047168693301288,
+              160.83256557837913
+            ],
+            "measured": [
+              29.881,
+              163.051
+            ],
+            "before": [
+              29.543478152856615,
+              158.789792716281
+            ],
+            "after": [
+              29.60614064296047,
+              159.36338784165255
+            ],
+            "question": "温度为 900 K 时，定压摩尔热容更接近 29.76979 还是 30.04717 J/(mol·K)？",
+            "outcome": "读取样本得到 29.881 J/(mol·K)。目标预测从 29.54348 更新为 29.60614 J/(mol·K)。"
+          },
+          {
+            "round": 3,
+            "field": 1,
+            "x": 1400,
+            "predicted": [
+              31.833325630201834,
+              174.74336236791999
+            ],
+            "alternative": [
+              31.876576895336715,
+              176.6578256214496
+            ],
+            "measured": [
+              31.861,
+              176.633
+            ],
+            "before": [
+              29.60614064296047,
+              159.36338784165255
+            ],
+            "after": [
+              29.607374204870435,
+              159.43612118276238
+            ],
+            "question": "温度为 1400 K 时，标准摩尔熵更接近 174.7434 还是 176.6578 J/(mol·K)？",
+            "outcome": "读取样本得到 176.633 J/(mol·K)。目标预测从 159.3634 更新为 159.4361 J/(mol·K)。"
+          },
+          {
+            "round": 4,
+            "field": 1,
+            "x": 350,
+            "predicted": [
+              28.831134592212976,
+              134.18901675603337
+            ],
+            "alternative": [
+              28.75728879662824,
+              132.72677001154403
+            ],
+            "measured": [
+              29.081,
+              135.325
+            ],
+            "before": [
+              29.607374204870435,
+              159.43612118276238
+            ],
+            "after": [
+              29.663218021422164,
+              159.68779638294112
+            ],
+            "question": "温度为 350 K 时，标准摩尔熵更接近 134.189 还是 132.7268 J/(mol·K)？",
+            "outcome": "读取样本得到 135.325 J/(mol·K)。目标预测从 159.4361 更新为 159.6878 J/(mol·K)。"
+          },
+          {
+            "round": 5,
+            "field": 0,
+            "x": 1300,
+            "predicted": [
+              31.492950572279216,
+              174.691403315873
+            ],
+            "alternative": [
+              31.422468175371204,
+              174.51485734241044
+            ],
+            "measured": [
+              31.423,
+              174.288
+            ],
+            "before": [
+              29.663218021422164,
+              159.68779638294112
+            ],
+            "after": [
+              29.65120277136693,
+              159.61831066953508
+            ],
+            "question": "温度为 1300 K 时，定压摩尔热容更接近 31.49295 还是 31.42247 J/(mol·K)？",
+            "outcome": "读取样本得到 31.423 J/(mol·K)。目标预测从 29.66322 更新为 29.6512 J/(mol·K)。"
+          }
+        ],
+        "findings": [
+          {
+            "label": "定压摩尔热容",
+            "unit": "J/(mol·K)",
+            "prior": 29.933691111316534,
+            "predicted": 29.65120277136693,
+            "observed": null,
+            "disagreement": 0.014503189440361552,
+            "modelDelta": null,
+            "referenceResidual": null,
+            "reference": {
+              "code": "cp",
+              "family": "cp",
+              "name": "氢气 H₂",
+              "metric": "定压摩尔热容",
+              "unit": "J/(mol·K)",
+              "value": 29.624,
+              "conditions": "标准压强 0.1 MPa · 800 K",
+              "source": "NIST-JANAF",
+              "url": "https://janaf.nist.gov/tables/H-050.html"
+            },
+            "delta": 0.02720277136693028,
+            "percent": 0.09182680045547624,
+            "peers": [],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "此处只有现实对照，仍需独立样本区分模型误差和物质差异。"
+          },
+          {
+            "label": "标准摩尔熵",
+            "unit": "J/(mol·K)",
+            "prior": 161.15087492377523,
+            "predicted": 159.61831066953508,
+            "observed": null,
+            "disagreement": 0.20550682374076246,
+            "modelDelta": null,
+            "referenceResidual": null,
+            "reference": {
+              "code": "entropy",
+              "family": "entropy",
+              "name": "氢气 H₂",
+              "metric": "标准摩尔熵",
+              "unit": "J/(mol·K)",
+              "value": 159.548,
+              "conditions": "标准压强 0.1 MPa · 800 K",
+              "source": "NIST-JANAF",
+              "url": "https://janaf.nist.gov/tables/H-050.html"
+            },
+            "delta": 0.07031066953507548,
+            "percent": 0.04406866243078915,
+            "peers": [],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "此处只有现实对照，仍需独立样本区分模型误差和物质差异。"
+          }
+        ],
+        "diagnosis": {
+          "field": 0,
+          "question": "定压摩尔热容的偏差是否与目标附近的样本间距有关？",
+          "choices": [],
+          "suggestion": "定压摩尔热容在 700 到 900 K 之间由 29.441 变为 29.881 J/(mol·K)。建议在 750 K 补充独立观测，判断局部变化是否被低估。"
+        },
+        "conclusion": "温度为 800 K 时，模型预测定压摩尔热容为 29.6512 J/(mol·K)。与氢气 H₂ 的参考值相比偏高 0.02720277 J/(mol·K)。目标处尚无独立复验值。"
+      },
+      "followup": null,
+      "version": 1,
+      "id": "6bb48e46-c843-4e4f-80da-6a75bdc58746",
+      "created": 1797920608835,
+      "order": 1,
+      "parents": [],
+      "links": []
+    },
+    {
+      "kind": "specimen",
+      "name": "氢气样本 · 热性质",
+      "parameters": [],
+      "variable": {
+        "label": "温度",
+        "unit": "K",
+        "value": 800
+      },
+      "properties": [
+        {
+          "label": "定压摩尔热容",
+          "unit": "J/(mol·K)",
+          "value": 29.65120277136693,
+          "verified": null,
+          "reference": 29.624
+        },
+        {
+          "label": "标准摩尔熵",
+          "unit": "J/(mol·K)",
+          "value": 159.61831066953508,
+          "verified": null,
+          "reference": 159.548
+        }
+      ],
+      "method": "RBF-kernel-ridge/1",
+      "classification": "model-estimate",
+      "version": 1,
+      "id": "11290d86-5cf8-4dbb-b2a4-fe05167ea4be",
+      "created": 1797920609013,
+      "order": 2,
+      "parents": [
+        "6bb48e46-c843-4e4f-80da-6a75bdc58746"
+      ],
+      "links": []
+    },
+    {
+      "kind": "inquiry",
+      "name": "类氢原子 · 01 · 探究报告",
+      "result": {
+        "version": "world-lab/inquiry-1",
+        "spec": {
+          "name": "类氢原子 · 01",
+          "question": "有效核电荷改变后，电离能与中性氢相差多少？",
+          "mode": "rule",
+          "variable": "有效核电荷数",
+          "unit": "1",
+          "x": 1.05,
+          "lo": 0.6,
+          "hi": 1.6,
+          "rounds": 4,
+          "parameters": [
+            {
+              "label": "电子质量倍率",
+              "unit": "1",
+              "value": 1
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "unit": "1",
+              "value": 1836.152673426
+            }
+          ],
+          "fields": [
+            {
+              "label": "电离能",
+              "unit": "eV",
+              "rule": "13.60569312299 * x^2 * a * b / (a + b)",
+              "reference": "ion1"
+            },
+            {
+              "label": "特征半径",
+              "unit": "Å",
+              "rule": "0.529177210544 * (a + b) / (a * b * x)",
+              "reference": "none"
+            }
+          ],
+          "source": "单电子库仑近似 · 可改写规则",
+          "rows": []
+        },
+        "method": "RBF-kernel-ridge/1",
+        "train": [
+          {
+            "x": 0.6,
+            "y": [
+              4.8953834151418,
+              0.8824423491004105
+            ]
+          },
+          {
+            "x": 0.925,
+            "y": [
+              11.635034540501954,
+              0.5723950372543203
+            ]
+          },
+          {
+            "x": 1.275,
+            "y": [
+              22.10571573399969,
+              0.4152669878119579
+            ]
+          },
+          {
+            "x": 1.6,
+            "y": [
+              34.811615396563916,
+              0.3309158809126539
+            ]
+          },
+          {
+            "x": 1.075,
+            "y": [
+              15.714520719786783,
+              0.49252596228860124
+            ]
+          },
+          {
+            "x": 1.4249999999999998,
+            "y": [
+              27.613022076034213,
+              0.37155467330543607
+            ]
+          },
+          {
+            "x": 0.75,
+            "y": [
+              7.649036586159063,
+              0.7059538792803284
+            ]
+          },
+          {
+            "x": 0.65,
+            "y": [
+              5.745276369159474,
+              0.814562168400379
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "round": 1,
+            "field": 1,
+            "x": 1.075,
+            "predicted": [
+              15.47618041337617,
+              0.4796296953857368
+            ],
+            "alternative": [
+              16.829846702811174,
+              0.5309189662937293
+            ],
+            "measured": [
+              15.714520719786783,
+              0.49252596228860124
+            ],
+            "before": [
+              14.76746489400828,
+              0.4914964302511177
+            ],
+            "after": [
+              14.986664679689563,
+              0.5033628407804843
+            ],
+            "question": "有效核电荷数为 1.075  时，特征半径更接近 0.4796297 还是 0.530919 Å？",
+            "outcome": "规则复算得到 0.492526 Å。目标预测从 0.4914964 更新为 0.5033628 Å。"
+          },
+          {
+            "round": 2,
+            "field": 1,
+            "x": 1.4249999999999998,
+            "predicted": [
+              27.96803604697282,
+              0.37743499322750546
+            ],
+            "alternative": [
+              27.83827484163661,
+              0.369506732398932
+            ],
+            "measured": [
+              27.613022076034213,
+              0.37155467330543607
+            ],
+            "before": [
+              14.986664679689563,
+              0.5033628407804843
+            ],
+            "after": [
+              14.964609838544009,
+              0.5030046911665759
+            ],
+            "question": "有效核电荷数为 1.425  时，特征半径更接近 0.377435 还是 0.3695067 Å？",
+            "outcome": "规则复算得到 0.3715547 Å。目标预测从 0.5033628 更新为 0.5030047 Å。"
+          },
+          {
+            "round": 3,
+            "field": 0,
+            "x": 0.75,
+            "predicted": [
+              8.17365440483818,
+              0.73780759398146
+            ],
+            "alternative": [
+              7.989580825360326,
+              0.740944939007473
+            ],
+            "measured": [
+              7.649036586159063,
+              0.7059538792803284
+            ],
+            "before": [
+              14.964609838544009,
+              0.5030046911665759
+            ],
+            "after": [
+              14.994247829736274,
+              0.5048342479773458
+            ],
+            "question": "有效核电荷数为 0.75  时，电离能更接近 8.173654 还是 7.989581 eV？",
+            "outcome": "规则复算得到 7.649037 eV。目标预测从 14.96461 更新为 14.99425 eV。"
+          },
+          {
+            "round": 4,
+            "field": 1,
+            "x": 0.65,
+            "predicted": [
+              5.827094785200439,
+              0.8218939544289555
+            ],
+            "alternative": [
+              6.035415017067021,
+              0.8334651158879219
+            ],
+            "measured": [
+              5.745276369159474,
+              0.814562168400379
+            ],
+            "before": [
+              14.994247829736274,
+              0.5048342479773458
+            ],
+            "after": [
+              14.977794030986326,
+              0.5033413385566722
+            ],
+            "question": "有效核电荷数为 0.65  时，特征半径更接近 0.821894 还是 0.8334651 Å？",
+            "outcome": "规则复算得到 0.8145622 Å。目标预测从 0.5048342 更新为 0.5033413 Å。"
+          }
+        ],
+        "findings": [
+          {
+            "label": "电离能",
+            "unit": "eV",
+            "prior": 14.76746489400828,
+            "predicted": 14.977794030986326,
+            "observed": 14.992111708871763,
+            "disagreement": 0.03585215605544789,
+            "modelDelta": -0.014317677885436808,
+            "referenceResidual": 1.3936771091697633,
+            "reference": {
+              "code": "ion1",
+              "family": "ion",
+              "name": "氢 H",
+              "metric": "第一电离能",
+              "unit": "eV",
+              "value": 13.598434599702,
+              "conditions": "孤立中性原子 · 基态",
+              "source": "NIST 元素资料",
+              "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=1"
+            },
+            "delta": 1.3793594312843265,
+            "percent": 10.143516308226788,
+            "peers": [
+              {
+                "name": "氧 O",
+                "value": 13.618055,
+                "distance": 1.3597390309863258,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=8"
+              },
+              {
+                "name": "氢 H",
+                "value": 13.598434599702,
+                "distance": 1.3793594312843265,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=1"
+              },
+              {
+                "name": "氖 Ne",
+                "value": 21.564541,
+                "distance": 6.586746969013673,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=10"
+              },
+              {
+                "name": "锂 Li",
+                "value": 5.391714996,
+                "distance": 9.586079034986327,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=3"
+              },
+              {
+                "name": "氦 He",
+                "value": 24.587389011,
+                "distance": 9.609594980013673,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=2"
+              }
+            ],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "当前规则与参考值之间的差距更大，应优先核对近似假设和参数。"
+          },
+          {
+            "label": "特征半径",
+            "unit": "Å",
+            "prior": 0.4914964302511177,
+            "predicted": 0.5033413385566722,
+            "observed": 0.5042527709145203,
+            "disagreement": 0.0013131859498863863,
+            "modelDelta": -0.0009114323578480743,
+            "referenceResidual": null,
+            "reference": null,
+            "note": "没有指定可比资料，保留预测。",
+            "delta": null,
+            "percent": null,
+            "peers": [],
+            "interpretation": "缺少可比资料，暂时无法判断与现实的偏差。"
+          }
+        ],
+        "diagnosis": {
+          "field": 0,
+          "question": "电离能的偏差是否与有效核电荷数有关？",
+          "choices": [
+            {
+              "label": "有效核电荷数",
+              "from": 1.05,
+              "to": 1,
+              "unit": "1",
+              "index": -1,
+              "value": 13.598287264282776,
+              "change": -1.3938244445889865
+            },
+            {
+              "label": "电子质量倍率",
+              "from": 1,
+              "to": 0.95,
+              "unit": "1",
+              "index": 0,
+              "value": 14.242893758434356,
+              "change": -0.7492179504374068
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "from": 1836.152673426,
+              "to": 1744.3450397547,
+              "unit": "1",
+              "index": 1,
+              "value": 14.991682220393342,
+              "change": -0.00042948847842083637
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "from": 1836.152673426,
+              "to": 1927.9603070973,
+              "unit": "1",
+              "index": 1,
+              "value": 14.992500314890604,
+              "change": 0.00038860601884138646
+            },
+            {
+              "label": "电子质量倍率",
+              "from": 1,
+              "to": 1.05,
+              "unit": "1",
+              "index": 0,
+              "value": 15.741288878944475,
+              "change": 0.7491771700727128
+            },
+            {
+              "label": "有效核电荷数",
+              "from": 1.05,
+              "to": 1.1,
+              "unit": "1",
+              "index": -1,
+              "value": 16.453927589782165,
+              "change": 1.461815880910402
+            }
+          ],
+          "suggestion": "把有效核电荷数从 1.05 改为 1，其余不变。规则给出的电离能为 13.59829 eV。这次改动缩小了与参考值的差距。这只是候选解释。"
+        },
+        "conclusion": "有效核电荷数为 1.05 时，模型预测电离能为 14.97779 eV。与氢 H 的参考值相比偏高 1.379359 eV。预测减去规则复算值为 -0.01431768 eV。"
+      },
+      "followup": null,
+      "version": 1,
+      "id": "dec370d1-33c9-465a-9326-24c90c079ebd",
+      "created": 1797920612924,
+      "order": 3,
+      "parents": [],
+      "links": []
+    },
+    {
+      "kind": "inquiry",
+      "name": "类氢原子 · 01 · 复验 · 探究报告",
+      "result": {
+        "version": "world-lab/inquiry-1",
+        "spec": {
+          "name": "类氢原子 · 01 · 复验",
+          "question": "只改变有效核电荷数，电离能的偏差是否缩小？",
+          "mode": "rule",
+          "variable": "有效核电荷数",
+          "unit": "1",
+          "x": 1,
+          "lo": 0.6,
+          "hi": 1.6,
+          "rounds": 4,
+          "parameters": [
+            {
+              "label": "电子质量倍率",
+              "unit": "1",
+              "value": 1
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "unit": "1",
+              "value": 1836.152673426
+            }
+          ],
+          "fields": [
+            {
+              "label": "电离能",
+              "unit": "eV",
+              "rule": "13.60569312299 * x^2 * a * b / (a + b)",
+              "reference": "ion1"
+            },
+            {
+              "label": "特征半径",
+              "unit": "Å",
+              "rule": "0.529177210544 * (a + b) / (a * b * x)",
+              "reference": "none"
+            }
+          ],
+          "source": "单电子库仑近似 · 可改写规则",
+          "rows": []
+        },
+        "method": "RBF-kernel-ridge/1",
+        "train": [
+          {
+            "x": 0.6,
+            "y": [
+              4.8953834151418,
+              0.8824423491004105
+            ]
+          },
+          {
+            "x": 0.925,
+            "y": [
+              11.635034540501954,
+              0.5723950372543203
+            ]
+          },
+          {
+            "x": 1.275,
+            "y": [
+              22.10571573399969,
+              0.4152669878119579
+            ]
+          },
+          {
+            "x": 1.6,
+            "y": [
+              34.811615396563916,
+              0.3309158809126539
+            ]
+          },
+          {
+            "x": 1.075,
+            "y": [
+              15.714520719786783,
+              0.49252596228860124
+            ]
+          },
+          {
+            "x": 0.75,
+            "y": [
+              7.649036586159063,
+              0.7059538792803284
+            ]
+          },
+          {
+            "x": 1.4249999999999998,
+            "y": [
+              27.613022076034213,
+              0.37155467330543607
+            ]
+          },
+          {
+            "x": 0.65,
+            "y": [
+              5.745276369159474,
+              0.814562168400379
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "round": 1,
+            "field": 1,
+            "x": 1.075,
+            "predicted": [
+              15.47618041337617,
+              0.4796296953857368
+            ],
+            "alternative": [
+              16.829846702811174,
+              0.5309189662937293
+            ],
+            "measured": [
+              15.714520719786783,
+              0.49252596228860124
+            ],
+            "before": [
+              13.430750979496912,
+              0.5192012825546515
+            ],
+            "after": [
+              13.578276839683355,
+              0.5272018456136623
+            ],
+            "question": "有效核电荷数为 1.075  时，特征半径更接近 0.4796297 还是 0.530919 Å？",
+            "outcome": "规则复算得到 0.492526 Å。目标预测从 0.5192013 更新为 0.5272018 Å。"
+          },
+          {
+            "round": 2,
+            "field": 0,
+            "x": 0.75,
+            "predicted": [
+              8.050523815781037,
+              0.7356957571955454
+            ],
+            "alternative": [
+              7.989572274627052,
+              0.740836385006454
+            ],
+            "measured": [
+              7.649036586159063,
+              0.7059538792803284
+            ],
+            "before": [
+              13.578276839683355,
+              0.5272018456136623
+            ],
+            "after": [
+              13.641801062037485,
+              0.5319631420329141
+            ],
+            "question": "有效核电荷数为 0.75  时，电离能更接近 8.050524 还是 7.989572 eV？",
+            "outcome": "规则复算得到 7.649037 eV。目标预测从 13.57828 更新为 13.6418 eV。"
+          },
+          {
+            "round": 3,
+            "field": 1,
+            "x": 1.4249999999999998,
+            "predicted": [
+              28.119799715691023,
+              0.3885311088460575
+            ],
+            "alternative": [
+              27.840266250660786,
+              0.3697218317319395
+            ],
+            "measured": [
+              27.613022076034213,
+              0.37155467330543607
+            ],
+            "before": [
+              13.641801062037485,
+              0.5319631420329141
+            ],
+            "after": [
+              13.60625091464917,
+              0.5307964698622671
+            ],
+            "question": "有效核电荷数为 1.425  时，特征半径更接近 0.3885311 还是 0.3697218 Å？",
+            "outcome": "规则复算得到 0.3715547 Å。目标预测从 0.5319631 更新为 0.5307965 Å。"
+          },
+          {
+            "round": 4,
+            "field": 1,
+            "x": 0.65,
+            "predicted": [
+              5.827094785200438,
+              0.8218939544289555
+            ],
+            "alternative": [
+              6.035415017067021,
+              0.8334651158879219
+            ],
+            "measured": [
+              5.745276369159474,
+              0.814562168400379
+            ],
+            "before": [
+              13.60625091464917,
+              0.5307964698622671
+            ],
+            "after": [
+              13.57274352882191,
+              0.5277545344707724
+            ],
+            "question": "有效核电荷数为 0.65  时，特征半径更接近 0.821894 还是 0.8334651 Å？",
+            "outcome": "规则复算得到 0.8145622 Å。目标预测从 0.5307965 更新为 0.5277545 Å。"
+          }
+        ],
+        "findings": [
+          {
+            "label": "电离能",
+            "unit": "eV",
+            "prior": 13.430750979496912,
+            "predicted": 13.57274352882191,
+            "observed": 13.598287264282776,
+            "disagreement": 0.07150379644549254,
+            "modelDelta": -0.0255437354608663,
+            "referenceResidual": -0.00014733541922318238,
+            "reference": {
+              "code": "ion1",
+              "family": "ion",
+              "name": "氢 H",
+              "metric": "第一电离能",
+              "unit": "eV",
+              "value": 13.598434599702,
+              "conditions": "孤立中性原子 · 基态",
+              "source": "NIST 元素资料",
+              "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=1"
+            },
+            "delta": -0.025691070880089484,
+            "percent": -0.18892667896238943,
+            "peers": [
+              {
+                "name": "氢 H",
+                "value": 13.598434599702,
+                "distance": 0.025691070880089484,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=1"
+              },
+              {
+                "name": "氧 O",
+                "value": 13.618055,
+                "distance": 0.0453114711780902,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=8"
+              },
+              {
+                "name": "氖 Ne",
+                "value": 21.564541,
+                "distance": 7.991797471178089,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=10"
+              },
+              {
+                "name": "锂 Li",
+                "value": 5.391714996,
+                "distance": 8.181028532821909,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=3"
+              },
+              {
+                "name": "氦 He",
+                "value": 24.587389011,
+                "distance": 11.01464548217809,
+                "url": "https://physics.nist.gov/cgi-bin/Elements/elInfo.pl?element=2"
+              }
+            ],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "模型逼近规则的误差更大，建议增加目标附近的训练点。"
+          },
+          {
+            "label": "特征半径",
+            "unit": "Å",
+            "prior": 0.5192012825546515,
+            "predicted": 0.5277545344707724,
+            "observed": 0.5294654094602462,
+            "disagreement": 0.0031868192810869944,
+            "modelDelta": -0.001710874989473865,
+            "referenceResidual": null,
+            "reference": null,
+            "note": "没有指定可比资料，保留预测。",
+            "delta": null,
+            "percent": null,
+            "peers": [],
+            "interpretation": "缺少可比资料，暂时无法判断与现实的偏差。"
+          }
+        ],
+        "diagnosis": {
+          "field": 1,
+          "question": "特征半径的偏差是否与有效核电荷数有关？",
+          "choices": [
+            {
+              "label": "有效核电荷数",
+              "from": 1,
+              "to": 0.95,
+              "unit": "1",
+              "index": -1,
+              "value": 0.557332009958154,
+              "change": 0.02786660049790779
+            },
+            {
+              "label": "电子质量倍率",
+              "from": 1,
+              "to": 0.95,
+              "unit": "1",
+              "index": 0,
+              "value": 0.557316841594141,
+              "change": 0.027851432133894738
+            },
+            {
+              "label": "有效核电荷数",
+              "from": 1,
+              "to": 1.05,
+              "unit": "1",
+              "index": -1,
+              "value": 0.5042527709145203,
+              "change": -0.025212638545725974
+            },
+            {
+              "label": "电子质量倍率",
+              "from": 1,
+              "to": 1.05,
+              "unit": "1",
+              "index": 0,
+              "value": 0.5042664946724367,
+              "change": -0.025198914787809557
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "from": 1836.152673426,
+              "to": 1744.3450397547,
+              "unit": "1",
+              "index": 1,
+              "value": 0.5294805778242592,
+              "change": 0.00001516836401294075
+            },
+            {
+              "label": "核质量 / 标准电子质量",
+              "from": 1836.152673426,
+              "to": 1927.9603070973,
+              "unit": "1",
+              "index": 1,
+              "value": 0.5294516857023298,
+              "change": -0.000013723757916417334
+            }
+          ],
+          "suggestion": "把有效核电荷数从 1 改为 0.95，其余不变。规则给出的特征半径为 0.557332 Å。用于检验敏感性。这只是候选解释。"
+        },
+        "conclusion": "有效核电荷数为 1 时，模型预测特征半径为 0.5277545 Å。暂无同条件的现实对照。预测减去规则复算值为 -0.001710875 Å。"
+      },
+      "followup": null,
+      "version": 1,
+      "id": "8f599639-ac5b-4a15-bd30-dedf772b101d",
+      "created": 1797920612955,
+      "order": 4,
+      "parents": [
+        "dec370d1-33c9-465a-9326-24c90c079ebd"
+      ],
+      "links": []
+    },
+    {
+      "kind": "specimen",
+      "name": "类氢原子 · 01 · 复验",
+      "parameters": [
+        {
+          "label": "电子质量倍率",
+          "unit": "1",
+          "value": 1
+        },
+        {
+          "label": "核质量 / 标准电子质量",
+          "unit": "1",
+          "value": 1836.152673426
+        }
+      ],
+      "variable": {
+        "label": "有效核电荷数",
+        "unit": "1",
+        "value": 1
+      },
+      "properties": [
+        {
+          "label": "电离能",
+          "unit": "eV",
+          "value": 13.57274352882191,
+          "verified": 13.598287264282776,
+          "reference": 13.598434599702
+        },
+        {
+          "label": "特征半径",
+          "unit": "Å",
+          "value": 0.5277545344707724,
+          "verified": 0.5294654094602462,
+          "reference": null
+        }
+      ],
+      "method": "RBF-kernel-ridge/1",
+      "classification": "model-estimate",
+      "version": 1,
+      "id": "c0403658-3133-4a91-891e-492ca331296f",
+      "created": 1797920612988,
+      "order": 5,
+      "parents": [
+        "8f599639-ac5b-4a15-bd30-dedf772b101d"
+      ],
+      "links": []
+    },
+    {
+      "kind": "inquiry",
+      "name": "电子变体 · 01 · 探究报告",
+      "result": {
+        "version": "world-lab/inquiry-1",
+        "spec": {
+          "name": "电子变体 · 01",
+          "question": "保持电荷与 g 因子约定，改变质量会怎样影响荷质比和磁矩？",
+          "mode": "rule",
+          "variable": "静止质量倍率",
+          "unit": "1",
+          "x": 1.18,
+          "lo": 0.5,
+          "hi": 1.8,
+          "rounds": 4,
+          "parameters": [
+            {
+              "label": "基准质量",
+              "unit": "kg",
+              "value": 9.1093837139e-31
+            },
+            {
+              "label": "电荷",
+              "unit": "C",
+              "value": -1.602176634e-19
+            },
+            {
+              "label": "带符号 g 因子",
+              "unit": "1",
+              "value": -2.00231930436092
+            }
+          ],
+          "fields": [
+            {
+              "label": "荷质比",
+              "unit": "C/kg",
+              "rule": "b / (a * x)",
+              "reference": "echargeMass"
+            },
+            {
+              "label": "磁矩",
+              "unit": "J/T",
+              "rule": "c * abs(b) * 1.0545718176461565e-34 / (4 * a * x)",
+              "reference": "emoment"
+            }
+          ],
+          "rows": [],
+          "source": "由标准粒子参数派生，磁矩使用带符号 g 因子"
+        },
+        "method": "RBF-kernel-ridge/1",
+        "train": [
+          {
+            "x": 0.5,
+            "y": [
+              -351764001675.5997,
+              -1.856952938346482e-23
+            ]
+          },
+          {
+            "x": 0.9225000000000001,
+            "y": [
+              -190657995488.12988,
+              -1.0064785573693668e-23
+            ]
+          },
+          {
+            "x": 1.3775,
+            "y": [
+              -127682033276.07974,
+              -6.7403010466297e-24
+            ]
+          },
+          {
+            "x": 1.8,
+            "y": [
+              -97712222687.66658,
+              -5.158202606518006e-24
+            ]
+          },
+          {
+            "x": 1.1825,
+            "y": [
+              -148737421427.31485,
+              -7.851809464467154e-24
+            ]
+          },
+          {
+            "x": 0.6625,
+            "y": [
+              -265482265415.5469,
+              -1.401473915733194e-23
+            ]
+          },
+          {
+            "x": 1.5725,
+            "y": [
+              -111848649181.43074,
+              -5.904460853247956e-24
+            ]
+          },
+          {
+            "x": 0.565,
+            "y": [
+              -311295576704.0705,
+              -1.6433211843774176e-23
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "round": 1,
+            "field": 0,
+            "x": 1.1825,
+            "predicted": [
+              -141171955001.7254,
+              -7.452430476223899e-24
+            ],
+            "alternative": [
+              -170866100353.81006,
+              -9.01997662081468e-24
+            ],
+            "measured": [
+              -148737421427.31485,
+              -7.851809464467154e-24
+            ],
+            "before": [
+              -141423665406.4312,
+              -7.465718202466617e-24
+            ],
+            "after": [
+              -149017941159.32538,
+              -7.866618027541824e-24
+            ],
+            "question": "静止质量倍率为 1.1825  时，荷质比更接近 -1.411720e+11 还是 -1.708661e+11 C/kg？",
+            "outcome": "规则复算得到 -1.487374e+11 C/kg。目标预测从 -1.414237e+11 更新为 -1.490179e+11 C/kg。"
+          },
+          {
+            "round": 2,
+            "field": 1,
+            "x": 0.6625,
+            "predicted": [
+              -289483749027.7432,
+              -1.528177118181537e-23
+            ],
+            "alternative": [
+              -293325864238.8205,
+              -1.5484595436050893e-23
+            ],
+            "measured": [
+              -265482265415.5469,
+              -1.401473915733194e-23
+            ],
+            "before": [
+              -149017941159.32538,
+              -7.866618027541824e-24
+            ],
+            "after": [
+              -149134637542.51434,
+              -7.872778399001806e-24
+            ],
+            "question": "静止质量倍率为 0.6625  时，磁矩更接近 -1.528177e-23 还是 -1.548460e-23 J/T？",
+            "outcome": "规则复算得到 -1.401474e-23 J/T。目标预测从 -7.866618e-24 更新为 -7.872778e-24 J/T。"
+          },
+          {
+            "round": 3,
+            "field": 0,
+            "x": 1.5725,
+            "predicted": [
+              -121513047715.60983,
+              -6.414641916969922e-24
+            ],
+            "alternative": [
+              -111002975714.92387,
+              -5.8598179727647e-24
+            ],
+            "measured": [
+              -111848649181.43074,
+              -5.904460853247956e-24
+            ],
+            "before": [
+              -149134637542.51434,
+              -7.872778399001806e-24
+            ],
+            "after": [
+              -149086046593.53317,
+              -7.870213295550121e-24
+            ],
+            "question": "静止质量倍率为 1.5725  时，荷质比更接近 -1.215130e+11 还是 -1.110030e+11 C/kg？",
+            "outcome": "规则复算得到 -1.118486e+11 C/kg。目标预测从 -1.491346e+11 更新为 -1.490860e+11 C/kg。"
+          },
+          {
+            "round": 4,
+            "field": 0,
+            "x": 0.565,
+            "predicted": [
+              -316032665588.81696,
+              -1.668328152349799e-23
+            ],
+            "alternative": [
+              -321720588340.1454,
+              -1.6983545473642257e-23
+            ],
+            "measured": [
+              -311295576704.0705,
+              -1.6433211843774176e-23
+            ],
+            "before": [
+              -149086046593.53317,
+              -7.870213295550121e-24
+            ],
+            "after": [
+              -148987642932.0965,
+              -7.865018592073403e-24
+            ],
+            "question": "静止质量倍率为 0.565  时，荷质比更接近 -3.160327e+11 还是 -3.217206e+11 C/kg？",
+            "outcome": "规则复算得到 -3.112956e+11 C/kg。目标预测从 -1.490860e+11 更新为 -1.489876e+11 C/kg。"
+          }
+        ],
+        "findings": [
+          {
+            "label": "荷质比",
+            "unit": "C/kg",
+            "prior": -141423665406.4312,
+            "predicted": -148987642932.0965,
+            "observed": -149052543082.88123,
+            "disagreement": 80279910.14526367,
+            "modelDelta": 64900150.784729004,
+            "referenceResidual": 26829457755.118774,
+            "reference": {
+              "code": "echargeMass",
+              "family": "chargeMass",
+              "name": "电子",
+              "metric": "荷质比 q/m",
+              "unit": "C/kg",
+              "value": -175882000838,
+              "conditions": "自由粒子",
+              "source": "NIST CODATA 2022",
+              "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+            },
+            "delta": 26894357905.903503,
+            "percent": 15.29113711338498,
+            "peers": [
+              {
+                "name": "电子",
+                "value": -175882000838,
+                "distance": 26894357905.903503,
+                "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+              },
+              {
+                "name": "质子",
+                "value": 95788331.43,
+                "distance": 149083431263.5265,
+                "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+              }
+            ],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "当前规则与参考值之间的差距更大，应优先核对近似假设和参数。"
+          },
+          {
+            "label": "磁矩",
+            "unit": "J/T",
+            "prior": -7.465718202466617e-24,
+            "predicted": -7.865018592073403e-24,
+            "observed": -7.868444654010517e-24,
+            "disagreement": 4.237955399766745e-27,
+            "modelDelta": 3.426061937114331e-27,
+            "referenceResidual": 1.4163200376894829e-24,
+            "reference": {
+              "code": "emoment",
+              "family": "moment",
+              "name": "电子",
+              "metric": "磁矩 μ",
+              "unit": "J/T",
+              "value": -9.2847646917e-24,
+              "conditions": "自由粒子",
+              "source": "NIST CODATA 2022",
+              "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+            },
+            "delta": 1.4197460996265972e-24,
+            "percent": 15.291137112992875,
+            "peers": [
+              {
+                "name": "电子",
+                "value": -9.2847646917e-24,
+                "distance": 1.4197460996265972e-24,
+                "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+              },
+              {
+                "name": "质子",
+                "value": 1.41060679545e-26,
+                "distance": 7.879124660027903e-24,
+                "url": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt"
+              }
+            ],
+            "note": "对照物质由玩家或模板指定，不据此判定物质身份。",
+            "interpretation": "当前规则与参考值之间的差距更大，应优先核对近似假设和参数。"
+          }
+        ],
+        "diagnosis": {
+          "field": 0,
+          "question": "荷质比的偏差是否与静止质量倍率有关？",
+          "choices": [
+            {
+              "label": "静止质量倍率",
+              "from": 1.18,
+              "to": 1.115,
+              "unit": "1",
+              "index": -1,
+              "value": -157741704787.26443,
+              "change": -8689161704.38321
+            },
+            {
+              "label": "基准质量",
+              "from": 9.1093837139e-31,
+              "to": 8.653914528204999e-31,
+              "unit": "kg",
+              "index": 0,
+              "value": -156897413771.45392,
+              "change": -7844870688.572693
+            },
+            {
+              "label": "电荷",
+              "from": -1.602176634e-19,
+              "to": -1.6822854656999999e-19,
+              "unit": "C",
+              "index": 1,
+              "value": -156505170237.0253,
+              "change": -7452627154.1440735
+            },
+            {
+              "label": "带符号 g 因子",
+              "from": -2.00231930436092,
+              "to": -1.9022033391428739,
+              "unit": "1",
+              "index": 2,
+              "value": -149052543082.88123,
+              "change": 0
+            },
+            {
+              "label": "带符号 g 因子",
+              "from": -2.00231930436092,
+              "to": -2.102435269578966,
+              "unit": "1",
+              "index": 2,
+              "value": -149052543082.88123,
+              "change": 0
+            },
+            {
+              "label": "基准质量",
+              "from": 9.1093837139e-31,
+              "to": 9.564852899595e-31,
+              "unit": "kg",
+              "index": 0,
+              "value": -141954802936.07733,
+              "change": 7097740146.803894
+            },
+            {
+              "label": "电荷",
+              "from": -1.602176634e-19,
+              "to": -1.5220678023e-19,
+              "unit": "C",
+              "index": 1,
+              "value": -141599915928.73718,
+              "change": 7452627154.144043
+            },
+            {
+              "label": "静止质量倍率",
+              "from": 1.18,
+              "to": 1.2449999999999999,
+              "unit": "1",
+              "index": -1,
+              "value": -141270683403.8553,
+              "change": 7781859679.02594
+            }
+          ],
+          "suggestion": "把静止质量倍率从 1.18 改为 1.115，其余不变。规则给出的荷质比为 -1.577417e+11 C/kg。这次改动缩小了与参考值的差距。这只是候选解释。"
+        },
+        "conclusion": "静止质量倍率为 1.18 时，模型预测荷质比为 -1.489876e+11 C/kg。与电子 的参考值相比偏高 2.689436e+10 C/kg。预测减去规则复算值为 6.490015e+7 C/kg。"
+      },
+      "followup": null,
+      "version": 1,
+      "id": "ad787ab0-f236-4ec8-965e-6e1a96fe553c",
+      "created": 1797920613070,
+      "order": 6,
+      "parents": [],
+      "links": []
+    },
+    {
+      "kind": "specimen",
+      "name": "电子变体 · 01",
+      "parameters": [
+        {
+          "label": "基准质量",
+          "unit": "kg",
+          "value": 9.1093837139e-31
+        },
+        {
+          "label": "电荷",
+          "unit": "C",
+          "value": -1.602176634e-19
+        },
+        {
+          "label": "带符号 g 因子",
+          "unit": "1",
+          "value": -2.00231930436092
+        }
+      ],
+      "variable": {
+        "label": "静止质量倍率",
+        "unit": "1",
+        "value": 1.18
+      },
+      "properties": [
+        {
+          "label": "荷质比",
+          "unit": "C/kg",
+          "value": -148987642932.0965,
+          "verified": -149052543082.88123,
+          "reference": -175882000838
+        },
+        {
+          "label": "磁矩",
+          "unit": "J/T",
+          "value": -7.865018592073403e-24,
+          "verified": -7.868444654010517e-24,
+          "reference": -9.2847646917e-24
+        }
+      ],
+      "method": "RBF-kernel-ridge/1",
+      "classification": "model-estimate",
+      "version": 1,
+      "id": "48cd43d4-9346-45e9-a7c9-b95978932e46",
+      "created": 1797920613097,
+      "order": 7,
+      "parents": [
+        "ad787ab0-f236-4ec8-965e-6e1a96fe553c"
+      ],
+      "links": []
+    },
+    {
+      "kind": "inquiry",
+      "name": "带电样本 · 横向偏转 · 探究报告",
+      "result": {
+        "version": "world-lab/inquiry-1",
+        "spec": {
+          "name": "带电样本 · 横向偏转",
+          "question": "沿单一方向改变电场强度，预测该样本的加速度和短时速度增量。",
+          "mode": "rule",
+          "variable": "电场强度",
+          "unit": "V/m",
+          "x": 1.1,
+          "lo": 0.5,
+          "hi": 1.5,
+          "rounds": 3,
+          "parameters": [
+            {
+              "label": "荷质比",
+              "unit": "C/kg",
+              "value": -148987642932.0965
+            },
+            {
+              "label": "持续时间",
+              "unit": "s",
+              "value": 1e-9
+            }
+          ],
+          "fields": [
+            {
+              "label": "加速度",
+              "unit": "m/s²",
+              "rule": "a * x",
+              "reference": "none"
+            },
+            {
+              "label": "速度增量",
+              "unit": "m/s",
+              "rule": "y1 * b",
+              "reference": "none"
+            }
+          ],
+          "rows": [],
+          "source": "使用上一步电子变体的荷质比预测值。均匀电场近似，忽略其他力。"
+        },
+        "method": "RBF-kernel-ridge/1",
+        "train": [
+          {
+            "x": 0.5,
+            "y": [
+              -74493821466.04825,
+              -74.49382146604825
+            ]
+          },
+          {
+            "x": 0.825,
+            "y": [
+              -122914805418.9796,
+              -122.91480541897961
+            ]
+          },
+          {
+            "x": 1.175,
+            "y": [
+              -175060480445.21338,
+              -175.0604804452134
+            ]
+          },
+          {
+            "x": 1.5,
+            "y": [
+              -223481464398.14474,
+              -223.48146439814477
+            ]
+          },
+          {
+            "x": 1,
+            "y": [
+              -148987642932.0965,
+              -148.9876429320965
+            ]
+          },
+          {
+            "x": 1.35,
+            "y": [
+              -201133317958.3303,
+              -201.1333179583303
+            ]
+          },
+          {
+            "x": 0.65,
+            "y": [
+              -96841967905.86273,
+              -96.84196790586273
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "round": 1,
+            "field": 0,
+            "x": 1,
+            "predicted": [
+              -148987642932.0965,
+              -148.9876429320965
+            ],
+            "alternative": [
+              -148987642932.0965,
+              -148.9876429320965
+            ],
+            "measured": [
+              -148987642932.0965,
+              -148.9876429320965
+            ],
+            "before": [
+              -163886407225.30615,
+              -163.88640722530616
+            ],
+            "after": [
+              -163886407225.30615,
+              -163.88640722530616
+            ],
+            "question": "两种模型在 1 V/m 附近给出相同的加速度，新样本是否支持？",
+            "outcome": "规则复算得到 -1.489876e+11 m/s²。目标预测从 -1.638864e+11 更新为 -1.638864e+11 m/s²。"
+          },
+          {
+            "round": 2,
+            "field": 1,
+            "x": 1.35,
+            "predicted": [
+              -201133317958.3303,
+              -201.1333179583303
+            ],
+            "alternative": [
+              -201133317958.3303,
+              -201.13331795833028
+            ],
+            "measured": [
+              -201133317958.3303,
+              -201.1333179583303
+            ],
+            "before": [
+              -163886407225.30615,
+              -163.88640722530616
+            ],
+            "after": [
+              -163886407225.30615,
+              -163.88640722530613
+            ],
+            "question": "两种模型在 1.35 V/m 附近给出相同的速度增量，新样本是否支持？",
+            "outcome": "规则复算得到 -201.1333 m/s。目标预测从 -163.8864 更新为 -163.8864 m/s。"
+          },
+          {
+            "round": 3,
+            "field": 0,
+            "x": 0.65,
+            "predicted": [
+              -96841967905.86272,
+              -96.84196790586273
+            ],
+            "alternative": [
+              -96841967905.86273,
+              -96.84196790586273
+            ],
+            "measured": [
+              -96841967905.86273,
+              -96.84196790586273
+            ],
+            "before": [
+              -163886407225.30615,
+              -163.88640722530613
+            ],
+            "after": [
+              -163886407225.30615,
+              -163.88640722530616
+            ],
+            "question": "两种模型在 0.65 V/m 附近给出相同的加速度，新样本是否支持？",
+            "outcome": "规则复算得到 -9.684197e+10 m/s²。目标预测从 -1.638864e+11 更新为 -1.638864e+11 m/s²。"
+          }
+        ],
+        "findings": [
+          {
+            "label": "加速度",
+            "unit": "m/s²",
+            "prior": -163886407225.30615,
+            "predicted": -163886407225.30615,
+            "observed": -163886407225.30615,
+            "disagreement": 0,
+            "modelDelta": 0,
+            "referenceResidual": null,
+            "reference": null,
+            "note": "没有指定可比资料，保留预测。",
+            "delta": null,
+            "percent": null,
+            "peers": [],
+            "interpretation": "缺少可比资料，暂时无法判断与现实的偏差。"
+          },
+          {
+            "label": "速度增量",
+            "unit": "m/s",
+            "prior": -163.88640722530616,
+            "predicted": -163.88640722530616,
+            "observed": -163.88640722530616,
+            "disagreement": 0,
+            "modelDelta": 0,
+            "referenceResidual": null,
+            "reference": null,
+            "note": "没有指定可比资料，保留预测。",
+            "delta": null,
+            "percent": null,
+            "peers": [],
+            "interpretation": "缺少可比资料，暂时无法判断与现实的偏差。"
+          }
+        ],
+        "diagnosis": {
+          "field": 0,
+          "question": "加速度的偏差是否与荷质比有关？",
+          "choices": [
+            {
+              "label": "荷质比",
+              "from": -148987642932.0965,
+              "to": -156437025078.70132,
+              "unit": "C/kg",
+              "index": 0,
+              "value": -172080727586.57147,
+              "change": -8194320361.26532
+            },
+            {
+              "label": "荷质比",
+              "from": -148987642932.0965,
+              "to": -141538260785.49167,
+              "unit": "C/kg",
+              "index": 0,
+              "value": -155692086864.04086,
+              "change": 8194320361.265289
+            },
+            {
+              "label": "电场强度",
+              "from": 1.1,
+              "to": 1.05,
+              "unit": "V/m",
+              "index": -1,
+              "value": -156437025078.70132,
+              "change": 7449382146.604828
+            },
+            {
+              "label": "电场强度",
+              "from": 1.1,
+              "to": 1.1500000000000001,
+              "unit": "V/m",
+              "index": -1,
+              "value": -171335789371.91098,
+              "change": -7449382146.604828
+            },
+            {
+              "label": "持续时间",
+              "from": 1e-9,
+              "to": 9.5e-10,
+              "unit": "s",
+              "index": 1,
+              "value": -163886407225.30615,
+              "change": 0
+            },
+            {
+              "label": "持续时间",
+              "from": 1e-9,
+              "to": 1.05e-9,
+              "unit": "s",
+              "index": 1,
+              "value": -163886407225.30615,
+              "change": 0
+            }
+          ],
+          "suggestion": "把荷质比从 -1.489876e+11 改为 -1.564370e+11 C/kg，其余不变。规则给出的加速度为 -1.720807e+11 m/s²。用于检验敏感性。这只是候选解释。"
+        },
+        "conclusion": "电场强度为 1.1 V/m 时，模型预测加速度为 -1.638864e+11 m/s²。暂无同条件的现实对照。预测减去规则复算值为 0 m/s²。"
+      },
+      "followup": null,
+      "version": 1,
+      "id": "3d805a87-ad07-4031-966d-a0ce03ced26d",
+      "created": 1797920613676,
+      "order": 8,
+      "parents": [],
+      "links": [
+        "48cd43d4-9346-45e9-a7c9-b95978932e46"
+      ]
+    },
+    {
+      "kind": "specimen",
+      "name": "带电样本 · 横向偏转",
+      "parameters": [
+        {
+          "label": "荷质比",
+          "unit": "C/kg",
+          "value": -148987642932.0965
+        },
+        {
+          "label": "持续时间",
+          "unit": "s",
+          "value": 1e-9
+        }
+      ],
+      "variable": {
+        "label": "电场强度",
+        "unit": "V/m",
+        "value": 1.1
+      },
+      "properties": [
+        {
+          "label": "加速度",
+          "unit": "m/s²",
+          "value": -163886407225.30615,
+          "verified": -163886407225.30615,
+          "reference": null
+        },
+        {
+          "label": "速度增量",
+          "unit": "m/s",
+          "value": -163.88640722530616,
+          "verified": -163.88640722530616,
+          "reference": null
+        }
+      ],
+      "method": "RBF-kernel-ridge/1",
+      "classification": "model-estimate",
+      "version": 1,
+      "id": "d666e0d4-522e-4c21-bc89-4a3889c40ca7",
+      "created": 1797920613709,
+      "order": 9,
+      "parents": [
+        "3d805a87-ad07-4031-966d-a0ce03ced26d"
+      ],
+      "links": []
+    }
+  ]
+}

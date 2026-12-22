@@ -16,7 +16,6 @@
     unit,
     dirs,
     basis,
-    signed,
     axes,
     traceRay,
   } = WorldPhysics;
@@ -119,8 +118,7 @@
     flightStart = 0;
   const planeList = () => s.a.filter((o) => o.k === 'plane'),
     ball = () => s.a.find((o) => o.k === 'ball');
-  const separates = (a, b) =>
-    planeList().find((o) => o.separate === 'block' && signed(o, a) * signed(o, b) < -1e-8);
+  const separates = (a, b) => planeList().find((o) => ParticlePhysics.blocked(o, a, b));
   const activePlane = (o) =>
     mode === 'mechanics'
       ? o.solid !== 'pass'
@@ -226,7 +224,7 @@
   function record(text) {
     const f = {
       a: structuredClone(s.a),
-      ...(isPair() ? { rules: { ...s.rules } } : {}),
+      ...(isPair() ? { rules: { ...s.rules } } : mode === 'atom' ? { bz: s.bz ?? 0 } : {}),
       text: (s.at === s.history.length - 1 ? '' : '分支 ') + text,
       sel: s.sel,
     };
@@ -371,6 +369,7 @@
       refreshTime();
       draw();
       keep();
+      if (isPair()) archivePair();
       return;
     }
     refreshTime();
@@ -472,6 +471,8 @@
     for (const [i, h] of preset.a.slice(0, 2).entries()) {
       const parts = source || s.a[i]?.parts;
       if (parts?.length) h.parts = structuredClone(parts);
+      const originId = source ? sampleData.hId : s.a[i]?.originId;
+      if (originId) h.originId = originId;
     }
     s.a = preset.a;
     s.sel = 0;
@@ -507,19 +508,28 @@
     record('粒子台 · 原位导入');
   }
   const roundVelocity = (v) => Math.round(v * 1000) / 1000;
+  function archivePair() {
+    if (!track?.run || frame !== Hydrogen.FRAMES || track.archived) return;
+    root.dispatchEvent(new CustomEvent('pair-complete'));
+    track.archived = true;
+  }
   q('#collect').onclick = () => {
     if (!isPair() || track?.run?.result !== 'bound' || frame !== Hydrogen.FRAMES) return;
+    archivePair();
     const f = track.run.points.at(-1);
     const centre = times(offset(f.p, f.q), 0.5);
     const molecule = model('m', 0, 0, 1.6);
     molecule.parts = [f.p, f.q].map((point, i) => ({
       ...model('h', 0, 0, 0),
       ...diff(point, centre),
+      ...(s.a[i].originId ? { originId: s.a[i].originId } : {}),
       parts: structuredClone(
         s.a[i].parts?.length ? s.a[i].parts : [model('p', -0.55, 0, 0), model('e', 0.55, 0, 0)],
       ),
     }));
     molecule.observation = { r: f.r, energy: f.energy, source: track.source };
+    molecule.originId = ResearchLog.logMolecule(LabSpec.capture(s), molecule);
+    sampleData.mId = molecule.originId;
     if (!samples.includes('m')) samples.push('m');
     sampleData.m = structuredClone(molecule.parts);
     sampleData.lastObservation = structuredClone(molecule.observation);
@@ -833,6 +843,23 @@
       r = Math.sqrt(1 - z * z),
       d = Math.min(1.45, -Math.log(rand() * rand()) * 0.34);
     pointset.push([r * cos(a) * d, r * sin(a) * d, z * d, rand() * 0.64 + 0.16]);
+  }
+  // Direction only. Display lengths are independent of the force magnitude.
+  function drawForces() {
+    s.a.forEach((o, i) => {
+      if (!['e', 'p'].includes(o.k)) return;
+      const f = ParticlePhysics.observe(s.a, i, s.bz ?? 0).totalForceN;
+      if (!f || !norm(f)) return;
+      const p = proj(o),
+        tip = proj(offset(o, unit(f))),
+        dx = tip.x - p.x,
+        dy = tip.y - p.y,
+        len = hypot(dx, dy);
+      if (len < 0.1 * p.scale) return;
+      const r = p.scale * (o.k === 'e' ? 0.45 : 0.78) + 5;
+      const point = (t) => ({ x: p.x + (t * dx) / len, y: p.y + (t * dy) / len });
+      arrow(point(r), point(r + Math.min(49, 0.8 * len)), col.purple, 7);
+    });
   }
   function matter(o) {
     const p = proj(o);
@@ -1227,6 +1254,7 @@
     for (const item of items) if (item.o.k === 'plane') item.mesh = planeMesh(item.o, item.i);
     if (mode === 'mechanics') pathOfBall();
     if (isPair()) showPaths();
+    if (mode === 'atom') drawForces();
     for (const { o, i, p } of items) {
       if (o.k === 'plane') continue;
       if (isPair()) {
@@ -1322,7 +1350,9 @@
         ? '1 格 = 1 m'
         : isPair()
           ? '1 格 = 0.5 Å'
-          : Math.round((cam.pitch / PI) * 180) + '°');
+          : mode === 'atom'
+            ? '1 格 = 1 Å'
+            : Math.round((cam.pitch / PI) * 180) + '°');
     const hint = q('.modehint');
     hint.hidden = !keyEdit && editTool !== 'cursor';
     hint.textContent = keyEdit
@@ -1344,11 +1374,16 @@
       extra = '',
       button = '',
       doIt = null;
+    const product = q('#wm-product');
+    product.hidden = mode !== 'atom' || !compound(o) || !o.originId;
+    product.textContent = o?.k === 'm' ? '继续制作气样' : '查看物质档案';
+    product.onclick = () =>
+      root.dispatchEvent(new CustomEvent('open-product', { detail: o?.originId }));
     q('#step').hidden = !isPair();
     if (isPair()) {
       split.hidden = true;
       document.getElementById('lab-note').textContent =
-        '双氢简化模型 · 改动初态会重新预测。实验完成后可固定一条对照曲线。';
+        '完整播放或收录后自动记入实验档案。拖动时间轴可回看，调整初态会重新预测。';
       timebar.parentElement.hidden = false;
       startOver.hidden = false;
       main.hidden = false;
@@ -1363,7 +1398,7 @@
       ? '试着添加第二块绝对平面。切换吸附和穿透，比较接触次数和最终位置。'
       : mode === 'optics'
         ? '添加反射平面，旋转它，观察光斑是否落在接收屏上。'
-        : '质子和电子按示意规则制备 H。两颗 H 可按当前坐标送入双氢实验，1 格按 1 Å 映射。';
+        : '紫色箭头表示瞬时合力方向。球体大小为示意，H 按规则制备，双氢由有效势推演。';
     timebar.parentElement.hidden = !mechanics;
     startOver.hidden = !mechanics;
     if (mechanics) {
@@ -1415,7 +1450,7 @@
     } else {
       main.disabled = false;
       if (p?.k === 'm') {
-        head = '双氢初态 · 核间距 ' + p.d.toFixed(2) + ' 格';
+        head = '双氢初态 · 核间距 ' + p.d.toFixed(2) + ' Å';
         extra = p.barrier
           ? '将保留隔离平面，运行后检查反射。'
           : '将按当前布局推演，初速沿两核连线相向设置。';
@@ -1427,10 +1462,10 @@
         button = '演示合成';
         main.disabled = true;
       } else if (p) {
-        head = '粒间距 ' + p.d.toFixed(2) + ' 格　·　' + names[p.k] + '示例';
-        extra = '坐标参与距离计算，合成结果为预设';
+        head = '粒间距 ' + p.d.toFixed(2) + ' Å　·　' + names[p.k] + '示例';
+        extra = p.d ? '合成将保留制备时的位置、速度和自旋。' : '请先分开位置重合的电荷。';
         button = '演示合成';
-        main.disabled = p.l.locked || p.r.locked;
+        main.disabled = !p.d || p.l.locked || p.r.locked;
         doIt = () => {
           const z = model(
             p.k,
@@ -1440,34 +1475,42 @@
           );
           z.parts = [p.l, p.r].map((o) => ({
             ...structuredClone(o),
+            preparedBz: s.bz ?? 0,
             x: round(o.x - z.x),
             y: round(o.y - z.y),
             z: round(o.z - z.z),
           }));
+          z.originId = ResearchLog.logAtom(s.a, s.bz ?? 0, [p.i, p.j], z.parts);
           s.a = s.a.filter((o, i) => i !== p.i && i !== p.j);
           s.a.push(z);
           s.sel = s.a.length - 1;
           record('合成 ' + glyph[z.k]);
         };
       } else if (compound(o)) {
-        const stored = samples.includes(o.k);
+        const stored =
+          samples.includes(o.k) && (!o.originId || sampleData[o.k + 'Id'] === o.originId);
         head = names[o.k] + (stored ? '已收录' : '已形成');
         extra = '预设产物　·　可整组移动或拆开调整';
-        button = stored ? '再放一份 ' + glyph[o.k] : '收入材料库';
+        button = stored
+          ? '再放一份 ' + glyph[o.k]
+          : samples.includes(o.k)
+            ? '更新快捷样本'
+            : '收入材料库';
         if (o.observation)
           extra = '模拟样本 · 末态核间距 ' + o.observation.r.toFixed(3) + ' Å · 可逐层拆开';
         main.disabled = stored && a.length >= 8;
         doIt = () => {
           if (stored) add(o.k);
           else {
-            samples.push(o.k);
+            if (!samples.includes(o.k)) samples.push(o.k);
+            sampleData[o.k + 'Id'] = o.originId;
             sampleData[o.k] = structuredClone(o.parts || []);
             record('收录 ' + glyph[o.k]);
           }
         };
       } else {
         head = a.length ? '可继续放入粒子' : '当前实验台为空';
-        extra = '坐标单位为示意网格';
+        extra = '放入电子和质子，改变它们的位置以观察受力。';
         button = a.some((t) => t.k === 'p') ? '加入电子' : '加入质子';
         doIt = () => add(a.some((t) => t.k === 'p') ? 'e' : 'p');
         main.disabled = a.length >= 8;
@@ -1493,6 +1536,7 @@
     recompute();
     const isPlane = o?.k === 'plane',
       isBall = o?.k === 'ball' || (isPair() && o?.k === 'h'),
+      free = mode === 'atom' && ['p', 'e'].includes(o?.k),
       locked = !o || o.locked;
     if (editTool === 'spin' && !canRotate(o)) editTool = 'move';
     all('[data-tool]').forEach((el) => {
@@ -1507,15 +1551,17 @@
     });
     setField(alt, o ? o.z : 0, skip);
     alt.disabled = locked;
-    alt.hidden = isPlane || isBall;
-    q('#wm-unit').textContent = mode === 'mechanics' ? 'm' : isPair() ? 'Å' : '格';
+    alt.hidden = isPlane || isBall || free;
+    ParticleUI.update(mode === 'atom' ? s.a : [], s.sel, s.bz ?? 0, skip);
+    q('#wm-unit').textContent =
+      mode === 'mechanics' ? 'm' : isPair() || mode === 'atom' ? 'Å' : '格';
     lock.disabled = !o;
     del.disabled = locked || (isPair() && !isPlane);
     lock.setAttribute('aria-label', o?.locked ? '解除锁定' : '锁定编辑');
     lock.setAttribute('aria-pressed', String(!!o?.locked));
     q('#wm-shackle').setAttribute('d', 'M6 8V6a4 4 0 0 1 8 0' + (o?.locked ? 'v2' : ''));
     q('#wm-angle-field').hidden = isPlane || !canRotate(o);
-    q('#wm-vel').hidden = !isBall;
+    q('#wm-vel').hidden = !(isBall || free);
     q('#wm-rot').hidden = !isPlane;
     q('#wm-physics').hidden = !isPlane;
     q('#wm-ball-panel').hidden = !isBall || isPair();
@@ -1547,16 +1593,16 @@
       q('#wm-e-val').textContent = o.rest.toFixed(2);
       q('#wm-f-val').textContent = o.mu.toFixed(2);
     }
-    q('#velocity-unit').textContent = isPair() ? 'Å/fs' : 'm/s';
-    if (isBall) {
+    q('#velocity-unit').textContent = isPair() || free ? 'Å/fs' : 'm/s';
+    if (isBall || free) {
       for (const el of all('[data-velocity]')) {
         el.disabled = locked;
         el.min = isPair() ? '-0.5' : '-9';
         el.max = isPair() ? '0.5' : '9';
-        el.step = isPair() ? '0.005' : '0.1';
-        setField(el, o[el.dataset.velocity], skip);
+        el.step = isPair() ? '0.005' : free ? '0.001' : '0.1';
+        setField(el, o[el.dataset.velocity] ?? 0, skip);
       }
-      if (!isPair()) q('#wm-r-val').textContent = o.radius.toFixed(2) + ' m';
+      if (o.k === 'ball') q('#wm-r-val').textContent = o.radius.toFixed(2) + ' m';
     }
     for (const el of all('[data-coef]')) {
       el.disabled = locked;
@@ -1568,6 +1614,7 @@
   }
   function render() {
     root.classList.toggle('pair-mode', isPair());
+    q('#world-actions').hidden = !isPair();
     for (const selector of ['#comparison', '#cases', '.pair-rules', '#probe'])
       q(selector).hidden = !isPair();
     q('#use-sample').hidden = !(mode === 'atom' && samples.includes('h'));
@@ -1635,6 +1682,7 @@
         s.at = i;
         s.a = structuredClone(f.a);
         if (isPair()) s.rules = { ...f.rules };
+        if (mode === 'atom') s.bz = f.bz ?? 0;
         s.sel = f.sel;
         render();
         keep();
@@ -1755,6 +1803,7 @@
     }
     const placed = model(k, pos.x, pos.y, pos.z);
     if (sampleData[k]?.length) placed.parts = structuredClone(sampleData[k]);
+    if (sampleData[k + 'Id']) placed.originId = sampleData[k + 'Id'];
     if (k === 'm' && sampleData.lastObservation)
       placed.observation = structuredClone(sampleData.lastObservation);
     s.a.push(placed);
@@ -1762,6 +1811,10 @@
     record('放入' + names[k]);
   }
   function setAxis(o, key, value) {
+    if (mode === 'atom' && ['vx', 'vy', 'vz'].includes(key)) {
+      o[key] = roundVelocity(clip(value, -9, 9));
+      return;
+    }
     if (isPair() && ['vx', 'vy', 'vz'].includes(key)) {
       o[key] = roundVelocity(clip(value, -0.5, 0.5));
       return;
@@ -1780,6 +1833,7 @@
   }
   function resize() {
     const rect = cv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     W = rect.width;
     H = rect.height;
     const d = Math.min(2, window.devicePixelRatio || 1);
@@ -1908,6 +1962,25 @@
       }
     });
   }
+  const spin = q('#particle-spin'),
+    magnet = q('#particle-field');
+  spin.onchange = () => {
+    const o = selected();
+    if (mode !== 'atom' || !['e', 'p'].includes(o?.k) || o.locked) return;
+    o.ms = spin.value === '' ? null : Number(spin.value);
+    record(names[o.k] + ' 自旋 ' + spin.selectedOptions[0].text);
+  };
+  magnet.oninput = () => {
+    if (mode !== 'atom' || !Number.isFinite(magnet.valueAsNumber)) return;
+    s.bz = clip(magnet.valueAsNumber, -100, 100);
+    sync(magnet);
+  };
+  magnet.onchange = () => {
+    if (mode !== 'atom') return;
+    magnet.oninput();
+    if ((s.history[s.at].bz ?? 0) !== (s.bz ?? 0)) record('磁场 ' + s.bz + ' T');
+    else sync();
+  };
   function cancelKey() {
     if (keyEdit && selected() === keyEdit.o) Object.assign(selected(), keyEdit.old);
     keyEdit = null;
@@ -1923,6 +1996,7 @@
     else sync();
   }
   document.addEventListener('keydown', (e) => {
+    if (root.closest('main').hidden || document.querySelector('dialog[open]')) return;
     if (e.metaKey || e.altKey || e.ctrlKey || drag) return;
     const key = e.key.toLowerCase(),
       field = e.target.matches('input,select,textarea,[contenteditable="true"]');
@@ -2190,6 +2264,72 @@
   }
   root.addEventListener('pointerup', finish);
   root.addEventListener('pointercancel', finish);
+  // Only snapshots cross the boundary. Camera, pointer and playback stay in this view.
+  window.WorldViewport = Object.freeze({
+    capture: () => LabSpec.capture(scenes.pair),
+    currentId: () => (mode === 'atom' ? selected()?.originId : null),
+    startAtoms() {
+      pause();
+      frame = 0;
+      mode = 'atom';
+      s = scenes.atom;
+      cam = s.cam;
+      s.a = [model('p', -2.3, -0.45, 1.15), model('e', 2.3, 0.45, 2.15)];
+      s.bz = 0;
+      s.sel = 1;
+      record('新制备 · p⁺ 与 e⁻');
+    },
+    useMaterial(row) {
+      if (row.kind === 'atom') {
+        sampleData.h = structuredClone(row.state.parts);
+        sampleData.hId = row.id;
+        if (!samples.includes('h')) samples.push('h');
+        loadTrial('B', sampleData.h);
+      } else if (row.kind === 'molecule') {
+        pause();
+        frame = 0;
+        mode = 'atom';
+        s = scenes.atom;
+        cam = s.cam;
+        s.a = [{ ...structuredClone(row.state.prototype), originId: row.id }];
+        s.sel = 0;
+        record('载入已存 H₂');
+      }
+    },
+    isPair,
+    leave() {
+      pause();
+      keyEdit = null;
+      refreshTime();
+      keep();
+    },
+    enter() {
+      resize();
+      render();
+    },
+    load(data, { label = '工作流初态', reference = null, at = 0 } = {}) {
+      const src = LabSpec.snapshot(data);
+      const ref = reference ? LabSpec.snapshot(reference) : null;
+      pause();
+      frame = 0;
+      savedPair = null;
+      track = null;
+      editTool = 'move';
+      mode = 'pair';
+      s = scenes.pair;
+      cam = s.cam;
+      s.a = src.a.map((o) => (o.k === 'plane' ? { ...newPlane(0, 0, 0), ...o } : o));
+      s.sel = 0;
+      s.rules = src.rules;
+      if (ref) s.reference = PairExperiment.plain(ref);
+      else delete s.reference;
+      record(label);
+      if (at) {
+        jumpTo(at);
+        track.archived = true;
+      }
+    },
+  });
   restore();
   palette();
   new ResizeObserver(() => {

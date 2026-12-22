@@ -1,0 +1,133 @@
+{
+  "requestSchema": {
+    "type": "object",
+    "properties": {
+      "task": {
+        "type": "string",
+        "const": "hypothesize"
+      },
+      "question": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 240,
+        "pattern": "\\S"
+      },
+      "scene": {
+        "type": "object",
+        "properties": {
+          "barrier": {
+            "type": "boolean"
+          },
+          "speed": {
+            "type": "number",
+            "minimum": -0.5,
+            "maximum": 0.5
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0.4,
+            "maximum": 1.6
+          },
+          "damping": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.15
+          }
+        },
+        "required": [
+          "barrier",
+          "speed",
+          "strength",
+          "damping"
+        ],
+        "additionalProperties": false
+      },
+      "focus": {
+        "type": "string",
+        "enum": [
+          "outcome",
+          "accuracy",
+          "reality",
+          "change"
+        ]
+      },
+      "observations": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "string",
+              "enum": [
+                "predict",
+                "simulate",
+                "verify",
+                "change",
+                "reality"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 520,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "step",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 5
+      }
+    },
+    "required": [
+      "task",
+      "question",
+      "scene",
+      "focus",
+      "observations"
+    ],
+    "additionalProperties": false
+  },
+  "responseSchema": {
+    "type": "object",
+    "properties": {
+      "hypothesis": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 420,
+        "pattern": "\\S"
+      },
+      "evidence": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "predict",
+            "simulate",
+            "verify",
+            "change",
+            "reality"
+          ]
+        },
+        "minItems": 1,
+        "maxItems": 5
+      },
+      "nextTest": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280,
+        "pattern": "\\S"
+      }
+    },
+    "required": [
+      "hypothesis",
+      "evidence",
+      "nextTest"
+    ],
+    "additionalProperties": false
+  }
+}

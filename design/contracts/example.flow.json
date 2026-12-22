@@ -1,0 +1,36 @@
+{
+  "format": "world-lab/1",
+  "name": "双氢预测与复核",
+  "revision": 1,
+  "question": "两颗氢原子会持续束缚吗？模型的预测偏差有多大？",
+  "scene": {
+    "barrier": false,
+    "speed": 0.085,
+    "strength": 1,
+    "damping": 0.055
+  },
+  "steps": [
+    {
+      "kind": "predict"
+    },
+    {
+      "kind": "simulate"
+    },
+    {
+      "kind": "verify",
+      "threshold": 0.05
+    },
+    {
+      "kind": "reality"
+    },
+    {
+      "kind": "analyze",
+      "focus": "accuracy",
+      "when": "always"
+    },
+    {
+      "kind": "summary",
+      "style": "audit"
+    }
+  ]
+}
