@@ -79,7 +79,7 @@ test('plane, source, gas, and world settings apply in one edit', () => {
   assert.equal(w.bodies[2].feed, null);
 });
 test('changing mate and ownership on a molecule is atomic and persists across export', () => {
-  const w = C.defaultScene();
+  const w = C.defaultScene(false);
   for (let i = 0; i < 259; i++) D.step(w);
   assert.equal(w.bodies[0].k, 'm');
   assert.equal(A.find(w, '2').partner, '1');
@@ -88,7 +88,7 @@ test('changing mate and ownership on a molecule is atomic and persists across ex
   assert.equal(D.targetOf(plan.w, '3'), '2');
   assert.equal(A.find(plan.w, '2').state.owner, '蓝组');
   assert.equal(A.find(w, '2').partner, '1');
-  const tape = new N.Tape(N.page('A', C.defaultScene()));
+  const tape = new N.Tape(N.page('A', C.defaultScene(false)));
   for (let i = 0; i < 259; i++) tape.advance();
   tape.change('测试写入', (state) => Object.assign(state, plan.w));
   tape.advance();
@@ -101,7 +101,7 @@ test('changing mate and ownership on a molecule is atomic and persists across ex
 test('isolated pair orbits for over 24 cycles with bounded radius error, no precomputed path', () => {
   const w = D.blank(),
     key = C.keyOf(D.add(w, 'h'));
-  const orbit = C.orbitDraft(w, key);
+  const orbit = { ...C.orbitDraft(w, key), plane: 'XZ' };
   const run = C.prepare(w, {}, '', orbit).w;
   let angle = 0,
     prev = A.sites(run.bodies[0])[0].r;
@@ -156,7 +156,7 @@ test('one H2 constituent can receive a new orbit while the other keeps its own s
   const w = D.blank(),
     m = D.add(w, 'm');
   const before = structuredClone(w);
-  const single = C.orbitDraft(w, 'p:H1.1e');
+  const single = { ...C.orbitDraft(w, 'p:H1.1e'), plane: 'XZ' };
   const plan = C.prepare(w, {}, '', { ...single, radius: 0.8 });
   assert.equal(plan.orbits.length, 1);
   near(C.measure(plan.w, 'o:1', 'relz'), 0.8);
@@ -166,8 +166,8 @@ test('one H2 constituent can receive a new orbit while the other keeps its own s
   assert.deepEqual(w, before);
   assert.equal(C.orbitDraft(w, C.keyOf(m)).pairs.length, 2);
 });
-test('default scene forms H and H2 with continuing perturbations from the other proton', () => {
-  const w = C.defaultScene();
+test('v0.10 planar scene forms H and H2 with continuing perturbations from the other proton', () => {
+  const w = C.defaultScene(false);
   for (let i = 0; i < 259; i++) D.step(w);
   assert.deepEqual(
     w.events.map((e) => [e.frame, e.type]),

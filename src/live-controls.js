@@ -22,8 +22,11 @@ const LiveControls = (() => {
   const rules = {
     electric: number('电荷作用', 0, 2, '×'),
     cross: number('跨组作用', 0, 1, '×'),
+    exchange: flag('允许竞争重配'),
     strength: number('双氢势', 0, 1.6, '×'),
-    field: number('电场 X', -1, 1, '模型值'),
+    field: number('电场 X', -1, 1, 'V/Å'),
+    fieldY: number('电场 Y', -1, 1, 'V/Å'),
+    fieldZ: number('电场 Z', -1, 1, 'V/Å'),
     gravity: number('重力 −Z', 0, 0.1, 'Å/fs²', 0.001),
     cooling: number('俘获耗散', 0, 1, 'fs⁻¹'),
     damping: number('双氢耗散', 0, 0.15, 'fs⁻¹', 0.005),
@@ -58,7 +61,12 @@ const LiveControls = (() => {
   const nameOf = (p) => D.labels[p.k] + ' ' + p.uid;
   function resolve(w, key) {
     if (key === 'world')
-      return { key, label: '世界规则', data: { cross: 0, ...w.rules }, schema: rules };
+      return {
+        key,
+        label: '世界规则',
+        data: { cross: 0, exchange: false, fieldY: 0, fieldZ: 0, ...w.rules },
+        schema: rules,
+      };
     const p = key.startsWith('p:') ? A.find(w, key.slice(2)) : null;
     const host = p?.host || (key.startsWith('o:') ? D.byId(w, Number(key.slice(2))) : null);
     if (!host || key !== keyOf(host, p?.uid)) return null;
@@ -287,14 +295,36 @@ const LiveControls = (() => {
     } else if (item && A.composite(item.host)) {
       for (const { p, e } of A.sites(item.host)) pairs.push({ p, e });
     } else throw Error('请选中电子、质子、氢原子或氢分子');
-    return { pairs, radius: 0.529, plane: 'XZ', factor: 1, reverse: false };
+    return {
+      pairs,
+      radius: 0.529,
+      plane: '3D',
+      inclination: 55,
+      node: 25,
+      phase: 35,
+      radial: 0,
+      factor: 1,
+      reverse: false,
+    };
   }
   // Set two-body initial conditions only. The normal integrator owns every future frame.
   function setOrbit(w, orbit, patches = {}) {
     const radius = parse(number('环绕半径', 0.05, 5, 'Å'), orbit.radius);
     const factor = parse(number('切向速率倍率', 0, 1.3, '×'), orbit.factor);
-    if (!Object.hasOwn(planes, orbit.plane)) throw Error('请选择环绕平面');
-    const normal = planes[orbit.plane];
+    const spatial = orbit.plane === '3D';
+    if (!spatial && !Object.hasOwn(planes, orbit.plane)) throw Error('请选择环绕平面');
+    const angles = spatial
+      ? {
+          inclination: parse(number('轨道倾角', 0, 180, '°'), orbit.inclination),
+          node: parse(number('升交点经度', -360, 360, '°'), orbit.node),
+          phase: parse(number('初始相位', -360, 360, '°'), orbit.phase),
+        }
+      : {};
+    const radial = parse(number('径向速度', -2, 2, 'Å/fs'), orbit.radial ?? 0);
+    const basis = spatial
+      ? A.mechanics.orientation(angles.inclination, angles.node, angles.phase)
+      : null;
+    const normal = basis?.normal || planes[orbit.plane];
     return orbit.pairs.map(({ p, e }) => {
       const proton = A.find(w, p),
         electron = A.find(w, e);
@@ -317,10 +347,11 @@ const LiveControls = (() => {
         dv = P.diff(D.vel(b), D.vel(a));
       const ray = P.offset(delta, normal, -P.inner(delta, normal));
       const axis =
-        P.norm(ray) > 1e-8 ? P.unit(ray) : orbit.plane === 'YZ' ? P.V(0, 1, 0) : P.V(1, 0, 0);
+        basis?.axis ||
+        (P.norm(ray) > 1e-8 ? P.unit(ray) : orbit.plane === 'YZ' ? P.V(0, 1, 0) : P.V(1, 0, 0));
       const speed = A.circularSpeed(radius, strength) * factor;
       const r = P.times(axis, radius),
-        v = P.times(P.cross(normal, axis), orbit.reverse ? -speed : speed);
+        v = P.offset(P.times(P.cross(normal, axis), orbit.reverse ? -speed : speed), axis, radial);
       if (bound) {
         proton.host.sites = A.sites(proton.host).map((s, i) =>
           i === proton.index ? { ...s, r, v } : s,
@@ -345,7 +376,11 @@ const LiveControls = (() => {
         field: 'orbit',
         label: `电子 ${e} 绕质子 ${p} · 相对速率`,
         from: P.norm(dv),
-        to: speed,
+        to: P.norm(v),
+        radial,
+        tangential: speed,
+        ...angles,
+        normal,
         unit: ' Å/fs',
         p,
         e,
@@ -356,13 +391,30 @@ const LiveControls = (() => {
       };
     });
   }
-  function defaultScene() {
+  function defaultScene(spatial = true) {
     const w = D.seed(0.02);
     w.rules.cooling = 0.02;
     for (const o of w.bodies.filter((o) => o.k === 'e')) {
       const draft = orbitDraft(w, keyOf(o));
+      if (!spatial) draft.plane = 'XZ';
+      else
+        Object.assign(
+          draft,
+          o.x < 0
+            ? { inclination: 58, node: 28, phase: 120 }
+            : { inclination: 114, node: -34, phase: 60 },
+        );
       setOrbit(w, draft);
     }
+    return w;
+  }
+  function exchangeScene() {
+    const w = D.blank(),
+      h = D.add(w, 'h');
+    h.sites[0].r = P.V(1.1, 0, 0);
+    h.sites[0].v = P.V(0, 0.48, 0);
+    const e = A.find(w, h.sites[0].e).state;
+    D.add(w, 'p', { x: e.x + 0.38, vy: e.vy, z: e.z });
     return w;
   }
   function point(w, key) {
@@ -488,6 +540,7 @@ const LiveControls = (() => {
   }
   return {
     defaultScene,
+    exchangeScene,
     orbitDraft,
     rules,
     axes,

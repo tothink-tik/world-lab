@@ -888,7 +888,7 @@
     mcp: [
       'MCP',
       '标准输入输出',
-      'AI 客户端启动本地子进程。握手后可调用八个工具，包含自定义性质探究、粒子查询、瞬时观测、扫描与学习。接口只操作请求副本，不能改写玩家场景或读取实验档案。',
+      'AI 客户端启动本地子进程。握手后可调用十个工具，包含三维积分、22 个案例计算、性质探究、瞬时观测、扫描与学习。接口只操作请求副本，不能改写玩家场景或读取实验档案。',
     ],
     service: [
       '工作流执行器',
@@ -929,7 +929,7 @@
       `<button data-layer="${k}" aria-pressed="${selectedLayer === k}">${layers[k][0]}<small>${layers[k][1]}</small></button>`;
     const arr = (s) => `<div class="arr">↓　${s}</div>`;
     $('system').innerHTML = `<div class="report-tools"><div><h1>架构与接口</h1>
-    <p class="muted">一个运行内核，三个入口。接口示例跟随当前编辑的工作流。</p></div><button class="btn" id="return">${icon('back')}回到编辑</button></div>
+    <p class="muted">一个运行内核，三个入口。工作流请求使用当前草稿，三维积分和案例计算提供可复制的初态。</p></div><button class="btn" id="return">${icon('back')}回到编辑</button></div>
     <div class="half"><div class="box"><h2>数据流</h2><p class="muted">点击模块查看边界。所有入口共用场景格式和验证规则。</p>
     <div class="layers">
       <div class="plane">${node('screen') + node('http') + node('mcp')}</div>
@@ -973,26 +973,44 @@
         }),
     );
     const args =
-      action === 'templates'
-        ? {}
-        : action === 'inquire'
-          ? Inquiry.presets.atom
-          : action === 'particle'
-            ? { kind: 'e' }
-            : action === 'observe'
-              ? {
-                  objects: [
-                    { k: 'p', x: 0, y: 0, z: 1 },
-                    { k: 'e', x: 1, y: 0, z: 1, ms: 0.5, vy: 0.1 },
-                  ],
-                  index: 1,
-                  bzTesla: 1,
-                }
-              : action === 'study'
-                ? { scene: flow.scene, lo: 0, hi: 0.4 }
-                : action === 'predict'
-                  ? { scene: flow.scene }
-                  : { workflow: flow };
+      action === 'model'
+        ? { id: 'C07', x: 10, params: { initial: 16, rate: 0.15 } }
+        : action === 'integrate'
+          ? {
+              rows: 'p,0,0,1.25\ne,.529,0,1.25',
+              follow: '2',
+              steps: 10,
+              rules: { fieldY: 0.01 },
+              orbit: {
+                radius: 0.529,
+                factor: 1,
+                inclination: 58,
+                node: 28,
+                phase: 120,
+                radial: 0,
+                reverse: false,
+              },
+            }
+          : action === 'templates'
+            ? {}
+            : action === 'inquire'
+              ? Inquiry.presets.atom
+              : action === 'particle'
+                ? { kind: 'e' }
+                : action === 'observe'
+                  ? {
+                      objects: [
+                        { k: 'p', x: 0, y: 0, z: 1 },
+                        { k: 'e', x: 1, y: 0, z: 1, ms: 0.5, vy: 0.1 },
+                      ],
+                      index: 1,
+                      bzTesla: 1,
+                    }
+                  : action === 'study'
+                    ? { scene: flow.scene, lo: 0, hi: 0.4 }
+                    : action === 'predict'
+                      ? { scene: flow.scene }
+                      : { workflow: flow };
     const ai = channel === 'ai',
       http = channel === 'api';
     const body = ai
@@ -1019,7 +1037,7 @@
           ? '鉴权头为 Authorization: Bearer <WL_TOKEN>。'
           : '已完成初始化后使用，在线路上每条 JSON 消息占一行。';
     $('request').innerHTML =
-      `${ai ? '' : picker('action', '操作', { templates: '列出内置流程', validate: '校验草稿', predict: '预测双氢轨迹', run: '执行工作流', study: '扫描与学习', particle: '查询粒子性质', observe: '观测粒子状态', inquire: '自主探究性质' }, action)}
+      `${ai ? '' : picker('action', '操作', { templates: '列出内置流程', validate: '校验草稿', predict: '预测双氢轨迹', run: '执行工作流', study: '扫描与学习', particle: '查询粒子性质', observe: '观测粒子状态', inquire: '自主探究性质', model: '调用案例公式', integrate: '三维逐步积分' }, action)}
     <div class="codehead"><h3>${line}</h3><button class="mini" id="copyreq">复制示例</button></div>
     <pre id="body"></pre><p class="muted">${safe(warning)}</p>`;
     const example =

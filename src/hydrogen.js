@@ -234,6 +234,8 @@ const Hydrogen = (() => {
     FRAMES,
     EQUILIBRIUM,
     MASS,
+    DEPTH,
+    WIDTH,
     titles,
     validate,
     predict,

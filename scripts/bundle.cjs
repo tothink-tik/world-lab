@@ -7,18 +7,21 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const scripts = [];
 const page = read('index.html')
   .replace(
-    /<link rel="stylesheet" href="((?:src|design)\/[\w.-]+\.css)"\s*\/?>/g,
+    /<link rel="stylesheet" href="((?:src|design)\/[\w.-]+\.css)(?:\?v=[\d.]+)?"\s*\/?>/g,
     (_, file) => `<style>\n${read(file)}\n</style>`,
   )
-  .replace(/<script src="((?:src|design)\/[\w.-]+\.js)" defer><\/script>/g, (_, file) => {
-    const code = read(file).replace(/<\/script/gi, '<\\/script');
-    scripts.push(`<script>\n${code}\n</script>`);
-    return '';
-  })
+  .replace(
+    /<script src="((?:src|design)\/[\w.-]+\.js)(?:\?v=[\d.]+)?" defer><\/script>/g,
+    (_, file) => {
+      const code = read(file).replace(/<\/script/gi, '<\\/script');
+      scripts.push(`<script>\n${code}\n</script>`);
+      return '';
+    },
+  )
   .replace('</body>', () => `${scripts.join('\n')}\n</body>`);
 if (!scripts.length || /<script src=|<link rel="stylesheet"/.test(page))
   throw new Error('发现尚未内嵌的脚本或样式');
-const target = path.resolve(process.argv[2] || 'World-Lab-v0.10.html');
+const target = path.resolve(process.argv[2] || 'World-Lab-v0.11.html');
 if (path.extname(target) !== '.html' || target === path.join(root, 'index.html'))
   throw new Error('请指定新的 HTML 输出文件');
 const html = process.argv.includes('--cases')

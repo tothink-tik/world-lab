@@ -428,6 +428,6 @@ const ParticlePhysics = (() => {
     };
   }
 
-  return { version, sources, catalog, value, initial, observe, hydrogen, blocked };
+  return { version, sources, epsilon0, catalog, value, initial, observe, hydrogen, blocked };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ParticlePhysics;

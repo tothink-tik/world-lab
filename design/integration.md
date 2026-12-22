@@ -8,6 +8,8 @@
 
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
+| 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
+| 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
 | 性质探究 | `POST /v1/inquire` | `world_inquire` | 直接传入[性质定义](contracts/example.inquiry.json)。返回预测、复验值、现实对照、训练数据、逐轮问题和 Markdown 报告 |
 | 列模板 | `GET /v1/templates` | `world_templates` | 空参数，返回四份可复制的流程 |
 | 检查草稿 | `POST /v1/validate` | `world_validate` | 传入 `{workflow}`，返回 `valid` 及 `problems`。结构错误直接拒绝，业务依赖不全时列出问题 |
@@ -26,6 +28,22 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 复算三维实验与独立案例
+
+以下请求可直接作为 HTTP 请求体或 MCP 工具的 arguments。使用 `world_model` 时，`x` 对应[案例](../src/casebook.js)里的主输入。例如 C07 取 10 s、初始浓度 16 mmol/L、速率常数 0.15 s⁻¹。额外参数只允许所选模型使用的字段。
+
+```json
+{"id":"C07","x":10,"params":{"initial":16,"rate":0.15}}
+```
+
+使用 `world_integrate` 时，每行按类型和 XYZ 输入，可附速度三分量。按顺序从 1 编号，H 的组分可用 `H1.1e` 等标识。每步 0.1 fs，每步内含 5 个小步，允许 1 至 200 步。结果的第 0 帧是设置环绕参数后的初态。下例跟踪第 2 行的电子。
+
+```json
+{"rows":"p,0,0,1.25\ne,.529,0,1.25","follow":"2","steps":10,"rules":{"fieldY":0.01},"orbit":{"radius":0.529,"factor":1,"inclination":58,"node":28,"phase":120,"radial":0,"reverse":false}}
+```
+
+当可相互作用的粒子恰为两个质子和一个电子时，每帧的 `ion` 附带[双中心计算](../docs/mechanics.md)的核间距、重叠、成键与反键能量和力。其他构型返回 null。独立计算不会修改浏览器中的实验或读取本地存档。
 
 ## 2. 本机 AI API
 

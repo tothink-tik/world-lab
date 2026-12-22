@@ -4,8 +4,9 @@
 const AtomicScale = (() => {
   const P = typeof module === 'object' && module.exports ? require('./physics.js') : WorldPhysics;
   const { V, offset, diff, inner, norm, basis, xyz } = P;
-  const masses = { p: 100, e: 4.4 };
-  const inverseMass = 1 / masses.p + 1 / masses.e;
+  const K = typeof module === 'object' && module.exports ? require('./mechanics.js') : LabMechanics;
+  const masses = K.constants.mass,
+    inverseMass = K.inv;
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const composite = (o) => o?.k === 'h' || o?.k === 'm';
   const identity = (o) => String(o.uid ?? o.id);
@@ -39,11 +40,7 @@ const AtomicScale = (() => {
     };
   }
   // Circular relative speed for the same softened force integrated by advance().
-  function circularSpeed(radius, strength = 1) {
-    return Math.sqrt(
-      (inverseMass * 2.8 * strength * radius ** 2) / (radius ** 2 + 0.38 ** 2) ** 1.5,
-    );
-  }
+  const circularSpeed = K.speed;
   // A template with no recorded phase needs deterministic initial conditions.
   // Legacy H samples can supply both relative vectors from their original parts.
   function template(o, i) {
@@ -83,16 +80,24 @@ const AtomicScale = (() => {
     );
   }
   // Integrate the captured pair here, between cross-site kicks in LiveDynamics.
-  function advance(o, dt, count) {
+  function advance(o, dt, count, field = null, trace = null) {
     if (!composite(o) || o.pin) return;
     o.sites = sites(o).map((s) => {
       let { r, v } = s;
-      const half = -0.5 * dt * 2.8 * inverseMass * s.strength;
-      const kick = () => offset(v, r, half / (inner(r, r) + 0.38 ** 2) ** 1.5);
+      const half = -0.5 * dt * K.constants.coupling * inverseMass * s.strength;
+      const kick = () => {
+        const next = offset(v, r, half / K.denominator(inner(r, r)));
+        return field ? offset(next, field, -0.5 * dt * inverseMass) : next;
+      };
+      const capture = trace && trace.e === s.e && trace.p === s.p;
       for (let j = 0; j < count; j++) {
+        const r0 = r,
+          v0 = v;
+        const halfV = kick();
+        r = offset(r, halfV, dt);
+        v = halfV;
         v = kick();
-        r = offset(r, v, dt);
-        v = kick();
+        if (capture) trace.steps.push({ r0, v0, halfV, r1: r, v1: v, dt });
       }
       return { ...s, r, v };
     });
@@ -156,6 +161,7 @@ const AtomicScale = (() => {
     members,
     list,
     find,
+    mechanics: K,
     circularSpeed,
     validGroup,
     validId,

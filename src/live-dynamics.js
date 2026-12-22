@@ -10,8 +10,9 @@ const LiveDynamics = (() => {
   const weights = node ? require('./weights.js') : HydrogenWeights;
   const learned = H.fittedAcceleration(weights);
   const { V, xyz, diff, offset, times, inner, unit, norm, basis } = P;
-  const DT = 0.1,
-    sub = 5,
+  const K = A.mechanics;
+  const DT = K.constants.frame,
+    sub = K.constants.substeps,
     historySize = 2400;
   const labels = {
     p: '质子',
@@ -51,6 +52,9 @@ const LiveDynamics = (() => {
     cooling: 0.26,
     gravity: 0,
     field: 0,
+    fieldY: 0,
+    fieldZ: 0,
+    exchange: true,
   };
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const putV = (o, v) => Object.assign(o, { vx: v.x, vy: v.y, vz: v.z });
@@ -126,7 +130,11 @@ const LiveDynamics = (() => {
         metric(
           w,
           reason === 'escape' ? 'break' : 'extract',
-          reason === 'escape' ? '组分超出范围 · H₂ 拆为两个 H' : '手动取出组分 · H₂ 拆为两个 H',
+          reason === 'escape'
+            ? '组分超出范围 · H₂ 拆为两个 H'
+            : reason === 'exchange'
+              ? '竞争重配 · H₂ 解组'
+              : '手动取出组分 · H₂ 拆为两个 H',
           o,
           {
             children: kids.map((k) => k.id),
@@ -148,7 +156,9 @@ const LiveDynamics = (() => {
           reason === 'escape' ? 'break' : 'extract',
           reason === 'escape'
             ? '失去束缚 · e⁻ ' + pair.e.uid + ' 离开 p⁺ ' + pair.p.uid
-            : '手动取出组分 · H 拆为质子与电子',
+            : reason === 'exchange'
+              ? '竞争重配 · 原束缚解除'
+              : '手动取出组分 · H 拆为质子与电子',
           o,
           {
             children: kids.map((k) => k.id),
@@ -303,8 +313,7 @@ const LiveDynamics = (() => {
         revised.v = offset(s.v, dv, direction);
         const mu = (A.masses.p * A.masses.e) / (A.masses.p + A.masses.e);
         const energy =
-          (mu * inner(revised.v, revised.v)) / 2 -
-          (2.8 * s.strength) / Math.hypot(norm(revised.r), 0.38);
+          (mu * inner(revised.v, revised.v)) / 2 + K.potential(norm(revised.r), s.strength);
         const shift = times(delta, fraction),
           kick = times(dv, fraction);
         const atomMove = host.k === 'h' ? 1 : 0.5;
@@ -399,7 +408,7 @@ const LiveDynamics = (() => {
     const atomic = charge(a) * charge(b) === -1,
       pair = a.k === 'h' && b.k === 'h';
     const potential = atomic
-      ? (-2.8 * w.rules.electric) / Math.hypot(r, 0.38)
+      ? K.potential(r, w.rules.electric)
       : pair
         ? H.potential(r) * w.rules.strength
         : 0;
@@ -427,10 +436,36 @@ const LiveDynamics = (() => {
     if (nearest) nearest.blocked = separated(walls(w), a, nearest.b);
     return nearest;
   }
+  function ion(w) {
+    // A geometry comparison for exactly two protons and one electron.
+    if (w.bodies.reduce((n, b) => n + ({ p: 1, e: 1, h: 2, m: 4 }[b.k] || 0), 0) !== 3) return null;
+    const members = A.list(w),
+      p = members.filter((x) => x.k === 'p'),
+      sides = walls(w);
+    if (
+      p.length !== 2 ||
+      members.some((x) => members.some((y) => separated(sides, x.state, y.state)))
+    )
+      return null;
+    const r = norm(diff(p[0].state, p[1].state));
+    if (r < 0.05) return null;
+    return {
+      ...K.twoCentre(r),
+      protons: p.map((x) => x.uid),
+      electron: members.find((x) => x.k === 'e').uid,
+    };
+  }
+  const gasConstants = Object.freeze({
+    R: 8.31446261815324,
+    T: 298.15,
+    NA: 6.02214076e23,
+    kH: 0.00078,
+  });
   function gas(o) {
+    const { R, T, kH } = gasConstants;
     const n = o.feed ? o.amount * 0.001 : 0;
-    const pressure = n / (o.volume / (8.31446261815324 * 298.15) + (0.00078 * o.water) / 100);
-    const liquid = 0.00078 * pressure * o.water * 10;
+    const pressure = n / (o.volume / (R * T) + (kH * o.water) / 100);
+    const liquid = kH * pressure * o.water * 10;
     return { pressure, liquid, gas: n * 1000 - liquid, total: n * 1000 };
   }
 
@@ -438,9 +473,7 @@ const LiveDynamics = (() => {
   // site's relative motion responds to all external charges. The existing H-H
   // model already advances the centres of neutral sites, so only a free charge
   // can also exchange centre-of-mass momentum with a composite here.
-  function chargeFactor(scale, r2) {
-    return (2.8 * scale) / Math.pow(r2 + 0.38 * 0.38, 1.5);
-  }
+  const chargeFactor = K.chargeFactor;
   function crossKick(parts, sides, rules, dt) {
     const scale = (rules.cross || 0) * rules.electric;
     if (!scale || !parts.some(A.composite)) return;
@@ -506,6 +539,7 @@ const LiveDynamics = (() => {
     if (!source) return [];
     const sides = walls(w);
     const target = targetOf(w, uid);
+    const competition = exchangeOptions(w, sides);
     return A.list(w)
       .filter((peer) => peer.k !== source.k)
       .map((peer) => {
@@ -520,12 +554,23 @@ const LiveDynamics = (() => {
             : w.rules.electric * (cross ? w.rules.cross || 0 : 1);
         const force = r * chargeFactor(strength, r * r);
         const designated = target === peer.uid;
+        const option = competition.find(
+          (t) => (t.uid === uid && t.next === peer.uid) || (t.next === uid && t.uid === peer.uid),
+        );
         const c = !bond && !cross ? contact(source.host, peer.host, w) : null;
         let reason;
         if (bond) reason = '已束缚';
         else if (blocked) reason = '隔离平面阻挡';
         else if (cross && !w.rules.cross) reason = '跨组作用已关';
         else if (!w.rules.electric) reason = '电荷作用已关';
+        else if (cross && option?.valid) reason = '竞争重配 ' + option.time + ' / 0.5 fs';
+        else if (cross && option)
+          reason =
+            option.r >= 0.76
+              ? '跨组作用 · 间距过大'
+              : option.energy >= -0.4
+                ? '跨组作用 · 能量过高'
+                : '跨组作用 · 原配对更优';
         else if (cross) reason = '跨组作用';
         else if (held(source.host) || held(peer.host)) reason = '固定或抓取中';
         else if (!permitted(w, source.host, peer.host))
@@ -557,6 +602,8 @@ const LiveDynamics = (() => {
       if (!held(a)) {
         a.vz -= rules.gravity * dt;
         a.vx += (charge(a) * rules.field * dt) / mass(a);
+        if (rules.fieldY) a.vy += (charge(a) * rules.fieldY * dt) / mass(a);
+        if (rules.fieldZ) a.vz += (charge(a) * rules.fieldZ * dt) / mass(a);
       }
       if (initial) initial.push(vel(a));
     }
@@ -571,7 +618,7 @@ const LiveDynamics = (() => {
           r = Math.max(norm(d), 1e-6);
         const f = pair
           ? H.MASS * (predict ? learned(r) : H.referenceAcceleration(r)) * rules.strength
-          : (-q * 2.8 * r * rules.electric) / Math.pow(r * r + 0.38 * 0.38, 1.5);
+          : (-q * K.constants.coupling * r * rules.electric) / K.denominator(r * r);
         const damping = pair
           ? rules.damping * clamp((2 - r) / 0.6, 0, 1)
           : q === -1
@@ -706,6 +753,89 @@ const LiveDynamics = (() => {
     if (closing > 0.005)
       metric(w, 'hit', `${symbols[a.k]} 与 ${symbols[b.k]} 碰撞`, a, { target: b.id });
   }
+  // A limited classical charge-exchange channel. Only a currently free charge
+  // may replace a partner. Compare two competing assignments at the same phase
+  // point and let the ordinary capture path build the new atom.
+  function exchangeOptions(w, sides = walls(w)) {
+    if (!w.rules.exchange || !w.rules.cross || !w.rules.cooling || !w.rules.electric) return [];
+    const options = [];
+    const sources = w.bodies.filter(
+      (b) => charge(b) && !held(b) && targetOf(w, A.identity(b)) === 'auto',
+    );
+    if (!sources.length) return options;
+    for (const host of w.bodies) {
+      if (!A.composite(host) || held(host)) continue;
+      const penalty = host.k === 'm' ? Math.max(0, -molecule(host, w.rules.strength).energy) : 0;
+      for (const member of A.members(host)) {
+        if (targetOf(w, member.uid) !== 'auto' || targetOf(w, member.partner) !== 'auto') continue;
+        const site = A.sites(host)[member.index];
+        const prior = (K.mu * inner(site.v, site.v)) / 2 + K.potential(norm(site.r), site.strength);
+        for (const other of sources) {
+          if (other.k === member.k || separated(sides, other, member.state)) continue;
+          const c = contact(member.state, other, w);
+          const gain = prior - c.energy - penalty;
+          const key = ['exchange', host.id, other.id, member.uid].join('/');
+          const valid = c.r < 0.76 && c.energy < -0.4 && gain > 0;
+          options.push({
+            key,
+            host: host.id,
+            uid: member.uid,
+            old: member.partner,
+            next: A.identity(other),
+            prior,
+            energy: c.energy,
+            gain,
+            penalty,
+            r: c.r,
+            valid,
+            time: valid ? w.pairs[key] || 0 : 0,
+          });
+        }
+      }
+    }
+    return options.sort(
+      (a, b) => b.gain - a.gain || a.uid.localeCompare(b.uid) || a.next.localeCompare(b.next),
+    );
+  }
+  function exchangeThenReact(w, parts, sides) {
+    const proposals = exchangeOptions(w, sides).filter((c) => c.valid);
+    const reserved = new Set(),
+      priority = [],
+      timers = {};
+    for (const c of proposals) {
+      const host = byId(w, c.host),
+        other = A.find(w, c.next)?.host;
+      if (!host || !other || reserved.has(other.id) || reserved.has(host.id)) continue;
+      const time = round(c.time + DT);
+      if (time < 0.5) {
+        timers[c.key] = time;
+        continue;
+      }
+      if (w.bodies.length + (host.k === 'm' ? 2 : 1) > 48) continue;
+      const released = release(w, c.uid, 'exchange');
+      reserved.add(other.id);
+      reserved.add(released.id);
+      reserved.add(host.id);
+      // This pair already passed all five physical ticks, including this tick.
+      w.pairs[identity(released, other)] = round(time - DT);
+      priority.push(released, other);
+      metric(
+        w,
+        'exchange',
+        `竞争重配 · ${c.uid} 从 ${c.old} 转向 ${c.next} · 能量评分降低 ${round(c.gain)} eV`,
+        released,
+        { ...c, time },
+      );
+    }
+    if (priority.length)
+      parts = priority.concat(w.bodies.filter((o) => mobile(o) && !reserved.has(o.id)));
+    reactions(w, parts, sides);
+    for (const c of proposals) {
+      if (timers[c.key] && byId(w, c.host) && A.find(w, c.next)?.index === -1)
+        w.pairs[c.key] = timers[c.key];
+    }
+  }
+
   function reactions(w, parts, sides) {
     const used = new Set(),
       pairs = {};
@@ -824,6 +954,11 @@ const LiveDynamics = (() => {
     }
     return line;
   }
+  function photonThreshold(w, o) {
+    if (o?.k === 'h') return PP.hydrogen().ionizationEv;
+    if (o?.k === 'm') return H.DEPTH * w.rules.strength;
+    return null;
+  }
   function irradiate(w, s) {
     if (!s.on || w.frame - s.last + 1e-7 < s.period / DT) return;
     const beam = ray(w, s).at(-1),
@@ -841,7 +976,7 @@ const LiveDynamics = (() => {
     }
     const atom = o.k === 'h';
     if (!atom && o.k !== 'm') return;
-    const threshold = atom ? PP.hydrogen().ionizationEv : 4.6 * w.rules.strength;
+    const threshold = photonThreshold(w, o);
     if (s.energy < threshold || held(o) || w.bodies.length >= 48) {
       metric(
         w,
@@ -870,9 +1005,7 @@ const LiveDynamics = (() => {
       mb = mass(b),
       mu = (ma * mb) / (ma + mb);
     const r = atom ? 0.6 : Math.max(0.5, o.bond);
-    const depth = atom
-      ? (2.8 * w.rules.electric) / Math.hypot(r, 0.38)
-      : -H.potential(r) * w.rules.strength;
+    const depth = atom ? -K.potential(r, w.rules.electric) : -H.potential(r) * w.rules.strength;
     const u = Math.sqrt((2 * Math.max(0, s.energy - threshold + depth)) / mu);
     for (const [obj, f] of [
       [a, -mb / (ma + mb)],
@@ -942,7 +1075,7 @@ const LiveDynamics = (() => {
   // The cutoff matches the editable model's internal range. Rebuild by UID
   // because one molecular split can change both original host IDs.
   function releaseEscaped(w, parts) {
-    if (!w.rules.cross) return parts;
+    if (!w.rules.cross && !internalField(w.rules) && w.rules.exchange === undefined) return parts;
     const escaped = [];
     for (const o of parts)
       if (A.composite(o) && !held(o)) {
@@ -963,7 +1096,14 @@ const LiveDynamics = (() => {
     }
     return w.bodies.filter(mobile);
   }
-  function step(w, predict = false) {
+  // Scenes saved before 0.11 applied X fields only to free charges.
+  function internalField(rules) {
+    if (rules.fieldY === undefined && rules.fieldZ === undefined) return null;
+    return rules.field || rules.fieldY || rules.fieldZ
+      ? V(rules.field, rules.fieldY || 0, rules.fieldZ || 0)
+      : null;
+  }
+  function step(w, predict = false, trace = null) {
     w.frame++;
     w.stop = false;
     // Existing molecules also respond to changes in the potential well.
@@ -985,8 +1125,14 @@ const LiveDynamics = (() => {
       parts = w.bodies.filter(mobile),
       dt = DT / sub;
     crossKick(parts, sides, w.rules, DT / 2);
+    const e = trace && A.find(w, trace.e),
+      p = trace && A.find(w, trace.p);
+    const freePair = e?.index === -1 && p?.index === -1;
+    const relative = () => diff(vel(e.state), vel(p.state));
     for (let i = 0; i < sub; i++) {
+      const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
       kick(parts, sides, w.rules, dt / 2, predict);
+      if (record) record.halfV = relative();
       for (const o of parts) travel(w, o, sides, dt);
       for (let j = 0; j < parts.length; j++)
         for (let k = j + 1; k < parts.length; k++) {
@@ -999,10 +1145,12 @@ const LiveDynamics = (() => {
             bump(w, a, b);
         }
       kick(parts, sides, w.rules, dt / 2, predict);
+      if (record) trace.steps.push({ ...record, r1: diff(e.state, p.state), v1: relative() });
     }
-    for (const o of parts) A.advance(o, dt, sub);
+    const field = internalField(w.rules);
+    for (const o of parts) A.advance(o, dt, sub, field, trace);
     crossKick(parts, sides, w.rules, DT / 2);
-    reactions(w, releaseEscaped(w, parts), sides);
+    exchangeThenReact(w, releaseEscaped(w, parts), sides);
     for (const o of w.bodies.slice()) {
       if (o.k === 'beam') irradiate(w, o);
       if (o.k === 'cell') {
@@ -1056,6 +1204,12 @@ const LiveDynamics = (() => {
 
   return {
     scale: A,
+    internalField,
+    exchangeOptions,
+    gasConstants,
+    ion,
+    photonThreshold,
+    blocked: (w, a, b) => separated(walls(w), a, b),
     editParticle,
     assign,
     permitted,

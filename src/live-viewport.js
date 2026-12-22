@@ -678,6 +678,28 @@ function createSpaceCanvas(canvas, api) {
         );
     }
     const labels = [];
+    if (opt.level === 'micro' && opt.rotation) {
+      const { center, axis, origin, v } = opt.rotation;
+      for (const [at, vector, name, color] of [
+        [center, axis, 'ω', '#8ff8bb'],
+        [origin, v, 'v', '#83d4ff'],
+      ]) {
+        if (!vector || norm(vector) < 1e-8) continue;
+        const a = proj(at),
+          b = proj(offset(at, vector, name === 'ω' ? 1.15 : 0.85));
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 2) continue;
+        line([a, b], color, 1.6, 0.9);
+        const end = offset2(b, a, 7),
+          dx = (b.y - end.y) * 0.5,
+          dy = (end.x - b.x) * 0.5;
+        polygon(
+          [b, { x: end.x + dx, y: end.y + dy }, { x: end.x - dx, y: end.y - dy }],
+          color,
+          0.94,
+        );
+        text(name, { x: b.x + 8, y: b.y - 6 }, color, 13, 'center', true);
+      }
+    }
     if (opt.trial) {
       for (const trial of opt.trial) {
         const pts = trial.points.map(proj);
@@ -798,9 +820,166 @@ function createSpaceCanvas(canvas, api) {
   const redraw = () => {
     if (oldDraw) draw(...oldDraw);
   };
+  // The camera translates in world space. Zoom changes only its field of view.
+  const heldKeys = new Set(),
+    navKeys = ['a', 'd', 'w', 's', 'q', 'e', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'];
+  let grab = null,
+    lastPointer = null,
+    lastTime = 0,
+    fast = false;
+  function navText() {
+    if (grab) {
+      const label = grab.axis == null ? '自由移动' : 'XYZ'[grab.axis] + ' 轴';
+      return `${label} · ${['x', 'y', 'z'].map((k) => grab.pos[k].toFixed(2)).join('  ')} Å · 回车确认 / Esc 取消`;
+    }
+    const eye = offset(cam.center, forward, -20);
+    return `镜头 XYZ  ${[eye.x, eye.y, eye.z].map((v) => v.toFixed(2)).join('  ')} Å`;
+  }
+  function fly(seconds) {
+    const axis = (p, n) => Number(heldKeys.has(p)) - Number(heldKeys.has(n));
+    const amount = seconds * (fast ? 10 : 3.6);
+    const move = offset(
+      offset(times(forward, axis('w', 's')), right, axis('d', 'a')),
+      axes[2],
+      axis('e', 'q'),
+    );
+    cam.center = offset(cam.center, move, amount / Math.max(1, norm(move)));
+    cam.yaw += axis('arrowleft', 'arrowright') * seconds * 1.3;
+    cam.pitch = D.clamp(
+      cam.pitch + axis('arrowdown', 'arrowup') * seconds * 1.3,
+      -1.56,
+      Math.PI / 2,
+    );
+    view();
+    api.motion(navText());
+  }
+  function navigate(time) {
+    if (heldKeys.size) fly(Math.max(0, Math.min(0.06, (time - lastTime) / 1000)));
+    lastTime = time;
+  }
+  function stopNav() {
+    if (heldKeys.size) {
+      heldKeys.clear();
+      api.camera(cam);
+    }
+  }
+  function finishGrab(cancel) {
+    if (!grab) return;
+    grab = null;
+    if (cancel) api.cancel();
+    else api.commit();
+    api.motion(cancel ? '已取消移动' : '移动已写入时间轴');
+  }
+  function setGrab(target) {
+    grab.pos = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, D.clamp(target[k], -50, 50)]));
+    api.drag(grab.id, grab.pos);
+    api.motion(navText());
+  }
+  function grabPointer(p) {
+    if (!grab.anchor) grab.anchor = proj(grab.base);
+    const dx = p.x - grab.anchor.x,
+      dy = p.y - grab.anchor.y;
+    if (grab.axis == null) {
+      const scale = proj(grab.base).f;
+      setGrab(offset(offset(grab.base, right, dx / scale), up, -dy / scale));
+    } else {
+      const axis = axes[grab.axis],
+        a = proj(grab.base),
+        b = proj(offset(grab.base, axis));
+      const u = b.x - a.x,
+        v = b.y - a.y,
+        len = u * u + v * v;
+      setGrab(offset(grab.base, axis, len > 4 ? (u * dx + v * dy) / len : (dx - dy) / S));
+    }
+  }
+  function keydown(e) {
+    if (!oldDraw || down || e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return false;
+    const key = e.key.toLowerCase();
+    if (grab) {
+      if (key === 'escape' || key === 'enter') {
+        finishGrab(key === 'escape');
+        return true;
+      }
+      if (['x', 'y', 'z'].includes(key) && !e.repeat) {
+        const i = 'xyz'.indexOf(key);
+        grab.axis = grab.axis === i ? null : i;
+        grab.anchor = lastPointer;
+        grab.base = grab.pos;
+        api.motion(navText());
+      }
+      if (['arrowright', 'arrowleft', 'arrowup', 'arrowdown', 'pageup', 'pagedown'].includes(key)) {
+        const sign = ['arrowright', 'arrowup', 'pageup'].includes(key) ? 1 : -1;
+        const axis =
+          grab.axis ??
+          (key.startsWith('page') ? 2 : ['arrowright', 'arrowleft'].includes(key) ? 0 : 1);
+        setGrab(offset(grab.pos, axes[axis], sign * (e.shiftKey ? 0.01 : 0.1)));
+        grab.base = grab.pos;
+        grab.anchor = lastPointer;
+      }
+      return true;
+    }
+    if (key === 'g' && !e.repeat) {
+      const [tape, , id, opt] = oldDraw;
+      const host = D.byId(tape.now, id);
+      if (!host) {
+        api.motion('请先选中要移动的对象');
+        return true;
+      }
+      stopNav();
+      const member = D.scale.find(tape.now, opt.particle);
+      const part =
+        member?.host === host && member.index >= 0 ? { index: member.index, k: member.k } : null;
+      const o = api.begin(id, part);
+      if (!o) return true;
+      canvas.focus({ preventScroll: true });
+      grab = { id: o.id, pos: P.xyz(o), base: P.xyz(o), anchor: lastPointer, axis: null };
+      api.motion(navText());
+      return true;
+    }
+    if (!navKeys.includes(key) || (e.shiftKey && key.startsWith('arrow'))) return false;
+    fast = e.shiftKey;
+    if (!heldKeys.has(key)) {
+      heldKeys.add(key);
+      lastTime = performance.now();
+      fly(1 / 25);
+      redraw();
+    }
+    return true;
+  }
+  function releaseKey(e) {
+    if (e.key === 'Shift') fast = false;
+    if (heldKeys.delete(e.key.toLowerCase()) && !heldKeys.size) api.camera(cam);
+  }
+  function finishInput() {
+    stopNav();
+    if (grab) finishGrab(false);
+  }
+  window.addEventListener('keyup', releaseKey);
+  window.addEventListener('blur', finishInput);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target !== canvas) finishInput();
+    },
+    true,
+  );
+  document.addEventListener('focusin', (e) => {
+    if (e.target.matches('input,textarea,select,[contenteditable]')) finishInput();
+  });
+  canvas.onpointerleave = () => {
+    lastPointer = null;
+  };
+
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
     if (!oldDraw || down) return;
+    canvas.focus({ preventScroll: true });
+    if (grab) {
+      e.preventDefault();
+      finishGrab(e.button !== 0);
+      return;
+    }
+    stopNav();
     const p = loc(e),
       [tape, , id, opt] = oldDraw,
       axis = gizmos.find((a) => close(p, a.a, a.b) < 9);
@@ -834,6 +1013,11 @@ function createSpaceCanvas(canvas, api) {
   };
   canvas.onpointermove = (e) => {
     const p = loc(e);
+    lastPointer = p;
+    if (grab) {
+      grabPointer(p);
+      return;
+    }
     if (!down) {
       canvas.style.cursor = pick(p) || gizmos.some((a) => close(p, a.a, a.b) < 9) ? 'move' : 'grab';
       return;
@@ -919,5 +1103,17 @@ function createSpaceCanvas(canvas, api) {
     redraw();
     api.camera(cam);
   }
-  return { draw, init, orient, setCamera, proj, redraw, colors };
+  return {
+    draw,
+    init,
+    orient,
+    setCamera,
+    proj,
+    redraw,
+    colors,
+    keydown,
+    navigate,
+    finishInput,
+    grabbing: () => !!grab,
+  };
 }

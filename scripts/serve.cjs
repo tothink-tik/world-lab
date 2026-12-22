@@ -6,7 +6,9 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const entry = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const files = new Set(['/', '/index.html']);
-for (const m of entry.matchAll(/(?:src|href)="((?:src|design)\/[\w.-]+\.(?:js|css))"/g))
+for (const m of entry.matchAll(
+  /(?:src|href)="((?:src|design)\/[\w.-]+\.(?:js|css))(?:\?v=[\d.]+)?"/g,
+))
   files.add('/' + m[1]);
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 const server = http.createServer((req, res) => {

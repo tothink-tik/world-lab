@@ -10,7 +10,101 @@ const validate = ({ workflow }) => {
   const problems = S.problems(workflow);
   return { valid: problems.length === 0, problems };
 };
+const Models = require('../src/live-models.js'),
+  D = require('../src/live-dynamics.js'),
+  C = require('../src/live-controls.js');
+const A = D.scale,
+  K = A.mechanics;
+const num11 = (minimum, maximum) => ({ type: 'number', minimum, maximum });
+const formulaInput = object({ id: pick(...Models.cases.map((c) => c.id)), x: { type: 'number' } });
+const params = object({});
+for (const fields of Object.values(Models.extras))
+  for (const [name, , , , lo, hi] of fields) params.properties[name] = num11(lo, hi);
+formulaInput.properties.params = params;
+function solveFormula({ id, x, params = {} }) {
+  const fields = (Models.extras[id] || []).map((r) => r[0]);
+  if (Object.keys(params).some((k) => !fields.includes(k)))
+    throw new RangeError('参数不适用于所选模型');
+  const r = Models.manual(id, x, params);
+  return {
+    id,
+    x,
+    metric: r.metric,
+    value: r.value,
+    unit: r.unit,
+    formula: r.formula,
+    observations: r.observations.map((v) => v.join(' ').trim()),
+    scope: r.why,
+    reference: r.ref ?? null,
+  };
+}
+const mechanicalInput = object({
+  rows: { type: 'string', minLength: 1, maxLength: 2500, pattern: '\\S' },
+  steps: { type: 'integer', minimum: 1, maximum: 200 },
+  follow: {
+    type: 'string',
+    minLength: 1,
+    maxLength: 22,
+    pattern: '^([0-9]{1,16}|H[0-9]{1,16}\\.[12][pe])$',
+  },
+});
+const rules11 = object({});
+for (const [k, s] of Object.entries(C.rules))
+  rules11.properties[k] = s.type === 'checkbox' ? { type: 'boolean' } : num11(s.min, s.max);
+mechanicalInput.properties.rules = rules11;
+mechanicalInput.properties.orbit = object({
+  radius: num11(0.05, 2.5),
+  factor: num11(0, 1.3),
+  inclination: num11(0, 180),
+  node: num11(-360, 360),
+  phase: num11(-360, 360),
+  radial: num11(-2, 2),
+  reverse: { type: 'boolean' },
+});
+function simulateLive({ rows, steps, follow, rules = {}, orbit }) {
+  let w = C.prepare(D.blank(), { world: rules }, rows).w;
+  if (!A.find(w, follow)) throw new RangeError('请提供初态中存在的粒子编号');
+  if (orbit) w = C.prepare(w, {}, '', { ...C.orbitDraft(w, 'p:' + follow), ...orbit }).w;
+  const frames = [],
+    events = [];
+  for (let i = 0; i <= steps; i++) {
+    if (i) D.step(w);
+    const part = A.find(w, follow);
+    if (!part) throw new RangeError('粒子不在当前场景');
+    const { x, y, z } = part.state;
+    frames.push({
+      frame: w.frame,
+      fs: w.frame * D.DT,
+      position: { x, y, z },
+      velocity: D.vel(part.state),
+      host: part.host.k,
+      partner: part.partner,
+      ion: D.ion(w),
+    });
+    for (const e of w.events)
+      if (i && e.frame === i) events.push({ frame: i, type: e.type, text: e.text });
+    if (w.stop) break;
+  }
+  return { follow, dt: D.DT, substeps: K.constants.substeps, frames, events, stopped: w.stop };
+}
+
 const table = [
+  [
+    'world_model',
+    'POST',
+    '/v1/model',
+    '按案例编号和数值输入计算物性或计量关系，附公式、观测量及适用范围',
+    formulaInput,
+    solveFormula,
+  ],
+  [
+    'world_integrate',
+    'POST',
+    '/v1/integrate',
+    '按 CSV 初态、场强与可选 3D 环绕参数进行经典模型积分，追踪一颗粒子，位置 Å、时间 fs',
+    mechanicalInput,
+    simulateLive,
+  ],
   [
     'world_inquire',
     'POST',
@@ -77,6 +171,19 @@ const text = { type: 'string' },
   number = { type: 'number' },
   flag = { type: 'boolean' };
 const nullable = (type) => ({ oneOf: [type, { type: 'null' }] });
+const ionState = object({ energy: number, force: number });
+const ionComparison = nullable(
+  object({
+    r: number,
+    a0: number,
+    hartree: number,
+    overlap: number,
+    protons: list(text, 2, 2),
+    electron: text,
+    plus: ionState,
+    minus: ionState,
+  }),
+);
 const measure = {
   result: S.sign,
   closest: number,
@@ -148,6 +255,37 @@ Object.assign(report.properties, {
 const point = { speed: number, result: S.sign, source: pick('sweep') };
 const vec = object({ x: number, y: number, z: number });
 const outputs = {
+  world_model: object({
+    id: text,
+    x: number,
+    metric: text,
+    value: number,
+    unit: text,
+    formula: text,
+    observations: list(text, 32),
+    scope: text,
+    reference: nullable(number),
+  }),
+  world_integrate: object({
+    follow: text,
+    dt: number,
+    substeps: number,
+    frames: list(
+      object({
+        frame: number,
+        fs: number,
+        position: vec,
+        velocity: vec,
+        host: text,
+        partner: nullable(text),
+        ion: ionComparison,
+      }),
+      201,
+      1,
+    ),
+    events: list(object({ frame: number, type: text, text }), 20000),
+    stopped: flag,
+  }),
   world_inquire: object({
     version: text,
     report: text,
@@ -271,7 +409,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.3.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.4.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

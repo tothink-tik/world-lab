@@ -58,11 +58,11 @@ const LiveNotebook = (() => {
         delete this.states[oldest];
       }
     }
-    replayFrame(i, previous) {
+    replayFrame(i, previous, trace = null) {
       if (this.states[i]) return this.states[i];
       const edit = this.edits.get(i);
       if (edit) return snapshot(edit);
-      const w = D.step(snapshot(previous));
+      const w = D.step(snapshot(previous), false, trace);
       const move = this.page.moves?.[i];
       if (move) D.move(w, move.id, move.values);
       return w;
@@ -84,10 +84,10 @@ const LiveNotebook = (() => {
       this.build(this.page.frame);
       return this.now;
     }
-    advance(onNew) {
+    advance(onNew, trace = null) {
       const before = this.now,
         at = ++this.page.frame;
-      const now = this.replayFrame(at, before);
+      const now = this.replayFrame(at, before, trace);
       this.remember(now);
       if (at > this.page.end) {
         this.page.end = at;
@@ -318,6 +318,9 @@ const LiveNotebook = (() => {
         !Array.isArray(w.triggers) ||
         w.triggers.length > 64 ||
         !w.pairs ||
+        typeof w.pairs !== 'object' ||
+        Array.isArray(w.pairs) ||
+        Object.values(w.pairs).some((t) => !Number.isFinite(t) || t < 0 || t >= 8) ||
         !Number.isSafeInteger(w.next)
       )
         fail();
@@ -325,7 +328,12 @@ const LiveNotebook = (() => {
       // Files created before cross-site forces were added replay with that term off.
       if (!w.rules || w.rules.cross < 0 || w.rules.cross > 1) fail();
       for (const k of Object.keys(D.rules)) {
-        if (k === 'cross' && !Object.hasOwn(w.rules, k)) continue;
+        if (k === 'exchange') {
+          if (w.rules.exchange !== undefined && typeof w.rules.exchange !== 'boolean') fail();
+          continue;
+        }
+        if (['cross', 'fieldY', 'fieldZ'].includes(k) && !Object.hasOwn(w.rules, k)) continue;
+        if (['fieldY', 'fieldZ'].includes(k) && Math.abs(w.rules[k]) > 1) fail();
         if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
       }
       const seen = new Set();
@@ -379,6 +387,35 @@ const LiveNotebook = (() => {
           fail();
         if (o.k === 'beam' && (o.period < 0.5 || o.energy < 0)) fail();
         if (o.k === 'probe' && (!Array.isArray(o.inside) || o.rad <= 0)) fail();
+        if (o.meter !== undefined) {
+          const m = o.meter;
+          if (
+            o.k !== 'probe' ||
+            !m ||
+            typeof m.id !== 'string' ||
+            !Number.isFinite(m.x) ||
+            !Number.isInteger(m.start) ||
+            m.start < 0 ||
+            m.start > o.hits ||
+            !Number.isFinite(m.gain) ||
+            m.gain === 0 ||
+            Math.abs(m.gain) > 10000 ||
+            !m.params ||
+            Array.isArray(m.params) ||
+            typeof m.params !== 'object' ||
+            Object.values(m.params).some((x) => !Number.isFinite(x))
+          )
+            fail();
+          const B = node ? require('./casebook.js') : Casebook;
+          const c = B.list.find((c) => c.id === m.id);
+          if (
+            !c ||
+            m.x < c.control.min ||
+            m.x > c.control.max ||
+            (c.control.values && !c.control.values.includes(m.x))
+          )
+            fail();
+        }
         if (o.k === 'gate' && (o.aperture <= 0 || o.aperture > 0.8)) fail();
       }
       if (!D.validParticles(w)) fail();
@@ -427,9 +464,27 @@ const LiveNotebook = (() => {
       );
     }
     const rows = [];
-    const changes = w.events.filter((e) =>
-      ['move', 'impulse', 'extract', 'assign', 'particle', 'controls'].includes(e.type),
+    const changes = w.events.filter(
+      (e) =>
+        e.reason !== 'exchange' &&
+        ['move', 'impulse', 'extract', 'assign', 'particle', 'controls'].includes(e.type),
     );
+    const run = w.events.filter((e) => e.type === 'model').at(-1);
+    const change = w.events.filter((e) => e.type === 'exchange').at(-1);
+    if (change)
+      rows.push('自动配对发生在 ' + fmt(change.frame / 10) + ' fs。' + change.text + '。');
+    if (run) rows.push('最近模型计算 · ' + run.text);
+    const ion = D.ion(w);
+    if (ion)
+      rows.push(
+        '按当前核间距 ' +
+          fmt(ion.r, 6) +
+          ' Å 的 H₂⁺ 固定核对照，成键与反键相对能量分别为 ' +
+          fmt(ion.plus.energy, 6) +
+          '、' +
+          fmt(ion.minus.energy, 6) +
+          ' eV。该对照未参与配对。',
+      );
     const last = changes.at(-1);
     if (last) rows.push(`最近干预发生在 ${fmt(last.frame / 10)} fs。${last.text}。`);
     const reaction = w.events
@@ -443,7 +498,9 @@ const LiveNotebook = (() => {
             ? '这次拆分由修改配对目标引起。'
             : reaction.reason === 'particle'
               ? '调整后的内部状态超出束缚模型范围。'
-              : '这次拆分由拖动引起。'
+              : reaction.reason === 'exchange'
+                ? '自由电荷通过竞争重配判据。'
+                : '这次拆分由拖动引起。'
           : reaction.reason === 'escape'
             ? '组分间距超过 2.5 Å，按简化模型释放，保留原编号与速度。'
             : '这是模型计算出的解离或电离。';
@@ -532,9 +589,14 @@ const LiveNotebook = (() => {
         ...(o.k === 'm'
           ? { bond: o.bond, rv: o.rv, angular: o.angular, ...D.molecule(o, w.rules.strength) }
           : {}),
+        ...(o.k === 'probe'
+          ? { hits: o.hits, lastSpeed: o.lastSpeed, ...(o.meter ? { meter: o.meter } : {}) }
+          : {}),
         ...(o.k === 'cell' ? D.gas(o) : {}),
       })),
       cross: w.rules.cross || 0,
+      exchange: !!w.rules.exchange,
+      electricField: { x: w.rules.field, y: w.rules.fieldY || 0, z: w.rules.fieldZ || 0 },
       ...(w.targets ? { targets: { ...w.targets } } : {}),
       events: w.events.filter((e) => e.frame === w.frame),
       comparison: compare(w, prediction),

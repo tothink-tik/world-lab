@@ -13,6 +13,12 @@ function createLiveConsole({
   overlay,
   undo,
   canUndo,
+  single,
+  saveAudit,
+  vectors,
+  register,
+  saveModel,
+  bindProbe,
 }) {
   const C = LiveControls,
     D = LiveDynamics,
@@ -59,12 +65,38 @@ function createLiveConsole({
       <div class="wc-orbit-settings">
         <label>半径 Å<input type="number" id="wc-radius" aria-label="环绕半径" min=".05" max="5" step="any" inputmode="decimal"></label>
         <label>速率倍率<input type="number" id="wc-factor" aria-label="切向速率倍率" min="0" max="1.3" step="any" inputmode="decimal"></label>
-        <label>平面<select id="wc-plane" aria-label="环绕平面"><option>XZ</option><option>XY</option><option>YZ</option></select></label>
+        <label>平面<select id="wc-plane" aria-label="环绕平面"><option>3D</option><option>XZ</option><option>XY</option><option>YZ</option></select></label>
       </div>
+      <div class="wc-orbit-settings" id="wc-spatial">
+        <label>倾角 i °<input type="number" id="wc-inclination" aria-label="轨道倾角" min="0" max="180" step="any"></label>
+        <label>升交点 Ω °<input type="number" id="wc-node" aria-label="升交点经度" min="-360" max="360" step="any"></label>
+        <label>相位 φ °<input type="number" id="wc-phase" aria-label="初始相位" min="-360" max="360" step="any"></label>
+      </div>
+      <label class="wc-pair"><span>径向速度 Å/fs</span><input type="number" id="wc-radial" aria-label="径向速度" min="-2" max="2" step="any"></label>
       <div class="wc-orbit-title"><label><input id="wc-reverse" type="checkbox">反向</label><small id="wc-speed"></small></div>
-      <small>1 为近圆起速，0 为径向运动。后续按模型受力演算，轨迹仅供模拟。</small>
+      <small id="wc-axis-now"></small><br><small>径向速度为零时，倍率 1 为近圆起速。轨迹由数值积分决定。</small>
     </div>
   </section>
+  <details id="wc-audit" class="wc-group"><summary>公式与逐步核对 <small>受力 · 转轴 · 误差</small></summary>
+    <div class="wc-eq-tools"><button id="wc-single" type="button">实算一步</button>
+    <select id="wc-substep" aria-label="积分小步">${Array.from({ length: A.mechanics.constants.substeps }, (_, i) => '<option value="' + i + '">第 ' + (i + 1) + ' 小步</option>').join('')}</select>
+    <button id="wc-save-audit" type="button" disabled>导出本帧</button></div>
+    <label class="wc-show"><input type="checkbox" id="wc-arrows">显示三维转轴 ω 与相对速度 v</label>
+    <div id="wc-proof"></div>
+  </details>
+  <details id="wc-models" class="wc-group"><summary>模型与公式 <small>场景匹配 · 22 个案例</small></summary>
+    <div class="wc-eq-tools">
+      <select id="wc-mode" aria-label="运算来源"><option value="scene">当前场景</option><option value="manual">独立输入</option></select>
+      <select id="wc-case" aria-label="匹配模型"></select></div>
+    <p id="wc-origin"></p>
+    <div id="wc-params"></div>
+    <div id="wc-drive" hidden>
+       <label class="wc-pair"><span id="wc-gain-name">每次命中增量</span><input id="wc-gain" type="number" step="any" value="1" aria-label="每次命中增量"></label>
+       <div class="wc-eq-tools"><button type="button" id="wc-bind">关联探针</button><button type="button" id="wc-unbind">解除关联</button></div>
+    </div>
+    <div id="wc-answer"></div>
+    <div class="wc-eq-tools"><button type="button" id="wc-record-model">记入本页</button><button type="button" id="wc-save-model">导出结果</button></div>
+  </details>
   <div id="wc-editor"></div>
   <details id="wc-world" class="wc-group"><summary>世界规则 <small>全场生效</small></summary><div id="wc-laws"></div><button type="button" id="wc-defaults">填入默认规则</button></details>
   <details id="wc-batch" class="wc-group"><summary>批量添加 <small>粘贴表格或 CSV</small></summary>
@@ -154,7 +186,8 @@ function createLiveConsole({
         : '按质心计算切向速度',
     );
     if (!draft) return;
-    for (const k of ['radius', 'factor', 'plane'])
+    find('spatial').hidden = draft.plane !== '3D';
+    for (const k of ['radius', 'factor', 'plane', 'inclination', 'node', 'phase', 'radial'])
       if (document.activeElement !== find(k)) find(k).value = draft[k];
     find('reverse').checked = draft.reverse;
   }
@@ -337,7 +370,10 @@ function createLiveConsole({
       resetPreview();
     }
     status();
-    if (explicit) scheduleAuto();
+    if (explicit) {
+      scheduleAuto();
+      formulaReadout();
+    }
   }
   function step() {
     if (!active) return;
@@ -400,6 +436,8 @@ function createLiveConsole({
       }
     }
     text(find('live'), fmt(C.measure(w, key, selectedMetric, result?.peer)));
+    formulaReadout();
+    models.update();
     if (t?.p && find('relations')) {
       const box = find('relations'),
         rows = D.connections(w, t.p.uid);
@@ -506,6 +544,7 @@ function createLiveConsole({
     }
   }
   function activate(on) {
+    if (!on) vectors(null);
     const changed = active !== on;
     active = on;
     root.hidden = !on;
@@ -528,10 +567,20 @@ function createLiveConsole({
     refresh(changed || fresh);
   }
   find('circle').onclick = toggleOrbit;
-  for (const k of ['radius', 'factor', 'plane', 'reverse'])
+  for (const k of [
+    'radius',
+    'factor',
+    'plane',
+    'reverse',
+    'inclination',
+    'node',
+    'phase',
+    'radial',
+  ])
     find(k).oninput = (e) => {
       if (!form.orbit) return;
       form.orbit[k] = k === 'reverse' ? e.target.checked : e.target.value;
+      if (k === 'plane') find('spatial').hidden = e.target.value !== '3D';
       if (k === 'plane')
         changeMetric(e.target.value === 'YZ' ? 'rely' : 'relx', C.resolve(now(), selection));
       start(true);
@@ -575,6 +624,7 @@ function createLiveConsole({
     if (b.dataset.whole) choose('o:' + b.dataset.whole);
   });
   root.addEventListener('keydown', (e) => {
+    if (e.target.closest('#wc-models,#wc-audit')) return;
     if (
       e.key === 'Enter' &&
       !e.isComposing &&
@@ -586,5 +636,226 @@ function createLiveConsole({
       apply();
     }
   });
-  return { activate, refresh, step, pick, optPeer };
+  const models = createModelPanel({
+    find,
+    options,
+    safe,
+    now,
+    page,
+    current,
+    register,
+    saveModel,
+    bindProbe,
+  });
+  const K = A.mechanics,
+    params = K.constants,
+    ref = K.reference;
+  const vector = (v) => (v ? ['x', 'y', 'z'].map((k) => fmt(v[k], 5)).join('  ') : '—');
+  const row = (key, value) =>
+    `<div class="wc-eq-row"><span>${safe(key)}</span><b>${safe(String(value))}</b></div>`;
+  let ledger = null,
+    ledgerPage = null,
+    ledgerState = null;
+  function ionPlot(ion) {
+    const { r, a0, overlap, plus, minus } = ion;
+    // A line section of normalized 3D probability density, not a trajectory.
+    const extent = r / 2 + 2 * a0;
+    const points = Array.from({ length: 101 }, (_, i) => K.density(ion, (i / 50 - 1) * extent));
+    points.push(K.density(ion, -r / 2), K.density(ion, r / 2));
+    points.sort((u, v) => u.at - v.at);
+    const peak = Math.max(...points.map((p) => Math.max(p.plus, p.minus)));
+    const x = (d) => (140 + (136 * d) / extent).toFixed(2);
+    const path = (state, color) =>
+      `<path fill="none" stroke="${color}" stroke-width="1.8" d="${points.map((p, i) => (i ? 'L' : 'M') + x(p.at) + ' ' + (75 - (68 * p[state]) / peak).toFixed(2)).join(' ')}"/>`;
+    return (
+      `<h4>H₂⁺ · 双中心对照</h4>` +
+      row('质子 ' + ion.protons.join(' / ') + ' 间距 Å', fmt(r, 6)) +
+      row('1s 重叠积分 S', fmt(overlap, 6)) +
+      `<code>ΔE± = 1/R + (J ± K)/(1 ± S)　[原子单位]<br>Fᴿ = −dE/dR</code>` +
+      row('成键 / 反键 ΔE · eV', fmt(plus.energy, 6) + ' / ' + fmt(minus.energy, 6)) +
+      row('成键 / 反键 Fᴿ · eV/Å', fmt(plus.force, 6) + ' / ' + fmt(minus.force, 6)) +
+      `<svg role="img" aria-label="沿两核连线的电子概率密度截面" viewBox="0 0 280 80" width="100%">
+       <path d="M4 75H276M${x(-r / 2)} 3V76M${x(r / 2)} 3V76" stroke="#53697b" stroke-dasharray="3 2"/>
+       ${path('minus', '#ffbd71')}${path('plus', '#56dec5')}</svg>
+       <p><span style="color:#56dec5">成键</span> / <span style="color:#ffbd71">反键</span>　沿核间轴的 |ψ|²，共用纵轴。虚线为两核。</p>` +
+      row('中点成键密度 a₀⁻³', fmt(K.density(ion, 0).plus, 6)) +
+      '<p>以孤立 H + p⁺ 为零点，正力使核间距增大。只用当前核间距做孤立体系的固定核 1s 近似。与经典轨迹分开计算，不回写受力或配对。</p>'
+    );
+  }
+  function formulaReadout() {
+    const w = now(),
+      key = current();
+    if (!active) return;
+    const item = C.resolve(w, key),
+      body = item?.host;
+    const canShow = !!(item?.p || A.composite(body));
+    const trace = find('audit').open;
+    if (!trace && find('orbit-setup').hidden && !find('arrows').checked) {
+      vectors(null);
+      return;
+    }
+    const pair = canShow ? LiveAudit.pairState(w, key) : null;
+    if (pair && form.orbit)
+      text(
+        find('axis-now'),
+        `当前 ω ${fmt(pair.omega)} rad/fs · 倾角 ${fmt(pair.inclination, 1)}°`,
+      );
+    if (!pair) text(find('axis-now'), '');
+    vectors(find('arrows').checked ? pair : null);
+    if (!trace) return;
+    find('single').disabled = !!dirty || !body || page().frame < page().end;
+    const data =
+      ledger &&
+      w === ledgerState &&
+      ledgerPage === page() &&
+      w.frame === ledger.frame &&
+      (ledger.key === key || !C.resolve(w, ledger.key))
+        ? ledger
+        : null;
+    find('save-audit').disabled = !data;
+    const model = body ? modelFor(w, body, item) : '请选择一个对象';
+    const rows = [`<p>${safe(model)}</p>`];
+    if (body)
+      rows.push(row('实算坐标 Å', vector(item.data)), row('速度 Å/fs', vector(D.vel(item.data))));
+    if (body) {
+      const instrument = LiveAudit.instrument(w, item);
+      rows.push('<code>' + safe(instrument.formula) + '</code>');
+      for (const [label, value] of instrument.rows)
+        rows.push(
+          row(
+            label,
+            typeof value === 'number'
+              ? fmt(value, 6)
+              : typeof value === 'object'
+                ? vector(value)
+                : value,
+          ),
+        );
+      const ion = canShow && D.ion(w);
+      if (ion) rows.push(ionPlot(ion));
+    }
+    if (pair) {
+      rows.push(
+        `<h4>e⁻ ${safe(pair.e)} 与 p⁺ ${safe(pair.p)} · ${pair.bound ? '已束缚' : pair.cross ? '跨组' : '自由对'}</h4>`,
+        '<code>r = xₑ − xₚ　 h = r × v<br>ω = |h| / |r|²　 L = μh</code>',
+        row('相对位置 Å', vector(pair.r)),
+        row('相对速度 Å/fs', vector(pair.v)),
+        row('转轴单位向量', vector(pair.axis)),
+        row('角速度 rad/fs', fmt(pair.omega, 6)),
+        row('角动量 eV·fs', vector(pair.angularMomentum)),
+        row('径向 / 切向 Å/fs', fmt(pair.radial) + ' / ' + fmt(pair.tangential)),
+        row('双体相对能 eV', fmt(pair.energy, 6)),
+      );
+    }
+    const uid = item?.p?.uid || pair?.e;
+    if (uid) {
+      const terms = LiveAudit.charges(w, uid);
+      rows.push(
+        `<h4>粒子 ${safe(uid)} 的电荷作用 · eV/Å</h4>`,
+        '<code>Fᵢⱼ = k·s·qᵢqⱼ (xᵢ−xⱼ) / (r²+ε²)³ᐟ²</code>',
+      );
+      for (const t of terms) {
+        const label = t.blocked
+          ? '隔离'
+          : t.same
+            ? '同号排斥'
+            : t.bond
+              ? '束缚吸引'
+              : t.cross
+                ? '跨组吸引'
+                : '异号吸引';
+        rows.push(
+          row(D.symbols[t.k] + ' ' + t.uid + ' ' + label, vector(t.force)),
+          row('间距 Å · 系数', fmt(t.distance) + ' · ' + fmt(t.strength)),
+        );
+      }
+      for (const c of D.exchangeOptions(w).filter((c) => [c.uid, c.old, c.next].includes(uid)))
+        rows.push(
+          row(
+            '重配 ' + c.uid + ' → ' + c.next,
+            'Δ ' + fmt(c.gain) + ' eV · ' + fmt(c.time) + ' / 0.5 fs',
+          ),
+        );
+      rows.push(
+        '<p>重配要求自动配对、自由异号粒子可达、跨组作用开启，并且改配后的能量评分连续 0.5 fs 更低。已有 H₂ 还要计入解离代价。</p>',
+      );
+      rows.push(
+        '<p>以上为单对电荷贡献。自由粒子另有耗散、外场和接触。束缚后按组分相对运动与整体运动分别求解。</p>',
+      );
+    }
+    if (data) {
+      rows.push(
+        `<h4>实算 ${data.start.frame} → ${data.frame} 帧 · ${D.DT} fs</h4>`,
+        row('上帧位置', vector(data.start.position)),
+        row('预演位置', vector(data.sample?.position)),
+        row('实算位置', vector(data.actual?.position)),
+        row('同求解器位置差 Å', data.error == null ? '组成已变化' : fmt(data.error, 9)),
+        row('Δv / Δt　Å/fs²', vector(data.delta)),
+      );
+      const s = data.trace?.steps[Number(find('substep').value)];
+      if (s)
+        rows.push(
+          `<h4>相对运动 · ${s.dt} fs</h4>`,
+          '<code>v½ = v₀ + a₀·δt/2<br>r₁ = r₀ + v½·δt<br>v₁ = v½ + a₁·δt/2</code>',
+          row('r₀', vector(s.r0)),
+          row('v₀', vector(s.v0)),
+          row('半步等效 a₀', vector(s.acceleration)),
+          row('v½', vector(s.halfV)),
+          row('r₁', vector(s.r1)),
+          row('v₁', vector(s.v1)),
+          row(s.formulaR ? '公式复算差 Å' : '自由漂移差 Å', fmt(s.positionResidual, 10)),
+          s.formulaV
+            ? row('速度复算差 Å/fs', fmt(s.velocityResidual, 10))
+            : '<p>碰撞或约束可修正自由漂移量。</p>',
+        );
+      for (const e of data.events) rows.push(row('事件规则', e.text));
+    } else
+      rows.push(
+        '<p>应用待填参数后，点「实算一步」或继续计算，查看同一帧的预演和实际输入输出。</p>',
+      );
+    rows.push(
+      '<h4>判定与数值常量</h4><p>自由异号对须允许配对、可接触、已启用耗散，间距 &lt; 0.76 Å 且相对能 &lt; −0.4 eV 持续 0.5 fs。两颗 H 的距离与能量阈值为 1.9 Å、−0.01 eV，持续 8 fs。</p>',
+      row('模拟质量 p / e', params.mass.p + ' / ' + params.mass.e + ' eV·fs²/Å²'),
+      row('耦合 / 软化', params.coupling + ' eV·Å / ' + params.softening + ' Å'),
+      row('模拟质量比', fmt(params.mass.p / params.mass.e)),
+      row('现实质量比', fmt(ref.ratio, 7)),
+      row('现实 e²/(4πε₀)', fmt(ref.coupling, 6) + ' eV·Å'),
+      '<p>现实值仅供对照。内部复算检查数值一致性，不能证明量子态或化学机理。</p>',
+    );
+    find('proof').innerHTML = rows.join('');
+  }
+  function modelFor(w, o, item) {
+    if (item.p) return '电荷对按软化库仑力积分。所属方只记录来源。';
+    if (o.k === 'h') return '组分按软化库仑力运动，氢原子之间另用 Morse 势。';
+    if (o.k === 'm')
+      return `双氢 Morse 势 · 键长 ${fmt(o.bond)} Å · 转速 ${fmt(D.molecule(o, w.rules.strength).omega)} rad/fs。组分电荷按相对坐标积分。`;
+    if (o.k === 'cell')
+      return `P = n / [V/(RT) + kH·m水/100] · ${fmt(D.gas(o).pressure)} kPa，298.15 K，液相 ${fmt(D.gas(o).liquid)} mmol`;
+    if (o.k === 'ball') return '重力加速度与碰撞冲量。平面法向速度按恢复系数反向，切向有损失。';
+    if (o.k === 'plane') return '无限平面按带符号距离检测穿越，反射光线 d′ = d − 2(d·n)n。';
+    if (o.k === 'beam')
+      return `光线与平面或粒子求交，当前路径 ${D.ray(w, o).length} 段。光子能量和脉冲间隔由输入指定。`;
+    if (o.k === 'gate') return '光线到达板面时，交点到孔心的距离与通光半径比较。';
+    return '按探测区域累计命中，当前 ' + (o.hits || 0) + ' 次。';
+  }
+  function observeStart() {
+    if (!active || !find('audit').open) return null;
+    return LiveAudit.before(now(), current());
+  }
+  function observeEnd(log) {
+    ledger = LiveAudit.after(log, now());
+    ledgerPage = page();
+    ledgerState = now();
+  }
+  find('single').onclick = () => {
+    if (!dirty && page().frame === page().end) single();
+  };
+  find('save-audit').onclick = () => {
+    if (ledger) saveAudit(ledger);
+  };
+  find('audit').ontoggle = formulaReadout;
+  find('substep').onchange = formulaReadout;
+  find('arrows').onchange = formulaReadout;
+
+  return { activate, refresh, step, pick, optPeer, observeStart, observeEnd };
 }

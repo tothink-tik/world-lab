@@ -1,4 +1,140 @@
 /* Docked controls keep the world visible while editing. */
+#ws-nav {
+  position: absolute;
+  right: 10px;
+  top: 68px;
+  z-index: 4;
+  text-align: right;
+}
+#bench #ws-nav button {
+  height: 25px;
+  font-size: 11px;
+  color: #b5d0df;
+  border: 1px solid #385063;
+  background: #12212fe0;
+}
+#ws-nav-keys {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 11px;
+  background: #13202df5;
+  border: 1px solid #385063;
+  border-radius: 6px;
+  color: #d2e6fa;
+}
+#ws-nav-keys p {
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 4px 0;
+}
+#ws-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+#ws-motion {
+  position: absolute;
+  z-index: 5;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  font:
+    12px/1.6 Consolas,
+    monospace;
+  color: #b5f6e7;
+  pointer-events: none;
+  background: #101e2def;
+  padding: 6px 12px;
+  max-width: 96%;
+  width: max-content;
+  border-radius: 6px;
+}
+@media (max-width: 900px) {
+  #ws-nav {
+    top: 38px;
+  }
+  #ws-nav-keys {
+    max-height: 140px;
+    overflow: auto;
+  }
+}
+#wc-spatial[hidden] {
+  display: none;
+}
+.wc-eq-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#bench .wc-eq-tools :is(button, select) {
+  font-size: 11px;
+  padding: 3px 7px;
+  color: #d8e9f6;
+  background: #1c3445;
+  height: 28px;
+  border: 1px solid #375269;
+}
+#bench .wc-eq-tools button:disabled {
+  opacity: 0.48;
+}
+.wc-show {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #98e6cc;
+  margin-top: 8px;
+}
+:is(#wc-proof, #wc-answer) {
+  user-select: text;
+  font-size: 11px;
+  line-height: 1.55;
+}
+:is(#wc-proof, #wc-answer) p {
+  color: #b4c5d5;
+  font-size: 11px;
+  margin: 7px 0;
+}
+:is(#wc-proof, #wc-answer) h4 {
+  font-size: 12px;
+  color: #a0e0ce;
+  margin: 10px 0 4px;
+}
+:is(#wc-proof, #wc-answer) code {
+  display: block;
+  color: #a2cef5;
+  background: #101c29;
+  padding: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wc-eq-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px;
+  justify-content: space-between;
+  padding: 3px 0;
+  color: #aabacb;
+  border-bottom: 1px solid #283845;
+}
+.wc-eq-row b {
+  font:
+    11px/1.4 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  color: #e0eaf7;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#wc-case {
+  flex: 1;
+  min-width: 110px;
+  max-width: 100%;
+}
+#wc-answer {
+  margin: 8px 0;
+}
 #ws-dock {
   display: none;
 }

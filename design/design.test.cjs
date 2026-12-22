@@ -174,7 +174,7 @@ test('MCP 握手与错误边界', () => {
   assert.ok(send(msg(1, 'tools/list')).error);
   assert.equal(send(handshake).result.protocolVersion, protocolVersion);
   assert.equal(send(ready), undefined);
-  assert.equal(send(msg(2, 'tools/list')).result.tools.length, 8);
+  assert.equal(send(msg(2, 'tools/list')).result.tools.length, 10);
   const research = send(
     msg(13, 'tools/call', {
       name: 'world_inquire',
@@ -211,6 +211,11 @@ test('MCP 真实标准输入输出只返回 JSON-RPC，和内核一致', () => {
     handshake,
     ready,
     msg(2, 'tools/list'),
+    msg(7, 'tools/call', { name: 'world_model', arguments: { id: 'C07', x: 10 } }),
+    msg(8, 'tools/call', {
+      name: 'world_integrate',
+      arguments: { rows: 'p,0,0,1.25\ne,.529,0,1.25', steps: 10, follow: '2' },
+    }),
     msg(3, 'tools/call', { name: 'world_run', arguments: { workflow: flow(2) } }),
   ];
   const out = spawnSync(process.execPath, [join(__dirname, 'bridge.cjs'), '--stdio'], {
@@ -225,14 +230,16 @@ test('MCP 真实标准输入输出只返回 JSON-RPC，和内核一致', () => {
     .map((v) => JSON.parse(v));
   assert.deepEqual(
     lines.map((t) => t.id),
-    [1, 2, 3],
+    [1, 2, 7, 8, 3],
   );
+  assert.equal(lines[2].result.structuredContent.value, 10 * Math.exp(-1));
+  assert.equal(lines[3].result.structuredContent.frames[10].partner, '1');
   const r = lines.at(-1).result;
   assert.equal(r.isError, false);
   assert.deepEqual(r.structuredContent, json(E.run(flow(2))));
   assert.deepEqual(JSON.parse(r.content[0].text), r.structuredContent);
 });
-test('本机 HTTP 仅接受鉴权请求，检查长度和来源，八个入口与内核一致', async (t) => {
+test('本机 HTTP 仅接受鉴权请求，检查长度和来源，十个入口与内核一致', async (t) => {
   assert.throws(() => server('short'));
   const secret = randomBytes(32).toString('hex');
   const s = server(secret);
@@ -264,6 +271,8 @@ test('本机 HTTP 仅接受鉴权请求，检查长度和来源，八个入口�
     ['run', { workflow: flow() }],
     ['study', { scene: S.base, lo: 0, hi: 0.4 }],
     ['particle', { kind: 'p' }],
+    ['model', { id: 'C07', x: 8, params: { initial: 15, rate: 0.2 } }],
+    ['integrate', { rows: 'p,0,0,1.25\ne,.529,0,1.25', steps: 10, follow: '2' }],
     ['inquire', require('../src/inquiry.js').presets.e],
     ['observe', { objects: [{ k: 'e', x: 0, y: 0, z: 1 }], index: 0, bzTesla: 0 }],
   ]) {
