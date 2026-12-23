@@ -38,6 +38,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     `<button type="button" id="ws-${id}" title="${title}" aria-label="${title}">${ic(sym)}${name}</button>`;
   const tag = (k) => `<i class="ws-glyph g-${k}">${symbols[k] ? ic(k) : D.symbols[k]}</i>`;
   const tools = {
+    compare: '双氢对照',
     inquiry: 'AI 探究',
     materials: '物质与数据',
     edit: '双氢推理工作流',
@@ -146,8 +147,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (el.textContent !== s) el.textContent = s;
   };
   function persist() {
-    if (loading || moved) return;
-    if (tape && !hidden) pg().running = playing;
+    if (loading || moved || !tape) return;
+    if (!hidden) pg().running = playing;
     try {
       localStorage.setItem(key, JSON.stringify({ pages, index, serial }));
       failed = false;

@@ -19,6 +19,8 @@
     <script src="src/particle-ui.js?v=0.13" defer></script>
     <script src="src/hydrogen.js?v=0.13" defer></script>
     <script src="src/weights.js?v=0.13" defer></script>
+    <script src="src/pair-comparison.js?v=0.13" defer></script>
+    <script src="src/pair-view.js?v=0.13" defer></script>
     <script src="design/domain.js?v=0.13" defer></script>
     <script src="design/engine.js?v=0.13" defer></script>
     <script src="src/study.js?v=0.13" defer></script>
@@ -39,6 +41,7 @@
     <script src="src/learning-view.js?v=0.13" defer></script>
     <link rel="stylesheet" href="src/live.css?v=0.13" />
     <link rel="stylesheet" href="src/live-console.css?v=0.13" />
+    <link rel="stylesheet" href="src/pair-view.css?v=0.13" />
     <script src="src/mechanics.js?v=0.13" defer></script>
     <script src="src/atomic-scale.js?v=0.13" defer></script>
     <script src="src/macro-instruments.js?v=0.13" defer></script>
@@ -80,6 +83,7 @@
       <nav aria-label="主导航">
         <button data-tab="bench" aria-current="page"><i data-icon="back"></i>世界实验室</button>
         <button data-tab="world" hidden>旧版档案</button>
+        <button data-tab="compare"><i data-icon="change"></i>双氢对照</button>
         <button data-tab="inquiry"><i data-icon="search"></i>AI 探究</button>
         <button data-tab="evidence"><i data-icon="verify"></i>逐例验证</button>
         <button data-tab="materials"><i data-icon="stack"></i>物质与数据</button>
@@ -91,6 +95,7 @@
       <span class="device"><b></b> 本机运行 <em>v0.13</em></span>
     </header>
     <main id="bench"></main>
+    <main id="compare" hidden></main>
     <main id="world" hidden>
       <div id="wm-plane-lab" lang="zh-CN" aria-label="三维物理实验台">
         <div class="bar">

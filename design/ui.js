@@ -304,6 +304,8 @@
         },
       })
     : null;
+  const showComparison = $('compare') ? createPairReview($('compare'), { tab, downloadable }) : null;
+  const directViews = ['compare', 'inquiry', 'materials'];
   function tab(view) {
     $('toast').hidden = true;
     if (live && view !== 'bench' && !$('bench').hidden) live.leave();
@@ -314,6 +316,7 @@
       else el.removeAttribute('aria-current');
     });
     if (view === 'bench') live.enter();
+    if (view === 'compare') showComparison();
     if (view === 'world') viewport.enter();
     if (view === 'inquiry') inquiryView.show();
     if (view === 'evidence') caseView.show();
@@ -321,6 +324,13 @@
     if (view === 'materials') materialView.show();
     if (view === 'report') reportView();
     if (view === 'system') systemView();
+    if (live && /^https?:$/.test(location.protocol)) {
+      const url = new URL(location.href);
+      if (directViews.includes(view)) url.searchParams.set('view', view);
+      else url.searchParams.delete('view');
+      if (view !== 'evidence' && /^#evidence\b/.test(url.hash)) url.hash = '';
+      if (url.href !== location.href) history.replaceState(history.state, '', url);
+    }
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('[data-tab]').forEach(
@@ -1083,7 +1093,13 @@
         : '客户端以子进程启动后，按 MCP 2025-11-25 进行初始化。诊断信息不得写入标准输出。';
   }
   editView();
-  if (live) tab('bench');
+  if (live) {
+    const view = new URLSearchParams(location.search).get('view');
+    if (directViews.includes(view)) {
+      $('bench').hidden = true;
+      tab(view);
+    } else tab('bench');
+  }
   if (caseView) {
     document.addEventListener('open-case', (e) => {
       caseView.choose(e.detail);

@@ -12,6 +12,7 @@
     "test": "node --test",
     "train": "node scripts/train.js",
     "evaluate": "node scripts/evaluate.js",
+    "compare": "node scripts/compare.cjs",
     "bundle": "node scripts/bundle.cjs",
     "cases": "node scripts/casebook.cjs",
     "verify": "node scripts/verify-research.cjs"
