@@ -14,7 +14,7 @@ const result = (iter) => {
   } while (!step.done);
   return step.value;
 };
-test('all 11 types support numeric position input, particles keep their own stable keys', () => {
+test('all 12 types support numeric position input, particles keep their own stable keys', () => {
   const w = D.blank(),
     updates = {};
   for (const [i, k] of Object.keys(D.labels).entries()) {
@@ -23,7 +23,7 @@ test('all 11 types support numeric position input, particles keep their own stab
     assert.deepEqual(Object.keys(C.resolve(w, key).schema).slice(0, 3), ['x', 'y', 'z']);
     updates[key] = { x: String(i + 0.5), y: '-1.5', z: '2.5e-1' };
   }
-  assert.equal(Object.keys(updates).length, 11);
+  assert.equal(Object.keys(updates).length, 12);
   const before = structuredClone(w);
   const plan = C.prepare(w, updates);
   plan.w.bodies.forEach((o, i) => assert.deepEqual(P.xyz(o), P.V(i + 0.5, -1.5, 0.25)));

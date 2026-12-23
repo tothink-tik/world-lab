@@ -3,6 +3,10 @@
 // The clocks share geometry and events, never mass, energy or impulses.
 const MacroPhysics = (() => {
   const P = typeof module === 'object' && module.exports ? require('./physics.js') : WorldPhysics;
+  const instruments = typeof module === 'object' && module.exports
+    ? require('./macro-instruments.js') : MacroInstruments;
+  const coupling = typeof module === 'object' && module.exports
+    ? require('./macro-coupling.js') : MacroCoupling;
   const { V, diff, offset, times, inner, norm, cross, unit } = P;
   const dt = 0.05,
     substeps = 12;
@@ -43,14 +47,15 @@ const MacroPhysics = (() => {
   const wind = (r) => V(r.windX, r.windY, r.windZ);
   const applied = (o) => V(o.fx, o.fy, o.fz);
   const dragFactor = (r, o) => 0.5 * r.air * o.cd * Math.PI * o.radius ** 2;
-  function read(r, o) {
+  function read(r, o, world) {
     const v = speed(o),
       m = o.massKg,
       g = gravity(r),
       u = diff(v, wind(r));
     const drag = times(u, -dragFactor(r, o) * norm(u)),
       weight = times(g, m);
-    const force = offset(offset(weight, applied(o)), drag);
+    const spring = world?.springs?.length ? coupling.force(world, o) : zero();
+    const force = offset(offset(offset(weight, applied(o)), drag), spring);
     const kinetic = (m * inner(v, v)) / 2,
       rotational = (inertia(o) * norm(spin(o)) ** 2) / 2,
       potential = -m * inner(o, g);
@@ -58,6 +63,7 @@ const MacroPhysics = (() => {
       speed: norm(v),
       weight,
       drag,
+      spring,
       force,
       acceleration: fixed(o) ? zero() : times(force, 1 / m),
       momentum: times(v, m),
@@ -73,7 +79,30 @@ const MacroPhysics = (() => {
     w.macro ??= { ...environment };
     return true;
   }
+  function validReading(o, frame) {
+    const vector = (v) => v && [v.x, v.y, v.z].every(Number.isFinite);
+    const pulse = (v) => vector(v) && Number.isSafeInteger(v.id) && v.id > 0 &&
+      Number.isFinite(v.seconds) && v.seconds >= 0 && v.seconds <= frame * dt + 1e-8;
+    if (o.impacts !== undefined &&
+        (o.k !== 'plane' || !Number.isSafeInteger(o.impacts) || o.impacts < 0)) return false;
+    if (o.lastGate !== undefined && (!isBall(o) || !pulse(o.lastGate))) return false;
+    if (o.latest !== undefined) {
+      const p = o.latest;
+      if (!['probe', 'timer'].includes(o.k) || !pulse(p) ||
+          !Number.isFinite(p.speed) || p.speed < 0 || p.target !== o.id) return false;
+      if (o.k === 'timer' && !['positive','negative'].includes(p.direction)) return false;
+      if (p.interval !== undefined && (!Number.isSafeInteger(p.fromGate) ||
+          ![p.interval, p.distance, p.displacementRate].every((v) => Number.isFinite(v) && v >= 0) ||
+          p.interval === 0)) return false;
+    }
+    const s = o.stepReading;
+    return s === undefined || (isBall(o) && s && s.frame === frame &&
+      [s.normalImpulse, s.tangentImpulse, s.meanNormal, s.meanTangent, s.actualAcceleration].every(vector));
+  }
   function valid(w) {
+    if (!coupling.valid(w)) return false;
+    if (w.solverSteps !== undefined &&
+        (!Number.isSafeInteger(w.solverSteps) || w.solverSteps < substeps)) return false;
     const r = w.macro;
     if (r === undefined) return !w.bodies.some(isBall);
     if (
@@ -140,7 +169,7 @@ const MacroPhysics = (() => {
     rotate(o, offset(spin(o), cross(arm, j), 1 / inertia(o)));
   }
   // Normal points from the wall or sphere b towards sphere a.
-  function resolve(a, b, n, gap, threshold) {
+  function resolve(a, b, n, gap, threshold, measure, at) {
     const ia = inverse(a),
       ib = inverse(b),
       sum = ia + ib;
@@ -156,9 +185,11 @@ const MacroPhysics = (() => {
     const v = diff(va, vb),
       vn = inner(v, n);
     if (b.solid === 'stick' && vn <= 0) {
+      const stopped = times(speed(a), -a.massKg);
       a.pin = true;
       put(a, zero());
       rotate(a, zero());
+      measure.contact(a, b, n, stopped, -vn, true, at);
       return -vn;
     }
     if (vn >= -1e-10) return 0;
@@ -168,13 +199,24 @@ const MacroPhysics = (() => {
     // I = 2mr²/5. Each free sphere adds 1/m + r²/I to the inverse tangential mass.
     const friction = Math.min(norm(tangent) / (3.5 * sum), Math.sqrt(a.mu * b.mu) * j);
     const total = offset(times(n, j), unit(tangent), -friction);
+    const before = isBall(b) && -vn > threshold ? [speed(a), speed(b)] : null;
     impulse(a, ra, total);
     if (ib) impulse(b, rb, times(total, -1));
+    measure.contact(a, b, n, total, -vn, -vn > threshold, at, before);
     return -vn;
   }
   // Find first contact along each straight drift, including crossings between samples.
-  function travel(balls, walls, t, emit, restSpeed) {
+  function travel(balls, walls, t, start, measure, restSpeed) {
     let left = t;
+    function advance(duration) {
+      if (duration <= 0) return;
+      for (const o of balls) {
+        measure.segment(o, speed(o), duration, start + (t - left));
+        drift(o, duration);
+      }
+      measure.flush();
+      left -= duration;
+    }
     for (let pass = 0; pass < 32 && left > 1e-12; pass++) {
       let hit = null,
         elapsed = left;
@@ -223,44 +265,37 @@ const MacroPhysics = (() => {
           }
         }
       }
-      if (elapsed > 0) for (const o of balls) drift(o, elapsed);
-      left -= elapsed;
-      if (!hit) return;
+      advance(elapsed);
+      if (!hit) return true;
       const { a, b, n, gap } = hit;
       const threshold = restSpeed(a, b, n);
-      const closing = resolve(a, b, n, gap, threshold);
-      if (closing > threshold || (b.solid === 'stick' && a.pin)) emit(a, b, closing, t - left);
+      resolve(a, b, n, gap, threshold, measure, start + (t - left));
     }
     // Bound the cost of over-constrained contact clusters.
-    if (left > 0) for (const o of balls) drift(o, left);
+    const complete = left <= 1e-12;
+    advance(left);
+    return complete;
   }
   function step(w, walls, metric) {
+    delete w.solverLimited;
+    delete w.solverSteps;
     const balls = w.bodies.filter(isBall);
     if (!balls.length) return;
-    const r = w.macro,
-      h = dt / substeps;
+    const r = w.macro, links = coupling.pairs(w);
+    const count = coupling.subdivisions(links, dt, substeps);
+    if (links.length) w.solverSteps = count;
+    const h = dt / count;
     // Only normal acceleration contributes to resting contact. A sideways force
     // must not prevent restitution against the floor.
-    const accelerations = new Map(balls.map((o) => [o, read(r, o).acceleration]));
+    const accelerations = new Map(balls.map((o) => [o, read(r, o, w).acceleration]));
     const restSpeed = (a, b, n) =>
       1.5 * h * Math.abs(inner(diff(accelerations.get(a), accelerations.get(b) || zero()), n));
-    const reported = new Set();
-    let substep = 0;
-    const emit = (a, b, closing, offsetTime) => {
-      const id = a.id + '/' + b.id;
-      if (reported.has(id)) return;
-      reported.add(id);
-      metric(
-        w,
-        'hit',
-        `球 ${a.id} ${b.solid === 'stick' ? '吸附于' : '接触'}${isBall(b) ? '球' : '平面'} ${b.id} · 法向接近速度 ${+closing.toFixed(3)} m/s`,
-        a,
-        { target: b.id, closing, seconds: (w.frame - 1) * dt + substep * h + offsetTime },
-      );
-    };
-    for (substep = 0; substep < substeps; substep++) {
+    const measure = instruments.begin(w, balls, dt, metric);
+    for (let substep = 0; substep < count; substep++) {
       for (const o of balls) kick(r, o, h / 2);
-      travel(balls, walls, h, emit, restSpeed);
+      coupling.kick(links, h / 2, false);
+      if (!travel(balls, walls, h, substep * h, measure, restSpeed)) w.solverLimited = true;
+      coupling.kick(links, h / 2, true);
       for (const o of balls) {
         kick(r, o, h / 2);
         if (fixed(o)) continue;
@@ -269,11 +304,14 @@ const MacroPhysics = (() => {
           if (b.solid !== 'bounce') continue;
           const d = inner(diff(o, b), n);
           if (Math.abs(d) - o.radius < 1e-9)
-            resolve(o, b, d < 0 ? times(n, -1) : n, 0, restSpeed(o, b, n));
+            resolve(o, b, d < 0 ? times(n, -1) : n, 0, restSpeed(o, b, n), measure, (substep + 1) * h);
         }
       }
     }
+    measure.finish();
+    if (w.solverLimited)
+      metric(w, 'limit', '子步达到 32 次接触上限，本帧读数可能失准，请检查重叠物体或降低速度。');
   }
-  return { dt, substeps, environment, sphere, isBall, valid, enable, read, inertia, step };
+  return { dt, substeps, environment, sphere, coupling, isBall, valid, validReading, enable, read, inertia, step };
 })();
 if (typeof module === 'object' && module.exports) module.exports = MacroPhysics;

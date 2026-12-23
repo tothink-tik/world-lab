@@ -145,20 +145,31 @@ const LiveAudit = (() => {
       return output('d = (x − x₀) · n　 vₙ = v · n');
     }
     if (D.macro.isBall(o)) {
-      const r = D.macro.read(w.macro, o);
+      const r = D.macro.read(w.macro, o, w);
       record('质量 kg', o.massKg);
       record('平均密度 kg/m³', r.density);
       record('重力 N', r.weight);
+      record('持续外力 N', V(o.fx, o.fy, o.fz));
+      if (w.springs?.length) record('弹簧合力 N', r.spring);
       record('空气阻力 N', r.drag);
       record('非接触合力 N', r.force);
       record('自由加速度 m/s²', r.acceleration);
+      const step = o.stepReading;
+      if (step) {
+        record('整步法向冲量 N·s', step.normalImpulse);
+        record('整步切向冲量 N·s', step.tangentImpulse);
+        record('平均法向力 N', step.meanNormal);
+        record('平均切向力 N', step.meanTangent);
+        record('实算 Δv/Δt m/s²', step.actualAcceleration);
+      }
+      if (w.solverLimited || w.eventLimit) record('注意', '本帧触发计算或记录上限');
       record('动量 kg·m/s', r.momentum);
       record('转动惯量 kg·m²', D.macro.inertia(o));
       record('平动动能 J', r.kinetic);
       record('转动动能 J', r.rotational);
       record('重力势能 J', r.potential);
       record('机械能 J', r.energy);
-      return output('F = mg + F外 − ½ρCᴅπr²|v−u|(v−u)　I = ⅖mr²　E = ½mv² + ½Iω² − mg·x');
+      return output('F自由 = mg + F外 + F弹簧 − ½ρCᴅπr²|v−u|(v−u)　平均接触力 = ΣJ / 0.05 s　I = ⅖mr²　E球 = ½mv² + ½Iω² − mg·x');
     }
     if (o.k === 'ball') {
       const v = D.vel(o);
@@ -193,12 +204,32 @@ const LiveAudit = (() => {
       record('容积 L', o.volume);
       return output('n总 = pV/(RT) + kH (p/100) m水');
     }
+    if (o.k === 'timer') {
+      record('门法向', P.basis(o).n);
+      record('门半径 m', o.rad);
+      record('累计过门', o.hits);
+      const p = o.latest;
+      if (p) {
+        record('球编号', p.id);
+        record('时刻 s', p.seconds);
+        record('过门速率 m/s', p.speed);
+        record('方向', p.direction === 'positive' ? '沿法向' : '逆法向');
+        if (p.interval) {
+          record('上一道门', p.fromGate);
+          record('用时 s', p.interval);
+          record('位移大小 m', p.distance);
+          record('平均速度大小 m/s', p.displacementRate);
+        }
+      }
+      return output('球心过门 (x − x门) · n = 0，|x − x门| ≤ R　|v平均| = |Δx| / Δt');
+    }
     if (o.k === 'probe') {
       const s = near((b) => ({ distance: norm(diff(b, o)) }));
       if (s) record(s.si ? '最近中心距离 m' : '最近中心距离 Å', s.distance);
       record(w.macro ? '探测半径 m' : '探测半径 Å', o.rad);
       record('上帧末区域内物体数', o.inside.length);
-      record(o.siSpeed ? '最近一次进入速度 m/s' : '最近一次进入速度 Å/fs', o.lastSpeed);
+      if (o.latest) record('最近宏观进入时刻 s', o.latest.seconds);
+      if (o.hits) record(o.siSpeed ? '最近一次进入速度 m/s' : '最近一次进入速度 Å/fs', o.lastSpeed);
       return output('命中条件 |x − x探针| ≤ R，按新进入的编号累计');
     }
     const n = P.basis(o).n;

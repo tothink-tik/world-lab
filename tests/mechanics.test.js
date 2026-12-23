@@ -321,7 +321,7 @@ test('two-centre comparison uses actual proton separation, checks isolation and 
   assert.equal(api.frames[0].ion.electron, 'H2.1e');
   assert.notEqual(api.frames[0].ion.r, api.frames[3].ion.r);
 });
-test('all 11 object kinds return quantitative formulas and optics use the traced targets', () => {
+test('all object kinds return quantitative formulas and optics use the traced targets', () => {
   for (const k of Object.keys(D.labels)) {
     const w = D.blank(),
       o = D.add(w, k),

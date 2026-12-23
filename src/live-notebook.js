@@ -7,14 +7,16 @@ const LiveNotebook = (() => {
   const PP = node ? require('./particles.js') : ParticlePhysics;
   const M = node ? require('./materials.js') : Materials;
   const version = 'world-lab/live-1';
-  const clean = (w) => ({ ...w, events: [] });
+  const clean = (w) => ({ ...w, events: [], overflow: undefined });
   function snapshot(w) {
     return {
       ...w,
       rules: { ...w.rules },
       ...(w.macro ? { macro: { ...w.macro } } : {}),
+      ...(w.springs ? { springs: w.springs.map((s) => ({ ...s })) } : {}),
       bodies: w.bodies.map((o) => ({ ...o })),
       events: [...w.events],
+      ...(w.overflow ? { overflow: [...w.overflow] } : {}),
       pairs: { ...w.pairs },
       triggers: w.triggers.map((t) => ({ ...t })),
     };
@@ -117,7 +119,7 @@ const LiveNotebook = (() => {
       if (at > this.page.end) {
         this.page.end = at;
         if (onNew)
-          for (const event of now.events)
+          for (const event of D.frameEvents(now))
             if (event.frame === at && event.product) onNew(event, before);
       }
       return true;
@@ -363,6 +365,7 @@ const LiveNotebook = (() => {
         w.bodies.length > 48 ||
         !Array.isArray(w.events) ||
         w.events.length > 100 ||
+        (w.overflow !== undefined && (!Array.isArray(w.overflow) || w.overflow.length > 4096)) ||
         !Array.isArray(w.triggers) ||
         w.triggers.length > 64 ||
         !w.pairs ||
@@ -404,6 +407,7 @@ const LiveNotebook = (() => {
         const params = {
           gate: ['aperture'],
           probe: ['rad', 'hits', 'lastSpeed'],
+          timer: ['rad', 'hits', 'lastSpeed'],
           m: ['bond', 'rv'],
           beam: ['last', 'energy', 'period'],
           ball: ['radius'],
@@ -455,6 +459,10 @@ const LiveNotebook = (() => {
           fail();
         if (o.k === 'beam' && (o.period < 0.5 || o.energy < 0)) fail();
         if (o.k === 'probe' && (!Array.isArray(o.inside) || o.rad <= 0)) fail();
+        if (o.k === 'timer' && (!(o.rad >= 0.01 && o.rad <= 100) ||
+          !['both', 'positive', 'negative'].includes(o.direction))) fail();
+        if (['timer','probe'].includes(o.k) && (!Number.isSafeInteger(o.hits) || o.hits < 0)) fail();
+        if (!D.macro.validReading(o, w.frame)) fail();
         if (o.meter !== undefined) {
           const m = o.meter;
           if (
@@ -487,13 +495,15 @@ const LiveNotebook = (() => {
         if (o.k === 'gate' && (o.aperture <= 0 || o.aperture > 0.8)) fail();
       }
       if (!D.validParticles(w)) fail();
-      for (const e of w.events)
+      for (const e of [...(w.overflow || []), ...w.events])
         if (!Number.isInteger(e.frame) || typeof e.text !== 'string' || typeof e.type !== 'string')
           fail();
       for (const t of w.triggers)
         if (
           !Object.hasOwn(D.actions, t.action) ||
           !Object.hasOwn(D.conditions, t.when) ||
+          (t.repeat !== undefined && typeof t.repeat !== 'boolean') ||
+          (t.runs !== undefined && (!Number.isSafeInteger(t.runs) || t.runs < 0)) ||
           !Number.isSafeInteger(t.at) ||
           !Number.isSafeInteger(t.target) ||
           !Number.isSafeInteger(t.source) ||
@@ -535,7 +545,7 @@ const LiveNotebook = (() => {
     const rows = [];
     const ball = D.byId(w, tape.page.selected);
     if (D.macro.isBall(ball)) {
-      const s = D.macro.read(w.macro, ball);
+      const s = D.macro.read(w.macro, ball, w);
       const v = [ball.vx, ball.vy, ball.vz].map((x) => fmt(x)).join(', ');
       rows.push(`球 ${ball.id} · ${ball.massKg} kg，高度 ${fmt(ball.z)} m，速度 (${v}) m/s。`);
       rows.push(
@@ -554,6 +564,35 @@ const LiveNotebook = (() => {
             hit.text +
             '。',
         );
+      if (ball.stepReading) {
+        const s = ball.stepReading;
+        rows.push(`最近 0.05 s 的平均法向力大小 ${fmt(P.norm(s.meanNormal))} N，平均切向力大小 ${fmt(P.norm(s.meanTangent))} N，实算加速度大小 ${fmt(P.norm(s.actualAcceleration))} m/s²。读数截至联动执行前。`);
+      }
+    }
+    const coupling = D.macro.coupling;
+    const collisions = w.events.filter((e) => e.before).map(coupling.impact).filter(Boolean);
+    const recent = collisions.at(-1);
+    if (recent) {
+      if (collisions.length > 1 && w.bodies.filter(D.macro.isBall).length > 2) {
+        rows.push('最近球间接触按时间排列，括号内是对应两球的碰后速率。' +
+          collisions.slice(-3).map(({ rows, seconds }) => {
+            const [a, b] = rows;
+            return `${fmt(seconds, 5)} s 球 ${a.id} ↔ ${b.id}（${fmt(P.norm(a.after), 4)} / ${fmt(P.norm(b.after), 4)} m/s）`;
+          }).join('，') + '。');
+      }
+      const vector = (v) => '(' + [v.x, v.y, v.z].map((x) => fmt(x, 4)).join(', ') + ')';
+      rows.push(`最近一次球间碰撞在 ${fmt(recent.seconds, 6)} s。碰前 → 碰后速度（m/s）` +
+        recent.rows.map((p) => `球 ${p.id} ${vector(p.before)} → ${vector(p.after)}`).join('，') + '。');
+      rows.push(`这次碰撞两球总动量变化量的大小为 ${fmt(recent.drift, 7)} kg·m/s，平动动能 ${fmt(recent.beforeK, 5)} → ${fmt(recent.afterK, 5)} J。` +
+        coupling.explain(recent));
+    }
+    for (const pair of coupling.pairs(w)) {
+      const r = coupling.read(pair);
+      rows.push(`弹簧 ${pair.a.id} ↔ ${pair.b.id}，当前长度 ${fmt(r.length, 5)} m，${r.load < 0 ? '推' : '拉'}力大小 ${fmt(Math.abs(r.load), 5)} N，弹性势能 ${fmt(r.potential, 6)} J，阻尼耗散功率 ${fmt(r.dissipatedPower, 5)} W。`);
+    }
+    if (w.macro && w.bodies.filter(D.macro.isBall).length > 1) {
+      const sys = coupling.totals(w);
+      rows.push(`宏观球总动量大小 ${fmt(P.norm(sys.momentum), 6)} kg·m/s，含转动、重力和弹簧势能的系统机械能 ${fmt(sys.energy, 6)} J。`);
     }
     const changes = w.events.filter(
       (e) =>
@@ -641,6 +680,12 @@ const LiveNotebook = (() => {
         rows.push(
           `气室 ${o.id} 的氢分压为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
         );
+      if (o.k === 'timer') {
+        const p = o.latest;
+        rows.push(`光电门 ${o.id} 累计通过 ${o.hits} 次。` + (!p ? '' :
+          `球 ${p.id} 最近在 ${fmt(p.seconds, 6)} s ${p.direction === 'positive' ? '正向' : '反向'}通过，速率 ${fmt(p.speed, 5)} m/s。` +
+          (p.interval ? `从门 ${p.fromGate} 用时 ${fmt(p.interval, 6)} s，位移大小 ${fmt(p.distance, 5)} m，平均速度大小 ${fmt(p.displacementRate, 5)} m/s。` : '')));
+      }
       if (o.k === 'probe' || o.k === 'screen')
         rows.push(
           `${D.labels[o.k]} ${o.id} 累计记录 ${o.hits} 次${o.k === 'probe' ? '进入' : '光脉冲'}。`,
@@ -669,7 +714,13 @@ const LiveNotebook = (() => {
     const frames = Array.from(tape.history(), (w) => ({
       frame: w.frame,
       fs: w.frame / 10,
+      ...(w.solverLimited || w.eventLimit ? { incomplete: true } : {}),
       ...(w.macro ? { seconds: w.frame * D.macro.dt, macro: { ...w.macro } } : {}),
+      ...(w.macro ? {
+        substeps: w.solverSteps || D.macro.substeps,
+        system: D.macro.coupling.totals(w),
+        springs: D.macro.coupling.pairs(w).map((p) => ({ connection: p.s, ...D.macro.coupling.read(p) })),
+      } : {}),
       bodies: w.bodies.map((o) => ({
         id: o.id,
         k: o.k,
@@ -684,7 +735,8 @@ const LiveNotebook = (() => {
               radius: o.radius,
               omega: P.V(o.wx, o.wy, o.wz),
               externalForce: P.V(o.fx, o.fy, o.fz),
-              ...D.macro.read(w.macro, o),
+              ...(o.stepReading ? { stepReading: o.stepReading } : {}),
+              ...D.macro.read(w.macro, o, w),
             }
           : {}),
         ...(D.scale.composite(o) ? { components: D.scale.components(o) } : {}),
@@ -692,11 +744,14 @@ const LiveNotebook = (() => {
         ...(o.k === 'm'
           ? { bond: o.bond, rv: o.rv, angular: o.angular, ...D.molecule(o, w.rules.strength) }
           : {}),
-        ...(o.k === 'probe'
+        ...(o.k === 'probe' || o.k === 'timer'
           ? {
               hits: o.hits,
+              radius: o.rad,
+              ...(o.k === 'timer' ? { normal: P.basis(o).n, direction: o.direction } : {}),
+              ...(o.latest ? { latest: o.latest } : {}),
               lastSpeed: o.lastSpeed,
-              speedUnit: o.siSpeed ? 'm/s' : 'Å/fs',
+              speedUnit: o.siSpeed || o.k === 'timer' ? 'm/s' : 'Å/fs',
               ...(o.meter ? { meter: o.meter } : {}),
             }
           : {}),
@@ -706,7 +761,7 @@ const LiveNotebook = (() => {
       exchange: !!w.rules.exchange,
       electricField: { x: w.rules.field, y: w.rules.fieldY || 0, z: w.rules.fieldZ || 0 },
       ...(w.targets ? { targets: { ...w.targets } } : {}),
-      events: w.events.filter((e) => e.frame === w.frame),
+      events: D.frameEvents(w),
       comparison: compare(w, prediction),
     }));
     return {

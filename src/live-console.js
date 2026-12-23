@@ -153,6 +153,10 @@ function createLiveConsole({
     }
     const si = D.macro.isBall(t.host);
     const env = C.resolve(now(), 'macro');
+    if (t.k === 'timer')
+      rows.push(group('光电门', '按球心通过计时',
+        input(t, 'rad') + input(t, 'direction') +
+        '<p>圆盘只测量宏观球。调整旋转角来改变计数方向。两道门配对后的用时和速度可在「测量」查看。</p>'));
     if (si) {
       rows.push(
         `<section class="wc-group wc-mechanics"><div class="wc-heading">宏观力学 <small>米 · 千克 · 秒</small></div>${input(t, 'massKg')}${input(env, 'gravity')}<div class="wc-presets"><span>重力 −Z</span><button data-gravity="0">失重</button><button data-gravity="1.62">月球</button><button data-gravity="9.81">地球</button></div></section>`,
@@ -203,7 +207,7 @@ function createLiveConsole({
             '<p>重力 −Z 填负值可向上加速。空气密度为 0 时无风阻。每步推进 0.05 秒，微观物体另按 Å 和 fs 演算。</p>',
         ),
       );
-    const rest = si
+    const rest = si || t.k === 'timer'
       ? []
       : Object.keys(t.schema).filter((k) => ![...C.axes, ...C.speeds, ...C.angles].includes(k));
     if (rest.length)

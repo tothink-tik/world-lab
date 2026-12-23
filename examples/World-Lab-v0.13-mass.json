@@ -1,0 +1,304 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "轻重球对照",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 4,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "ball",
+              "x": -1.5,
+              "y": -0.8,
+              "z": 1.8,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 1,
+              "radius": 0.25,
+              "rest": 0.75,
+              "mu": 0.35,
+              "cd": 0.47,
+              "fx": 4,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 0,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 1
+            },
+            {
+              "k": "ball",
+              "x": -1.5,
+              "y": 0.8,
+              "z": 1.8,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 2,
+              "radius": 0.25,
+              "rest": 0.75,
+              "mu": 0.35,
+              "cd": 0.47,
+              "fx": 4,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 0,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 2
+            },
+            {
+              "k": "plane",
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 0.85,
+              "mu": 0.45,
+              "light": "mirror",
+              "separate": "block",
+              "id": 3
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [],
+          "macro": {
+            "gravity": 9.81,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          }
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 1,
+    "macroStarter": "mass"
+  },
+  "summary": {
+    "fs": 0,
+    "seconds": 0,
+    "initial": "● 碰撞球 × 2、▱ 绝对平面 × 1",
+    "current": "● 碰撞球 × 2、▱ 绝对平面 × 1",
+    "rows": [
+      "球 1 · 1 kg，高度 1.8 m，速度 (0, 0, 0) m/s。",
+      "重力 9.81 N，空气阻力 0 N，动量大小 0 kg·m/s。平动 0 J，转动 0 J，重力势能 17.658 J，机械能 17.658 J。",
+      "宏观球总动量大小 0 kg·m/s，含转动、重力和弹簧势能的系统机械能 52.974 J。",
+      "所选对象与 碰撞球 2 相距 1.6 m。"
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "seconds": 0,
+      "macro": {
+        "gravity": 9.81,
+        "gx": 0,
+        "gy": 0,
+        "air": 0,
+        "windX": 0,
+        "windY": 0,
+        "windZ": 0
+      },
+      "substeps": 12,
+      "system": {
+        "momentum": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "kinetic": 0,
+        "gravitational": 52.974000000000004,
+        "elastic": 0,
+        "energy": 52.974000000000004
+      },
+      "springs": [],
+      "bodies": [
+        {
+          "id": 1,
+          "k": "ball",
+          "x": -1.5,
+          "y": -0.8,
+          "z": 1.8,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "units": "SI",
+          "massKg": 1,
+          "radius": 0.25,
+          "omega": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 4,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 0,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "spring": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 4,
+            "y": 0,
+            "z": -9.81
+          },
+          "acceleration": {
+            "x": 4,
+            "y": 0,
+            "z": -9.81
+          },
+          "momentum": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "density": 15.278874536821954,
+          "kinetic": 0,
+          "rotational": 0,
+          "potential": 17.658,
+          "energy": 17.658
+        },
+        {
+          "id": 2,
+          "k": "ball",
+          "x": -1.5,
+          "y": 0.8,
+          "z": 1.8,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "units": "SI",
+          "massKg": 2,
+          "radius": 0.25,
+          "omega": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 4,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 0,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": -19.62
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "spring": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 4,
+            "y": 0,
+            "z": -19.62
+          },
+          "acceleration": {
+            "x": 2,
+            "y": 0,
+            "z": -9.81
+          },
+          "momentum": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "density": 30.557749073643908,
+          "kinetic": 0,
+          "rotational": 0,
+          "potential": 35.316,
+          "energy": 35.316
+        },
+        {
+          "id": 3,
+          "k": "plane",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        }
+      ],
+      "cross": 0.02,
+      "exchange": true,
+      "electricField": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "events": [],
+      "comparison": null
+    }
+  ],
+  "prediction": null
+}

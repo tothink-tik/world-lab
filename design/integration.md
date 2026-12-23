@@ -9,7 +9,7 @@
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
-| 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心位置、速度、自转、动量、非接触合力、机械能和接触事件 |
+| 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
 | 性质探究 | `POST /v1/inquire` | `world_inquire` | 直接传入[性质定义](contracts/example.inquiry.json)。返回预测、复验值、现实对照、训练数据、逐轮问题和 Markdown 报告 |
 | 列模板 | `GET /v1/templates` | `world_templates` | 空参数，返回四份可复制的流程 |
@@ -43,6 +43,14 @@
 ```json
 {"steps":20,"balls":[{"x":0,"y":0,"z":10,"massKg":2,"fx":4}],"environment":{"gravity":9.81},"planes":[{"z":0,"ry":0}]}
 ```
+
+协议 1.6 的 `world_macro` 还支持最多 12 件 `instruments` 和 48 根 `springs`。球从 1 开始编号，依次分配平面和仪器编号。弹簧参数 `a,b` 是两个球的编号，`length,stiffness,damping` 分别为原长、刚度、阻尼，单位为 m、N/m、N·s/m。同一对球最多连接一次。
+
+```json
+{"steps":20,"environment":{"gravity":0},"balls":[{"x":-1.5,"y":0,"z":1.3,"massKg":1},{"x":1.5,"y":0,"z":1.3,"massKg":2}],"springs":[{"a":1,"b":2,"length":2.2,"stiffness":6,"damping":0.08}],"instruments":[{"kind":"timer","x":-1.2,"y":0,"z":1.3,"ry":90,"rad":0.6,"direction":"positive"}]}
+```
+
+此例两端起始受力为 +4.8 N 和 −4.8 N，弹簧初始势能 1.92 J。仪器可选方向光电门 `timer` 或球形探针 `probe`。每帧 `system.energy` 含弹性势能，单球 `energy` 仅含球本身的动能和重力势能。`stepReading` 给出整帧平均接触力及加速度，初态为 null。帧内穿越和碰撞时刻见 `events[].seconds`。两球碰撞的 `before`、`after` 和 `masses` 按事件中的 `id,target` 排列。响应顶层的 `substeps` 是基础子步数，实际子步数以各帧为准。`incomplete` 为 true 时应检查该帧是否达到接触或事件上限。
 
 使用 `world_integrate` 时，每行按类型和 XYZ 输入，可附速度三分量。按顺序从 1 编号，H 的组分可用 `H1.1e` 等标识。每步 0.1 fs，每步内含 5 个小步，允许 1 至 200 步。结果的第 0 帧是设置环绕参数后的初态。下例跟踪第 2 行的电子。
 

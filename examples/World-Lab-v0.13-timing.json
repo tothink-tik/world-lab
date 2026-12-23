@@ -1,0 +1,323 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "双门测速",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 6,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "ball",
+              "x": -1.8,
+              "y": 0,
+              "z": 1.25,
+              "vx": 3,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 1,
+              "radius": 0.25,
+              "rest": 1,
+              "mu": 0,
+              "cd": 0.47,
+              "fx": 0,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 0,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 1
+            },
+            {
+              "k": "timer",
+              "x": -1,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "rad": 0.65,
+              "hits": 0,
+              "lastSpeed": 0,
+              "direction": "both",
+              "id": 2
+            },
+            {
+              "k": "timer",
+              "x": 1,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "rad": 0.65,
+              "hits": 0,
+              "lastSpeed": 0,
+              "direction": "both",
+              "id": 3
+            },
+            {
+              "k": "plane",
+              "x": -2.6,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 1,
+              "mu": 0,
+              "light": "mirror",
+              "separate": "block",
+              "id": 4
+            },
+            {
+              "k": "plane",
+              "x": 2.6,
+              "y": 0,
+              "z": 1.25,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 90,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 1,
+              "mu": 0,
+              "light": "mirror",
+              "separate": "block",
+              "id": 5
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [],
+          "macro": {
+            "gravity": 0,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          }
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 1,
+    "macroStarter": "timing"
+  },
+  "summary": {
+    "fs": 0,
+    "seconds": 0,
+    "initial": "● 碰撞球 × 1、◫ 光电门 × 2、▱ 绝对平面 × 2",
+    "current": "● 碰撞球 × 1、◫ 光电门 × 2、▱ 绝对平面 × 2",
+    "rows": [
+      "球 1 · 1 kg，高度 1.25 m，速度 (3, 0, 0) m/s。",
+      "重力 0 N，空气阻力 0 N，动量大小 3 kg·m/s。平动 4.5 J，转动 0 J，重力势能 0 J，机械能 4.5 J。",
+      "光电门 2 累计通过 0 次。",
+      "光电门 3 累计通过 0 次。"
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "seconds": 0,
+      "macro": {
+        "gravity": 0,
+        "gx": 0,
+        "gy": 0,
+        "air": 0,
+        "windX": 0,
+        "windY": 0,
+        "windZ": 0
+      },
+      "substeps": 12,
+      "system": {
+        "momentum": {
+          "x": 3,
+          "y": 0,
+          "z": 0
+        },
+        "kinetic": 4.5,
+        "gravitational": 0,
+        "elastic": 0,
+        "energy": 4.5
+      },
+      "springs": [],
+      "bodies": [
+        {
+          "id": 1,
+          "k": "ball",
+          "x": -1.8,
+          "y": 0,
+          "z": 1.25,
+          "vx": 3,
+          "vy": 0,
+          "vz": 0,
+          "units": "SI",
+          "massKg": 1,
+          "radius": 0.25,
+          "omega": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 3,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "spring": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "acceleration": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "momentum": {
+            "x": 3,
+            "y": 0,
+            "z": 0
+          },
+          "density": 15.278874536821954,
+          "kinetic": 4.5,
+          "rotational": 0,
+          "potential": 0,
+          "energy": 4.5
+        },
+        {
+          "id": 2,
+          "k": "timer",
+          "x": -1,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "hits": 0,
+          "radius": 0.65,
+          "normal": {
+            "x": 1,
+            "y": 0,
+            "z": 6.123233995736766e-17
+          },
+          "direction": "both",
+          "lastSpeed": 0,
+          "speedUnit": "m/s"
+        },
+        {
+          "id": 3,
+          "k": "timer",
+          "x": 1,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "hits": 0,
+          "radius": 0.65,
+          "normal": {
+            "x": 1,
+            "y": 0,
+            "z": 6.123233995736766e-17
+          },
+          "direction": "both",
+          "lastSpeed": 0,
+          "speedUnit": "m/s"
+        },
+        {
+          "id": 4,
+          "k": "plane",
+          "x": -2.6,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 5,
+          "k": "plane",
+          "x": 2.6,
+          "y": 0,
+          "z": 1.25,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        }
+      ],
+      "cross": 0.02,
+      "exchange": true,
+      "electricField": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "events": [],
+      "comparison": null
+    }
+  ],
+  "prediction": null
+}

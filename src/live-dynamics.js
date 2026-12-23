@@ -5,7 +5,8 @@ const LiveDynamics = (() => {
   const P = node ? require('./physics.js') : WorldPhysics;
   const macro = node ? require('./macro-physics.js') : MacroPhysics;
   const positionLimit = 1e9;
-  const isSI = (w, o) => macro.isBall(o) || (Boolean(w.macro) && ['plane', 'probe'].includes(o?.k));
+  const isSI = (w, o) =>
+    macro.isBall(o) || o?.k === 'timer' || (Boolean(w.macro) && ['plane', 'probe'].includes(o?.k));
   const timeLabel = (w, frame = w.frame) =>
     w.macro ? (frame * macro.dt).toFixed(2) + ' s' : (frame / 10).toFixed(1) + ' fs';
   const A = node ? require('./atomic-scale.js') : AtomicScale;
@@ -29,6 +30,7 @@ const LiveDynamics = (() => {
     beam: '光源',
     gate: '小孔板',
     probe: '探针',
+    timer: '光电门',
     screen: '光屏',
     cell: '活塞气室',
   };
@@ -42,6 +44,7 @@ const LiveDynamics = (() => {
     beam: '↣',
     gate: '◉',
     probe: '◎',
+    timer: '◫',
     screen: '▥',
     cell: '◫',
   };
@@ -94,6 +97,7 @@ const LiveDynamics = (() => {
       screen: { x: 3.6, ry: 90, hits: 0 },
       gate: { x: -1.5, ry: 90, aperture: 0.32 },
       probe: { rad: 0.85, hits: 0, inside: [], lastSpeed: 0 },
+      timer: { rad: 0.65, ry: 90, hits: 0, lastSpeed: 0, direction: 'both' },
       beam: { x: -4.2, z: 1.25, energy: 15, on: true, period: 3, last: -1000 },
       ball: w.macro ? { ...macro.sphere, z: 2.5 } : { z: 3.1, radius: 0.28, vz: -0.13, vx: 0.052 },
       m: { bond: H.EQUILIBRIUM, rv: 0, angular: V(0, 0, 0) },
@@ -187,6 +191,7 @@ const LiveDynamics = (() => {
       }
     }
     o.held = true;
+    if (macro.isBall(o)) delete o.lastGate;
     for (const key of Object.keys(w.pairs))
       if (key.split('/').includes(String(o.id))) delete w.pairs[key];
     return o;
@@ -407,9 +412,21 @@ const LiveDynamics = (() => {
   const metric = (w, type, text, o, extra = {}) => {
     const e = { frame: w.frame, type, text, ...(o ? { id: o.id, ...xyz(o) } : {}), ...extra };
     w.events.push(e);
-    if (w.events.length > 100) w.events.shift();
+    if (w.events.length > 100) {
+      const dropped = w.events.shift();
+      // The short rolling view is not the source of truth for dense frame exports.
+      if (dropped.frame === w.frame) {
+        w.overflow ??= [];
+        if (w.overflow.length < 4096) w.overflow.push(dropped);
+        else w.eventLimit = true;
+      }
+    }
     return e;
   };
+  const frameEvents = (w) => [
+    ...(w.overflow || []),
+    ...w.events.filter((e) => e.frame === w.frame),
+  ];
   const dist = (plane, p) => inner(plane.n, diff(p, plane.o));
   const walls = (w) => w.bodies.filter((o) => o.k === 'plane').map((o) => ({ o, n: basis(o).n }));
   function separated(sides, a, b) {
@@ -417,6 +434,7 @@ const LiveDynamics = (() => {
   }
   function remove(w, id) {
     w.bodies = w.bodies.filter((o) => o.id !== id);
+    if (w.springs?.length) w.springs = w.springs.filter((s) => s.a !== id && s.b !== id);
     for (const key in w.pairs) if (key.split('/').includes(String(id))) delete w.pairs[key];
   }
   const identity = (a, b) => Math.min(a.id, b.id) + '/' + Math.max(a.id, b.id);
@@ -1073,6 +1091,8 @@ const LiveDynamics = (() => {
   const conditions = {
     clock: '到达时间',
     sense: '进入探针范围',
+    leave: '宏观球离开探针',
+    cross: '球心通过光电门',
     blocked: '小孔板遮光',
     hit: '发生碰撞',
     light: '光屏收到脉冲',
@@ -1124,6 +1144,8 @@ const LiveDynamics = (() => {
   }
   function step(w, predict = false, trace = null) {
     w.frame++;
+    delete w.overflow;
+    delete w.eventLimit;
     w.stop = false;
     // Existing molecules also respond to changes in the potential well.
     for (const o of w.bodies.slice()) {
@@ -1184,41 +1206,45 @@ const LiveDynamics = (() => {
       }
     }
     for (const probe of w.bodies.filter((b) => b.k === 'probe')) {
-      const inside = w.bodies.filter((o) => mobile(o) && norm(diff(probe, o)) <= probe.rad);
+      const si = probe.inside.filter((id) => macro.isBall(byId(w, id)));
+      const inside = w.bodies.filter((o) => mobile(o) && !macro.isBall(o) && norm(diff(probe, o)) <= probe.rad);
       for (const o of inside) {
         if (probe.inside.includes(o.id)) continue;
         probe.hits++;
         probe.lastSpeed = norm(vel(o));
-        probe.siSpeed = macro.isBall(o);
+        probe.siSpeed = false;
+        delete probe.latest;
         metric(w, 'sense', symbols[o.k] + ' ' + o.id + ' 进入探针 ' + probe.id, o, {
           target: probe.id,
           speed: probe.lastSpeed,
         });
       }
-      probe.inside = inside.map((o) => o.id);
+      probe.inside = si.concat(inside.map((o) => o.id));
     }
-    const events = w.events.filter((e) => e.frame === w.frame);
+    const events = frameEvents(w);
     for (const t of w.triggers) {
-      if (
-        t.done ||
-        !(t.when === 'clock'
-          ? w.frame >= t.at
-          : events.some(
-              (e) =>
-                e.type === t.when &&
-                (!t.source || e.id === t.source || e.target === t.source || e.source === t.source),
-            ))
-      )
-        continue;
-      t.done = true;
+      if (t.done) continue;
+      const match = events.find(
+        (e) => e.type === t.when &&
+          (!t.source || e.id === t.source || e.target === t.source || e.source === t.source),
+      );
+      if (t.when === 'clock' ? w.frame < t.at : !match) continue;
+      t.done = !t.repeat || t.when === 'clock';
+      t.runs = (t.runs || 0) + 1;
       const ok = operate(w, t);
       metric(
         w,
         'trigger',
         `${conditions[t.when]} → ${actions[t.action]}${ok ? '' : ' · 目标已失效'}`,
         byId(w, t.target),
-        { ok },
+        { ok, ...(Number.isFinite(match?.seconds)
+          ? { causeSeconds: match.seconds, seconds: w.frame * macro.dt }
+          : {}) },
       );
+    }
+    if (w.eventLimit) {
+      metric(w, 'limit', '单帧事件过多，记录不完整。已暂停，请减少对象或降低速度。');
+      w.stop = true;
     }
     return w;
   }
@@ -1272,6 +1298,7 @@ const LiveDynamics = (() => {
     actions,
     conditions,
     metric,
+    frameEvents,
     identity,
     clamp,
     round,

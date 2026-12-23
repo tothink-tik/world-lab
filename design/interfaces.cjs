@@ -119,7 +119,17 @@ const wallInput = object({});
 const { x, y, z, rx, ry, a, mu, rest, solid } = schemaOf(2);
 optionalFields(wallInput, { x, y, z, rx, ry, a, mu, rest, solid });
 siInput.properties.planes = list(wallInput, 8);
-function simulateMacro({ steps, balls, environment = {}, planes = [] }) {
+const instrumentInput = object({ kind: pick('timer', 'probe') });
+const timerSchema = C.resolve(C.timingScene(), 'o:2').schema;
+optionalFields(instrumentInput, timerSchema);
+siInput.properties.instruments = list(instrumentInput, 12);
+const springInput = object({
+  a: { type: 'integer', minimum: 1, maximum: 12 },
+  b: { type: 'integer', minimum: 1, maximum: 12 },
+  ...Object.fromEntries(Object.entries(D.macro.coupling.bounds).map(([k, r]) => [k, num11(...r)])),
+});
+siInput.properties.springs = list(springInput, 48);
+function simulateMacro({ steps, balls, environment = {}, planes = [], instruments = [], springs = [] }) {
   const w = D.blank();
   D.macro.enable(w);
   Object.assign(w.macro, environment);
@@ -129,13 +139,20 @@ function simulateMacro({ steps, balls, environment = {}, planes = [] }) {
     return D.add(w, 'ball', b);
   });
   for (const plane of planes) D.add(w, 'plane', { z: 0, ry: 0, mu: 0.42, ...plane });
+  const devices = instruments.map(({ kind, ...fields }) => D.add(w, kind, fields));
+  if (springs.length) {
+    w.springs = springs;
+    if (!D.macro.coupling.valid(w)) throw new RangeError('弹簧两端须为不同且存在的球，同一对只连接一次');
+  }
   const frames = [];
   for (let i = 0; i <= steps; i++) {
     if (i) D.step(w);
     frames.push({
       seconds: i * D.macro.dt,
+      substeps: w.solverSteps || D.macro.substeps,
+      system: D.macro.coupling.totals(w),
       balls: objects.map((o) => {
-        const s = D.macro.read(w.macro, o);
+        const s = D.macro.read(w.macro, o, w);
         return {
           id: o.id,
           massKg: o.massKg,
@@ -144,11 +161,17 @@ function simulateMacro({ steps, balls, environment = {}, planes = [] }) {
           omega: { x: o.wx, y: o.wy, z: o.wz },
           momentum: s.momentum,
           force: s.force,
+          spring: s.spring,
+          stepReading: o.stepReading || null,
           energy: s.energy,
         };
       }),
-      contacts: w.events.filter((e) => e.frame === i && e.type === 'hit').map((e) => e.text),
+      contacts: D.frameEvents(w).filter((e) => e.type === 'hit').map((e) => e.text),
+      instruments: devices.map((o) => ({ id: o.id, kind: o.k, hits: o.hits, latest: o.latest || null })),
+      events: D.frameEvents(w),
+      incomplete: !!(w.solverLimited || w.eventLimit),
     });
+    if (w.stop) break;
   }
   return { dt: D.macro.dt, substeps: D.macro.substeps, frames };
 }
@@ -158,7 +181,7 @@ const table = [
     'world_macro',
     'POST',
     '/v1/macro',
-    '均匀实心球的三维运动、外力、重力、风阻与接触，自定义球和平面，使用 SI 单位，力不含接触冲量',
+    '均匀实心球、弹簧、平面、探针和球心光电门。SI 单位。force 含弹簧力，stepReading 含接触冲量与整步平均力',
     siInput,
     simulateMacro,
   ],
@@ -327,6 +350,16 @@ Object.assign(report.properties, {
 });
 const point = { speed: number, result: S.sign, source: pick('sweep') };
 const vec = object({ x: number, y: number, z: number });
+const gateSample = object({ id: number, target: number, x: number, y: number, z: number, seconds: number, speed: number });
+Object.assign(gateSample.properties, {
+  direction: pick('positive', 'negative'), fromGate: number, interval: number, distance: number, displacementRate: number,
+});
+const measurementEvent = object({ frame: number, type: text, text });
+Object.assign(measurementEvent.properties, gateSample.properties, {
+  closing: number, normalImpulse: vec, tangentImpulse: vec,
+  before: list(vec, 2, 2), after: list(vec, 2, 2), masses: list(number, 2, 2),
+  point: vec, supported: flag,
+});
 const outputs = {
   world_macro: object({
     dt: number,
@@ -334,6 +367,8 @@ const outputs = {
     frames: list(
       object({
         seconds: number,
+        substeps: number,
+        system: object({ momentum: vec, kinetic: number, gravitational: number, elastic: number, energy: number }),
         balls: list(
           object({
             id: number,
@@ -343,12 +378,19 @@ const outputs = {
             omega: vec,
             momentum: vec,
             force: vec,
+            spring: vec,
+            stepReading: nullable(object({
+              frame: number, normalImpulse: vec, tangentImpulse: vec, meanNormal: vec, meanTangent: vec, actualAcceleration: vec,
+            })),
             energy: number,
           }),
           12,
           1,
         ),
-        contacts: list(text, 100),
+        contacts: list(text, 4196),
+        events: list(measurementEvent, 4196),
+        incomplete: flag,
+        instruments: list(object({ id: number, kind: pick('timer', 'probe'), hits: number, latest: nullable(gateSample) }), 12),
       }),
       201,
       1,
@@ -508,7 +550,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.5.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.6.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

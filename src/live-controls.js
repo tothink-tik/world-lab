@@ -73,6 +73,10 @@ const LiveControls = (() => {
       radius: number('球半径', 0.1, 0.8, 'Å'),
     },
     probe: { rad: number('探测半径', 0.1, 4, 'Å') },
+    timer: {
+      rad: number('门半径', 0.01, 100, 'm', 0.05),
+      direction: menu('计数方向', { both: '双向', positive: '沿法向', negative: '逆法向' }),
+    },
     cell: {
       intake: flag('自动取样'),
       amount: number('气量', 1, 40, 'mmol', 0.1),
@@ -235,6 +239,7 @@ const LiveControls = (() => {
     if ((attrs.pin ?? o.pin) && speeds.some((k) => attrs[k]))
       throw Error('请先解除固定，或在同一批中取消固定');
     Object.assign(o, attrs);
+    if (D.macro.isBall(o) && axes.some((key) => key in attrs)) delete o.lastGate;
     if (D.macro.isBall(o) && (attrs.pin ?? o.pin)) {
       if (attrs.wx || attrs.wy || attrs.wz) throw Error('请先解除固定，再设置角速度');
       Object.assign(o, { wx: 0, wy: 0, wz: 0 });
@@ -259,7 +264,9 @@ const LiveControls = (() => {
       plans = [],
       pairings = new Map();
     const rows = parseRows(text, !w.bodies.some((o) => o.k === 'ball' && !D.macro.isBall(o)));
-    if (rows.some((r) => r.k === 'ball')) D.macro.enable(w);
+    if (rows.some((r) => r.k === 'ball' || r.k === 'timer') && !D.macro.enable(w) &&
+        rows.some((r) => r.k === 'timer'))
+      throw Error('旧版碰撞球使用微观单位，请新建空白页布置光电门');
     for (const [key, patch] of Object.entries(patches)) {
       const item = resolve(w, key);
       if (!item) throw Error(`目标 ${key.slice(2)} 已变化，请清除或修正输入`);
@@ -474,6 +481,74 @@ const LiveControls = (() => {
     D.add(w, 'plane', { z: 0, ry: 0, rest: 0.85, mu: 0.42 });
     return w;
   }
+  function timingScene() {
+    const w = D.blank();
+    D.macro.enable(w);
+    w.macro.gravity = 0;
+    D.add(w, 'ball', { x: -1.8, z: 1.25, vx: 3, rest: 1, mu: 0 });
+    for (const x of [-1, 1]) D.add(w, 'timer', { x });
+    for (const x of [-2.6, 2.6]) D.add(w, 'plane', { x, rest: 1, mu: 0 });
+    return w;
+  }
+  // Only the initial conditions are supplied. Every outcome uses the editable live world.
+  function interactionScene(kind) {
+    const w = D.blank();
+    D.macro.enable(w);
+    w.macro.gravity = 0;
+    const ball = (x, vx, massKg = 1, y = 0) => D.add(w, 'ball', {
+      x, y, z: 1.3, vx, massKg, radius: 0.32, rest: 1, mu: 0,
+    });
+    if (kind === 'spring') {
+      const a = ball(-1.5, 0), b = ball(1.5, 0, 2);
+      D.macro.coupling.connect(w, a.id, b.id, { length: 2.2, stiffness: 6, damping: 0.08 });
+      return w;
+    }
+    if (kind === 'chain') {
+      ball(-2.2, 2.25);
+      for (const x of [-0.7, 0.45, 1.6]) ball(x, 0);
+    } else {
+      ball(-2.08, 2);
+      ball(1.2, -1, 2, kind === 'glance' ? 0.4 : 0);
+    }
+    for (const x of [-3.1, 3.1]) D.add(w, 'plane', { x, rest: 1, mu: 0, separate: 'allow' });
+    // Visible and removable side walls keep oblique rebounds in the working area.
+    if (kind !== 'chain')
+      for (const y of [-2.5, 2.5]) D.add(w, 'plane', { y, a: 90, rest: 1, mu: 0, separate: 'allow' });
+    return w;
+  }
+  // Apply a single intervention to a copy of the player's actual first frame.
+  function variation(kind, initial) {
+    if (!initial.macro || !kind) return null;
+    const w = N.snapshot(initial);
+    const balls = w.bodies.filter(D.macro.isBall);
+    const b = balls[1];
+    if (!balls.length || balls.some((o) => o.held)) return null;
+    let name;
+    if (kind === 'timing' && !balls[0].pin) {
+      const a = balls[0];
+      a.vx = a.vx && Math.abs(a.vx) >= 0.001 ? a.vx / 2 : 3;
+      name = '球 ' + a.id + ' 的 X 初速度改为 ' + +a.vx.toPrecision(5) + ' m/s';
+    } else if (!b) return null;
+    else if (kind === 'mass') {
+      w.macro.air = w.macro.air === 1.225 ? 0 : 1.225;
+      name = '空气密度改为 ' + w.macro.air + ' kg/m³';
+    } else if (kind === 'duel') {
+      b.y += 0.4;
+      name = '球 ' + b.id + ' 的 Y 坐标 +0.4 m';
+    } else if (kind === 'glance') {
+      b.rest = b.rest === 0.3 ? 1 : 0.3;
+      name = '球 ' + b.id + ' 的恢复系数改为 ' + b.rest;
+    } else if (kind === 'chain') {
+      b.massKg *= b.massKg <= 5e5 ? 2 : 0.5;
+      name = '球 ' + b.id + ' 的质量改为 ' + +b.massKg.toFixed(4) + ' kg';
+    } else if (kind === 'spring' && w.springs?.length) {
+      const s = w.springs[0];
+      s.damping = s.damping === 1.5 ? 0 : 1.5;
+      name = '弹簧阻尼改为 ' + s.damping + ' N·s/m';
+    } else return null;
+    if (!D.macro.valid(w)) return null;
+    return { w, name };
+  }
   function defaultScene(spatial = true) {
     const w = D.seed(0.02);
     w.rules.cooling = 0.02;
@@ -525,7 +600,13 @@ const LiveControls = (() => {
       });
     if (['gate', 'plane', 'beam'].includes(item.k)) names.hitLight = ['光束命中', '束'];
     if (item.k === 'beam') names.energy = ['光子能量', 'eV'];
-    if (['screen', 'probe'].includes(item.k)) names.hits = ['累计命中', '次'];
+    if (['screen', 'probe', 'timer'].includes(item.k)) names.hits = ['累计命中', '次'];
+    if (item.k === 'timer')
+      Object.assign(names, {
+        lastSpeed: ['过门速率', 'm/s'],
+        interval: ['双门时间差', 's'],
+        displacementRate: ['平均速度大小', 'm/s'],
+      });
     const length = item.schema.x.unit,
       speedUnit = item.schema.vx?.unit;
     if (D.macro.isBall(item.host))
@@ -537,6 +618,9 @@ const LiveControls = (() => {
         energy: ['机械能', 'J'],
         momentum: ['动量大小', 'kg·m/s'],
         acceleration: ['自由加速度', 'm/s²'],
+        actualAcceleration: ['实算加速度大小', 'm/s²'],
+        meanNormal: ['平均法向力大小', 'N'],
+        meanTangent: ['平均切向力大小', 'N'],
         drag: ['阻力大小', 'N'],
       });
     if (D.mobile(item.host)) names.speed = ['速率', speedUnit];
@@ -557,6 +641,10 @@ const LiveControls = (() => {
     if (kind === 'count') return w.bodies.length;
     const o = point(w, key);
     if (!o) return null;
+    if (o.k === 'timer' && ['interval', 'displacementRate', 'lastSpeed'].includes(kind))
+      return o.latest?.[kind === 'lastSpeed' ? 'speed' : kind] ?? null;
+    if (D.macro.isBall(o) && ['actualAcceleration', 'meanNormal', 'meanTangent'].includes(kind))
+      return o.stepReading ? P.norm(o.stepReading[kind]) : null;
     if (kind.startsWith('rel')) {
       const axis = kind[3];
       if (A.composite(o)) return A.sites(o)[0].r[axis];
@@ -575,14 +663,14 @@ const LiveControls = (() => {
         kind,
       )
     ) {
-      const v = D.macro.read(w.macro, o)[kind];
+      const v = D.macro.read(w.macro, o, w)[kind];
       return typeof v === 'number' ? v : P.norm(v);
     }
     if (kind === 'speed') return P.norm(D.vel(o));
     if (kind === 'pressure' || kind === 'liquid') return D.gas(o)[kind];
     if (kind === 'energy' && o.k === 'm') return D.molecule(o, w.rules.strength).energy;
     if (kind === 'targets')
-      return w.events.filter((e) => e.type === 'hit' && e.target === o.id).length;
+      return w.macro ? (o.impacts || 0) : w.events.filter((e) => e.type === 'hit' && e.target === o.id).length;
     if (kind === 'hitLight')
       return w.bodies.filter(
         (x) =>
@@ -647,6 +735,9 @@ const LiveControls = (() => {
     macroRules,
     sphere,
     macroScene,
+    timingScene,
+    interactionScene,
+    variation,
     massScene,
     defaultScene,
     exchangeScene,

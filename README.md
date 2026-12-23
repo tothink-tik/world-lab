@@ -1,18 +1,24 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　|　[打开 v0.12 实时实验台](https://tothink-tik.github.io/world-lab/?v=0.12)　|　[更新记录](CHANGELOG.md)　|　[Hackbridge × neXus · World Model AI](https://nexushk.tech/university#track-wm)
+**世界模拟工具与 AI 学习环境**　|　[在线版 v0.13](https://tothink-tik.github.io/world-lab/?v=0.13)　|　[更新记录](CHANGELOG.md)　|　[Hackbridge × neXus · World Model AI](https://nexushk.tech/university#track-wm)
 
 ## 项目说明
 
 只看实验成品，很难判断哪个条件改变了结果。World Lab 是一款三维世界模拟工具，也是 AI 学习物理规律的实验环境。玩家可以摆放粒子和绝对平面，调整初速度和相互作用强度。项目用 JavaScript 和 Canvas 构建实验台，用径向基函数回归学习双氢运动。AI 先预测轨迹，模拟器再从同一初态独立计算，逐帧显示偏差。目前已支持双氢束缚与分离对照、自设物性探究、样本复用和实验报告导出。
 
-**[抛体与碰撞](https://tothink-tik.github.io/world-lab/?v=0.12&scene=macro) · [轻重球对照](https://tothink-tik.github.io/world-lab/?v=0.12&scene=mass)**　选择碰撞球，输入质量、三轴初速度和重力。点「仅应用」可逐个布置，点「应用并演算」查看结果。「跟随小球」可跨过原点继续观察，「复制初态」可保留原实验再做对照。详见[宏观力学和定量复验](docs/live.md#宏观力学)。
+**[迎面对撞](https://tothink-tik.github.io/world-lab/?v=0.13&scene=duel) · [弹簧双球](https://tothink-tik.github.io/world-lab/?v=0.13&scene=spring) · [抛体与碰撞](https://tothink-tik.github.io/world-lab/?v=0.13&scene=macro) · [轻重球对照](https://tothink-tik.github.io/world-lab/?v=0.13&scene=mass)**　选择碰撞球，输入质量、三轴初速度和重力。点「仅应用」可逐个布置，点「应用并演算」查看结果。「跟随小球」可跨过原点继续观察，「复制初态」可保留原实验再做对照。详见[宏观力学和定量复验](docs/live.md#宏观力学)。
 
 在「控制面板」可以按编号追踪每颗质子和电子，逐颗调整所属方、配对目标、位置与速度。选中一颗电子，可同时查看它与同页多颗质子的作用和距离。按 **L** 切换微观与原子视图，材料和仪器可以在推演中直接拖动。通过「实验总结」查看干预、组成变化、键长变化范围及预测偏差。
 
 **[三维工作台操作说明](docs/live.md)**　·　[逐步核对与模型边界](docs/mechanics.md)　·　[三维双氢初态](examples/World-Lab-v0.11-spatial.json)　·　[竞争重配初态](examples/World-Lab-v0.11-exchange.json)　·　[22 例结果与分析](examples/World-Lab-v0.5-cases.md)　·　[15 次留出预测](examples/World-Lab-v0.5-holdout.csv)　·　[625 组参数扫描](examples/World-Lab-v0.5-scan.csv)　·　[全部结果 JSON](examples/World-Lab-v0.5-results.json)　·　[控制面板的测试](tests/controls.test.js)
 
-用浏览器打开 `index.html` 或离线单文件 `World-Lab-v0.12.html`。首次打开时，场中有两颗质子和两颗电子。直接拖动粒子，或放入绝对平面观察结果怎样变化。点「新建页」从空白环境开始。若系统开启减弱动态效果，可点「继续计算」。
+## 试一场能改动的对撞 · v0.13
+
+1. 本地直接打开 `index.html`，点「实验推荐 → 迎面对撞」。推荐只提供初态，选择后在独立新页开始实时计算。随时能拖开一颗球，试试能否让两球错过。
+2. 首次接触发生在 0.88 s，打开「测量」看两球的速度变化。点「另页复验」，第二颗球的 Y 坐标增加 0.4 m。两球会偏转，原来的轨迹留在原页。「实验总结」给出冲量、速度变化和动能核算。
+3. 换到「连续传撞」追踪四颗球，再试「弹簧双球」。拖住一端时另一端仍会加速。也可从空白页放入球、光电门和绝对平面，自己连接弹簧。详见[六个实验的初态和检验方法](docs/live.md#实验推荐与相互作用)。
+
+普通入口首次从两颗质子和两颗电子开始。离线单文件 `World-Lab-v0.13.html` 用下方的 `--duel` 命令生成，首次从对撞初态开始，点「继续计算」启动。若浏览器已有工作区，会优先恢复存档。点「新建页」可以从空白环境开始。
 
 **管理场景页**　点击页签右侧的 × 或左下角「删除页」，确认后移除此页及其时间轴。删除最后一页会新建空白页。误删后可在刷新或下一次删除前，从「研究工具 → 恢复上次删除的页」找回。
 
@@ -41,6 +47,8 @@
 **三维实验**　已能从一颗电子和一颗质子出发，保存氢原子及其制备状态，验证两个氢原子的束缚情况。收录氢分子后，可以按可调数量生成气样，构建宏观气室，推演等温变容、气液平衡和理想膜扩散。「物质与数据」能按来源回看样本、物性检查、推理记录、训练批次和留出误差。当前只打通氢体系的示范路线，尚未实现任意物质生成。
 
 ## 本周进度
+
+**2026 年 12 月 23 日 · v0.13**　增加[两球碰撞与弹簧复算](tests/interaction.test.js)、[光电门和受力测量](tests/measure.test.js)及跨页曲线对照。可分别导出事件与逐帧 CSV。宏观实验按力学方程实时推进，推荐初态由项目提供。双氢学习模型的适用范围保持不变。
 
 **2026 年 12 月 23 日 · v0.12**　[宏观求解器](src/macro-physics.js)支持均匀实心球、三轴重力、外力、风阻、接触和自转。相同水平外力下，1 kg 与 2 kg 球在真空中同时落地，水平加速度相差一倍。附[复算测试](tests/macro.test.js)和[本机 HTTP / MCP 接口](design/integration.md)。
 
@@ -86,11 +94,11 @@
 
 ### 公开版复验
 
-打开[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.12)，进入「研究工具 → AI 探究」，保留默认的氢气热容和 800 K 目标，点击「运行并存档」。刷新页面后到「物质与数据」按记录编号打开同一份报告，核对预测值、参考值和选点过程。记录存于当前浏览器。
+打开[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.13)，进入「研究工具 → AI 探究」，保留默认的氢气热容和 800 K 目标，点击「运行并存档」。刷新页面后到「物质与数据」按记录编号打开同一份报告，核对预测值、参考值和选点过程。记录存于当前浏览器。
 
 ### 实时实验
 
-1. 首次打开 v0.12 普通入口时保留初态运行。0.5 fs 形成两对束缚组分，微观视图仍可看到电子与质子。按 L 切到原子层级，观察两个 H。25.9 fs 左右形成 H₂。旧存档继续采用保存的初态。
+1. 首次打开 v0.13 普通入口时保留初态运行。0.5 fs 形成两对束缚组分，微观视图仍可看到电子与质子。按 L 切到原子层级，观察两个 H。25.9 fs 左右形成 H₂。旧存档继续采用保存的初态。
 2. 拖标签移动整件对象。也可以直接拖出一颗 H 或一颗电子。切换观察层级只改变显示，拖出组分会改变世界状态。
 3. 点击「实验总结」，边移动仪器边观察更新。点「时间轴」可定位历史帧。继续计算会从当前帧重新推演，想保留原实验可先复制页。
 4. 物体位置、键长和相对速度由简化模型计算。直接拖出组分会记录为手动干预，不能用来测量键能或电离能。
@@ -208,9 +216,9 @@ npm run evaluate
 node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
-npm run bundle -- ../World-Lab-v0.12.html
+npm run bundle -- ../World-Lab-v0.13.html --duel
 ```
 
-执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。打包命令中的 `--cases` 指定启动后打开「逐例验证」，省略时从分页式三维工作台开始。
+执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。打包时把 `--duel` 换成 `--cases` 可直接打开「逐例验证」，省略两者则保留普通入口。
 
 如需从头拟合，执行 `npm run train`（即 `node scripts/train.js`）将重新生成 `src/weights.js`。网页已包含训练权重。测试覆盖碰撞、光路、双氢对照、能量漂移、训练复现、留出目标隔离、受限公式、提议检查、粒子档案、现实对应、组合扫描、HTTP 和 MCP。
