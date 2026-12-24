@@ -1,0 +1,13 @@
+{
+  "preset": "exchange",
+  "steps": 280,
+  "every": 7,
+  "atom": 2,
+  "speed": 0.09,
+  "offset": 0.05,
+  "reaction": {
+    "competition": 2.3,
+    "coupling": 0.025,
+    "hopping": 1
+  }
+}

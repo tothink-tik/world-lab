@@ -13,6 +13,16 @@ const LiveDynamics = (() => {
     (Boolean(w.macro) && ['plane', 'probe', 'cell'].includes(o?.k));
   const timeLabel = (w, frame = w.frame) =>
     w.macro ? (frame * macro.dt).toFixed(2) + ' s' : (frame / 10).toFixed(1) + ' fs';
+  // A mixed scene has two independent clocks. Instrument traces use the
+  // measured subject's clock, while the page event log keeps absolute times.
+  function observationClock(w, selected) {
+    const target = selected?.k === 'meter' ? byId(w, selected.subject) : selected;
+    const piston = target && macro.pneumatics.link(w, target.id);
+    const gas = piston ? byId(w, piston.cell)?.spectralGas : target?.spectralGas;
+    const origin = gas?.frame ?? 0;
+    const scale = target && !isSI(w, target) ? {} : w;
+    return { origin, relative: !!gas, label: (n) => timeLabel(scale, n - origin) };
+  }
   const microEvents = new Set([
     'h',
     'm',
@@ -24,6 +34,10 @@ const LiveDynamics = (() => {
     'break',
     'bond',
     'cleave',
+    'swap',
+    'reaction',
+    'vibration',
+    'fixture',
     'stretch',
     'place',
     'light',
@@ -1176,12 +1190,14 @@ const LiveDynamics = (() => {
     Object.assign(o, { feed: null, intake: false, origin: null, custom: false });
     delete o.sample;
     delete o.recipe;
+    delete o.spectralGas;
     const s = macro.pneumatics.link(w, o.id);
     if (s) macro.pneumatics.reset(s);
   }
   function fill(w, o, m) {
     if (o.k !== 'cell' || m?.k !== 'm') throw Error('仅可用 H₂ 作为气样模板');
     delete o.recipe;
+    delete o.spectralGas;
     o.feed = m.id;
     o.custom = !!m.custom;
     o.origin = m.origin || null;
@@ -1436,6 +1452,7 @@ const LiveDynamics = (() => {
     isSI,
     timeLabel,
     eventTime,
+    observationClock,
     scale: A,
     internalField,
     exchangeOptions,

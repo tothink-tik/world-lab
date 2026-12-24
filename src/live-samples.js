@@ -123,6 +123,7 @@ const LiveSamples = (() => {
   // original H₂ has already been removed, split or brought in from another page.
   function gasRecords(o, source, get) {
     if (o?.k !== 'cell' || !o.feed) throw Error('请先给气室取样');
+    if (o.spectralGas) throw Error('请在分子面板导出本次分析，或导出完整场景');
     if (!D.pneumatics.valid({ bodies: [o] })) throw Error('气室条件无效');
     const ancestry = chain(source, get);
     const mol = ancestry.find((r) => r.kind === 'molecule');

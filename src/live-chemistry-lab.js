@@ -16,6 +16,12 @@ const LiveChemistryLab = (() => {
     oxygen: '氧气',
     nitrogen: '氮气',
   };
+  const starts = {
+    ...labels,
+    dihydrogen: '氢气 · 从质子与电子开始',
+    exchange: '三体碰撞 · O–H 与 N',
+    formaldehyde: '甲醛 · 未参与训练',
+  };
   const references = {
     H2O: ['水', 7732185, 'ho', 2, 0.958, 104.4776],
     CH4: ['甲烷', 74828, 'ch', 4, 1.087, 109.471],
@@ -39,6 +45,16 @@ const LiveChemistryLab = (() => {
       .map((k) => k + (counts[k] > 1 ? counts[k] : ''))
       .join('');
     return { counts, formula, label: sub(formula), molar: +molar.toFixed(6) };
+  }
+  function gasMatch(g) {
+    return (
+      !!g.reference ||
+      { H2: 'hh', HO: 'ho', NH: 'hn', CH2O: 'ch,ch,co' }[g.formula] ===
+        g.bonds
+          .map((p) => p.type)
+          .sort()
+          .join(',')
+    );
   }
   function reference(g) {
     const row = references[g.formula];
@@ -226,6 +242,9 @@ const LiveChemistryLab = (() => {
           energy: l.E,
           since: w.chem?.pending.find((e) => e.a === l.a.id && e.b === l.b.id)?.since ?? null,
         })),
+      ...(w.chem?.gauge
+        ? { fixture: { ...Q.Fiber.read(w), prediction: Q.Fiber.predict(w.chem.gauge) } }
+        : {}),
       forces: out.atoms.map((o) => ({ id: o.id, ...out.forces.get(o) })),
     };
   }
@@ -236,7 +255,11 @@ const LiveChemistryLab = (() => {
       rows.push(
         g.label +
           ' · ' +
-          (ref ? ref.name + '结构匹配' : '未收录的结构') +
+          (ref
+            ? ref.name + '结构匹配'
+            : gasMatch(g)
+              ? '有气相热容参考，未校验几何'
+              : '未收录的结构') +
           '，原子 ' +
           g.ids.join('、') +
           '，' +
@@ -276,6 +299,54 @@ const LiveChemistryLab = (() => {
         );
     }
     if (Q.active(w) && !rows.length) rows.push('当前没有已确认的多元素或重原子键。');
+    if (w.chem?.gauge) {
+      const g = w.chem.gauge,
+        p = Q.Fiber.predict(g),
+        r = Q.Fiber.read(w);
+      rows.push(
+        '理想定向链 · ' +
+          g.formula +
+          '，夹持原子 ' +
+          g.a +
+          ' / ' +
+          g.b +
+          '。应变 ' +
+          g.strain +
+          '%，等效模量 ' +
+          p.modulus.toFixed(5) +
+          ' GPa，线性应力 ' +
+          p.stress.toFixed(3) +
+          ' MPa，瞬时应力 ' +
+          r.stress.toFixed(3) +
+          ' MPa。连接刚度 ' +
+          g.joint +
+          ' N/m，单链截面 ' +
+          g.site +
+          ' Å²，排布占比 ' +
+          g.fill +
+          '。',
+      );
+    }
+    if (w.chem?.reaction) {
+      const out = D.inspectChem(w),
+        last = w.events.findLast((e) => e.type === 'swap');
+      if (last)
+        rows.push(
+          '第 ' + last.frame + ' 步，' + last.text + '，间隔 ' + last.interval.toFixed(2) + ' fs。',
+        );
+      rows.push(
+        '当前化学势能 ' +
+          out.energy.total.toFixed(6) +
+          ' eV。' +
+          (out.correction.limited
+            ? '已超过 12 个原子，电子力修正暂停。'
+            : '局域电子修正 ' +
+              out.correction.total.toFixed(6) +
+              ' eV，含竞争三体项 ' +
+              out.correction.three.toFixed(6) +
+              ' eV。'),
+      );
+    }
     for (const o of w.bodies)
       if (o.batch) {
         const b = o.batch,
@@ -309,9 +380,9 @@ const LiveChemistryLab = (() => {
   const timedPause = (w) =>
     w.triggers.find((t) => t.when === 'clock' && t.action === 'pause')?.at ?? 0;
   const validPause = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 10000;
-  function scene(name = 'water', pauseAt = 0) {
+  function scene(name = 'water', pauseAt = 0, variation = {}) {
     if (!validPause(pauseAt)) throw new RangeError('暂停步数可留空或填写 1 至 10000 的整数');
-    if (typeof name !== 'string' || !Object.hasOwn(labels, name))
+    if (typeof name !== 'string' || !Object.hasOwn(starts, name))
       throw new RangeError('未知分子初态');
     const w = D.blank();
     Q.configure(w);
@@ -328,15 +399,36 @@ const LiveChemistryLab = (() => {
       });
     const seed = (k, x, y, z, vx = 0, vy = 0, vz = 0) =>
       D.add(w, k, { x, y, z: z + 1.65, vx, vy, vz });
-    if (name === 'water') {
-      seed('o', 0, 0, -0.28);
+    if (name === 'exchange') {
+      const { speed = 0.09, offset = 0.05 } = variation;
+      if (
+        !Number.isFinite(speed) ||
+        speed < 0 ||
+        speed > 0.4 ||
+        !Number.isFinite(offset) ||
+        Math.abs(offset) > 3
+      )
+        throw RangeError('速度范围为 0 至 0.4 Å/fs，偏移范围为 ±3 Å');
+      // Leave the laboratory frame unchanged. Only N3's Vx depends on speed.
+      seed('o', -1.56, 0, -0.15);
+      seed('h', -0.6, 0, -0.15);
+      seed('n', 2.1, offset / 3, offset - 0.15, -speed);
+      Q.react(w, variation.reaction);
+      return w;
+    }
+    if (name === 'water' || name === 'dihydrogen') {
+      const hh = name === 'dihydrogen';
+      if (hh) Q.react(w, variation.reaction);
+      else seed('o', 0, 0, -0.28);
       w.rules.cooling = 0.02;
       for (const side of [-1, 1]) {
-        const center = V(side * 1.45, side * 0.21, 0.62);
+        const center = hh ? V(side * 1.12, side * 0.06, 0) : V(side * 1.45, side * 0.21, 0.62);
         const normal = A.mechanics.orientation(56 + side * 18, side * 36, side * 60);
         const r = times(normal.axis, 0.529),
           v = times(cross(normal.normal, normal.axis), A.circularSpeed(0.529, 1));
-        const bulk = V(-side * 0.024, side * 0.014, -0.012);
+        const bulk = hh
+          ? V(-side * 0.04, -side * 0.002, 0)
+          : V(-side * 0.024, side * 0.014, -0.012);
         for (const [k, f] of [
           ['p', -A.masses.e / D.mass({ k: 'h' })],
           ['e', A.masses.p / D.mass({ k: 'h' })],
@@ -346,6 +438,11 @@ const LiveChemistryLab = (() => {
           seed(k, a.x, a.y, a.z, b.x, b.y, b.z);
         }
       }
+    } else if (name === 'formaldehyde') {
+      seed('c', 0, 0, 0);
+      seed('o', 1.4, 0, 0, -0.016);
+      for (const side of [-1, 1])
+        seed('h', -0.62, side * 1.06, 0.08, 0.01, -side * 0.012, -side * 0.003);
     } else if (name === 'methane') {
       seed('c', 0, 0, 0);
       for (const x of [-1, 1])
@@ -424,7 +521,14 @@ const LiveChemistryLab = (() => {
       };
     });
     const edges = w.chem.edges.filter((e) => group.ids.includes(e.a)).map((e) => ({ ...e }));
-    return { format, frame: w.frame, atoms, edges, settings: { ...Q.params(w) } };
+    return {
+      format,
+      frame: w.frame,
+      atoms,
+      edges,
+      settings: { ...Q.params(w) },
+      ...(w.chem?.reaction ? { reaction: { ...w.chem.reaction } } : {}),
+    };
   }
   function read(sample) {
     const fail = () => {
@@ -439,7 +543,8 @@ const LiveChemistryLab = (() => {
       sample.atoms.length < 2 ||
       sample.atoms.length > 48 ||
       !Array.isArray(sample.edges) ||
-      !Q.validSettings(sample.settings)
+      !Q.validSettings(sample.settings) ||
+      (sample.reaction !== undefined && !Q.validReaction(sample.reaction))
     )
       fail();
     const ids = new Set(),
@@ -483,12 +588,28 @@ const LiveChemistryLab = (() => {
       ...D.blank(),
       frame: sample.frame,
       bodies: atoms,
-      chem: { settings: { ...sample.settings }, edges: sample.edges, pending: [] },
+      chem: {
+        settings: { ...sample.settings },
+        edges: sample.edges,
+        pending: [],
+        ...(sample.reaction ? { reaction: { ...sample.reaction } } : {}),
+      },
     };
     if (!Q.valid(w)) fail();
     const groups = analyze(w);
     if (groups.length !== 1 || groups[0].bonds.length !== sample.edges.length) fail();
     return { group: groups[0], sample: specimen(w, atoms[0].id) };
+  }
+  function unfold(w, id) {
+    const host = D.byId(w, id);
+    if (host?.k !== 'm' || host.pin || host.held) throw Error('请先选中未固定的 H₂');
+    const copy = structuredClone(w);
+    const first = D.take(copy, id, { k: 'h', index: 0 }, 'structure');
+    delete first.held;
+    Q.react(copy);
+    D.metric(copy, 'reaction', '已展开 H₂，按原位置与速度重新判定配位', first, { source: id });
+    Object.assign(w, copy);
+    return first.id;
   }
   function place(w, raw, origin = null) {
     const { sample } = read(raw);
@@ -515,7 +636,16 @@ const LiveChemistryLab = (() => {
       const o = D.add(copy, a.k, { ...a, ...offset(a, spot) });
       map.set(a.id, o.id);
     }
-    Q.configure(copy);
+    if (
+      copy.chem &&
+      !copy.chem.reaction &&
+      sample.edges.some((e) =>
+        sample.atoms.filter((a) => [e.a, e.b].includes(a.id)).every((a) => a.k === 'h'),
+      )
+    )
+      throw Error('放入逐原子 H₂ 前，请在「多体换键」中应用多体规则');
+    if (!copy.chem && sample.reaction) Q.react(copy, sample.reaction);
+    else Q.configure(copy);
     const added = sample.edges.map((e) => ({
       a: Math.min(map.get(e.a), map.get(e.b)),
       b: Math.max(map.get(e.a), map.get(e.b)),
@@ -531,6 +661,7 @@ const LiveChemistryLab = (() => {
     D.metric(w, 'place', '放入独立分子 · ' + composition(sample.atoms).label, first, {
       sourceFrame: sample.frame,
       sourceSettings: sample.settings,
+      ...(sample.reaction ? { sourceReaction: sample.reaction } : {}),
       ids: Object.fromEntries(map),
     });
     return first.id;
@@ -650,6 +781,7 @@ const LiveChemistryLab = (() => {
     spectroscopic,
     format,
     specimen,
+    unfold,
     read,
     place,
     dose,
@@ -658,7 +790,9 @@ const LiveChemistryLab = (() => {
     load,
     validBatch,
     labels,
+    starts,
     references,
+    gasMatch,
     sub,
     composition,
     reference,

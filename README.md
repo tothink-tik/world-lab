@@ -1,10 +1,23 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[进入实时实验](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water) · [复验 9 eV 与 2 eV](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water&pauseAt=150) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.21) · [操作与复验](docs/lab-0.21.md) · [更新记录](CHANGELOG.md) · [本周进度](docs/progress.md)
+**世界模拟工具与 AI 学习环境**　[分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.22&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.22) · [操作手册](docs/lab-0.22.md) · [本周进度](docs/progress.md)
 
 ## 项目说明
 
-World Lab 让玩家搭建能持续运行的三维世界，也让 AI 从玩家的干预和实验轨迹中学习。只看最后的分子或装置，很难解释是哪一次操作改变了结果，也很难判断一次预测对在哪里。玩家可以逐个移动粒子，调整成键规则、质量、重力和边界，先让模型在副本里探测并冻结预测，再从同一时刻运行实验和对照。程序用 JavaScript、Canvas、数值积分、刚体接触求解和本地监督学习记录轨迹与误差，提供 HTTP 和 MCP 接口。v0.21 已跑通从质子和电子形成氢、氢与氧连接、保存并再次放入分子、对照光谱参考值，再按组成换算宏观载荷的操作。微观采用简化有效势，结果适合做模拟研究和模型验证。
+World Lab 是给玩家搭建三维世界、给 AI 学习物理干预结果的实验工具。一个分子形成后，怎样知道是哪次碰撞改变了连接？微观模型算错一点，会让带负载的活塞走多远？玩家可以移动原子、修改作用规则和边界、保存分子，在同一时刻分出一页，只改变一个条件。程序用 JavaScript 和 Canvas 实时计算与绘制三维运动，记录每步受力、连接、测量和干预。模型从其他物质学习后先冻结输出，再揭示参考数据，保留改善和退步的结果。HTTP 和 MCP 可复算相同实验。v0.22 已接通氢、碳、氮、氧的价电子近似、三体换键、振动与热容学习，以及气缸和理想定向分子链两类宏观实验。材料排列与负载由玩家指定，真实物性需另行测量验证。
+
+## 一分钟上手 · 分子振动会改变气缸行程吗？
+
+1. [打开水实验](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1)。等第 150 步自动暂停，在 **分子 → 材料推演** 点 **跨物质学习**。程序会弛豫这颗分子的副本，计算三个振动模式，用另外五种物质的 30 个热容点训练。
+2. 点 **揭示参考值**。700 K 下，定压摩尔热容原始值为 36.55657，学习值为 37.80273，[NIST 参考值](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1&Type=JANAFG&Table=on)为 37.50185，单位均为 J/(mol·K)。
+3. 点 **双缸对照**。保留默认气量、体积和负载，仅改变振动频谱。装入后 1 秒，两缸温差为 4.509 K，学习组多走约 3.90 mm。改负载再试，观察温度、压力和气体做功如何变化。两缸都是模型计算结果。
+4. 另开[三体换键](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1)，等到第 280 步，点 **对照 · 0.065**。只降低氮原子入射速度，观察氢原子在两页分别与谁连接。还可用[轴向试样](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1)直接给分子施加应变。
+
+[![逐步记录换键、热容误差、双缸温差和轴向应力](docs/structure-0.22.svg)](docs/lab-0.22.md)
+
+**泛化边界**　逐种排除六种训练物质，36 点中有 29 点改善，平均绝对误差从 1.92952 降至 0.29764 J/(mol·K)。另测四种训练表外的物质，仅 8/24 点改善，平均误差从 0.58543 升至 0.75346。可[直接试甲醛](https://tothink-tik.github.io/world-lab/?v=0.22&scene=formaldehyde&pauseAt=150&fresh=1)或查看[全部 60 点](examples/World-Lab-v0.22-cp.csv)。
+
+[逐步碰撞](examples/World-Lab-v0.22-exchange.csv) · [双缸实算](examples/World-Lab-v0.22-pistons.csv) · [试样刚度](examples/World-Lab-v0.22-elastic.csv) · [接口](design/integration.md) · [参赛说明](docs/submission-0.22.md) · [更新记录](CHANGELOG.md)
 
 ## 一分钟上手 · 同一条键，拉伸多少才会断？
 
@@ -27,13 +40,14 @@ World Lab 让玩家搭建能持续运行的三维世界，也让 AI 从玩家的
 npm start
 ```
 
-在另一个终端按需执行以下命令，分别运行测试、重算分子数据、核对完整实验集和生成离线单页。
+在另一个终端按需执行以下命令，分别运行测试、复算本版和上一版实验、核对完整实验集、生成离线单页。
 
 ```sh
 npm test
+npm run check:structure
 npm run check:chemistry
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.21.html --water
+npm run bundle -- ../World-Lab-v0.22.html --material
 ```
 
 ## 一分钟上手 · 用一半数据学到的重力可靠吗？
@@ -85,7 +99,7 @@ npm run bundle -- ../World-Lab-v0.21.html --water
 
 [![两米学习和三米独立模拟对照](docs/rebound.svg)](docs/verification-0.17.md)
 
-**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.20.html --cascade` 生成离线单文件。
+**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.22.html --material` 生成离线单文件。
 
 **结果范围**　这里的 AI 是在本机拟合观测数据的数值模型。新高度验证使用独立运行的同一模拟器。接触假设由程序提供，重力加速度和恢复系数由读数估计。另有氢气热容的参考表留出验证。两者均不能代替实物测量。
 
@@ -349,7 +363,7 @@ node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.20.html --cascade
+npm run bundle -- ../World-Lab-v0.22.html --material
 ```
 
 执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入斜坡与连锁装置。打包时也可选 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。

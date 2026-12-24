@@ -3,6 +3,7 @@
 // A fixed guide constrains the attached centre, never the shape's orientation.
 const Pneumatics = (() => {
   const node = typeof module === 'object' && module.exports;
+  const Law = node ? require('./live-gas-law.js') : LiveGasLaw;
   const P = node ? require('./physics.js') : WorldPhysics;
   const B = node ? require('./macro-body.js') : MacroBody;
   const { basis, inner, diff, norm, offset, times } = P;
@@ -59,6 +60,13 @@ const Pneumatics = (() => {
     return {
       cell: s.cell,
       load: s.load,
+      ...(c.spectralGas
+        ? {
+            substance: c.spectralGas.formula,
+            source: c.spectralGas.source,
+            thermal: Law.read(c.spectralGas, temperature(c), p.pressure),
+          }
+        : {}),
       axis,
       x: s.x,
       speed,
@@ -80,6 +88,7 @@ const Pneumatics = (() => {
     };
   }
   function valid(w) {
+    if (w.bodies.some((o) => !Law.valid(o, w.frame))) return false;
     if (
       w.bodies.some(
         (o) =>
@@ -134,7 +143,12 @@ const Pneumatics = (() => {
       s.x = x;
       return;
     }
-    if (c.feed && s.mode === 'adiabatic') {
+    if (c.spectralGas && s.mode === 'adiabatic') {
+      const sample = Law.adiabatic(c.spectralGas, t, v / v0);
+      c.temperature = sample.T;
+      s.gamma = sample.gamma;
+      s.gasWork += mol(c) * sample.work;
+    } else if (c.feed && s.mode === 'adiabatic') {
       c.temperature = t * Math.pow(v0 / v, s.gamma - 1);
       s.gasWork += (mol(c) * R * (t - c.temperature)) / (s.gamma - 1);
     } else {
@@ -161,6 +175,7 @@ const Pneumatics = (() => {
     const s = { ...defaults, ...prev, cell, load };
     for (const k of [...Object.keys(bounds), 'mode'])
       if (Object.hasOwn(options, k)) s[k] = options[k];
+    if (c.spectralGas) s.gamma = Law.state(c.spectralGas, temperature(c)).gamma;
     s.x = options.x ?? prev?.x ?? 0;
     reset(s);
     const volume = liters(s, s.x);
@@ -199,10 +214,11 @@ const Pneumatics = (() => {
     }));
     let need = 24;
     for (const { s, c, b } of active) {
+      const upperGamma = c.spectralGas ? 1.4 : s.gamma;
       const upper =
         ((mol(c) * R * temperature(c)) / s.base) *
-        (s.mode === 'adiabatic' ? (c.volume / s.base) ** (s.gamma - 1) : 1);
-      const k = ((s.mode === 'adiabatic' ? s.gamma : 1) * upper * (0.1 * s.area) ** 2) / s.base;
+        (s.mode === 'adiabatic' ? (c.volume / s.base) ** (upperGamma - 1) : 1);
+      const k = ((s.mode === 'adiabatic' ? upperGamma : 1) * upper * (0.1 * s.area) ** 2) / s.base;
       need = Math.max(need, Math.ceil(dt * Math.sqrt(k / b.massKg) * 16));
     }
     function constrain(measure) {
@@ -257,6 +273,7 @@ const Pneumatics = (() => {
     };
   }
   return {
+    Law,
     constants,
     defaults,
     bounds,

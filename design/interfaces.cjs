@@ -172,7 +172,16 @@ function simulateMacro(args) {
 const contact = require('./contact.cjs');
 const chain = require('./chain.cjs');
 const chemistry = require('./chemistry.cjs');
+const structure = require('./structure.cjs');
 const table = [
+  [
+    'world_structure',
+    'POST',
+    '/v1/structure',
+    '按步积分可编辑的 H、C、N、O 体系。默认 exchange，speed 为入射速度 Å/fs，offset 为偏移 Å。也可传其他 preset 或最多 8 个 atoms。reaction 启用多体竞争，null 恢复旧规则。atom 选末帧的原子编号。thermal 计算分子振动和气相热容，learn 排除目标物质再训练，reveal 事后评分。measured 可替换其他物质的训练点（formula、T、cp）。install 选 field 或 pair 接入气缸。T 温度 K、outside 外压 kPa、volume 容积 L、amount 气量 mmol、mass 负载 kg。fiber 以独立副本弛豫装夹，可选 pair（如 6/7）、应变 strain（%）、连接刚度 joint（N/m）、单链截面 site（Å²）和观察步数 observeSteps。宏观与微观时钟独立。',
+    structure.input,
+    structure.run,
+  ],
   [
     'world_chemistry',
     'POST',
@@ -424,6 +433,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_structure: structure.output,
   world_chemistry: chemistry.output,
   world_chain: chain.output,
   world_contact: contact.output,
@@ -640,7 +650,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.12.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.13.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

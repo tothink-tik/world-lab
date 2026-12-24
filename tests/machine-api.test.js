@@ -13,6 +13,8 @@ const { buildScene } = require('../design/machines.cjs');
 const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) < t, a + ' != ' + b);
 const incline = require('../examples/World-Lab-v0.18-request.json');
 const published = require('../examples/World-Lab-v0.17-request.json');
+const spectrumRequest = require('../examples/World-Lab-v0.22-request.json');
+const exchangeRequest = require('../examples/World-Lab-v0.22-exchange-request.json');
 const waterStretch = require('../examples/World-Lab-v0.21-request.json');
 const oxygenStretch = require('../examples/World-Lab-v0.21-oxygen-request.json');
 const pairedLoads = require('../examples/World-Lab-v0.21-loads-request.json');
@@ -201,6 +203,8 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_macro', { ...motor, steps: 4 }],
     ['world_discover', { kind: 'gas', scene: gas }],
     ['world_discover', published],
+    ['world_structure', spectrumRequest],
+    ['world_structure', exchangeRequest],
     ['world_chemistry', waterStretch],
     ['world_chemistry', oxygenStretch],
     ['world_chemistry', pairedLoads],
@@ -255,6 +259,8 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
       body: JSON.stringify(data),
     });
   for (const [path, args] of [
+    ['structure', spectrumRequest],
+    ['structure', exchangeRequest],
     ['chemistry', waterStretch],
     ['chemistry', oxygenStretch],
     ['chemistry', pairedLoads],

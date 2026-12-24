@@ -166,7 +166,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <span id="ws-live-status"></span>
  <div id="ws-history-range" hidden>${btn('rewind', 'left', '查看初态')}${btn('step', 'step', '计算下一步 0.1 fs')}<div class="ws-timeline"><div id="ws-ticks"></div><input type="range" min="0" max="400" step="1" value="0" id="ws-scrub" aria-label="回看已推演的帧"></div><span id="ws-end"></span></div><button id="ws-history" aria-pressed="false">时间轴</button><button id="ws-summary-open">实验总结</button></div>
  <div class="ws-monitor"><div class="ws-chart"><div class="ws-section"><strong id="ws-trace-title">实时测量</strong><b id="ws-meter"></b></div><canvas id="ws-scope"></canvas></div>
- <div class="ws-events"><div class="ws-section">事件记录 <small>点击回看</small>${btn('report', 'summary', '导出当前实验分析报告', '报告')}</div><div id="ws-log"></div></div></div>
+ <div class="ws-events"><div class="ws-section">事件记录 <small id="ws-log-clock">点击回看</small>${btn('report', 'summary', '导出当前实验分析报告', '报告')}</div><div id="ws-log"></div></div></div>
  </section>
  <aside class="ws-right">
  <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="chemistry">分子</button><button data-prop="edit">编辑</button><button data-prop="object">属性</button><button data-prop="balance">力学</button><button data-prop="measure">测量</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
@@ -274,10 +274,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   );
   ({ pages, index, serial } = loaded);
   let fresh = !pages.length;
-  const isChemScene = (k) => Object.hasOwn(LiveChemistryLab.labels, k);
+  const isChemScene = (k) => Object.hasOwn(LiveChemistryLab.starts, k);
   const starters = {
     ...Object.fromEntries(
-      Object.entries(LiveChemistryLab.labels).map(([k, label]) => [
+      Object.entries(LiveChemistryLab.starts).map(([k, label]) => [
         k,
         [label, (pauseAt = 0) => LiveChemistryLab.scene(k, pauseAt)],
       ]),
@@ -300,6 +300,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    formaldehyde: '重新计算振动，再让模型只用六种其他气体学习。对照该分子在 500 到 1000 K 的热容。',
+    dihydrogen: '先让两对质子与电子俘获成 H，再观察两个 H 的连续配位和三维分子轨道。',
+    exchange: '让 N 撞向 O–H。调整初速度或偏移，查看两个竞争伙伴的有效键级和电子占据。',
     water: '从两对质子和电子开始。跟踪 O–H 成键，改变拉伸能量，对照 AI 预测与断开时刻。',
     fall: '用两颗钢球对照公开实验的二十个高度与计时读数。试试修改重力或空气密度。',
     cascade: '预测七个运动体的轨迹。球推方块、弹簧带动车架，移开光电门再对照。',
@@ -317,20 +320,28 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     timing: '同一颗球反复过门，测量方向、时间差和平均速度。',
     mass: '在相同的力和重力下，比较两球的水平速度。',
   };
+  const openStudy = new URLSearchParams(location.search).get('study');
   const starter =
     new URLSearchParams(location.search).get('scene') ||
     (fresh ? document.body.dataset.openScene : null);
   if (Object.hasOwn(starters, starter)) {
-    const requested = Number(new URLSearchParams(location.search).get('pauseAt'));
-    const pauseAt = isChemScene(starter) && LiveChemistryLab.validPause(requested) ? requested : 0;
-    const at = pages.findIndex(
-      (p) =>
-        p.macroStarter === starter &&
-        (!isChemScene(starter) || LiveChemistryLab.timedPause(p.edits[0].state) === pauseAt) &&
-        (isChemScene(starter)
-          ? p.edits.at(-1).state.bodies.some(D.chemistry.isAtom)
-          : p.edits.at(-1).state.bodies.some(D.macro.isBody)),
+    const requested = Number(
+      new URLSearchParams(location.search).get('pauseAt') ??
+        (fresh ? document.body.dataset.openPause : 0),
     );
+    const pauseAt = isChemScene(starter) && LiveChemistryLab.validPause(requested) ? requested : 0;
+    const at =
+      new URLSearchParams(location.search).get('fresh') === '1'
+        ? -1
+        : pages.findIndex(
+            (p) =>
+              p.macroStarter === starter &&
+              (!isChemScene(starter) ||
+                LiveChemistryLab.timedPause(p.edits[0].state) === pauseAt) &&
+              (isChemScene(starter)
+                ? p.edits.at(-1).state.bodies.some(D.chemistry.isAtom)
+                : p.edits.at(-1).state.bodies.some(D.macro.isBody)),
+          );
     if (at >= 0) index = at;
     else {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
@@ -344,6 +355,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         p.rate = 1;
         p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       }
+      if (starter === 'exchange') p.selected = 2;
       if (starter === 'fall') {
         p.running = false;
         p.rate = 0.25;
@@ -368,6 +380,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (location.protocol !== 'file:') {
       const url = new URL(location.href);
       url.searchParams.delete('scene');
+      url.searchParams.delete('study');
+      url.searchParams.delete('fresh');
       history.replaceState(history.state, '', url);
     }
   }
@@ -696,7 +710,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         now().bodies.some((o) => ['c', 'n', 'o'].includes(o.k)))
     ) {
       panel = 'chemistry';
-      Object.assign(defaultCamera, { yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.V(0, 0, 1.65) });
+      Object.assign(defaultCamera, {
+        yaw: 0.23,
+        pitch: 0.32,
+        zoom: pg().macroStarter === 'exchange' ? 1.6 : 1.98,
+        center: P.V(0, 0, 1.65),
+      });
     } else if (pg().chain || ['cascade', 'transducer', 'fall'].includes(pg().macroStarter)) {
       panel = 'balance';
       if (!keepUndo) labEditor.show('cascade');
@@ -1236,10 +1255,29 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     flash(note + (saved ? '' : ' · 本机存储不可用，结构仅保留在本次会话'));
   }
   const chemView = createChemistryView({
+    openStudy,
     now,
     pg,
     tape: () => tape,
     opt,
+    redraw: () => view.draw(tape, forecast, pg().selected, opt),
+    focusCylinders(ids) {
+      const cells = ids.map((i) => D.byId(now(), i));
+      const center = cells.reduce((s, c) => P.offset(s, c, 1 / cells.length), P.V(1, 0, 0));
+      const span = Math.abs(cells.at(-1).y - cells[0].y);
+      const camera = {
+        ...view.init(),
+        yaw: 0.08,
+        pitch: 0.94,
+        zoom: Math.min(1.69, 3.92 / Math.max(0.1, span)),
+        center,
+      };
+      opt.follow = false;
+      pg().camera = structuredClone(camera);
+      view.setCamera(camera);
+      display();
+      persist();
+    },
     pause,
     play: () => {
       if (!playing) control();
@@ -1278,7 +1316,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         view.setCamera({ ...view.init(), yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.xyz(a) });
     },
     download: (name, body) => downloadable(name, body),
-    begin: (key, pauseAt) => startExperiment(key, true, null, pauseAt),
+    begin: (key, pauseAt, variant) => startExperiment(key, true, variant || null, pauseAt),
     choosePanel: setPanel,
     seek,
     openShelf: () => root.querySelector('[data-left="library"]').click(),
@@ -1603,15 +1641,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (o.k === 'cell')
       html += section(
         '气样与温度',
-        toggle(o, 'intake', '自动引用附近的 H₂') +
+        (o.spectralGas ? '' : toggle(o, 'intake', '自动引用附近的 H₂')) +
           `<div id="ws-fill"></div>` +
           range(o, 'amount', '指定气量', 'mmol', 1, 40, 0.1) +
           (D.pneumatics.link(now(), o.id)
             ? '<p>容积由导轨位移控制。在联动中调整行程和外压。</p>'
             : range(o, 'target', '目标容积', 'L', 0.5, 60, 0.01)) +
           range({ temperature: D.gasConstants.T, ...o }, 'temperature', '温度', 'K', 1, 1000, 0.1) +
-          range(o, 'water', '平衡用水', 'kg', 0, 2, 0.05) +
-          '<p>微观取样半径 1.15 Å。仪器按示意尺寸显示，引用配方指定宏观总量。含水时仅支持 298.15 K 等温，逐步重算气液平衡。</p>',
+          (o.spectralGas
+            ? '<p>干气体样本，依据固定的分子频谱在当前温度计算热容。请在分子面板查看两缸差异。</p>'
+            : range(o, 'water', '平衡用水', 'kg', 0, 2, 0.05) +
+              '<p>微观取样半径 1.15 Å。仪器按示意尺寸显示，引用配方指定宏观总量。含水时仅支持 298.15 K 等温，逐步重算气液平衡。</p>'),
       );
     if (o.k === 'meter')
       html += section(
@@ -2173,6 +2213,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       b.setAttribute('aria-pressed', b.dataset.prop === panel);
     refreshMeasure = panelUpdate = null;
     opt.bondId = null;
+    opt.labOrbital = null;
     $('intelligence').setAttribute('aria-pressed', String(panel === 'discovery'));
     if (panel === 'edit' || panel === 'balance') {
       const host = $('detail'),
@@ -2523,7 +2564,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const a = D.gas(o);
       rows.push(
         ['气相容积', fmt(o.volume) + ' L'],
-        ['氢分压', fmt(a.pressure) + ' kPa'],
+        [o.spectralGas ? '气体压强' : '氢分压', fmt(a.pressure) + ' kPa'],
         ['余气量', fmt(a.gas, 5) + ' mmol'],
         ['溶解量', fmt(a.liquid, 5) + ' mmol'],
       );
@@ -2533,7 +2574,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (box.dataset.key !== key) {
         box.dataset.key = key;
         box.innerHTML = o.feed
-          ? `<p>${o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
+          ? `<p>${o.spectralGas ? LiveChemistryLab.sub(o.spectralGas.formula) + ' · ' + (o.spectralGas.source === 'field' ? '原始频谱' : '学习频谱') : o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
           : available
               .map(
                 (m) =>
@@ -2551,7 +2592,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                 changed('指定气样', (w) => D.fill(w, D.byId(w, o.id), D.byId(w, +b.dataset.feed)))),
           );
       }
-      $('keep').disabled = !o.feed;
+      $('keep').disabled = !o.feed || !!o.spectralGas;
     }
     const html =
       rows
@@ -2591,7 +2632,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
               : '第一对 p⁺–e⁻ 间距'
             : 'p⁺–e⁻ 间距'
           : sel?.k === 'cell'
-            ? '氢分压'
+            ? sel.spectralGas
+              ? '气体压强'
+              : '氢分压'
             : partner
               ? '两物体间距'
               : sel?.k === 'm'
@@ -2638,10 +2681,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (D.mobile(a)) return P.norm(D.vel(a));
       return s.bodies.filter(D.mobile).length;
     }
-    set($('trace-title'), label);
+    const chartTime = D.observationClock(w, sel);
+    set($('trace-title'), label + (chartTime.relative ? ' · 装缸后' : ''));
     set($('meter'), fmt(series(w), 4) + unit);
     const end = w.frame,
-      start = Math.max(0, end - 180),
+      start = Math.max(chartTime.origin, end - 180),
       future = forecast && end >= forecast.first && end <= forecast.last;
     const a = tape.states.slice(start, end + 1).map(series);
     const b = future
@@ -2667,7 +2711,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#253746';
     for (let i = 0; i <= 3; i++) ctx.fillRect(0, 6 + ((H - 25) * i) / 3, W, 1);
-    const x = (i) => 3 + ((W - 12) * i) / Math.max(60, a.length - 1),
+    const x = (i) => 3 + ((W - 12) * i) / Math.max(chartTime.relative ? 1 : 60, a.length - 1),
       y = (v) => 7 + ((hi - v) / span) * (H - 27);
     for (const [arr, color] of [
       [a, '#65e4c1'],
@@ -2694,8 +2738,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     ctx.fill();
     ctx.fillStyle = '#8397aa';
     ctx.font = '10px Consolas';
-    ctx.fillText(D.timeLabel(w, start), 1, H - 3);
-    ctx.fillText(D.timeLabel(w, end), W - 53, H - 3);
+    ctx.fillText(chartTime.label(start), 1, H - 3);
+    ctx.textAlign = 'right';
+    ctx.fillText(chartTime.label(end), W - 3, H - 3);
+    ctx.textAlign = 'left';
   }
   function display() {
     cascade.sync();
@@ -2703,13 +2749,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       forecast?.type === 'chain' && pg().chain?.external ? cascade.calc()?.external : null;
     const p = pg(),
       w = now();
+    const runClock = w.bodies.findLast((o) => o.spectralGas)?.spectralGas;
     set(
       $('time'),
-      D.timeLabel(w) +
+      (runClock ? '装缸后 ' + D.timeLabel(w, w.frame - runClock.frame) : D.timeLabel(w)) +
         (w.macro && w.bodies.some((o) => D.mobile(o) && !D.macro.isBody(o))
           ? ' · ' + D.timeLabel({}, w.frame)
           : ''),
     );
+    set($('log-clock'), runClock ? '页时钟 · 点击回看' : '点击回看');
+    $('time').title = runClock ? '最近一次装缸起算。当前世界宏观时刻 ' + D.timeLabel(w) : '';
     const ball = D.macro.isBody(cur()) ? cur() : null;
     if (!ball || (opt.follow === 'loads' && !ball.batch)) opt.follow = false;
     set($('follow'), opt.follow === 'loads' ? '载荷同框' : '跟随物体');
@@ -2920,7 +2969,20 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       panel === 'chemistry' &&
       w.triggers.some((t) => t.action === 'pause' && t.when === 'clock' && t.at === w.frame)
     )
-      flash('已在第 ' + w.frame + ' 步暂停 · 可先预测，再施加拉伸');
+      flash(
+        '已在第 ' +
+          w.frame +
+          ' 步暂停 · ' +
+          (w.chem?.gauge
+            ? '可对比瞬时应力与线性估计'
+            : w.bodies.some((o) => o.spectralGas)
+              ? '可查看气缸温度与做功'
+              : pg().macroStarter === 'dihydrogen'
+                ? '可切换价电子轨道或测算振动'
+                : w.chem?.reaction
+                  ? '可核对换键记录或修改速度'
+                  : '可先预测，再施加拉伸'),
+      );
     if (w.stop || w.frame === pg().impact?.run?.last || w.frame === LiveChain.end(pg().chain)) {
       pause();
       persist();
@@ -3078,6 +3140,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       p.running = run && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       p.rate = 1;
     }
+    if (key === 'exchange') p.selected = 2;
     if (key === 'fall') {
       p.running = false;
       p.rate = 0.25;
@@ -3242,7 +3305,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       '',
       ...w.bodies.map(
         (o) =>
-          `- ${D.labels[o.k]} ${A.identity(o)}　位置 (${[o.x, o.y, o.z].map((v) => fmt(v)).join(', ')}) ${D.isSI(w, o) ? 'm' : 'Å'}　${D.mobile(o) ? '速率 ' + fmt(P.norm(D.vel(o))) + (D.macro.isBody(o) ? ' m/s' : ' Å/fs') : ''}${D.macro.isBody(o) ? '　质量 ' + o.massKg + ' kg，' + (o.k === 'box' ? '长宽高 ' + [o.length, o.width, o.height].join(' × ') : '半径 ' + o.radius + (o.k === 'wheel' ? '，轮宽 ' + o.width : '')) + ' m，外力 (' + [o.fx, o.fy, o.fz].join(', ') + ') N，机械能 ' + fmt(D.macro.read(w.macro, o).energy) + ' J' : ''}${o.k === 'cell' ? '温度 ' + fmt(D.pneumatics.temperature(o)) + ' K，氢分压 ' + fmt(D.gas(o).pressure) + ' kPa，溶解量 ' + fmt(D.gas(o).liquid) + ' mmol' : ''}`,
+          `- ${D.labels[o.k]} ${A.identity(o)}　位置 (${[o.x, o.y, o.z].map((v) => fmt(v)).join(', ')}) ${D.isSI(w, o) ? 'm' : 'Å'}　${D.mobile(o) ? '速率 ' + fmt(P.norm(D.vel(o))) + (D.macro.isBody(o) ? ' m/s' : ' Å/fs') : ''}${D.macro.isBody(o) ? '　质量 ' + o.massKg + ' kg，' + (o.k === 'box' ? '长宽高 ' + [o.length, o.width, o.height].join(' × ') : '半径 ' + o.radius + (o.k === 'wheel' ? '，轮宽 ' + o.width : '')) + ' m，外力 (' + [o.fx, o.fy, o.fz].join(', ') + ') N，机械能 ' + fmt(D.macro.read(w.macro, o).energy) + ' J' : ''}${o.k === 'cell' ? '温度 ' + fmt(D.pneumatics.temperature(o)) + ' K，气体压强 ' + fmt(D.gas(o).pressure) + ' kPa，溶解量 ' + fmt(D.gas(o).liquid) + ' mmol' : ''}`,
       ),
       '',
       ...w.bodies

@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water) · [新版操作手册](docs/lab-0.21.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1) · [新版操作手册](docs/lab-0.22.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.22 · 2026-12-25 · 从价电子到带负载的实验装置
+
+- [价电子](https://tothink-tik.github.io/world-lab/?v=0.22&scene=dihydrogen&pauseAt=150&fresh=1)读取接触团簇的三维坐标，计算能级、轨道占据、部分电荷和键指标。视口的双色等值面跟随所选轨道和几何更新。H₂ 可保留两个独立原子。
+- [多体换键](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1)允许多个邻居同时竞争，引入力的配位修正和电子能量梯度。可改速度、偏移和作用参数，观察争用、断开、重连并导出逐步记录。
+- [跨物质学习](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1)从力常数矩阵计算振动，允许注入模式能量、替换训练测量、冻结预测和揭示对照。另用 NIST 振动光谱核对频率偏差。学习前后分别驱动变热容气缸。新增[定向试样](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1)，实时装夹和变更应变，可独立核对小应变模量。
+- 增加 [HTTP 与 MCP 接口](design/integration.md)、单页离线入口和 [7 份数据表与 4 个实验页](docs/lab-0.22.md)。`npm run check:structure` 从初态复算。原有成键规则、氢气分压及历史样本继续可用。
+- 电子模型尚未处理自旋多重度。改变条件可使结果分叉，不能据此推断真实反应速率。四种额外物质的热容平均绝对误差在学习后上升，真实固体性能也未由理想定向链验证。
 
 ## v0.21 · 2026-12-25 · 从单个粒子到可以再做实验的分子
 

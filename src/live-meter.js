@@ -37,7 +37,7 @@ const LiveMeter = (() => {
     load: ['弹簧拉力', 'N'],
     extension: ['弹簧伸长', 'm'],
     rate: ['轴相对角速度', 'rad/s'],
-    pressure: ['氢分压', 'kPa'],
+    pressure: ['气体压强', 'kPa'],
     temperature: ['温度', 'K'],
     volume: ['气相容积', 'L'],
     liquid: ['溶解量', 'mmol'],

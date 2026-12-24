@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 电子结构与材料 | `POST /v1/structure` | `world_structure` | 计算多体竞争、价轨道和振动。可在末态的独立副本上训练与装缸或进行轴向加载 |
 | 分子实验 | `POST /v1/chemistry` | `world_chemistry` | 传入原子或场景初态，返回连接、事件、几何和光谱对照。可加同帧拉伸、局部学习与宏观取样 |
 | 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
 | 斜面碰撞 | `POST /v1/contact` | `world_contact` | 传入球与绝对平面，返回探测过程、留出结果、可选外部对照及冻结后的逐步核对 |
@@ -33,6 +34,28 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 电子结构与材料 · 1.13
+
+[水与双缸](../examples/World-Lab-v0.22-request.json)和[三体换键](../examples/World-Lab-v0.22-exchange-request.json)都可作为请求体或工具的 `arguments`。以下命令直接调用同一处理函数。
+
+```sh
+node -e "const api=require('./design/interfaces.cjs'),req=require('./examples/World-Lab-v0.22-request.json'); const {electrons,thermal,fiber}=api.call('world_structure',req);console.log(electrons.gap,thermal.summary,thermal.cells.at(-1),fiber.inferred.modulus)"
+node -e "const api=require('./design/interfaces.cjs'),req=require('./examples/World-Lab-v0.22-exchange-request.json'); for(const speed of [0.09,0.065])console.log(speed,api.call('world_structure',{...req,speed}).events)"
+```
+
+| 请求字段 | 行为与单位 |
+| --- | --- |
+| `steps`、`every` | 必填步数 0–600。每步 0.1 fs，返回首末步，最多 100 个间隔。单次计算有规模限制，密集团簇可能需要减少步数。 |
+| `preset` 或 `atoms` | 默认 `exchange`。预设包括 `water`、`dihydrogen`、`formaldehyde`。自设 1–8 个原子，沿用下节原子字段。`atom` 按末帧编号选择目标，未提供则优先选择已成键的组。 |
+| `speed`、`offset` | 仅对 `exchange` 设置 N 入射速度（Å/fs）及偏移（Å）。`settings` 控制原子相互作用。`reaction` 省略时保留预设，`{}` 开启默认多体规则，`null` 关闭。可设置 `competition`、`coupling`、`hopping`。 |
+| `thermal` | 请求弛豫、振动与热容。`T` 为 K，`outside` 为 kPa。`learn` 为真才允许 `measured`、`reveal` 或双缸。默认不训练、不揭示。`measured` 的行如 `{"formula":"CH4","T":700,"cp":64.1}`，单位 J/(mol·K)，拒绝重复和目标物质。 |
+| `thermal.install` | `field` 为原始单缸，`pair` 为原始和学习两缸。`amount` 为 mmol，`volume` 为 L，`mass` 为 kg，`observeSteps` 为 1–120 个 0.05 s 步。省略安装时请同时省略气缸参数和观察步数。 |
+| `fiber` | `pair` 取两端原子编号，如 `"6/7"`。`joint` 为 N/m，`gap` 为 Å，`site` 为 Å²，`fill` 为 0–1 间的正数，`length` 为 mm，`section` 为 mm²，`strain` 以百分数输入。`observeSteps` 为 1–500 个微观步。 |
+
+读 `frames` 中的 `competitions`、`correction`、`momentum` 与 `events` 可追踪换键。`truncated` 表示事件数超出 4096 条。`electrons` 是末帧团簇，HOMO 和 LUMO 的下标从零起。`thermal.fit.training` 保存训练输入，`thermal.variation` 记录再去掉一种训练物质后的预测。`thermal.reference` 及 `evaluation` 只在揭示后提供参考对照。`thermal.spectralCheck` 同样仅在揭示后提供，按升序核对独立光谱数据。`harmonic` 为空表示缺少谐振参考。`thermal.cells` 按经过时间分组，`fiber.trace` 记录另一副本的实时加载，`fiber.detached` 表示结构是否失去夹持。缺少稳定成键结构时，振动与夹持请求会被拒绝。
+
+[模型边界、单位与复验](../docs/lab-0.22.md) · [请求校验和求解](structure.cjs) · [完整约束](contracts/openapi.json)
 
 ### 分子实验 · 1.12
 

@@ -677,9 +677,125 @@ function createSpaceCanvas(canvas, api) {
     }
     return r;
   }
+  let surface = null;
+  function orbital(w, field, choice) {
+    const system = D.chemistry.valence(w, field, choice.id);
+    if (!system || system.skipped) return;
+    const level =
+      choice.level === 'lumo'
+        ? system.lumo
+        : choice.level === 'homo'
+          ? system.homo
+          : Number(choice.level);
+    if (!system.levels[level]) return;
+    const atoms = system.ids.map((id) => D.byId(w, id));
+    if (atoms.some((o) => !o || omitted.has(o.id))) return;
+    const key = system.ids.join('/') + '|' + level + '|' + choice.fraction;
+    const token =
+      key +
+      '|' +
+      atoms.map((a) => [a.x, a.y, a.z].join(',')).join('/') +
+      '|' +
+      system.levels[level].energy;
+    if (surface?.token !== token) {
+      const coeff = system.levels[level].coeff;
+      if (
+        key === surface?.key &&
+        surface.coeff.length === coeff.length &&
+        coeff.reduce((v, x, i) => v + x * surface.coeff[i], 0) < 0
+      )
+        for (let i = 0; i < coeff.length; i++) coeff[i] *= -1;
+      surface = {
+        key,
+        token,
+        coeff,
+        faces: LiveOrbitalSurface.build(system, atoms, level, choice.fraction),
+      };
+    }
+    const faces = surface.faces.map((face) => {
+      const [a, b, , d] = face.vertices;
+      const n = unit(P.cross(diff(b, a), diff(d, a)));
+      const points = face.vertices.map(proj);
+      const facing = Math.abs(inner(n, forward));
+      const light = Math.min(1, 0.18 + 0.57 * facing + 0.23 * Math.abs(inner(n, up)));
+      return { points, depth: points.reduce((x, t) => x + t.d, 0), light, sign: face.sign };
+    });
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const face of faces.sort((a, b) => b.depth - a.depth)) {
+      const c = face.sign > 0 ? [54, 226, 184] : [172, 143, 255];
+      ctx.fillStyle = ctx.strokeStyle =
+        'rgb(' + c.map((x) => Math.min(255, Math.round(x * face.light + 19))).join(',') + ')';
+      ctx.beginPath();
+      face.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.globalAlpha = 0.36;
+      ctx.fill();
+      ctx.globalAlpha = 0.23;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawBonds(w, selected, opt) {
-    if (!D.chemistry.active(w)) return false;
+    if (!D.chemistry.active(w) && !opt.labOrbital) return false;
     const field = D.inspectChem(w);
+    if (opt.labOrbital) orbital(w, field, opt.labOrbital);
+    if (w.chem?.gauge) {
+      const g = w.chem.gauge,
+        a = D.byId(w, g.a),
+        b = D.byId(w, g.b);
+      if (a && b && !omitted.has(g.a) && !omitted.has(g.b)) {
+        const p = proj(a),
+          q = proj(b),
+          r = Math.hypot(p.x - q.x, p.y - q.y);
+        if (r > 6) {
+          const sign = field.gauge.tension >= 0 ? 1 : -1;
+          const tone = sign > 0 ? '#ffbf79' : '#87d4ff';
+          const span = Math.min(44, 9 + 19 * Math.abs(field.gauge.tension));
+          for (const [x, y] of [
+            [p, q],
+            [q, p],
+          ]) {
+            const u = (x.x - y.x) / r,
+              v = (x.y - y.y) / r;
+            const pos = (s, t = 0) => ({ x: x.x + u * s - v * t, y: x.y + v * s + u * t });
+            const outer = Math.min(56, Math.max(28, x.f * 0.34));
+            const start = outer + (sign < 0 ? span : 0),
+              end = start + span * sign;
+            line([pos(outer, -14), pos(outer, 14)], tone, 3, 0.95);
+            line([pos(start), pos(end)], tone, 2, 0.94);
+            line([pos(end - 7 * sign, -4), pos(end), pos(end - 7 * sign, 4)], tone, 2, 0.94);
+          }
+          if (opt.labels)
+            text(
+              (field.gauge.stress > 0 ? '+' : '') + field.gauge.stress.toFixed(2) + ' MPa',
+              { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - 36 },
+              tone,
+              12,
+              'center',
+              true,
+            );
+        }
+      }
+    }
+    if (w.chem?.reaction)
+      for (const p of field.candidates) {
+        if (
+          field.links.includes(p) ||
+          p.weight < 0.001 ||
+          omitted.has(p.a.id) ||
+          omitted.has(p.b.id)
+        )
+          continue;
+        line(
+          [proj(p.a), proj(p.b)],
+          '#ffb965',
+          1.1 + 3 * p.effective,
+          0.42 + 0.5 * p.weight,
+          [3, 4],
+        );
+      }
     for (const link of field.links) {
       const { a, b, edge, r, r0, order } = link;
       if (omitted.has(a.id) || omitted.has(b.id)) continue;
@@ -725,25 +841,34 @@ function createSpaceCanvas(canvas, api) {
     const c = colors[o.k],
       p = proj(o);
     const showPair = micro && D.scale.composite(o);
-    const desc = showPair
-      ? o.k === 'h'
-        ? 'p⁺  ' + D.scale.sites(o)[0].p + '   ·   e⁻  ' + D.scale.sites(o)[0].e + '   束缚'
-        : '2p⁺ · 2e⁻   分子'
-      : D.macro.body.rigid(o)
-        ? D.macro.body.name(o)
-        : D.macro.isBody(o)
-          ? (o.batch
-              ? LiveChemistryLab.sub(o.batch.formula) + ' 载荷 '
-              : o.cartPart === 'load'
-                ? '载荷 '
-                : o.cartPart === 'roller'
-                  ? '滚动球 '
-                  : '球 ') + o.id
-          : D.symbols[o.k] +
-            '  ' +
-            D.labels[o.k] +
-            ' ' +
-            String(D.scale.identity(o)).padStart(2, '0');
+    const desc = o.spectralGas
+      ? (o.spectralGas.source === 'field' ? '原始' : '学习') +
+        ' #' +
+        o.id +
+        ' · ' +
+        LiveChemistryLab.sub(o.spectralGas.formula) +
+        ' ' +
+        D.gas(o).pressure.toFixed(1) +
+        ' kPa'
+      : showPair
+        ? o.k === 'h'
+          ? 'p⁺  ' + D.scale.sites(o)[0].p + '   ·   e⁻  ' + D.scale.sites(o)[0].e + '   束缚'
+          : '2p⁺ · 2e⁻   分子'
+        : D.macro.body.rigid(o)
+          ? D.macro.body.name(o)
+          : D.macro.isBody(o)
+            ? (o.batch
+                ? LiveChemistryLab.sub(o.batch.formula) + ' 载荷 '
+                : o.cartPart === 'load'
+                  ? '载荷 '
+                  : o.cartPart === 'roller'
+                    ? '滚动球 '
+                    : '球 ') + o.id
+            : D.symbols[o.k] +
+              '  ' +
+              D.labels[o.k] +
+              ' ' +
+              String(D.scale.identity(o)).padStart(2, '0');
     const title =
       (o.pin ? '▸ ' : '') +
       desc +
@@ -771,7 +896,7 @@ function createSpaceCanvas(canvas, api) {
         const y = (preferred < 10 ? p.y + r + 22 : preferred) + shift;
         if (
           y < 48 ||
-          y > H - 30 ||
+          y > H - (o.spectralGas ? 106 : 30) ||
           used.some(
             (m) =>
               m.y < y + 25 && m.y + (m.h || 22) + 3 > y && m.x < x + w + 4 && m.x + m.w + 4 > x,

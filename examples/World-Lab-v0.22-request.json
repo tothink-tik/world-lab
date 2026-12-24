@@ -1,0 +1,23 @@
+{
+  "preset": "water",
+  "steps": 150,
+  "every": 15,
+  "atom": 1,
+  "fiber": {
+    "pair": "6/7",
+    "joint": 80,
+    "strain": 1,
+    "observeSteps": 60
+  },
+  "thermal": {
+    "learn": true,
+    "reveal": true,
+    "T": 700,
+    "outside": 101.325,
+    "amount": 20,
+    "mass": 22,
+    "volume": 0.6,
+    "install": "pair",
+    "observeSteps": 20
+  }
+}

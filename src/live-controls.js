@@ -192,6 +192,11 @@ const LiveControls = (() => {
       }
       const feeds = { none: '未取样' };
       for (const b of w.bodies) if (b.k === 'm') feeds[b.id] = 'H₂ ' + b.id;
+      if (host.spectralGas) {
+        delete schema.water;
+        delete schema.intake;
+        feeds[host.feed] = host.spectralGas.formula + ' · 振动气样';
+      }
       if (host.feed && !feeds[host.feed]) feeds[host.feed] = '已取样 H₂ ' + host.feed;
       data.feed = host.feed ? String(host.feed) : 'none';
       schema.feed = menu('样本来源', feeds);
@@ -331,6 +336,11 @@ const LiveControls = (() => {
       D.emptyCell(w, o);
       if (Object.hasOwn(attrs, 'intake')) o.intake = attrs.intake;
     } else if (feed && Number(feed) !== o.feed) D.fill(w, o, D.byId(w, Number(feed)));
+    if (o.spectralGas && o.water) throw Error('分子振动气样限干气体，请先移除该气样');
+    if (o.spectralGas && 'temperature' in attrs) {
+      const p = D.pneumatics.link(w, o.id);
+      if (p) p.gamma = D.pneumatics.Law.state(o.spectralGas, o.temperature).gamma;
+    }
     if (D.pneumatics.link(w, o.id)) {
       if (axes.concat(angles).some((k) => k in attrs)) D.pneumatics.align(w, o.id);
       if (o.k === 'cell' && 'amount' in attrs) D.pneumatics.reset(D.pneumatics.link(w, o.id));
@@ -839,7 +849,7 @@ const LiveControls = (() => {
     }
     if (item.k === 'cell')
       Object.assign(names, {
-        pressure: ['氢分压', 'kPa'],
+        pressure: [item.host.spectralGas ? '气体压强' : '氢分压', 'kPa'],
         liquid: ['液相量', 'mmol'],
         volume: ['气相容积', 'L'],
         temperature: ['温度', 'K'],

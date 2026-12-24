@@ -68,7 +68,7 @@ const LiveEquipment = (() => {
         <div class="wm-knobs we-pump">${Object.entries(A.bounds)
           .map(([k, [min, max]]) => num(k, names[k], A.defaults[k], min, max))
           .join('')}${num('x', '初始位移 m', 0, 0, 5)}</div>
-        <p>连接时将负载质心放到气室局部 +X 导轨。修改装置从新位置重新累计做功。用控制面板选 H₂ 来源，或开启自动取样。</p>
+        <p>连接时将负载质心放到气室局部 +X 导轨。修改装置从新位置重新累计做功。振动气样由分子频率自动计算绝热指数。普通气室可在控制面板选 H₂ 来源。</p>
         ${buttons('连接气缸')}
       </form>`,
       'piston',
@@ -123,6 +123,7 @@ const LiveEquipment = (() => {
         if (p) e.load.value = p.load;
         for (const k of [...Object.keys(A.bounds), 'mode', 'x'])
           e[k].value = p?.[k] ?? A.defaults[k] ?? 0;
+        e.gamma.disabled = !!D.byId(now(), +e.cell.value)?.spectralGas;
         e.disconnect.disabled = !p;
         pump.querySelector('[type=submit]').textContent = p ? '重设气缸' : '连接气缸';
       };

@@ -24,6 +24,7 @@ function createChemistryView(api) {
     L = LiveChemistryLab,
     Q = D.chemistry,
     S = LiveChemistryStudy;
+  const research = createStructureView(api);
   const key = 'world-lab.specimens.v1';
   const proposals = new WeakMap();
   let samples = [],
@@ -386,7 +387,7 @@ function createChemistryView(api) {
     const s = Q.params(now());
     host.innerHTML = `<div class="q-view">
       <div class="q-block q-head">
-        <div class="q-flex"><select aria-label="选择分子初态" data-scene>${Object.entries(L.labels)
+        <div class="q-flex"><select aria-label="选择分子初态" data-scene>${Object.entries(L.starts)
           .map(
             ([k, v]) =>
               `<option value="${k}" ${k === pg().macroStarter ? 'selected' : ''}>${v}</option>`,
@@ -394,10 +395,12 @@ function createChemistryView(api) {
           .join('')}</select><button data-act="new">新页实验</button></div>
         <label class="q-flex q-stop">新页暂停步数 <input data-stop type="number" inputmode="numeric" min="1" max="10000" step="1" placeholder="连续" value="${L.timedPause(pg().edits[0].state) || ''}" aria-label="新页暂停步数"><small>每步 0.1 fs</small></label>
         <div data-formula></div>
+        <button data-act="unfold" class="q-restart" hidden>展开选中 H₂ 并启用多体规则</button>
         <div class="q-line q-selection"><div data-groups class="q-flex q-groups"></div><button data-act="all">整组选中</button></div>
         <div class="q-flex q-shortcuts"><button class="q-main" data-act="jump">拉伸实验 ↓</button><button data-act="save">保存分子</button><button data-act="shelf" aria-label="打开样本库">样本库</button><button data-act="download">导出样本</button></div>
       </div>
-      <div class="q-block">
+      <div data-instruments class="xl-tabs"></div><div data-research hidden></div>
+      <div data-standard><div class="q-block">
         <div class="q-title">键与结构 <small data-moment></small><button data-act="control">改坐标 / 速度</button></div>
         <div data-edges></div>
         <div data-plot></div>
@@ -452,8 +455,10 @@ function createChemistryView(api) {
         <p>先按占用和归一化距离分配候选。距离不超过平衡长度的 1.32 倍，且相对动能加径向势能低于 −0.01 eV，持续满足设定时长才成键。拉至 2.12 倍、阻断作用或拆出组分会断键。</p>
         <p>参考几何用于设定模型参数。匹配只考虑组成与连接，无法推断真实反应路线、稳定性或相态。质量按 <a target="_blank" rel="noopener noreferrer" href="https://ciaaw.org/abridged-atomic-weights.htm">CIAAW 简化原子量</a> 换算。</p>
       </div></details>
+      </div>
     </div>`;
     const box = host.querySelector('.q-view');
+    const instruments = research.mount(box);
     const get = (name) => box.querySelector('[data-' + name + ']');
     const action = (name) => box.querySelector('[data-act="' + name + '"]');
     let group,
@@ -464,7 +469,9 @@ function createChemistryView(api) {
         out = D.inspectChem(w),
         groups = L.analyze(w, out);
       const sel = pg().selected;
+      action('unfold').hidden = D.byId(w, sel)?.k !== 'm';
       group = L.focus(groups, sel);
+      instruments.sync(w, out, group);
       const links = group
         ? out.links.filter((p) => group.ids.includes(p.a.id) || group.ids.includes(p.b.id))
         : [];
@@ -485,7 +492,7 @@ function createChemistryView(api) {
       const loose = groups.filter((g) => !g.bonds.length);
       const total = w.chem?.edges.length || 0;
       const logo =
-        group && available.length
+        group && (available.length || total)
           ? group.label
           : out.atoms.length
             ? out.atoms
@@ -496,11 +503,15 @@ function createChemistryView(api) {
       const subtitle = available.length
         ? ref
           ? ref.name + ' · 结构匹配'
-          : '未收录的结构'
-        : '等待持续束缚';
+          : L.gasMatch(group)
+            ? '可核对气相热容'
+            : '未收录的结构'
+        : group && total
+          ? '选中的是游离原子'
+          : '等待持续束缚';
       change(
         get('formula'),
-        `<div class="q-name"><strong>${logo}</strong><div>${subtitle}<small>${available.length ? f(group.molar, 5) + ' g/mol' : '可直接拖动原子'}</small></div>
+        `<div class="q-name"><strong>${logo}</strong><div>${subtitle}<small>${available.length ? f(group.molar, 5) + ' g/mol' : total ? '点击下方分子切换' : '可直接拖动原子'}</small></div>
         <small>全页 ${total} 条键<br>${loose.length} 个游离原子</small></div>`,
       );
       change(
@@ -648,7 +659,19 @@ function createChemistryView(api) {
           get('history'),
           w.events
             .filter((e) =>
-              ['h', 'bond', 'cleave', 'stretch', 'place', 'dose', 'break'].includes(e.type),
+              [
+                'h',
+                'bond',
+                'cleave',
+                'swap',
+                'vibration',
+                'spectrum',
+                'reaction',
+                'stretch',
+                'place',
+                'dose',
+                'break',
+              ].includes(e.type),
             )
             .slice(-20)
             .reverse()
@@ -716,6 +739,20 @@ function createChemistryView(api) {
           return;
         }
         switch (b.act) {
+          case 'unfold': {
+            pause();
+            let id;
+            if (
+              changed('H₂ 转为多体原子体系', (w) => {
+                id = L.unfold(w, pg().selected);
+              })
+            ) {
+              instruments.section('electron');
+              select(id);
+              play();
+            }
+            return;
+          }
           case 'new':
             if (!get('stop').validity.valid) throw Error('暂停步数可留空或填写 1 至 10000 的整数');
             begin(get('scene').value, Number(get('stop').value));
@@ -730,6 +767,7 @@ function createChemistryView(api) {
             openShelf();
             break;
           case 'jump':
+            instruments.section('structure');
             get('lab').scrollIntoView({ block: 'start', inline: 'nearest' });
             get('window').focus({ preventScroll: true });
             break;

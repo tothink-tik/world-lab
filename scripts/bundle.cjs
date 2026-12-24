@@ -34,6 +34,10 @@ if (
     'forecast',
     'cascade',
     'water',
+    'exchange',
+    'dihydrogen',
+    'formaldehyde',
+    'material',
     'carbon',
     'ammonia',
     'methane',
@@ -68,9 +72,14 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'default'
-      ? page
-      : page.replace('<body>', '<body data-open-scene="' + scene + '">');
+    : scene === 'material'
+      ? page.replace(
+          '<body>',
+          '<body data-open-scene="water" data-open-pause="150" data-open-study="material">',
+        )
+      : scene === 'default'
+        ? page
+        : page.replace('<body>', '<body data-open-scene="' + scene + '">');
 if (!html.includes('<body')) throw new Error('页面缺少正文');
 fs.writeFileSync(target, html, 'utf8');
 console.log('文档含 ' + scripts.length + ' 份内嵌脚本，共 ' + Buffer.byteLength(html) + ' 字节');

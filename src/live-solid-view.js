@@ -166,7 +166,8 @@ function createSolidView({ proj, seg, line, polygon, ring, dot, text, ctx, pick,
     for (const wall of rect(head - 0.035, head + 0.035, r * 0.94)) polygon(wall, '#bf843e', 1);
     face(loop(head + 0.035, r * 0.94), '#fdb362', '#ffe4b5', 0.93);
     face(loop(end), '#537686', c, 0.13);
-    if (o.feed) {
+    // Spectral gas pressure travels with its collision-aware label in the viewport.
+    if (o.feed && !o.spectralGas) {
       const a = pt(0.5 * (head + back), 0, -r);
       text(pressure.toFixed(1) + ' kPa', { x: a.x, y: a.y + 18 }, gas, 12, 'center', true);
     }

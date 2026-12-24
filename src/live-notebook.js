@@ -14,6 +14,7 @@ const LiveNotebook = (() => {
   const version = 'world-lab/live-1';
   // Resolve lazily. A chain's evidence is kept outside the live dynamics.
   const stretch = () => (node ? require('./live-chemistry-study.js') : LiveChemistryStudy);
+  const thermal = () => (node ? require('./live-thermal-bridge.js') : LiveThermalBridge);
   const chemLab = () => (node ? require('./live-chemistry-lab.js') : LiveChemistryLab);
   const chain = () => (node ? require('./live-chain.js') : LiveChain);
   const evidence = () => (node ? require('./live-chain-evidence.js') : LiveChainEvidence);
@@ -26,6 +27,8 @@ const LiveNotebook = (() => {
         ? {
             chem: {
               settings: { ...w.chem.settings },
+              ...(w.chem.gauge ? { gauge: { ...w.chem.gauge, ids: [...w.chem.gauge.ids] } } : {}),
+              ...(w.chem.reaction ? { reaction: { ...w.chem.reaction } } : {}),
               edges: w.chem.edges.map((e) => ({ ...e })),
               pending: w.chem.pending.map((e) => ({ ...e })),
             },
@@ -37,7 +40,9 @@ const LiveNotebook = (() => {
       ...(w.pistons ? { pistons: w.pistons.map((s) => ({ ...s })) } : {}),
       ...(w.hinges ? { hinges: w.hinges.map((s) => ({ ...s })) } : {}),
       ...(w.rigidContacts ? { rigidContacts: w.rigidContacts.slice() } : {}),
-      bodies: w.bodies.map((o) => ({ ...o })),
+      bodies: w.bodies.map((o) =>
+        o.spectralGas ? { ...o, spectralGas: structuredClone(o.spectralGas) } : { ...o },
+      ),
       events: [...w.events],
       ...(w.overflow ? { overflow: [...w.overflow] } : {}),
       pairs: { ...w.pairs },
@@ -207,6 +212,7 @@ const LiveNotebook = (() => {
         n = p.frame,
         w = snapshot(this.now);
       apply(w);
+      if (p.materialStudy && n < p.materialStudy.sample.frame) delete p.materialStudy;
       if (p.bondStudy && n <= p.bondStudy.first) delete p.bondStudy;
       if (p.chain) chain().annotate(p, n, action, this.now);
       const run = p.impact?.run;
@@ -645,6 +651,12 @@ const LiveNotebook = (() => {
       )
         fail();
     }
+    if (
+      p.structureTab != null &&
+      !['structure', 'electron', 'reaction', 'material', 'fiber'].includes(p.structureTab)
+    )
+      delete p.structureTab;
+    if (p.materialStudy != null) p.materialStudy = thermal().restore(p.materialStudy, p.end);
     if (p.bondStudy != null) p.bondStudy = stretch().restore(p);
     if (p.impact != null) p.impact = Impact.restore(p.impact);
     if (p.probe != null) p.probe = Learn.restoreProbe(p.probe);
@@ -811,6 +823,15 @@ const LiveNotebook = (() => {
       deltaE: after.energy - before.energy,
     };
   }
+  function selectedElectrons(tape) {
+    const w = tape.now,
+      p = tape.page;
+    if (!w.chem?.reaction && !w.chem?.gauge && !p.materialStudy && p.structureTab !== 'electron')
+      return null;
+    const atom = D.byId(w, p.selected);
+    if (!atom || !D.chemistry.isAtom(atom)) return null;
+    return D.chemistry.valence(w, D.inspectChem(w), atom.id);
+  }
   function summarize(tape, forecast = null, chainResult = null) {
     const w = tape.now;
     const fmt = (x, n = 4) => Number(x.toFixed(n));
@@ -823,6 +844,31 @@ const LiveNotebook = (() => {
       );
     }
     const rows = D.chemistry.active(w) || w.bodies.some((o) => o.batch) ? chemLab().summary(w) : [];
+    const level = selectedElectrons(tape);
+    if (level)
+      rows.push(
+        level.reason ||
+          '原子 ' +
+            level.ids.join('、') +
+            ' 的接触团簇，' +
+            level.electrons +
+            ' 个价电子，' +
+            level.dimension +
+            ' 个价轨道，净电荷 ' +
+            fmt(level.net, 6) +
+            ' e，偶极矩大小 ' +
+            fmt(level.dipoleEA, 5) +
+            ' e·Å。' +
+            (level.gap != null ? '模型轨道能隙 ' + fmt(level.gap, 5) + ' eV。' : '') +
+            (level.open ? '存在部分占据，未区分自旋多重度。' : ''),
+      );
+    if (tape.page.materialStudy?.sample.frame <= w.frame) {
+      try {
+        rows.push(...thermal().describe(w, tape.page.materialStudy));
+      } catch {
+        rows.push('已保留原始分子样本，频谱无法复算。');
+      }
+    }
     const study = tape.page.bondStudy && stretch().report(tape);
     if (study) rows.push(stretch().describe(study));
     const probe = verification(tape);
@@ -869,7 +915,12 @@ const LiveNotebook = (() => {
       }
     }
     for (const o of w.bodies.filter((o) => o.k === 'meter')) {
-      const [label, unit] = D.meter.channels[o.channel];
+      const [channel, unit] = D.meter.channels[o.channel];
+      const target = D.byId(w, o.subject);
+      const label =
+        o.channel === 'pressure' && target?.k === 'cell' && !target.spectralGas
+          ? '氢分压'
+          : channel;
       rows.push(
         `仪表 ${o.id} · ${label}，` +
           (o.samples
@@ -882,7 +933,25 @@ const LiveNotebook = (() => {
       rows.push(
         `气室 ${r.cell} → 负载 ${r.load}，行程 ${fmt(r.x, 5)} m，压差推力 ${fmt(r.force, 4)} N，气体做功 ${fmt(r.gasWork, 5)} J，扣除背压后 ${fmt(r.work, 5)} J。`,
       );
-      if (p.c.recipe)
+      if (p.c.spectralGas) {
+        const m = p.c.spectralGas;
+        rows.push(
+          m.formula +
+            ' · ' +
+            (m.source === 'field' ? '原始' : '跨物质学习') +
+            '振动频谱，取自第 ' +
+            m.frame +
+            ' 步。气室 ' +
+            r.cell +
+            ' 中温度 ' +
+            fmt(r.temperature, 4) +
+            ' K，定压摩尔热容 ' +
+            fmt(r.thermal.cp, 5) +
+            ' J/(mol·K)，绝热指数 ' +
+            fmt(r.thermal.gamma, 5) +
+            '。',
+        );
+      } else if (p.c.recipe)
         rows.push(`气样来自已存配方，指定 ${p.c.amount} mmol，保留独立气室的取样条件。`);
       else if (p.c.sample)
         rows.push(
@@ -1011,7 +1080,7 @@ const LiveNotebook = (() => {
           ' eV。该对照未参与配对。',
       );
     const last = changes.at(-1);
-    if (last) rows.push(`最近干预发生在 ${D.eventTime(w,last.type,last.frame)}。${last.text}。`);
+    if (last) rows.push(`最近干预发生在 ${D.eventTime(w, last.type, last.frame)}。${last.text}。`);
     const reaction = w.events
       .filter((e) => e.product || e.type === 'break' || e.type === 'extract')
       .at(-1);
@@ -1073,7 +1142,7 @@ const LiveNotebook = (() => {
     for (const o of w.bodies) {
       if (o.k === 'cell' && o.feed)
         rows.push(
-          `气室 ${o.id} 温度为 ${fmt(D.pneumatics.temperature(o))} K，氢分压为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
+          `气室 ${o.id} 温度为 ${fmt(D.pneumatics.temperature(o))} K，${o.spectralGas ? o.spectralGas.formula + ' 气体压强' : '氢分压'}为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
         );
       if (o.k === 'timer') {
         const p = o.latest;
@@ -1119,10 +1188,12 @@ const LiveNotebook = (() => {
     const chainCheck =
       prediction?.type === 'chain' ? evidence().measure(tape, prediction, prediction.prior) : null;
     const page = tape.page;
+    const electrons = selectedElectrons(tape);
     const frames = Array.from(tape.history(), (w) => ({
       frame: w.frame,
       fs: w.frame / 10,
       ...(D.chemistry.active(w) ? { chemistry: chemLab().frame(w) } : {}),
+      ...(w.chem?.reaction ? { reaction: D.chemistry.reactionPoint(w, D.inspectChem(w)) } : {}),
       ...(w.solverLimited || w.eventLimit ? { incomplete: true } : {}),
       ...(w.macro ? { seconds: w.frame * D.macro.dt, macro: { ...w.macro } } : {}),
       ...(w.macro
@@ -1234,6 +1305,7 @@ const LiveNotebook = (() => {
               volume: o.volume,
               temperature: D.pneumatics.temperature(o),
               sample: o.sample || null,
+              ...(o.spectralGas ? { spectralGas: structuredClone(o.spectralGas) } : {}),
               amount: o.amount,
               water: o.water,
             }
@@ -1250,6 +1322,12 @@ const LiveNotebook = (() => {
       version,
       page: structuredClone(page),
       summary: summarize(tape, prediction, chainCheck),
+      ...(electrons
+        ? { electrons: { frame: tape.now.frame, selected: page.selected, system: electrons } }
+        : {}),
+      ...(page.materialStudy?.sample.frame <= tape.now.frame
+        ? { materialStudy: thermal().results(tape.now, page.materialStudy) }
+        : {}),
       ...(page.bondStudy ? { bondStudy: stretch().report(tape) } : {}),
       ...(chainCheck ? { chainCheck } : {}),
       ...(page.impact?.run ? { impactCheck: Impact.measure(tape) } : {}),
