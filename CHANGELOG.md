@@ -1,8 +1,15 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.18) · [新版操作手册](docs/lab-0.18.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.19) · [新版操作手册](docs/lab-0.19.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.19 · 2026-12-24 · 连续预测、干预和跨尺度核对
+
+- [七体装置](https://tothink-tik.github.io/world-lab/?v=0.19&scene=cascade)把斜坡、碰撞球、方块、弹簧、四轮车、光电门和挡板放到同一页。支持从原初态或历史步另页改动，也可直接编辑当前世界并重推。
+- 连续推演支持 1 至 360 步。标定接触与弹簧参数后，冻结预测，另行积分场景。可锁定原标定、切换匀速基线，逐个核对碰撞、阈值、联动和受控改动带来的差异。
+- [成键与活塞](https://tothink-tik.github.io/world-lab/?v=0.19&scene=transducer)将双氢模型、分子取样、气室和负载联算。增加分压与行程曲线、峰值定位、事件回看、模型训练样本、三份 CSV 和总结报告。
+- 新增 `world_chain` 和 `POST /v1/chain`。运行 `npm run check:chain` 可复验[两组初态、对照、读档和图表](docs/lab-0.19.md)。当前验证针对模拟数据，微观与宏观采用各自时间尺度。
 
 ## v0.18 · 2026-12-24 · 从同一初态核对两种碰撞结果
 

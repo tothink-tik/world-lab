@@ -219,7 +219,16 @@ const MacroRigid = (() => {
             spin: [spin(a.o), spin(b.o)],
             rotation: B.rotational(a.o) + B.rotational(b.o),
           }
-        : null;
+        : impact
+          ? {
+              wall: {
+                mass: a.o.massKg,
+                before: speed(a.o),
+                spinBefore: spin(a.o),
+                rotationBefore: B.rotational(a.o),
+              },
+            }
+          : null;
     return {
       key,
       a,
@@ -338,14 +347,18 @@ const MacroRigid = (() => {
     const need = coupling.subdivisions(
       springs,
       dt,
-      Math.max(20, ops.piston?.need || 0, Math.ceil((peak * dt) / (minSize * 0.65))),
+      Math.max(
+        ops.reduced ? 16 : 20,
+        ops.piston?.need || 0,
+        Math.ceil((peak * dt) / (minSize * 0.65)),
+      ),
     );
     const steps = Math.min(400, need),
       h = dt / steps;
     w.solverSteps = steps;
     const measure = instruments.begin(w, list, dt, metric);
     let old = new Set(w.rigidContacts || []);
-    const iterations = joints.length ? 16 : 12;
+    const iterations = ops.reduced ? (joints.length ? 12 : 10) : joints.length ? 16 : 12;
     let maxGap = 0;
     function constrain(at, delta, horizon) {
       const active = [];

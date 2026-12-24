@@ -12,6 +12,9 @@ const LiveNotebook = (() => {
   const Profiles = node ? require('./live-profiles.js') : LiveProfiles;
   const SceneEdit = node ? require('./live-scene-edit.js') : LiveSceneEdit;
   const version = 'world-lab/live-1';
+  // Resolve lazily. A chain's evidence is kept outside the live dynamics.
+  const chain = () => (node ? require('./live-chain.js') : LiveChain);
+  const evidence = () => (node ? require('./live-chain-evidence.js') : LiveChainEvidence);
   const clean = (w) => ({ ...w, events: [], overflow: undefined });
   function snapshot(w) {
     return {
@@ -76,6 +79,15 @@ const LiveNotebook = (() => {
       this.recent = new Set();
       this.edits = new Map(p.edits.map((e) => [e.state.frame, e.state]));
       this.build(p.frame);
+      const start = p.chain?.root?.seed?.frame;
+      if (start != null && start <= p.frame && !this.states[start])
+        this.build(Math.min(p.frame, start + p.chain.root.span));
+      if (
+        p.chain?.recent &&
+        p.chain.recent.seed.frame <= p.frame &&
+        !this.states[p.chain.recent.seed.frame]
+      )
+        this.build(Math.min(p.frame, p.chain.recent.seed.frame + p.chain.recent.span));
       if (p.impact?.run && p.impact.run.last <= p.frame && !this.states[p.impact.run.first])
         this.build(p.impact.run.last);
     }
@@ -89,6 +101,10 @@ const LiveNotebook = (() => {
       this.states[i] = world;
       if (
         i % 600 === 0 ||
+        (this.page.chain &&
+          [this.page.chain.root, this.page.chain.recent].some(
+            (r) => r && i >= r.seed.frame && i <= r.seed.frame + r.span,
+          )) ||
         (this.page.rebound && i <= this.page.rebound.last) ||
         (this.page.impact?.run &&
           i >= this.page.impact.run.first &&
@@ -180,6 +196,7 @@ const LiveNotebook = (() => {
         n = p.frame,
         w = snapshot(this.now);
       apply(w);
+      if (p.chain) chain().annotate(p, n, action, this.now);
       const run = p.impact?.run;
       if (run && n <= run.last) run.editedAt = Math.min(n, run.editedAt ?? n);
       D.meter.reconcile(w);
@@ -603,6 +620,16 @@ const LiveNotebook = (() => {
         [c.center.x, c.center.y, c.center.z].some((x) => Math.abs(x) > 1e12))
     )
       delete p.camera;
+    if (p.chain != null) {
+      if (p.impact || p.rebound || p.probe) fail();
+      p.chain = chain().restore(p.chain);
+      if (
+        p.chain.root.seed.frame > p.end ||
+        p.chain.recent?.seed.frame > p.end ||
+        p.chain.changes.some((x) => x.frame > p.end)
+      )
+        fail();
+    }
     if (p.impact != null) p.impact = Impact.restore(p.impact);
     if (p.probe != null) p.probe = Learn.restoreProbe(p.probe);
     if (p.rebound != null) {
@@ -768,7 +795,7 @@ const LiveNotebook = (() => {
       deltaE: after.energy - before.energy,
     };
   }
-  function summarize(tape, forecast = null) {
+  function summarize(tape, forecast = null, chainResult = null) {
     const w = tape.now;
     const fmt = (x, n = 4) => Number(x.toFixed(n));
     function composition(world) {
@@ -1056,6 +1083,11 @@ const LiveNotebook = (() => {
             ? `同一对象的预测位置与模拟位置平均相差 ${fmt(cmp.mae, 6)}${cmp.unit || ' Å'}。`
             : '未找到可比较的位置。',
       );
+    if (forecast?.type === 'chain') {
+      const e = evidence(),
+        m = chainResult || e.measure(tape, forecast, forecast.prior);
+      rows.unshift(e.outline(m), ...e.signals(m));
+    }
     if (!rows.length) rows.push(w.events.at(-1)?.text || '当前还没有记录到碰撞、束缚或测量事件。');
     return {
       fs: fmt(w.frame / 10),
@@ -1066,6 +1098,8 @@ const LiveNotebook = (() => {
     };
   }
   function packet(tape, prediction) {
+    const chainCheck =
+      prediction?.type === 'chain' ? evidence().measure(tape, prediction, prediction.prior) : null;
     const page = tape.page;
     const frames = Array.from(tape.history(), (w) => ({
       frame: w.frame,
@@ -1195,7 +1229,8 @@ const LiveNotebook = (() => {
     return {
       version,
       page: structuredClone(page),
-      summary: summarize(tape, prediction),
+      summary: summarize(tape, prediction, chainCheck),
+      ...(chainCheck ? { chainCheck } : {}),
       ...(page.impact?.run ? { impactCheck: Impact.measure(tape) } : {}),
       ...(page.rebound ? { reboundCheck: Rebound.measure(tape) } : {}),
       ...(page.probe ? { verification: verification(tape) } : {}),

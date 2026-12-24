@@ -170,7 +170,16 @@ function simulateMacro(args) {
 }
 
 const contact = require('./contact.cjs');
+const chain = require('./chain.cjs');
 const table = [
+  [
+    'world_chain',
+    'POST',
+    '/v1/chain',
+    '多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置或 preset=transducer 的氢气活塞，最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。',
+    chain.input(siInput),
+    chain.run,
+  ],
   [
     'world_contact',
     'POST',
@@ -386,6 +395,15 @@ Object.assign(measurementEvent.properties, gateSample.properties, {
   masses: list(number, 2, 2),
   point: vec,
   supported: flag,
+  wallMotion: object({
+    mass: number,
+    before: vec,
+    after: vec,
+    spinBefore: vec,
+    spinAfter: vec,
+    rotationBefore: number,
+    rotationAfter: number,
+  }),
 });
 const stepReading = object({
   frame: number,
@@ -397,6 +415,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_chain: chain.output,
   world_contact: contact.output,
   world_discover: machines.output,
   world_macro: object({
@@ -611,7 +630,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.9.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.10.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

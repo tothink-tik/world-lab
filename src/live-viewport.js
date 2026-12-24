@@ -937,6 +937,23 @@ function createSpaceCanvas(canvas, api) {
     let marker;
     if (forecast && w.frame >= forecast.first && w.frame <= forecast.last) {
       const from = forecast.target && opt.trails ? 0 : w.frame - forecast.first;
+      if (
+        forecast.prior &&
+        opt.trails &&
+        w.frame <= forecast.prior.last &&
+        !omitted.has(forecast.prior.target)
+      ) {
+        const old = forecast.prior,
+          list = old.states
+            .slice(Math.max(0, forecast.first - old.first))
+            .map((s) => D.byId(s, old.target))
+            .filter(Boolean)
+            .map((o) => proj(o));
+        if (list.length > 1) {
+          line(list, '#ffc180', 2, 0.86, [6, 4]);
+          ring(list.at(-1), 5, '#ffc180', 0.95);
+        }
+      }
       paths(forecast.states, from, forecast.states.length - 1, true, 1);
       if (forecast.target && opt.trails && !omitted.has(forecast.target)) {
         const guess = D.byId(forecast.states[w.frame - forecast.first], forecast.target),

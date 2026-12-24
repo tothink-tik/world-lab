@@ -198,6 +198,7 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_macro', { ...motor, steps: 4 }],
     ['world_discover', { kind: 'gas', scene: gas }],
     ['world_discover', published],
+    ['world_chain', { steps: 4, change: { kind: 'move', id: 10, value: 1.2, at: 1 } }],
     ['world_contact', incline],
     ['world_contact', { ...incline, condition: 'pass' }],
   ];
@@ -249,6 +250,7 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     ['macro', { ...gas, steps: 7 }],
     ['discover', { kind: 'flight', scene: gas, trajectorySteps: 12 }],
     ['discover', published],
+    ['chain', { steps: 4, change: { kind: 'detach', id: 0 } }],
     ['contact', incline],
     ['contact', { ...incline, condition: 'pass' }],
   ]) {

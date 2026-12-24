@@ -1208,7 +1208,7 @@ const LiveDynamics = (() => {
       ? V(rules.field, rules.fieldY || 0, rules.fieldZ || 0)
       : null;
   }
-  function step(w, predict = false, trace = null) {
+  function step(w, predict = false, trace = null, coarse = false) {
     w.frame++;
     delete w.overflow;
     delete w.eventLimit;
@@ -1231,7 +1231,7 @@ const LiveDynamics = (() => {
     const sides = walls(w),
       parts = w.bodies.filter((o) => mobile(o) && !macro.isBody(o)),
       dt = DT / sub;
-    if (w.macro) macro.step(w, sides, metric);
+    if (w.macro) macro.step(w, sides, metric, coarse);
     crossKick(parts, sides, w.rules, DT / 2);
     const e = trace && A.find(w, trace.e),
       p = trace && A.find(w, trace.p);
@@ -1293,6 +1293,14 @@ const LiveDynamics = (() => {
       }
       probe.inside = si.concat(inside.map((o) => o.id));
     }
+    return finishFrame(w);
+  }
+  // Use a masked copy, the trained hydrogen force model and the reduced
+  // mechanical stepper. Keep all sensing, transfer and trigger rules active.
+  function projectMechanical(w) {
+    return step(w, true, null, true);
+  }
+  function finishFrame(w) {
     meter.step(w, metric);
     const events = frameEvents(w);
     for (const t of w.triggers) {
@@ -1329,6 +1337,7 @@ const LiveDynamics = (() => {
 
   return {
     macro,
+    projectMechanical,
     positionLimit,
     isSI,
     timeLabel,

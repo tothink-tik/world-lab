@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 506" role="img" aria-labelledby="title desc" font-family="system-ui, Microsoft YaHei, sans-serif">
+<title id="title">车架位置与活塞行程的两种对照</title>
+<desc id="desc">左图是移动光电门前后车架的模拟位置，右图是预测与模拟的活塞行程。两图横轴均为步号。</desc>
+<rect width="1080" height="506" rx="18" fill="#0c1924"/>
+<text x="27" y="51" fill="#f1f8fe" font-size="26" font-weight="650" text-anchor="start">World Lab     /     连续推演与干预对照</text>
+<text x="1050" y="50" fill="#66e1c5" font-size="17" font-weight="550" text-anchor="end">v0.19    ·    逐步复算</text>
+<rect x="24" y="84" width="504" height="357" rx="16" fill="#132331" stroke="#273d50"/>
+<text x="48" y="121" fill="#f1f8fe" font-size="21" font-weight="600" text-anchor="start">移开光电门，车还会继续前进吗？</text>
+<text x="48" y="150" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">第 70 步，车架位置相差 96.353 cm</text>
+<text x="496" y="172" fill="#b0c6d9" font-size="13" font-weight="400" text-anchor="end">车架 X 坐标  /  m</text>
+<path d="M89 361 L497 361" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="73" y="366" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">1</text>
+<path d="M89 316.5 L497 316.5" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="73" y="321.5" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">2</text>
+<path d="M89 272 L497 272" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="73" y="277" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">3</text>
+<path d="M89 227.5 L497 227.5" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="73" y="232.5" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">4</text>
+<path d="M89 183 L497 183" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="73" y="188" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">5</text>
+<text x="89" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">10</text>
+<text x="157" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">20</text>
+<text x="225" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">30</text>
+<text x="293" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">40</text>
+<text x="361" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">50</text>
+<text x="429" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">60</text>
+<text x="497" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">70</text>
+<path d="M279.4 183 L279.4 361" stroke="#7794a8" stroke-width="1" stroke-dasharray="3 5"/>
+<text x="284.4" y="206" fill="#f1f8fe" font-size="13" font-weight="400" text-anchor="start">原页放行</text>
+<path d="M395 183 L395 361" stroke="#7794a8" stroke-width="1" stroke-dasharray="3 5"/>
+<text x="400" y="206" fill="#f1f8fe" font-size="13" font-weight="400" text-anchor="start">新页撞板</text>
+<polyline points="89,342.31 95.8,342.31 102.6,342.31 109.4,342.31 116.2,342.31 123,342.31 129.8,342.31 136.6,342.31 143.4,342.31 150.2,342.31 157,342.31 163.8,342.31 170.6,342.31 177.4,342.31 184.2,342.31 191,342.31 197.8,342.31 204.6,342.31 211.4,342.18 218.2,341.65 225,340.61 231.8,339.03 238.6,336.87 245.4,334.12 252.2,330.82 259,327.05 265.8,322.91 272.6,318.54 279.4,314.06 286.2,309.64 293,305.39 299.8,301.43 306.6,297.76 313.4,294.41 320.2,291.34 327,288.52 333.8,285.85 340.6,283.27 347.4,280.69 354.2,278.04 361,275.29 367.8,272.41 374.6,269.43 381.4,266.36 388.2,263.24 395,260.14 401.8,257.08 408.6,254.12 415.4,251.27 422.2,248.56 429,245.98 435.8,243.52 442.6,241.15 449.4,238.84 456.2,236.57 463,234.32 469.8,232.06 476.6,229.78 483.4,227.49 490.2,225.19 497,222.89" fill="none" stroke="#66e1c5" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" stroke-dasharray="none"/>
+<polyline points="89,342.31 95.8,342.31 102.6,342.31 109.4,342.31 116.2,342.31 123,342.31 129.8,342.31 136.6,342.31 143.4,342.31 150.2,342.31 157,342.31 163.8,342.31 170.6,342.31 177.4,342.31 184.2,342.31 191,342.31 197.8,342.31 204.6,342.31 211.4,342.18 218.2,341.65 225,340.61 231.8,339.03 238.6,336.87 245.4,334.12 252.2,330.82 259,327.05 265.8,322.91 272.6,318.54 279.4,314.06 286.2,309.64 293,305.39 299.8,301.43 306.6,297.8 313.4,294.53 320.2,291.59 327,288.93 333.8,286.46 340.6,284.1 347.4,281.77 354.2,279.4 361,276.96 367.8,274.43 374.6,271.81 381.4,269.15 388.2,266.48 395,265.95 401.8,265.95 408.6,265.81 415.4,265.77 422.2,265.77 429,265.77 435.8,265.77 442.6,265.77 449.4,265.77 456.2,265.77 463,265.77 469.8,265.77 476.6,265.77 483.4,265.77 490.2,265.77 497,265.77" fill="none" stroke="#ffbf78" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" stroke-dasharray="6 6"/>
+<path d="M49 413 L80 413" stroke="#66e1c5" stroke-width="3" stroke-dasharray="none"/>
+<text x="88" y="418" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">原装置模拟</text>
+<path d="M212 413 L243 413" stroke="#ffbf78" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="251" y="418" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">移门后模拟</text>
+<text x="497" y="418" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">步号 →</text>
+<rect x="552" y="84" width="504" height="357" rx="16" fill="#132331" stroke="#273d50"/>
+<text x="576" y="121" fill="#f1f8fe" font-size="21" font-weight="600" text-anchor="start">取样晚一步，行程差多少？</text>
+<text x="576" y="150" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">第 265 步，行程偏差达到 8.8479 cm</text>
+<text x="1024" y="172" fill="#b0c6d9" font-size="13" font-weight="400" text-anchor="end">活塞行程  /  cm</text>
+<path d="M617 361 L1025 361" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="601" y="366" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">0</text>
+<path d="M617 316.5 L1025 316.5" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="601" y="321.5" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">25</text>
+<path d="M617 272 L1025 272" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="601" y="277" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">50</text>
+<path d="M617 227.5 L1025 227.5" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="601" y="232.5" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">75</text>
+<path d="M617 183 L1025 183" stroke="#304457" stroke-width="1" stroke-dasharray="none"/>
+<text x="601" y="188" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">100</text>
+<text x="617" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">255</text>
+<text x="685" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">260</text>
+<text x="753" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">265</text>
+<text x="821" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">270</text>
+<text x="889" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">275</text>
+<text x="957" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">280</text>
+<text x="1025" y="384" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="middle">285</text>
+<path d="M671.4 183 L671.4 361" stroke="#7794a8" stroke-width="1" stroke-dasharray="3 5"/>
+<text x="676.4" y="206" fill="#f1f8fe" font-size="13" font-weight="400" text-anchor="start">模拟取样</text>
+<polyline points="617,361 630.6,361 644.2,361 657.8,361 671.4,361 685,358.25 698.6,350.64 712.2,339.31 725.8,325.44 739.4,310.16 753,294.41 766.6,278.96 780.2,264.4 793.8,251.13 807.4,239.43 821,229.47 834.6,221.3 848.2,214.93 861.8,210.31 875.4,207.33 889,205.88 902.6,205.81 916.2,206.96 929.8,209.16 943.4,212.23 957,216 970.6,220.3 984.2,224.96 997.8,229.82 1011.4,234.73 1025,239.54" fill="none" stroke="#66e1c5" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" stroke-dasharray="none"/>
+<polyline points="617,361 630.6,361 644.2,361 657.8,361 671.4,361 685,361 698.6,358.25 712.2,350.64 725.8,339.31 739.4,325.44 753,310.16 766.6,294.41 780.2,278.96 793.8,264.4 807.4,251.13 821,239.43 834.6,229.47 848.2,221.3 861.8,214.93 875.4,210.31 889,207.33 902.6,205.88 916.2,205.81 929.8,206.96 943.4,209.16 957,212.23 970.6,216 984.2,220.3 997.8,224.96 1011.4,229.82 1025,234.73" fill="none" stroke="#ffbf78" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" stroke-dasharray="6 6"/>
+<path d="M577 413 L608 413" stroke="#66e1c5" stroke-width="3" stroke-dasharray="none"/>
+<text x="616" y="418" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">独立模拟</text>
+<path d="M740 413 L771 413" stroke="#ffbf78" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="779" y="418" fill="#b0c6d9" font-size="15" font-weight="400" text-anchor="start">冻结预测</text>
+<text x="1025" y="418" fill="#b0c6d9" font-size="14" font-weight="400" text-anchor="end">步号 →</text>
+<text x="28" y="480" fill="#b0c6d9" font-size="16" font-weight="400" text-anchor="start">左图比较两个实验条件。右图比较同一条件的两种计算结果。每个宏观步长为 0.05 s。</text>
+</svg>

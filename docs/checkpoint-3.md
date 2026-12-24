@@ -1,5 +1,7 @@
 # World Lab 世界实验室 · 一分钟看懂双氢对照
 
+**v0.19 复验**　[七体连锁实验](https://tothink-tik.github.io/world-lab/?v=0.19&scene=cascade)点「预测并实时运行」，再点「移开光电门 10 · 新页」。比较第 38 步的放行和第 55 步的撞板。[操作路线与材料](submission-0.19.md) · [模型和边界](lab-0.19.md)。
+
 **v0.18 复验**　[打开斜面碰撞](https://tothink-tik.github.io/world-lab/?v=0.18&scene=incline)，从「开始自主探测」到「冻结预测并在本页运行」，再点「同初态另页 · 只改为放行」。核对紫色预测与两个实验的球心位置，详见[参赛文案与录屏顺序](submission-0.18.md)和[数据与限制](lab-0.18.md)。
 
 **v0.17 补充**　[从两米落体学习反弹、换三米复验](submission-0.17.md)，另附[逐步误差与新高度验证](verification-0.17.md)。下文保留双氢对照与存档步骤。

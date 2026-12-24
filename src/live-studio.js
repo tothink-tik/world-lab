@@ -71,7 +71,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <button id="ws-recommend" aria-expanded="false" aria-controls="ws-trials">实验推荐</button>
  <div id="ws-trials" hidden></div>
  <button id="ws-menu-btn">${ic('stack')}研究工具 <small>⌄</small></button>
- <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-timing">＋ 双门测速 · 新页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
+ <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-cascade">连续推演 · 当前页</button><button id="ws-timing">＋ 双门测速 · 新页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
    tools,
  )
    .map(([k, v]) => `<button data-research="${k}">${v}</button>`)
@@ -272,6 +272,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   ({ pages, index, serial } = loaded);
   let fresh = !pages.length;
   const starters = {
+    cascade: ['斜坡与连锁装置', LiveChain.scene],
+    transducer: ['从成键到活塞', LiveControls.pistonScene],
     incline: ['斜面碰撞与 AI 辨识', LiveImpact.scene],
     drive: ['四轮驱动与打滑', LiveControls.driveScene],
     piston: ['氢气推动活塞', LiveControls.pistonScene],
@@ -287,6 +289,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    cascade: '预测七个运动体的轨迹。球推方块、弹簧带动车架，移开光电门再对照。',
+    transducer: '预测何时形成氢分子、气室何时取样，核对压强和活塞行程的变化。',
     incline: '用自己的球和斜面探测摩擦与回弹，先预测再逐步核对。换成放行检查模型何时失效。',
     drive: '调电机转速或制动。另页将地面摩擦设为 0，比较车架速度与轮速。',
     piston: '由质子与电子形成 H₂，取样后推动负载。另页只改气量，观察行程。',
@@ -312,6 +316,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
       const p = N.page(name, starters[starter][1]());
       p.macroStarter = starter;
+      if (starter === 'transducer') {
+        p.running = false;
+        p.rate = 2;
+        p.selected = 6;
+      }
+      if (starter === 'cascade') {
+        p.running = false;
+        p.rate = 0.5;
+        p.selected = 5;
+      }
       if (['drive', 'forecast', 'spin', 'piston', 'incline'].includes(starter))
         p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (starter === 'piston') p.selected = p.edits[0].state.bodies.find((o) => o.k === 'cell').id;
@@ -382,7 +396,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
     if (saved) changes.accept(saved);
     if (pg().layout) E.prune(pg(), now());
-    if (!metadata && !pg().impact?.run) forecast = null;
+    if (!metadata && !pg().impact?.run && !pg().chain) forecast = null;
     previous = '';
     refresh();
     persist();
@@ -496,7 +510,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         return null;
       }
       previous = '';
-      if (!pg().impact?.run) forecast = null;
+      if (!pg().impact?.run && !pg().chain) forecast = null;
       if (part) flash('已取出' + D.labels[moved.k] + ' · 松手后重新计算相互作用');
       refresh();
       return moved;
@@ -631,7 +645,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.follow = false;
     const defaultCamera = view.init();
     if (!keepUndo) labEditor.show('forces');
-    if (pg().impact || pg().macroStarter === 'incline') {
+    if (pg().chain || ['cascade', 'transducer'].includes(pg().macroStarter)) {
+      panel = 'balance';
+      if (!keepUndo) labEditor.show('cascade');
+      Object.assign(
+        defaultCamera,
+        pg().macroStarter === 'transducer'
+          ? { yaw: 0.16, pitch: 0.52, zoom: 1.28, center: P.V(0.12, 0, 1.03) }
+          : { yaw: -0.2, pitch: 0.32, zoom: 1.02, center: P.V(0, 0, 0.82) },
+      );
+    } else if (pg().impact || pg().macroStarter === 'incline') {
       const r = pg().impact;
       panel = 'balance';
       if (!keepUndo) labEditor.show('impact');
@@ -704,6 +727,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     view.setCamera(structuredClone(pg().camera || defaultCamera));
     $('view').value = 'reset';
     pageHeader();
+    cascade.activate();
     refresh();
     if (!loading && resume && pg().end === pg().frame && now().bodies.length && !playing) control();
     if (loading && (loaded.skipped || loaded.protected))
@@ -1819,7 +1843,74 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     readings();
     view.draw(tape, forecast, pg().selected, opt);
   }
+  const cascade = createChainView({
+    now,
+    page: pg,
+    currentTape: () => tape,
+    cur,
+    pause,
+    flash,
+    nextName,
+    seek,
+    output: downloadable,
+    isMoving: () => !!moved,
+    setPreview(a) {
+      forecast = a;
+    },
+    repaint() {
+      display();
+      view.draw(tape, forecast, pg().selected, opt);
+    },
+    save: () => $('save').click(),
+    report: () => $('report').click(),
+    sample: () => startExperiment('cascade', false),
+    edit: () => setPanel('controls'),
+    followPaths(active, base) {
+      if (!active) return;
+      const points = [];
+      for (const prediction of [active, base])
+        if (prediction) for (const s of prediction.states) points.push(...s.bodies);
+      for (const row of cascade.calc().rows) if (row.actual) points.push(row.actual);
+      opt.follow = false;
+      pg().camera = E.framePaths(points, 0.62, pg().camera);
+      view.setCamera(structuredClone(pg().camera));
+      display();
+      persist();
+    },
+    commit(c, run, branch) {
+      pause();
+      if (c) {
+        opt.trails = true;
+        toolMode();
+      }
+      if (!branch && c && (pg().rebound || pg().probe || pg().impact)) {
+        branch = tape.fork(nextName() + ' · 多体推演');
+        delete branch.impact;
+        delete branch.rebound;
+        delete branch.probe;
+        delete branch.macroStarter;
+        branch.chain = c;
+        branch.running = false;
+        N.validate(branch);
+      }
+      if (branch) {
+        persist();
+        newPage(branch);
+      } else {
+        pushUndo();
+        if (c) pg().chain = c;
+        else delete pg().chain;
+        forecast = null;
+        cascade.activate();
+        refresh();
+        persist();
+      }
+      $('detail').scrollTop = 0;
+      if (run && !playing) control();
+    },
+  });
   const labEditor = createLabEditor({
+    cascade,
     host: $('detail'),
     now,
     page: pg,
@@ -1897,6 +1988,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         newPage(p);
       } else {
         pushUndo();
+        delete pg().chain;
+        cascade.activate();
         pg().impact = data;
         forecast = LiveImpact.trajectory(data);
         if (run && pg().selected !== data.run.target) {
@@ -2081,7 +2174,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
   }
   function updateSummary() {
-    const info = N.summarize(tape, forecast);
+    const info = N.summarize(tape, cascade.active || forecast, cascade.calc());
     const status = playing ? '实时实验总结' : '实验总结';
     const box = $('summary');
     if (box) {
@@ -2430,6 +2523,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     ctx.fillText(D.timeLabel(w, end), W - 53, H - 3);
   }
   function display() {
+    cascade.sync();
     const p = pg(),
       w = now();
     set(
@@ -2447,7 +2541,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('follow').setAttribute('aria-pressed', String(!!opt.follow));
     if (ball) set($('height'), 'Z ' + fmt(ball.z, 2) + ' m');
     $('step').title = '计算下一步 ' + D.timeLabel(w, 1);
-    $('predict').title = '推演未来 ' + D.timeLabel(w, 400);
+    $('predict').title = pg().chain
+      ? '切换多体预测轨迹'
+      : ['transducer', 'cascade'].includes(pg().macroStarter)
+        ? '按面板设置冻结轨迹'
+        : '推演未来 ' + D.timeLabel(w, 400);
     for (const id of ['step', 'predict'])
       if ($(id).getAttribute('aria-label') !== $(id).title)
         $(id).setAttribute('aria-label', $(id).title);
@@ -2550,6 +2648,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       i.style.left = (+i.dataset.frame * 100) / (p.end || 1) + '%';
     const probe = N.verification(tape);
     $('ahead').hidden = !forecast && !probe;
+    $('ahead').classList.toggle('lc-preview', forecast?.type === 'chain');
     if (probe && !forecast) set($('ahead'), N.probeText(probe));
     $('predict').setAttribute('aria-pressed', String(!!forecast));
     if (forecast) {
@@ -2566,11 +2665,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
             : (cmp.unit ? '位置偏差 ' : '位置平均差 ') + fmt(cmp.mae, 5) + (cmp.unit || ' Å');
       set(
         $('ahead'),
-        forecast.target
-          ? `学习预测 · 物体 ${forecast.target} · ${forecast.model}\n${err}`
-          : `虚线 · ${D.timeLabel(w, forecast.last)} 预测　${Object.entries(out)
-              .map(([k, v]) => D.symbols[k] + ' × ' + v)
-              .join('  ')}\n${err}　·　H–H 用 RBF，其余沿用规则`,
+        forecast.type === 'chain'
+          ? '预测 ' +
+              forecast.target +
+              ' · ' +
+              (cmp?.mae != null ? '偏差 ' + LiveChainEvidence.distance(cmp.mae) : err)
+          : forecast.target
+            ? `学习预测 · 物体 ${forecast.target} · ${forecast.model}\n${err}`
+            : `虚线 · ${D.timeLabel(w, forecast.last)} 预测　${Object.entries(out)
+                .map(([k, v]) => D.symbols[k] + ' × ' + v)
+                .join('  ')}\n${err}　·　H–H 用 RBF，其余沿用规则`,
       );
     }
     tree();
@@ -2632,7 +2736,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       }
       if (ev.length) persist();
     }
-    if (w.stop || w.frame === pg().impact?.run?.last) pause();
+    if (w.stop || w.frame === pg().impact?.run?.last || w.frame === LiveChain.end(pg().chain)) {
+      pause();
+      persist();
+    }
   }
   function control() {
     if (playing) {
@@ -2778,6 +2885,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     persist();
     const p = N.page(nextName() + ' · ' + label + (variant ? '复验' : ''), variant?.w || make());
     p.macroStarter = key;
+    if (key === 'transducer') {
+      p.running = false;
+      p.rate = 2;
+      p.selected = 6;
+    }
+    if (key === 'cascade') {
+      p.running = false;
+      p.rate = 0.5;
+      p.selected = 5;
+    }
     if (key === 'piston') p.selected = p.edits[0].state.bodies.find((o) => o.k === 'cell').id;
     if (key === 'cart') {
       const load = p.edits[0].state.bodies.find((o) => o.cartPart === 'load');
@@ -2790,6 +2907,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.trails = true;
     toolMode();
     newPage(p);
+    if (['cascade', 'transducer'].includes(key)) return;
     if ((run || key === 'timing') && key !== 'incline')
       root.querySelector('[data-prop="measure"]').click();
     if (run) control();
@@ -2876,12 +2994,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   $('save').onclick = () => {
     persist();
-    const packet = N.packet(tape, forecast);
+    const packet = N.packet(tape, cascade.active || forecast);
+
     if (discovery.record()) packet.learning = discovery.record();
     downloadable('world-lab.scene.json', packet);
   };
   $('report').onclick = () => {
-    const summary = N.summarize(tape, forecast);
+    const summary = N.summarize(tape, cascade.active || forecast, cascade.calc());
     const w = now(),
       n = w.frame,
       all = [];
@@ -2992,7 +3111,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       '',
       '电子俘获采用缩放质量和软化势，光致分解为能量阈值模型，气室引用宏观样品量。以上现象来自模拟，未经实物测量。',
     ];
-    if (forecast) {
+    if (cascade.active) report.push('', LiveChainEvidence.markdown(cascade.calc(), cascade.active));
+    else if (forecast) {
       const cmp = N.compare(w, forecast);
       report.push(
         '',
@@ -3013,6 +3133,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       report.push('', '## 试样对应的冻结模型', '', LiveDiscovery.report(pg().probe.record));
     if (discovery.record()) report.push('', LiveDiscovery.report(discovery.record()));
     downloadable('world-lab.scene.md', report.join('\n'), 'text/markdown;charset=utf-8');
+  };
+  $('cascade').onclick = () => {
+    $('menu').hidden = true;
+    if (!root.classList.contains('wc-split')) $('dock').click();
+    labEditor.section('cascade');
   };
   $('menu-btn').onclick = () => {
     $('menu').hidden = !$('menu').hidden;
@@ -3098,6 +3223,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('view').value = 'reset';
   };
   $('predict').onclick = () => {
+    if (pg().chain) {
+      cascade.toggle();
+      return;
+    }
+    if (['cascade', 'transducer'].includes(pg().macroStarter)) {
+      labEditor.section('cascade');
+      $('detail').querySelector('[data-lc="freeze"]')?.click();
+      return;
+    }
     const progressive =
       !!(now().rods?.length || now().pistons?.length || now().bodies.some(D.macro.body.rigid)) &&
       !forecast;
@@ -3215,7 +3349,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (!tape) {
       open(index);
       toolMode();
-      if (starter && Object.hasOwn(tips, starter) && starter !== 'incline' && !pg().impact)
+      if (
+        starter &&
+        Object.hasOwn(tips, starter) &&
+        !['incline', 'cascade', 'transducer'].includes(starter) &&
+        !pg().impact &&
+        !pg().chain
+      )
         panel = 'measure';
     } else if (pg().running && !playing && pg().frame === pg().end && now().bodies.length)
       control();
@@ -3227,6 +3367,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     view.finishInput();
     desk.activate(false);
     pg().running = playing;
+    cascade.cancel();
     pause();
     hidden = true;
     cancelAnimationFrame(loop);

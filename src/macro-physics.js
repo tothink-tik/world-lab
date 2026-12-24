@@ -283,10 +283,18 @@ const MacroPhysics = (() => {
       vn = inner(v, n);
     if (b.solid === 'stick' && vn <= 0) {
       const stopped = times(speed(a), -a.massKg);
+      const state = {
+        wall: {
+          mass: a.massKg,
+          before: speed(a),
+          spinBefore: spin(a),
+          rotationBefore: body.rotational(a),
+        },
+      };
       a.pin = true;
       put(a, zero());
       rotate(a, zero());
-      measure.contact(a, b, n, stopped, -vn, true, at);
+      measure.contact(a, b, n, stopped, -vn, true, at, null, null, state);
       return -vn;
     }
     if (vn >= -1e-10) return 0;
@@ -300,7 +308,16 @@ const MacroPhysics = (() => {
     const before = isBall(b) && -vn > threshold ? [speed(a), speed(b)] : null;
     const approachState = before
       ? { spin: [spin(a), spin(b)], rotation: body.rotational(a) + body.rotational(b) }
-      : null;
+      : !isBall(b) && -vn > threshold
+        ? {
+            wall: {
+              mass: a.massKg,
+              before: speed(a),
+              spinBefore: spin(a),
+              rotationBefore: body.rotational(a),
+            },
+          }
+        : null;
     impulse(a, ra, total);
     if (ib) impulse(b, rb, times(total, -1));
     measure.contact(a, b, n, total, -vn, -vn > threshold, at, before, null, approachState);
@@ -391,12 +408,17 @@ const MacroPhysics = (() => {
     const d = inner(diff(o, b), n);
     return { gap: Math.abs(d) - o.radius, n: d < 0 ? times(n, -1) : n };
   }
-  function step(w, walls, metric) {
+  function step(w, walls, metric, reduced = false) {
     delete w.solverLimited;
     delete w.solverSteps;
     const piston = pneumatics.solver(w, dt, metric);
     if (w.bodies.some(body.rigid))
-      return rigid.step(w, dt, { instruments, coupling, structure, airKick: kick, piston }, metric);
+      return rigid.step(
+        w,
+        dt,
+        { instruments, coupling, structure, airKick: kick, piston, reduced },
+        metric,
+      );
     delete w.rigidContacts;
     const balls = w.bodies.filter(isBall);
     if (!balls.length) return;
@@ -416,7 +438,7 @@ const MacroPhysics = (() => {
     const boards = w.bodies.filter((o) => o.k === 'board');
     if (boards.length) walls = walls.concat(boards.map((o) => ({ o, shape: structure.box(o) })));
     const requested = Math.max(
-      coupling.subdivisions(links, dt, rods.length ? 24 : substeps),
+      coupling.subdivisions(links, dt, rods.length ? 24 : reduced ? 9 : substeps),
       piston?.need || 0,
     );
     const count = piston ? Math.min(400, requested) : requested;

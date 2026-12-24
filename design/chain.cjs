@@ -1,0 +1,280 @@
+'use strict';
+// A bounded, deterministic request. No live workspace or external source is read.
+const { object, list, pick } = require('./domain.js');
+const Machines = require('./machines.cjs');
+const D = require('../src/live-dynamics.js');
+const N = require('../src/live-notebook.js');
+const K = require('../src/live-chain.js');
+const C = require('../src/live-controls.js');
+const E = require('../src/live-chain-evidence.js');
+const number = { type: 'number' },
+  flag = { type: 'boolean' },
+  text = { type: 'string', maxLength: 1024 };
+const int = (minimum, maximum) => ({ type: 'integer', minimum, maximum });
+const optional = (required, extras) => {
+  const o = object(required);
+  Object.assign(o.properties, extras);
+  return o;
+};
+const nullable = (s) => ({ oneOf: [s, { type: 'null' }] });
+const value = nullable(number),
+  point = object({ x: number, y: number, z: number });
+function input(schema) {
+  const { steps, ...fields } = schema.properties;
+  return optional(
+    { steps: int(1, 360) },
+    {
+      preset: pick('cascade', 'transducer'),
+      scene: optional({}, fields),
+      target: int(1, 48),
+      range: flag,
+      reuse: flag,
+      change: optional(
+        {
+          kind: pick('amount', 'move', 'spring', 'detach', 'mass', 'vx', 'mu', 'gravity'),
+          id: int(0, 64),
+        },
+        {
+          value: number,
+          at: int(0, 359),
+        },
+      ),
+    },
+  );
+}
+const step = int(0, 360),
+  id = int(0, 48),
+  count = int(0, 6000);
+const output = object({
+  version: text,
+  method: pick('probes', 'reuse'),
+  dt: number,
+  microStepFs: number,
+  first: step,
+  last: step,
+  until: step,
+  complete: flag,
+  target: id,
+  bodyCount: id,
+  intervention: nullable(text),
+  summary: text,
+  notes: list(text, 18),
+  check: object({ surfaceCount: id, forceCount: count, speedMAE: value, forceMAE: value }),
+  surfaces: list(object({ id, e: number, mu: number }), 48),
+  springs: list(object({ a: id, b: id, k: number, d: number }), 64),
+  position: value,
+  speed: value,
+  constantVelocity: value,
+  overlap: nullable(object({ old: number, updated: number, count, frames: step })),
+  contrast: nullable(
+    object({
+      through: step,
+      target: id,
+      firstShift: nullable(step),
+      distance: value,
+      dx: value,
+      missing: list(text, 3000),
+      added: list(text, 3000),
+    }),
+  ),
+  scores: object({ matched: count, missed: count, extra: count, pending: count, f1: value }),
+  events: list(
+    object({
+      kind: text,
+      title: text,
+      id,
+      peer: id,
+      state: pick('hit', 'miss', 'extra', 'future'),
+      expected: value,
+      observed: value,
+      delta: value,
+      expectedFs: value,
+      observedFs: value,
+      normal: value,
+      tangent: value,
+      deltaK: value,
+      deltaP: nullable(point),
+    }),
+    6000,
+  ),
+  rows: list(
+    object({
+      frame: step,
+      seconds: number,
+      position: number,
+      velocity: number,
+      previous: value,
+      linear: number,
+      range: value,
+      target: value,
+      predicted: nullable(point),
+      actual: nullable(point),
+    }),
+    360,
+  ),
+  chambers: list(
+    object({
+      id,
+      pressureMAE: number,
+      strokeMAE: value,
+      peakPressure: number,
+      peakStroke: value,
+      series: list(
+        object({
+          frame: step,
+          forecastKPa: number,
+          actualKPa: number,
+          forecastM: value,
+          actualM: value,
+        }),
+        360,
+      ),
+    }),
+    8,
+  ),
+  objects: list(object({ id, count, position: number, velocity: number, peak: number }), 48),
+});
+function compute({ scene, target, steps, range = false, change, preset, reuse = false }) {
+  if (reuse && !change) throw Error('沿用原标定需要先指定干预。');
+  if (scene && preset) throw Error('只能选用一种场景来源。');
+  if (scene && steps > 100) throw Error('自建接口场景每次最多 100 步。');
+  const w = scene
+    ? Machines.buildScene(scene).w
+    : preset === 'transducer'
+      ? C.pistonScene()
+      : K.scene();
+  target ??= scene ? w.bodies.find(D.macro.isBody)?.id : preset === 'transducer' ? 6 : 5;
+  if (!D.macro.isBody(D.byId(w, target))) throw Error('目标编号必须是场景中的运动体。');
+  if (
+    change &&
+    ((change.at ?? 0) >= steps || (change.kind === 'detach') === (change.value !== undefined))
+  )
+    throw Error('请在窗口结束前干预。断开连接不填数值，其他条件需提供数值。');
+  const p = N.validate(N.page('推演', w)),
+    t = new N.Tape(p);
+  p.chain = K.make(K.freeze(w, { target, span: steps, range }));
+  const original = K.project(p.chain.root);
+  let a = original,
+    intervention = null;
+  while (p.frame < steps) {
+    if (change && p.frame === (change.at ?? 0)) {
+      t.change('单变量干预', (state) => {
+        intervention = K.intervene(state, change);
+      });
+      p.chain = K.rebase(p.chain, t.now, { reuse });
+      a = K.project(p.chain.recent);
+    }
+    t.advance();
+    if (t.now.stop || t.now.eventLimit || t.now.solverLimited) break;
+  }
+  const m = E.measure(t, a, a === original ? null : original),
+    l = m.links,
+    c = m.contrast;
+  if (l.links.length > 6000 || m.observed.length > 3000) throw Error('事件过密，请缩短窗口。');
+  return {
+    version: K.version,
+    method: a.method,
+    dt: D.macro.dt,
+    microStepFs: D.DT,
+    target,
+    first: m.first,
+    last: m.last,
+    until: m.until,
+    complete: m.complete,
+    bodyCount: a.states[0].bodies.length,
+    intervention,
+    summary: E.outline(m),
+    notes: E.signals(m),
+    check: a.check,
+    surfaces: a.parameters.surfaces.map((x) => ({ id: x.id, e: x.e.value, mu: x.mu.value })),
+    springs: a.parameters.springs.map((x) => ({ a: x.a, b: x.b, k: x.k.value, d: x.d.value })),
+    position: m.average,
+    speed: m.speed,
+    constantVelocity: m.linear,
+    overlap: m.overlap,
+    contrast:
+      c && !c.limited
+        ? {
+            through: c.through,
+            target: c.target,
+            distance: c.position,
+            dx: c.dx,
+            firstShift: c.shift,
+            missing: c.skipped.map((e) => e.title),
+            added: c.added.map((e) => e.title),
+          }
+        : null,
+    scores: { matched: l.matched, missed: l.missed, extra: l.extra, pending: l.pending, f1: l.f1 },
+    events: l.links.map(({ observed: s, predicted: p, delta, state }) => {
+      const e = s || p;
+      return {
+        kind: e.kind,
+        title: e.title,
+        id: e.id,
+        peer: e.peer,
+        state,
+        expected: p?.seconds ?? null,
+        observed: s?.seconds ?? null,
+        delta: delta ?? null,
+        expectedFs: p?.fs ?? null,
+        observedFs: s?.fs ?? null,
+        normal: s?.normal ?? null,
+        tangent: s?.tangent ?? null,
+        deltaK: s?.deltaK ?? null,
+        deltaP: s?.deltaP ?? null,
+      };
+    }),
+    rows: m.rows.map(
+      ({
+        frame,
+        seconds,
+        position,
+        velocity,
+        previous,
+        linear,
+        range,
+        target,
+        predicted,
+        actual,
+      }) => ({
+        frame,
+        seconds,
+        position,
+        velocity,
+        previous,
+        linear,
+        range,
+        target,
+        predicted,
+        actual,
+      }),
+    ),
+    chambers: m.gas.map((g) => ({
+      id: g.id,
+      pressureMAE: g.pressureMAE,
+      strokeMAE: g.strokeMAE,
+      peakPressure: g.peakPressure,
+      peakStroke: g.strokeMAE == null ? null : g.peakStroke,
+      series: m.rows.flatMap((r) =>
+        r.cells
+          .filter((c) => c.id === g.id)
+          .map((c) => ({
+            frame: r.frame,
+            forecastKPa: c.predicted.pressure,
+            actualKPa: c.actual.pressure,
+            forecastM: c.predicted.stroke,
+            actualM: c.actual.stroke,
+          })),
+      ),
+    })),
+    objects: m.objects,
+  };
+}
+function run(args) {
+  try {
+    return compute(args);
+  } catch (e) {
+    throw new RangeError(e.message);
+  }
+}
+module.exports = { input, output, run };

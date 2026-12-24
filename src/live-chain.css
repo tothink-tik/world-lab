@@ -1,0 +1,255 @@
+/* Continuous forecasts share the editor rail on both narrow and wide stages. */
+#bench .le-main .le-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+#bench .le-main .le-tabs button {
+  font-size: 11.5px;
+  padding: 6px 1px;
+}
+#bench .lc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#bench .lc-main [hidden],
+#bench .lc-main :is(p, .lc-notes):empty {
+  display: none !important;
+}
+#bench .lc-main .lc-between,
+#bench .lc-main .lc-inline,
+#bench .lc-main .lc-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#bench .lc-main .lc-check {
+  justify-content: flex-start;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+#bench .lc-main .lc-check input {
+  min-height: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: #5fe0c0;
+  margin: 0;
+}
+#bench .lc-main .lc-inline input {
+  width: 65%;
+}
+#bench .lc-main .lc-between select {
+  width: auto;
+  flex: 1;
+}
+#bench .lc-main .lc-between > :is(span, button) {
+  white-space: nowrap;
+}
+#bench .lc-main .lc-check input {
+  flex: none;
+}
+#bench .lc-main .lc-refresh {
+  background: #314366;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#bench .lc-main .lc-progress {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 4px 9px #080e1488;
+}
+#bench #ws-ahead.lc-preview {
+  right: 10px;
+  bottom: 33px;
+  line-height: 1.4;
+  padding: 4px 7px;
+  pointer-events: none;
+}
+@media (max-width: 680px) {
+  #bench #ws-ahead.lc-preview {
+    right: 5px;
+    bottom: 6px;
+    font-size: 10px;
+  }
+}
+#bench .lc-main label {
+  color: #aeccda;
+}
+#bench .lc-pair {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 9px;
+}
+#bench .lc-pair label {
+  display: grid;
+  gap: 4px;
+}
+#bench .lc-pair :is(input, select),
+#bench .lc-main select {
+  width: 100%;
+}
+#bench .le-main button.lc-primary {
+  background: #68e1c6;
+  color: #0b2b2d;
+  font-weight: 650;
+  border-color: #84ebce;
+}
+#bench .le-main button.lc-accent {
+  background: #284361;
+  border-color: #6da8d8;
+  color: #d4eaff;
+}
+#bench .lc-main :is(.lc-primary, .lc-accent):hover {
+  filter: brightness(1.1);
+}
+#bench .lc-main .lc-old,
+#bench .lc-main .lc-notes p {
+  color: #ffca8a;
+}
+#bench .lc-main .lc-green {
+  color: #59e0c3;
+}
+#bench .lc-instrument {
+  border-left: 2px solid #4ab39e;
+  padding: 9px 10px;
+  background: #132933;
+  border-radius: 0 6px 6px 0;
+  overflow-wrap: anywhere;
+}
+#bench .lc-instrument p {
+  margin: 5px 0 0;
+  color: #bdd1df;
+}
+#bench .lc-progress {
+  padding: 9px;
+  border: 1px solid #456579;
+  background: #162d3c;
+  border-radius: 6px;
+}
+#bench .lc-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #59e0c3;
+}
+#bench .lc-metrics {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 6px;
+}
+#bench .lc-metrics > div {
+  display: flex;
+  flex-direction: column;
+  padding: 7px;
+  background: #182d3c;
+  border: 1px solid #294151;
+  border-radius: 7px;
+}
+#bench .lc-metrics b {
+  display: block;
+  font-weight: 550;
+  font-size: clamp(11px, 4.45cqi, 17px);
+  color: #e3f3fc;
+}
+#bench .lc-metrics > div:first-child b {
+  color: #70e6d2;
+}
+#bench .lc-chart {
+  border: 1px solid #284050;
+  background: #0c1822;
+  padding: 6px 8px;
+  color: #acc2d3;
+  font-size: 11px;
+  border-radius: 6px;
+}
+#bench .lc-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#bench .lc-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 235px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#bench .le-main .lc-event {
+  display: grid;
+  grid-template-columns: 23px 1fr auto;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  color: #dce8f2;
+  text-align: left;
+  background: #142638;
+  border: 1px solid #2d4256;
+  flex: none;
+}
+#bench .le-main .lc-event:hover,
+#bench .le-main .lc-event[aria-current='true'] {
+  border-color: #6bbaad;
+  background: #1f3d46;
+}
+#bench .le-main .lc-event small {
+  display: block;
+  font-size: 10.5px;
+}
+#bench .lc-event b {
+  font-weight: 500;
+  color: #95b7ce;
+}
+#bench .lc-event em {
+  font-size: 11px;
+  color: #94b0c6;
+  font-style: normal;
+}
+#bench .lc-event[data-state='hit'] em {
+  color: #59e0c3;
+}
+#bench .lc-event:is([data-state='extra'], [data-state='miss']) em {
+  color: #ffc17c;
+}
+#bench .lc-main details {
+  background: #111e2c;
+  border: 1px solid #30475a;
+  border-radius: 6px;
+}
+#bench .lc-main summary {
+  cursor: pointer;
+  padding: 9px 10px;
+  color: #d4e4ef;
+  font-size: 12px;
+}
+#bench .lc-main details > .lc-stack {
+  padding: 0 9px 10px;
+}
+#bench .lc-main table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+#bench .lc-main :is(th, td) {
+  border-bottom: 1px solid #2c4050;
+  padding: 4px 2px;
+  overflow-wrap: anywhere;
+}
+#bench .lc-main th {
+  font-weight: 500;
+  color: #91b2c6;
+}
+@container (max-width:231px) {
+  #bench .le-main .le-tabs {
+    grid-template-columns: 1fr 1fr;
+  }
+  #bench .lc-pair {
+    grid-template-columns: 1fr;
+  }
+}

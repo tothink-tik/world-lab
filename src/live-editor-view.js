@@ -20,6 +20,7 @@ function createLabEditor({
   output,
   history,
   record,
+  cascade,
   startImpact,
   branchImpact,
   fitImpact,
@@ -332,7 +333,7 @@ function createLabEditor({
   function mountBalance() {
     const a = cur(),
       w = now();
-    if (!F.eligible(w, a)) {
+    if (sheet !== 'cascade' && !F.eligible(w, a)) {
       const candidates = w.bodies.filter((o) => F.eligible(w, o));
       host.innerHTML =
         '<div class="le-main"><div class="le-head"><strong>力学分析</strong></div><p>选择碰撞球、方块、车轮、绝对平面或有限板，核对实际受力。电子和质子的力请在控制面板中逐步核对。</p><div class="le-tools">' +
@@ -348,13 +349,14 @@ function createLabEditor({
       use('go', () => setPanel('controls'));
       return () => {};
     }
-    const b = localPeer();
-    pinPeer(b);
+    const b = sheet === 'cascade' ? null : localPeer();
+    if (sheet !== 'cascade') pinPeer(b);
     const body = M.isBody(a);
     const tabs = [
       ['forces', '受力明细'],
       ['profiles', '材料库'],
       ['impact', 'AI 碰撞'],
+      ['cascade', 'AI 连锁'],
     ];
     const header =
       '<div class="le-head"><strong>' +
@@ -381,6 +383,7 @@ function createLabEditor({
         header +
         '<div data-ek="sheet"></div></section>';
       bind();
+      if (sheet === 'cascade') return cascade.mount(el('sheet'), clock);
       return sheet === 'impact' ? impact.mount() : profiles.mount();
     }
     const pairInputs = (o, k) =>

@@ -1,0 +1,10 @@
+{
+  "preset": "cascade",
+  "steps": 70,
+  "target": 5,
+  "change": {
+    "kind": "move",
+    "id": 10,
+    "value": 1.2
+  }
+}

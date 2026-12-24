@@ -178,6 +178,7 @@ test('MCP 握手与错误边界', () => {
   assert.deepEqual(
     exposed.sort(),
     [
+      'world_chain',
       'world_contact',
       'world_macro',
       'world_discover',
@@ -257,7 +258,7 @@ test('MCP 真实标准输入输出只返回 JSON-RPC，和内核一致', () => {
   assert.deepEqual(r.structuredContent, json(E.run(flow(2))));
   assert.deepEqual(JSON.parse(r.content[0].text), r.structuredContent);
 });
-test('本机 HTTP 仅接受鉴权请求，检查长度和来源，十三个入口与内核一致', async (t) => {
+test('本机 HTTP 仅接受鉴权请求，检查长度和来源，接口传输结果与内核一致', async (t) => {
   assert.throws(() => server('short'));
   const secret = randomBytes(32).toString('hex');
   const s = server(secret);

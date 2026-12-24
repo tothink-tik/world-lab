@@ -68,6 +68,18 @@ const MacroInstruments = (() => {
         seconds: start + elapsed,
         normalImpulse: normal,
         tangentImpulse: tangent,
+        // A fixed wall is not a second finite mass. Record the moving body's
+        // actual pre/post state, including simultaneous constraint impulses.
+        ...(state?.wall
+          ? {
+              wallMotion: {
+                ...state.wall,
+                after: B.speed(a),
+                spinAfter: B.spin(a),
+                rotationAfter: B.rotational(a),
+              },
+            }
+          : {}),
         ...(point ? { point } : {}),
         ...(before
           ? {

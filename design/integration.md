@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 连续多体推演 | `POST /v1/chain` | `world_chain` | 七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
 | 斜面碰撞 | `POST /v1/contact` | `world_contact` | 传入球与绝对平面，返回探测过程、留出结果、可选外部对照及冻结后的逐步核对 |
 | 观测学习 | `POST /v1/discover` | `world_discover` | 提交实验初态或自定义数据，返回训练、验证、推测、时间序列与可选新高度复验 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
@@ -95,6 +96,32 @@
 - `metrics` 对应末段历史留出，`series.metrics` 对应冻结后新取得的读数。两组不能混用。
 - `meterSeries.reboundZ` 是新球心高度。仅允许竖直单球、水平反弹面和逐步 Z 速度采样。返回 `rebound.baseline`、`rebound.revised` 和 `rebound.rows`。两种速度误差都使用预测减去模拟仪表，单位 m/s。
 - `trajectorySteps` 适用于已识别质量和重力的自由运动。训练数据与请求副本不写入浏览器档案。[协议回归](../tests/machine-api.test.js)与[换高度测试](../tests/rebound.test.js)覆盖参数、边界及读数。
+
+### 连续多体推演 · 1.10
+
+使用 [完整请求](../examples/World-Lab-v0.19-request.json) 就能复算移门对照。以下代码演示同一份处理函数，运行不需要启动网络服务。
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const request = require('./examples/World-Lab-v0.19-request.json');
+const gate = call('world_chain', request);
+console.log(gate.overlap, gate.contrast);
+const gas = call('world_chain', { preset: 'transducer', steps: 300 });
+console.log(gas.chambers[0].peakStroke);
+```
+
+| 字段 | 用法 |
+| --- | --- |
+| `steps` | 必填整数。内置场景 1 至 360，外部自建场景 1 至 100 |
+| `preset` 或 `scene` | 两者只可填一个。省略时用七体装置 `cascade`。氢气活塞为 `transducer`。自建 `scene` 采用 `world_macro` 的初始对象、仪器和环境字段，步数写在请求外层 |
+| `target` | 重点跟踪的宏观运动体编号。默认取内置车架、气缸负载或第一件自建运动体 |
+| `range` | 设为 true 时额外计算两次标定扰动。返回 `rows[].range`，单位 m。默认关闭 |
+| `change` | 可选的单变量干预。给出 `kind`、`id`、`value` 和可选的 `at`。干预步从 0 开始，必须早于窗口终点 |
+| `reuse` | 仅用于有干预的请求。true 表示只沿用原接触或弹簧标定，默认重新探测 |
+
+`move` 设置门或探针的 Y 坐标，`spring` 设置弹簧刚度，`detach` 断开弹簧且不填值。弹簧按数组从 0 起编号。`gravity` 使用 id 0，设置朝负 Z 的重力。`mass`、`vx`、`mu`、`amount` 分别指定运动体质量、X 速度、接触摩擦和气室取样量，按场景对象编号填写。气量单位为 mmol。
+
+返回的 `rows` 只覆盖干预后的核对窗口。`position` 是逐步位置平均差，`overlap` 只比较相同对象和时刻的新旧预测，`contrast` 比较实际模拟与未改动副本。`scores` 记录事件配对，`events` 逐条保留预测时间、观测时间和冲量，时差为观测减预测。单位为 m、s、N·s、J，微观事件另列 fs。气室返回 `chambers` 中的压强 kPa 和行程 m。两种世界时间按步号对齐。完整限制见[模型说明](../docs/lab-0.19.md)。
 
 ### 单次接触与材料 · 1.9
 
