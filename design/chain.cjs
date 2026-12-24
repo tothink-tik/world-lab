@@ -2,6 +2,10 @@
 // A bounded, deterministic request. No live workspace or external source is read.
 const { object, list, pick } = require('./domain.js');
 const Machines = require('./machines.cjs');
+const F = require('../src/live-free-fall.js');
+const O = require('../src/live-observations.js');
+const R = require('../src/live-resolution.js');
+const L = require('../src/live-chain-model.js');
 const D = require('../src/live-dynamics.js');
 const N = require('../src/live-notebook.js');
 const K = require('../src/live-chain.js');
@@ -24,9 +28,24 @@ function input(schema) {
   return optional(
     { steps: int(1, 360) },
     {
-      preset: pick('cascade', 'transducer'),
+      preset: pick('cascade', 'transducer', 'fall'),
       scene: optional({}, fields),
       target: int(1, 48),
+      profile: pick(...K.profiles),
+      resolution: { type: 'number', enum: L.resolutions },
+      external: optional(
+        {
+          kind: pick('reference', 'instrument'),
+          source: { type: 'string', maxLength: 80 },
+          csv: { type: 'string', maxLength: O.maxBytes },
+        },
+        {
+          target: int(1, 48),
+          cell: int(1, 48),
+          fitGravity: flag,
+          interpolation: pick('linear', 'hermite'),
+        },
+      ),
       range: flag,
       reuse: flag,
       change: optional(
@@ -58,7 +77,7 @@ const output = object({
   bodyCount: id,
   intervention: nullable(text),
   summary: text,
-  notes: list(text, 18),
+  notes: list(text, 36),
   check: object({ surfaceCount: id, forceCount: count, speedMAE: value, forceMAE: value }),
   surfaces: list(object({ id, e: number, mu: number }), 48),
   springs: list(object({ a: id, b: id, k: number, d: number }), 64),
@@ -134,16 +153,174 @@ const output = object({
   ),
   objects: list(object({ id, count, position: number, velocity: number, peak: number }), 48),
 });
-function compute({ scene, target, steps, range = false, change, preset, reuse = false }) {
+const channelStats = nullable(
+  object({ mae: number, rmse: number, bias: number, peak: number, at: number }),
+);
+const mode = pick('fast', 'primary', 'half', 'actual');
+const summarySchema = object({
+  key: mode,
+  position: value,
+  matched: count,
+  sameFrame: count,
+  observed: count,
+  extra: count,
+  missed: count,
+  pending: count,
+  f1: value,
+  secondsMAE: value,
+  fsMAE: value,
+  pressureMAE: value,
+  strokeMAE: value,
+  outside: int(0, 500000),
+});
+const firstReading = object({ key: mode, r: number, energy: number, time: number, bond: flag });
+const sample = object({
+  frame: number,
+  seconds: number,
+  measured: number,
+  status: pick(...Object.keys(O.reasons)),
+  predicted: value,
+  simulated: value,
+});
+Object.assign(output.properties, {
+  profile: pick(...K.profiles),
+  resolution: { type: 'number', enum: L.resolutions },
+  diagnostics: object({
+    training: object({
+      name: text,
+      domain: list(number, 2, 2),
+      examples: int(1, 1e6),
+      trajectories: count,
+    }),
+    metrics: list(summarySchema, 3, 1),
+    first: nullable(object({ frame: step, pair: text, readings: list(firstReading, 4, 1) })),
+    firstBond: list(object({ key: mode, frame: nullable(step) }), 4),
+    contacts: list(
+      object({
+        frame: step,
+        pair: text,
+        changed: flag,
+        paths: list(
+          object({
+            key: mode,
+            count,
+            steps: int(1, 1e6),
+            threshold: value,
+            seconds: list(number, 3000),
+          }),
+          4,
+        ),
+      }),
+      12000,
+    ),
+    clipped: count,
+  }),
+  external: optional(
+    {
+      kind: pick('reference', 'instrument'),
+      interpolation: pick('linear', 'hermite'),
+      source: text,
+      target: nullable(id),
+      cell: nullable(id),
+      total: count,
+      until: step,
+      channels: list(
+        object({
+          key: pick(...Object.keys(O.labels)),
+          unit: pick('m', 'kPa'),
+          used: count,
+          pending: count,
+          skipped: count,
+          interpolated: count,
+          predicted: channelStats,
+          simulated: channelStats,
+          samples: list(sample, O.maxRows),
+        }),
+        5,
+      ),
+    },
+    {
+      gravity: {
+        oneOf: [
+          object({ reason: text }),
+          object({
+            estimated: number,
+            baseline: number,
+            train: count,
+            test: count,
+            cutoff: number,
+            trainMAE: number,
+            baseMAE: number,
+            testMAE: number,
+          }),
+        ],
+      },
+    },
+  ),
+});
+function diagnostics(d) {
+  const first = d.first;
+  return {
+    training: d.training,
+    metrics: Object.entries(d.metrics).map(([key, x]) => ({ key, ...x })),
+    first: first
+      ? {
+          frame: first.frame,
+          pair: first.key,
+          readings: R.columns.filter((k) => first[k]).map((key) => ({ ...first[key], key })),
+        }
+      : null,
+    firstBond: Object.entries(d.terminal).map(([key, frame]) => ({ key, frame })),
+    contacts: d.bursts.flatMap((z) => {
+      const s = d.series.find((r) => r.frame === z.frame);
+      if (!s) return [];
+      return [
+        {
+          frame: z.frame,
+          pair: z.pair,
+          changed: z.changed,
+          paths: Object.entries(z.times).map(([key, times]) => ({
+            key,
+            count: times.length,
+            steps: s.steps[key],
+            threshold: s.threshold[key],
+            seconds: times.map((x) => x.seconds),
+          })),
+        },
+      ];
+    }),
+    clipped: d.clipped,
+  };
+}
+function compute({
+  scene,
+  target,
+  steps,
+  range = false,
+  change,
+  preset,
+  reuse = false,
+  profile,
+  resolution,
+  external,
+}) {
   if (reuse && !change) throw Error('沿用原标定需要先指定干预。');
   if (scene && preset) throw Error('只能选用一种场景来源。');
   if (scene && steps > 100) throw Error('自建接口场景每次最多 100 步。');
   const w = scene
     ? Machines.buildScene(scene).w
-    : preset === 'transducer'
-      ? C.pistonScene()
-      : K.scene();
-  target ??= scene ? w.bodies.find(D.macro.isBody)?.id : preset === 'transducer' ? 6 : 5;
+    : preset === 'fall'
+      ? F.scene()
+      : preset === 'transducer'
+        ? C.pistonScene()
+        : K.scene();
+  target ??= scene
+    ? w.bodies.find(D.macro.isBody)?.id
+    : preset === 'fall'
+      ? 1
+      : preset === 'transducer'
+        ? 6
+        : 5;
   if (!D.macro.isBody(D.byId(w, target))) throw Error('目标编号必须是场景中的运动体。');
   if (
     change &&
@@ -152,7 +329,9 @@ function compute({ scene, target, steps, range = false, change, preset, reuse = 
     throw Error('请在窗口结束前干预。断开连接不填数值，其他条件需提供数值。');
   const p = N.validate(N.page('推演', w)),
     t = new N.Tape(p);
-  p.chain = K.make(K.freeze(w, { target, span: steps, range }));
+  p.chain = K.make(K.freeze(w, { target, span: steps, range, profile, resolution }));
+  if (external) p.chain.external = O.bind(external, w);
+  else if (preset === 'fall') p.chain.external = F.record(target);
   const original = K.project(p.chain.root);
   let a = original,
     intervention = null;
@@ -174,6 +353,10 @@ function compute({ scene, target, steps, range = false, change, preset, reuse = 
   return {
     version: K.version,
     method: a.method,
+    ...(profile ? { profile } : {}),
+    ...(resolution !== undefined ? { resolution } : {}),
+    ...(m.diagnostics ? { diagnostics: diagnostics(m.diagnostics) } : {}),
+    ...(m.external ? { external: m.external } : {}),
     dt: D.macro.dt,
     microStepFs: D.DT,
     target,

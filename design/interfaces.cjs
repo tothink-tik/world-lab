@@ -176,7 +176,7 @@ const table = [
     'world_chain',
     'POST',
     '/v1/chain',
-    '多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置或 preset=transducer 的氢气活塞，最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。',
+    '多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置，可选 preset=transducer 的氢气活塞或 fall 的双钢球落体（附公开教学样例读数，target 为 1 或 2），最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。profile 可选 fast（兼容默认）、refined（同步预测）或 audit（三路核对）。resolution 设置标定读数分辨率，默认 0.01。external 仅用于外部核对。CSV 首列 frame 或 t_s，其他列可用 x_m、y_m、z_m、pressure_kPa、stroke_m，分别指定 target 物体或 cell 气室。位置插值 interpolation 可选 linear 或 hermite。fitGravity 可请求用前半段 z_m 读数估计自由落体重力，后半段单独复核。',
     chain.input(siInput),
     chain.run,
   ],
@@ -630,7 +630,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.10.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.11.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

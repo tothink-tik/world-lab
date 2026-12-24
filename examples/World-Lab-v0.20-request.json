@@ -1,0 +1,7 @@
+{
+  "preset": "fall",
+  "target": 1,
+  "steps": 12,
+  "profile": "audit",
+  "resolution": 0.0001
+}

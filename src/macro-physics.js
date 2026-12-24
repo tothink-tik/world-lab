@@ -211,7 +211,7 @@ const MacroPhysics = (() => {
         ) &&
           o.massKg >= 0.001 &&
           o.massKg <= 1e6 &&
-          (o.k === 'box' || (o.radius >= 0.01 && o.radius <= 100)) &&
+          (o.k === 'box' || (o.radius >= (o.k === 'ball' ? 0.005 : 0.01) && o.radius <= 100)) &&
           o.rest >= 0 &&
           o.rest <= 1 &&
           o.mu >= 0 &&
@@ -408,7 +408,9 @@ const MacroPhysics = (() => {
     const d = inner(diff(o, b), n);
     return { gap: Math.abs(d) - o.radius, n: d < 0 ? times(n, -1) : n };
   }
-  function step(w, walls, metric, reduced = false) {
+  function step(w, walls, metric, quality = false) {
+    const reduced = quality === true,
+      subdivide = quality === 'half';
     delete w.solverLimited;
     delete w.solverSteps;
     const piston = pneumatics.solver(w, dt, metric);
@@ -416,7 +418,7 @@ const MacroPhysics = (() => {
       return rigid.step(
         w,
         dt,
-        { instruments, coupling, structure, airKick: kick, piston, reduced },
+        { instruments, coupling, structure, airKick: kick, piston, reduced, subdivide },
         metric,
       );
     delete w.rigidContacts;
@@ -437,13 +439,15 @@ const MacroPhysics = (() => {
     );
     const boards = w.bodies.filter((o) => o.k === 'board');
     if (boards.length) walls = walls.concat(boards.map((o) => ({ o, shape: structure.box(o) })));
-    const requested = Math.max(
-      coupling.subdivisions(links, dt, rods.length ? 24 : reduced ? 9 : substeps),
-      piston?.need || 0,
-    );
-    const count = piston ? Math.min(400, requested) : requested;
+    const requested =
+      (subdivide ? 2 : 1) *
+      Math.max(
+        coupling.subdivisions(links, dt, rods.length ? 24 : reduced ? 9 : substeps),
+        piston?.need || 0,
+      );
+    const count = piston || subdivide ? Math.min(400, requested) : requested;
     if (requested > count) w.solverLimited = true;
-    if (links.length || rods.length || piston) w.solverSteps = count;
+    if (links.length || rods.length || piston || subdivide) w.solverSteps = count;
     const h = dt / count;
     // Only normal acceleration contributes to resting contact. A sideways force
     // must not prevent restitution against the floor.

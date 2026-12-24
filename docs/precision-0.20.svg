@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" role="img" aria-labelledby="title desc">
+<title id="title">World Lab · 三个可复算实验</title>
+<desc id="desc">钢球重力估计在两组留出数据上表现相反。连续碰撞对积分步长敏感。氢分子取样时机取决于能量与连续计时。</desc>
+<g font-family="Segoe UI,Microsoft YaHei,Noto Sans CJK SC,sans-serif">
+<rect x="0" y="0" width="1000" height="610" rx="18" fill="#0c1824"/>
+<text x="30" y="43" font-size="26" font-weight="650" fill="#edf5ff" text-anchor="start">World Lab    /    观测、拟合与复核</text>
+<text x="964" y="40" font-size="16" font-weight="550" fill="#61e1c6" text-anchor="end">v0.20     ·     数值复验</text>
+<rect x="22" y="65" width="956" height="240" rx="14" fill="#142637"/>
+<text x="44" y="99" font-size="21" font-weight="600" fill="#edf5ff" text-anchor="start">01    仅用前五个高度估计重力</text>
+<text x="44" y="127" font-size="16" font-weight="400" fill="#a4b9cd" text-anchor="start">后五点高度平均绝对差，单位 mm。条越短，偏差越小。</text>
+<text x="710" y="100" font-size="16" font-weight="400" fill="#a9bcff" text-anchor="start">■  原重力</text>
+<text x="828" y="100" font-size="16" font-weight="400" fill="#61e1c6" text-anchor="start">■  估计重力</text>
+<text x="44" y="173" font-size="18" font-weight="600" fill="#edf5ff" text-anchor="start">钢球 1</text>
+<rect x="128" y="148" width="418.72" height="13" rx="4" fill="#a9bcff"/>
+<text x="556.72" y="160" font-size="15" font-weight="550" fill="#a9bcff" text-anchor="start">2.136</text>
+<rect x="128" y="170" width="241.06" height="13" rx="4" fill="#61e1c6"/>
+<text x="379.06" y="182" font-size="15" font-weight="550" fill="#61e1c6" text-anchor="start">1.230</text>
+<text x="733" y="171" font-size="16" font-weight="400" fill="#a4b9cd" text-anchor="start">估计 g = 9.8416 m/s²</text>
+<text x="44" y="236" font-size="18" font-weight="600" fill="#edf5ff" text-anchor="start">钢球 2</text>
+<rect x="128" y="211" width="351.94" height="13" rx="4" fill="#a9bcff"/>
+<text x="489.94" y="223" font-size="15" font-weight="550" fill="#a9bcff" text-anchor="start">1.796</text>
+<rect x="128" y="233" width="504.07" height="13" rx="4" fill="#61e1c6"/>
+<text x="642.0699999999999" y="245" font-size="15" font-weight="550" fill="#61e1c6" text-anchor="start">2.572</text>
+<text x="733" y="234" font-size="16" font-weight="400" fill="#a4b9cd" text-anchor="start">估计 g = 9.8600 m/s²</text>
+<text x="44" y="287" font-size="15" font-weight="400" fill="#a4b9cd" text-anchor="start">ČVUT 教学样例    /    标尺分度 1 cm，计时分度 1 ms。两组独立释放，未用后五点调参。</text>
+<rect x="22" y="321" width="468" height="245" rx="14" fill="#142637"/>
+<rect x="507" y="321" width="471" height="245" rx="14" fill="#142637"/>
+<text x="44" y="355" font-size="20" font-weight="600" fill="#edf5ff" text-anchor="start">02    第 33 步的球与方块</text>
+<text x="530" y="355" font-size="20" font-weight="600" fill="#edf5ff" text-anchor="start">03    第 180 步的双氢能量</text>
+<text x="44" y="383" font-size="15" font-weight="400" fill="#a4b9cd" text-anchor="start">按接触时刻分别计数，单位 ms</text>
+<text x="530" y="383" font-size="15" font-weight="400" fill="#a4b9cd" text-anchor="start">相对能量低于 −0.01 eV 才可能计时</text>
+<text x="44" y="416" font-size="15" font-weight="400" fill="#ffbf74" text-anchor="start">快速预测</text>
+<line x1="135" y1="411" x2="426" y2="411" stroke="#304b62"/>
+<text x="458" y="416" font-size="16" font-weight="400" fill="#ffbf74" text-anchor="start">2</text>
+<circle cx="260.52" cy="411" r="5" fill="#ffbf74"/>
+<circle cx="347.02" cy="411" r="5" fill="#ffbf74"/>
+<text x="44" y="446" font-size="15" font-weight="400" fill="#61e1c6" text-anchor="start">同步预测</text>
+<line x1="135" y1="441" x2="426" y2="441" stroke="#304b62"/>
+<text x="458" y="446" font-size="16" font-weight="400" fill="#61e1c6" text-anchor="start">3</text>
+<circle cx="168.67" cy="441" r="5" fill="#61e1c6"/>
+<circle cx="240.8" cy="441" r="5" fill="#61e1c6"/>
+<circle cx="301.67" cy="441" r="5" fill="#61e1c6"/>
+<text x="44" y="476" font-size="15" font-weight="400" fill="#a9bcff" text-anchor="start">加密复算</text>
+<line x1="135" y1="471" x2="426" y2="471" stroke="#304b62"/>
+<text x="458" y="476" font-size="16" font-weight="400" fill="#a9bcff" text-anchor="start">4</text>
+<circle cx="207.33" cy="471" r="5" fill="#a9bcff"/>
+<circle cx="269.08" cy="471" r="5" fill="#a9bcff"/>
+<circle cx="307.71" cy="471" r="5" fill="#a9bcff"/>
+<circle cx="334.73" cy="471" r="5" fill="#a9bcff"/>
+<text x="44" y="506" font-size="15" font-weight="400" fill="#edf5ff" text-anchor="start">主模拟</text>
+<line x1="135" y1="501" x2="426" y2="501" stroke="#304b62"/>
+<text x="458" y="506" font-size="16" font-weight="400" fill="#edf5ff" text-anchor="start">3</text>
+<circle cx="168.67" cy="501" r="5" fill="#edf5ff"/>
+<circle cx="240.8" cy="501" r="5" fill="#edf5ff"/>
+<circle cx="301.67" cy="501" r="5" fill="#edf5ff"/>
+<text x="135" y="538" font-size="14" font-weight="400" fill="#a4b9cd" text-anchor="middle">1600</text>
+<text x="280.5" y="538" font-size="14" font-weight="400" fill="#a4b9cd" text-anchor="middle">1625</text>
+<text x="426" y="538" font-size="14" font-weight="400" fill="#a4b9cd" text-anchor="middle">1650</text>
+<text x="530" y="417" font-size="16" font-weight="400" fill="#ffbf74" text-anchor="start">快速预测</text>
+<text x="636" y="417" font-size="16" font-weight="400" fill="#ffbf74" text-anchor="start">0.001493 eV</text>
+<text x="807" y="417" font-size="16" font-weight="400" fill="#ffbf74" text-anchor="start">累计 0.0 fs</text>
+<text x="530" y="452" font-size="16" font-weight="400" fill="#61e1c6" text-anchor="start">同步预测</text>
+<text x="636" y="452" font-size="16" font-weight="400" fill="#61e1c6" text-anchor="start">-0.019537 eV</text>
+<text x="807" y="452" font-size="16" font-weight="400" fill="#61e1c6" text-anchor="start">累计 0.1 fs</text>
+<text x="530" y="487" font-size="16" font-weight="400" fill="#edf5ff" text-anchor="start">主模拟</text>
+<text x="636" y="487" font-size="16" font-weight="400" fill="#edf5ff" text-anchor="start">-0.019537 eV</text>
+<text x="807" y="487" font-size="16" font-weight="400" fill="#edf5ff" text-anchor="start">累计 0.1 fs</text>
+<text x="530" y="537" font-size="15" font-weight="400" fill="#61e1c6" text-anchor="start">取样步号   快速预测 260  /  同步预测 259  /  主模拟 259</text>
+<text x="29" y="592" font-size="15" font-weight="400" fill="#a4b9cd" text-anchor="start">下方两图与独立推进的主模拟对照。积分误差和真实仪器误差分开统计。</text>
+</g></svg>

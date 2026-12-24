@@ -53,6 +53,24 @@ const Hydrogen = (() => {
     };
   }
 
+  // Beyond the largest observed separation, Gaussian edge oscillations
+  // would introduce spurious forces. Continue the learned positive tail
+  // with a decay rate estimated from two in-domain samples. No reference
+  // force is used here. At the short end extrapolate the local tangent.
+  function boundedFit(weights) {
+    const fit = fittedAcceleration(weights);
+    const [lo, hi] = weights.range;
+    const left = fit(lo),
+      right = Math.max(0, fit(hi));
+    const slope = (fit(lo + 0.001) - left) / 0.001;
+    const decay = Math.max(
+      0.01,
+      Math.log(Math.max(1, fit(hi - 0.4) / Math.max(1e-15, right))) / 0.4,
+    );
+    return (r) =>
+      r < lo ? left + slope * (r - lo) : r > hi ? right * Math.exp(-decay * (r - hi)) : fit(r);
+  }
+
   function validate(scene) {
     if (!Array.isArray(scene?.a) || scene.a.length < 2 || scene.a.length > 8)
       return '需要两个氢原子';
@@ -244,6 +262,7 @@ const Hydrogen = (() => {
     rollout,
     referenceAcceleration,
     fittedAcceleration,
+    boundedFit,
     potential,
   };
 })();

@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
-| 连续多体推演 | `POST /v1/chain` | `world_chain` | 七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
+| 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
 | 斜面碰撞 | `POST /v1/contact` | `world_contact` | 传入球与绝对平面，返回探测过程、留出结果、可选外部对照及冻结后的逐步核对 |
 | 观测学习 | `POST /v1/discover` | `world_discover` | 提交实验初态或自定义数据，返回训练、验证、推测、时间序列与可选新高度复验 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
@@ -98,6 +98,32 @@
 - `trajectorySteps` 适用于已识别质量和重力的自由运动。训练数据与请求副本不写入浏览器档案。[协议回归](../tests/machine-api.test.js)与[换高度测试](../tests/rebound.test.js)覆盖参数、边界及读数。
 
 ### 连续多体推演 · 1.10
+
+### v1.11 连续预测与外部对照
+
+`POST /v1/chain` 和 MCP 工具 `world_chain` 接受相同参数。浏览器新实验默认选择 `audit` 和 0.0001。兼容旧接口的调用默认使用 `fast` 和 0.01。
+
+| 输入 | 说明 |
+|---|---|
+| `profile` | `fast` 使用 RBF-40 和较少子步，`refined` 使用 RBF-72-X 和主模拟积分设置，`audit` 加上快速与双倍宏观子步对照 |
+| `resolution` | 0.01、0.001、0.0001。速度单位 m/s，力单位 N。沿用首轮标定时不可更换读数精度 |
+| `preset: "fall"` | 两颗钢球。target 选 1 或 2，建议 12 步。未传 external 时附带对应教学样例 |
+| `external` | `kind` 取 `instrument` 或 `reference`，`source` 填来源，`csv` 传数字 CSV 文本。位置指定 `target`，气室指定 `cell` |
+| `external.interpolation` | 位置用 `linear` 或 `hermite`。外部读数首列 `frame` 或 `t_s` 均按场景绝对时间，不按干预重新归零 |
+| `external.fitGravity` | 仅无额外竖向作用的自由球可选。用前半段 `z_m` 拟合，后半段验证。结果独立返回，不自动修改请求场景 |
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const args = require('./examples/World-Lab-v0.20-request.json');
+const report = call('world_chain', args);
+console.log(report.external.gravity, report.diagnostics.metrics);
+const gas = call('world_chain', { preset: 'transducer', steps: 300, profile: 'audit' });
+console.log(gas.diagnostics.first, gas.diagnostics.firstBond);
+```
+
+`diagnostics.metrics` 中的 `primary` 为同步预测，`fast` 为快速基线，`half` 要求双倍宏观子步。`sameFrame` 为已匹配且同一步的事件数，`missed` 是预测后未发生的次数，`extra` 是模拟中出现、预测未覆盖的次数。时间差分别以秒和飞秒计。 `diagnostics.contacts` 列出同一步多次接触或计数不一致的对象对，含子步、门槛与接触时刻。`external.channels` 的每个样本保留原始值、预测、模拟与状态，跳过时数值用 null。完整列名和插值边界见[实验手册](../docs/lab-0.20.md)。
+
+### 原有移门对照
 
 使用 [完整请求](../examples/World-Lab-v0.19-request.json) 就能复算移门对照。以下代码演示同一份处理函数，运行不需要启动网络服务。
 

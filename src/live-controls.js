@@ -45,7 +45,7 @@ const LiveControls = (() => {
   };
   const sphere = {
     massKg: number('质量', 0.001, 1e6, 'kg', 0.1),
-    radius: number('半径', 0.01, 100, 'm'),
+    radius: number('半径', 0.005, 100, 'm'),
     rest: number('恢复系数', 0, 1),
     mu: number('摩擦系数', 0, 2),
     cd: number('阻力系数', 0, 5),

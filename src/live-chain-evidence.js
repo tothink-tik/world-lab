@@ -2,6 +2,8 @@
 const LiveChainEvidence = (() => {
   const node = typeof module === 'object' && module.exports;
   const D = node ? require('./live-dynamics.js') : LiveDynamics;
+  const O = node ? require('./live-observations.js') : LiveObservations;
+  const R = node ? require('./live-resolution.js') : LiveResolution;
   const P = node ? require('./physics.js') : WorldPhysics;
   const { norm, diff, xyz, inner, offset, times } = P;
   const M = D.macro,
@@ -538,7 +540,7 @@ const LiveChainEvidence = (() => {
     const changes = (tape.page.chain?.changes || []).filter(
       (c) => c.frame >= first && c.frame <= until,
     );
-    return {
+    const result = {
       first,
       last,
       until,
@@ -565,6 +567,11 @@ const LiveChainEvidence = (() => {
       peak: rows.length ? Math.max(...rows.map((x) => x.position)) : null,
       firstGap: rows.find((r) => r.position > 0.05)?.frame ?? null,
     };
+    if (['refined', 'audit'].includes(forecast.profile))
+      result.diagnostics = R.compare(tape, forecast, result, { align, error });
+    if (tape.page.chain?.external)
+      result.external = O.compare(tape.page.chain.external, tape, forecast);
+    return result;
   }
   const distance = (n) =>
     !Number.isFinite(n)
@@ -578,7 +585,7 @@ const LiveChainEvidence = (() => {
             : fmt(n) + ' m';
   const vector = (v) => (v ? ['x', 'y', 'z'].map((k) => fmt(v[k])).join(' / ') : '—');
   const clean = (x) => String(x).replace(/[\r\n<>[\]`|*!_]/g, ' ');
-  function signals(m) {
+  function signals(m, details = true) {
     const notes = [];
     if (m.limits.length || m.constrained)
       notes.push('有求解器或事件记录达到上限，需减速或缩短窗口。');
@@ -597,6 +604,8 @@ const LiveChainEvidence = (() => {
           '。',
       );
     if (m.firstGap != null) notes.push('第 ' + m.firstGap + ' 步全体平均偏差首次超过 5 cm。');
+    if (details && m.external) notes.push(...O.signals(m.external));
+    if (details && m.diagnostics) notes.push(...R.signals(m.diagnostics));
     notes.push(...consequence(m.contrast));
     return notes;
   }
@@ -699,6 +708,8 @@ const LiveChainEvidence = (() => {
           ' |',
       ),
       '',
+      ...(m.external ? [O.markdown(m.external), ''] : []),
+      ...(m.diagnostics ? [R.markdown(m.diagnostics), ''] : []),
       '### 事件核对',
       '',
       '同一事件类型与相关对象，在 ±2 步内一对一匹配。弹簧以压缩 1 mm 为界。冲量单位为 N·s，能量含转动，单位为 J。多接触和固定约束可交换动量，同步接触的动能变化不可累加。',

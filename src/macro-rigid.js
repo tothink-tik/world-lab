@@ -344,15 +344,17 @@ const MacroRigid = (() => {
           dt * (gravity + a.inv * Math.hypot(a.o.fx, a.o.fy, a.o.fz)),
       ),
     );
-    const need = coupling.subdivisions(
-      springs,
-      dt,
-      Math.max(
-        ops.reduced ? 16 : 20,
-        ops.piston?.need || 0,
-        Math.ceil((peak * dt) / (minSize * 0.65)),
-      ),
-    );
+    const need =
+      (ops.subdivide ? 2 : 1) *
+      coupling.subdivisions(
+        springs,
+        dt,
+        Math.max(
+          ops.reduced ? 16 : 20,
+          ops.piston?.need || 0,
+          Math.ceil((peak * dt) / (minSize * 0.65)),
+        ),
+      );
     const steps = Math.min(400, need),
       h = dt / steps;
     w.solverSteps = steps;

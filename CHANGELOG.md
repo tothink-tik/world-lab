@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.19) · [新版操作手册](docs/lab-0.19.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.20) · [新版操作手册](docs/lab-0.20.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.20 · 2026-12-24 · 从测量到独立验证
+
+- [钢球落体](https://tothink-tik.github.io/world-lab/?v=0.20&scene=fall)使用两组公开教学读数。可以更换数据、追踪绝对高度、用前段拟合重力并在后段验证。把估计重力用于新页后，原页保持不变。
+- [连续预测](https://tothink-tik.github.io/world-lab/?v=0.20&scene=cascade)支持快速、同步与三路核对。标定分辨率可调。报告提供实际子步、低速反弹门槛、时间差、匹配、多报和漏报。
+- [氢气活塞](https://tothink-tik.github.io/world-lab/?v=0.20&scene=transducer)增加 RBF-72-X 和氢原子配对记录，能逐步查看距离、能量、累计时间与取样后果。原版 RBF-40 继续保留。
+- 位置、压强、行程支持 CSV。可导出逐点误差、步长和成键数据。测量与冻结初态分开保存。HTTP 和 MCP 契约更新至 1.11.0。
+- 旧存档默认保持原求解设置。落体之外的新增对照主要验证模拟一致性。教学样例分辨率有限，两个世界时钟仅按步号同步。[复验手册](docs/lab-0.20.md)
 
 ## v0.19 · 2026-12-24 · 连续预测、干预和跨尺度核对
 

@@ -1,25 +1,43 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　|　[七体连锁实验](https://tothink-tik.github.io/world-lab/?v=0.19&scene=cascade)　|　[从成键到活塞](https://tothink-tik.github.io/world-lab/?v=0.19&scene=transducer)　|　[自由搭建](https://tothink-tik.github.io/world-lab/?v=0.19)　|　[更新记录](CHANGELOG.md)
+**世界模拟工具与 AI 学习环境**　[钢球与外部测量](https://tothink-tik.github.io/world-lab/?v=0.20&scene=fall) · [七体连锁](https://tothink-tik.github.io/world-lab/?v=0.20&scene=cascade) · [从成键到活塞](https://tothink-tik.github.io/world-lab/?v=0.20&scene=transducer) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.20) · [更新记录](CHANGELOG.md)
 
 ## 项目说明
 
-World Lab 是一套三维世界模拟工具与 AI 学习环境。一个装置同时受碰撞、摩擦、弹簧和传感器影响时，只看最后的位置，很难知道哪个条件改变了结果，也很难找到模型从哪一步开始出错。玩家可以在同一页摆放电子、质子、刚体和仪器，调整规则，让本地模型先给出预测，再由模拟器从相同初态独立推进。v0.19 可以把任意已记录时刻复制到新页，只改变一个条件，分别核对干预造成的实际位移和预测误差。项目使用 JavaScript、Canvas、接触参数拟合和 RBF 力模型，支持离线运行、逐步数据导出、HTTP 与 MCP。所有示例均为简化模型的数值实验，尚未完成实物验证。
+World Lab 是一个可以编辑、运行和复查的三维世界模拟工具，也是 AI 从实验轨迹学习规律的环境。只看成品，很难分清差异是从玩家的操作、模型的预测还是数值计算产生的。玩家可以在同一场景放置粒子、刚体和仪器，改速度、质量、重力和约束，先冻结模型预测，再实时推进世界，回到任意已记录的时刻另开一页做对照。项目使用 JavaScript、Canvas、刚体接触求解、参数拟合和径向基函数力模型，提供本地 HTTP 与 MCP 接口。v0.20 已能对照公开落体读数，检验重力估计在新数据上是否有效，也能追踪短时碰撞和双氢成键误差怎样传到下一个环节。
 
-## 一分钟上手 · 移开光电门会怎样？
+## 一分钟上手 · 用一半数据学到的重力可靠吗？
 
-1. [打开斜坡与连锁装置](https://tothink-tik.github.io/world-lab/?v=0.19&scene=cascade)，点右侧 **预测并实时运行**。如果看见上次的实验，点「实验推荐 → 斜坡与连锁装置」新建初态。
-2. 跟着球看。它在第 28 步撞上方块，弹簧压缩。第 38 步车架过门，挡板放行，轮轴电机启动。到第 70 步自动暂停。原预测匹配了 17 次事件，模拟还在第 33 步多发生了一次碰撞。
-3. 在「单变量对照」保留光电门 Y 坐标新值 1.2 m，点 **移开光电门 10 · 新页**。这次挡板仍然关闭，车轮在第 55 步撞到它。点时间轴里这条记录，可回到碰撞时查看冲量、动能和动量变化。
-4. 区分两个问题。**改动影响有多大？** 第 70 步车架与未改动的模拟相距 **96.35 cm**。**模型预测得准吗？** 对新页相同的 490 个位置，沿用原预测的平均偏差为 **11.35 cm**，按新初态重推后为 **0.542 mm**。
+1. [打开钢球实验](https://tothink-tik.github.io/world-lab/?v=0.20&scene=fall)，点右侧 **预测并实时运行**。两球从 1.2 m 静止释放。金色刻度随时钟标出已核对的高度，青色短线标出模拟值。若打开的是历史状态，可从「实验推荐」新建同名实验。
+2. 查看 **外部对照** 和 **自由落体 · 估计重力**。从前五个读数估计重力，后五个留作验证。钢球 1 的验证集高度平均绝对差从 **2.136 mm 降到 1.230 mm**。
+3. 点 **对照钢球 2**。只切换读数，世界保持不变。第二组误差从 **1.796 mm 增到 2.572 mm**。点 **按估计重力新开对照页**，检查这次调整对两颗球的轨迹和着地时刻有什么影响。
+4. 展开 **外部测量对照 · CSV**，查看每个测量时刻，或填入自己的读数。下载报告和场景后可以继续复查。
 
-[![两次实验的车架位置与预测、模拟的活塞行程对照](docs/chain-0.19.svg)](docs/lab-0.19.md)
+数据来自 [ČVUT 公开教学实验样例第 2.3 节](https://aldebaran.feld.cvut.cz/vyuka/fyzika_1_oi/Labs/02-Free_Fall_sample.pdf#page=1)。每颗球十次独立释放，表中标尺分度为 1 cm，计时分度为 1 ms。上面的毫米数是拟合偏差，无法单凭这组资料确定仪器或模拟器的绝对精度。反弹部分没有外部读数。
 
-[再做一次氢气实验](https://tothink-tik.github.io/world-lab/?v=0.19&scene=transducer)　点击「预测并实时运行」。模型预测 H₂ 在第 260 步形成，模拟在第 259 步取样。点击行程曲线的「第 265 步」，查看最大偏差 **8.85 cm**。微观与宏观按步号对齐，每步分别为 0.1 fs 与 0.05 s，气量由玩家指定。
+[![两颗钢球的独立验证、连续碰撞和氢分子成键误差](docs/precision-0.20.svg)](docs/lab-0.20.md)
 
-**本机复验**　直接打开 [index.html](index.html)，或使用 Node.js 18+ 执行 `npm start`。无需安装第三方依赖。运行 `npm test` 检查代码，`npm run check:chain` 独立复算本节数据、图表与存档，`npm run bundle -- ../World-Lab-v0.19.html --cascade` 生成单文件。
+### 两个可以继续改动的实验
 
-[实验手册](docs/lab-0.19.md) · [可导入初态](examples/World-Lab-v0.19-cascade.json) · [气缸初态](examples/World-Lab-v0.19-transducer.json) · [运动 CSV](examples/World-Lab-v0.19-motion.csv) · [事件 CSV](examples/World-Lab-v0.19-events.csv) · [气室 CSV](examples/World-Lab-v0.19-gas.csv) · [接口](design/integration.md) · [评审说明](docs/submission-0.19.md) · [本周进度](docs/progress.md)
+- [七体连锁装置](https://tothink-tik.github.io/world-lab/?v=0.20&scene=cascade)　点「预测并实时运行」。保留标定分辨率 0.0001，点「查看短接触 · 33 步」。球 1 与方块 4 在同一步内，快速预测报 2 次，同步预测报 3 次，宏观子步加密后报 4 次，主模拟记录 3 次。点「返回最新一步」再选「移开光电门 10 · 新页」，观察挡板和小车的变化。
+- [成键到活塞](https://tothink-tik.github.io/world-lab/?v=0.20&scene=transducer)　点「预测并实时运行」，再点「查看能量 · 180 步」。快速模型少计了 0.1 fs，取样晚一个宏观步。新版力模型与主模拟均在第 259 步取样。微观每步 0.1 fs，宏观每步 0.05 s，取样量单独设置。
+
+这两组实验测量模型与主模拟的一致性。预测路径共享力学与成键规则，接触参数由探测读数拟合。三条路径同时保留，便于查清快慢、事件数和位置误差的取舍。
+
+### 本机运行与复验
+
+用桌面浏览器直接打开 [index.html](index.html)，或安装 Node.js 18 及以上版本，在根目录运行 `npm start`。运行和复验都不需要安装第三方依赖。离线单文件支持从「实验推荐」切换实验。
+
+```sh
+npm test
+npm run check:precision
+npm run evaluate:refined
+npm run bundle -- ../World-Lab-v0.20.html --cascade
+```
+
+[实验手册](docs/lab-0.20.md) · [钢球初态](examples/World-Lab-v0.20-fall.json) · [气缸初态](examples/World-Lab-v0.19-transducer.json) · [七体初态](examples/World-Lab-v0.19-cascade.json) · [接口示例](examples/World-Lab-v0.20-request.json) · [评审说明](docs/submission-0.20.md) · [本周进度](docs/progress.md)
+
+要复验 [v0.19 的对照数据](docs/lab-0.19.md)，新一轮选择「快速预测」，分辨率设为 0.01。也可直接运行 `npm run check:chain`。
 
 ## 一分钟复验 · 只改平面作用，预测会怎样？
 
@@ -44,7 +62,7 @@ World Lab 是一套三维世界模拟工具与 AI 学习环境。一个装置同
 
 [![两米学习和三米独立模拟对照](docs/rebound.svg)](docs/verification-0.17.md)
 
-**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.19.html --cascade` 生成离线单文件。
+**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.20.html --cascade` 生成离线单文件。
 
 **结果范围**　这里的 AI 是在本机拟合观测数据的数值模型。新高度验证使用独立运行的同一模拟器。接触假设由程序提供，重力加速度和恢复系数由读数估计。另有氢气热容的参考表留出验证。两者均不能代替实物测量。
 
@@ -127,6 +145,8 @@ World Lab 是一套三维世界模拟工具与 AI 学习环境。一个装置同
 
 ## 本周进度
 
+**2026 年 12 月 24 日 · v0.20**　接入外部时间序列和钢球落体对照，新增三路推演、连续碰撞核对、双氢计时和可复训的 RBF-72-X 模型。[复验方法](docs/lab-0.20.md) · [自动核对](scripts/check-precision.cjs)
+
 **2026 年 12 月 24 日 · v0.19**　新增多体预测、历史分支、独立干预对照和氢气取样到活塞行程的逐步核对。[复验方法](docs/lab-0.19.md) · [自动核对](scripts/check-chain.cjs)
 
 **2026 年 12 月 24 日 · v0.18**　新增装置整组编辑、受力核对、材料复用、AI 斜面碰撞和外部记录对照。[复验方法](docs/lab-0.18.md) · [自动核对](scripts/check-contact.cjs)
@@ -183,11 +203,11 @@ World Lab 是一套三维世界模拟工具与 AI 学习环境。一个装置同
 
 ### 公开版复验
 
-打开[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.19)，进入「研究工具 → AI 探究」，保留默认的氢气热容和 800 K 目标，点击「运行并存档」。刷新页面后到「物质与数据」按记录编号打开同一份报告，核对预测值、参考值和选点过程。记录存于当前浏览器。
+打开[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.20)，进入「研究工具 → AI 探究」，保留默认的氢气热容和 800 K 目标，点击「运行并存档」。刷新页面后到「物质与数据」按记录编号打开同一份报告，核对预测值、参考值和选点过程。记录存于当前浏览器。
 
 ### 实时实验
 
-1. 首次打开 v0.19 普通入口时保留初态运行。0.5 fs 形成两对束缚组分，微观视图仍可看到电子与质子。按 L 切到原子层级，观察两个 H。25.9 fs 左右形成 H₂。旧存档继续采用保存的初态。
+1. 首次打开 v0.20 普通入口时保留初态运行。0.5 fs 形成两对束缚组分，微观视图仍可看到电子与质子。按 L 切到原子层级，观察两个 H。25.9 fs 左右形成 H₂。旧存档继续采用保存的初态。
 2. 拖标签移动整件对象。也可以直接拖出一颗 H 或一颗电子。切换观察层级只改变显示，拖出组分会改变世界状态。
 3. 点击「实验总结」，边移动仪器边观察更新。点「时间轴」可定位历史帧。继续计算会从当前帧重新推演，想保留原实验可先复制页。
 4. 物体位置、键长和相对速度由简化模型计算。直接拖出组分会记录为手动干预，不能用来测量键能或电离能。
@@ -306,7 +326,7 @@ node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.19.html --cascade
+npm run bundle -- ../World-Lab-v0.20.html --cascade
 ```
 
 执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入斜坡与连锁装置。打包时也可选 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。

@@ -35,11 +35,18 @@ const LiveChainModel = (() => {
     if (c < min - d - 1e-8 || c > max + d + 1e-8) throw Error('拟合超出材料适用范围');
     return { value: clamp(c, min, max), low: clamp(c - d, min, max), high: clamp(c + d, min, max) };
   }
-  function surface(raw) {
+  const resolutions = Object.freeze([0.01, 0.001, 0.0001]);
+  function resolution(raw) {
+    if (raw.resolution === undefined) return setup.speedRes;
+    if (!resolutions.includes(raw.resolution))
+      throw Error('标定分辨率应为 0.01、0.001 或 0.0001。');
+    return raw.resolution;
+  }
+  function surface(raw, res) {
     // The reference sphere has e=1 and mu=1. A steep tangential / normal
     // ratio keeps the measurement in the sliding part of the response.
-    const e = slope(setup.speeds, raw.normal, setup.speedRes, 1);
-    const q = slope(setup.speeds, raw.loss, setup.speedRes, 2 * Math.SQRT2);
+    const e = slope(setup.speeds, raw.normal, res, 1);
+    const q = slope(setup.speeds, raw.loss, res, 2 * Math.SQRT2);
     const mu = (a, b) => clamp((a / (1 + b)) ** 2, 0, 2);
     return {
       id: raw.id,
@@ -47,12 +54,12 @@ const LiveChainModel = (() => {
       mu: { value: mu(q.value, e.value), low: mu(q.low, e.high), high: mu(q.high, e.low) },
     };
   }
-  function spring(raw) {
+  function spring(raw, res) {
     return {
       a: raw.a,
       b: raw.b,
-      k: slope(setup.stretch, raw.loads, setup.forceRes, 200, 0.01),
-      d: slope(setup.rate, raw.drag, setup.forceRes, 50),
+      k: slope(setup.stretch, raw.loads, res, 200, 0.01),
+      d: slope(setup.rate, raw.drag, res, 50),
     };
   }
   function fit(raw) {
@@ -63,7 +70,12 @@ const LiveChainModel = (() => {
       !Array.isArray(raw.springs)
     )
       throw Error('请使用本版装置辨识记录');
-    return { version, surfaces: raw.surfaces.map(surface), springs: raw.springs.map(spring) };
+    const res = resolution(raw);
+    return {
+      version,
+      surfaces: raw.surfaces.map((x) => surface(x, res)),
+      springs: raw.springs.map((x) => spring(x, res)),
+    };
   }
   // Holdout readings are consumed exclusively after fitting.
   function check(model, raw) {
@@ -85,6 +97,6 @@ const LiveChainModel = (() => {
       forceMAE: mean(forces),
     };
   }
-  return { setup, version, fit, check };
+  return { setup, version, fit, check, resolution, resolutions };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveChainModel;

@@ -18,6 +18,9 @@ const LiveDynamics = (() => {
   const PP = node ? require('./particles.js') : ParticlePhysics;
   const weights = node ? require('./weights.js') : HydrogenWeights;
   const learned = H.fittedAcceleration(weights);
+  const refinedWeights = node ? require('./hydrogen-refined.js') : HydrogenRefined;
+  const refined = H.boundedFit(refinedWeights);
+  const binding = Object.freeze({ distance: 1.9, energy: -0.01, duration: 8 });
   const { V, xyz, diff, offset, times, inner, unit, norm, basis } = P;
   const K = A.mechanics;
   const DT = K.constants.frame,
@@ -685,7 +688,13 @@ const LiveDynamics = (() => {
         const d = diff(b, a),
           r = Math.max(norm(d), 1e-6);
         const f = pair
-          ? H.MASS * (predict ? learned(r) : H.referenceAcceleration(r)) * rules.strength
+          ? H.MASS *
+            (predict === 'refined'
+              ? refined(r)
+              : predict
+                ? learned(r)
+                : H.referenceAcceleration(r)) *
+            rules.strength
           : (-q * K.constants.coupling * r * rules.electric) / K.denominator(r * r);
         const damping = pair
           ? rules.damping * clamp((2 - r) / 0.6, 0, 1)
@@ -916,10 +925,10 @@ const LiveDynamics = (() => {
         if (charge(a) && !permitted(w, a, b)) continue;
         const c = contact(a, b, w),
           atom = c.atomic,
-          goal = atom ? 0.5 : 8;
+          goal = atom ? 0.5 : binding.duration;
         const valid = atom
           ? w.rules.cooling > 0 && w.rules.electric > 0 && c.r < 0.76 && c.energy < -0.4
-          : c.r < 1.9 && c.energy < -0.01;
+          : c.r < binding.distance && c.energy < binding.energy;
         if (!valid) continue;
         const key = identity(a, b),
           time = round(c.time + DT);
@@ -1295,10 +1304,12 @@ const LiveDynamics = (() => {
     }
     return finishFrame(w);
   }
-  // Use a masked copy, the trained hydrogen force model and the reduced
-  // mechanical stepper. Keep all sensing, transfer and trigger rules active.
-  function projectMechanical(w) {
-    return step(w, true, null, true);
+  // The refined solver shares the time grid, never the unmasked state.
+  // Half-step repeats only the mechanical part for a sensitivity check.
+  function projectMechanical(w, profile = 'fast') {
+    if (profile === 'fast') return step(w, true, null, true);
+    if (profile !== 'refined' && profile !== 'half') throw Error('未知的推演设置。');
+    return step(w, 'refined', null, profile === 'half' ? 'half' : false);
   }
   function finishFrame(w) {
     meter.step(w, metric);
@@ -1338,6 +1349,7 @@ const LiveDynamics = (() => {
   return {
     macro,
     projectMechanical,
+    binding,
     positionLimit,
     isSI,
     timeLabel,

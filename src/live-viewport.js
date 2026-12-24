@@ -840,6 +840,74 @@ function createSpaceCanvas(canvas, api) {
     }
     return rows.length > 0;
   }
+  // A projected Z ruler is anchored at the initial horizontal position.
+  // It is an instrument overlay. No sampled value is written into the world.
+  function observedHeights(data, zero) {
+    const c = data?.channels.find((x) => x.key === 'z_m');
+    if (!c || !zero) return;
+    const rows = c.samples.filter((s) => s.status === 'ok');
+    if (!rows.length) return;
+    const color = '#ffcb80';
+    const anchor = proj(zero);
+    const side = zero.x >= 0 ? 1 : -1;
+    const at = (z) => {
+      const p = proj({ ...zero, z });
+      return { ...p, x: p.x + side * 54 };
+    };
+    const inside = (p) => p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H && p.d > -17;
+    const ticks = rows.map((x) => at(x.measured)).filter(inside);
+    if (!ticks.length) return;
+    const top = at(zero.z);
+    if (inside(top)) {
+      line([anchor, top], color, 0.9, 0.46, [3, 3]);
+      text(
+        'Z 读数 · ' + data.target,
+        { x: top.x, y: top.y - 13 },
+        color,
+        10,
+        side < 0 ? 'right' : 'left',
+      );
+    }
+    const low = Math.min(...rows.map((s) => s.measured), zero.z),
+      high = Math.max(...rows.map((s) => s.measured), zero.z);
+    if (inside(at(high)) && inside(at(low))) line([at(high), at(low)], color, 0.9, 0.62);
+    const stride = Math.max(1, Math.ceil(ticks.length / 88));
+    for (const [i, pt] of ticks.entries()) {
+      if (i % stride && i !== ticks.length - 1) continue;
+      line(
+        [
+          { ...pt, x: pt.x - side * 4 },
+          { ...pt, x: pt.x + side * 4 },
+        ],
+        color,
+        1.2,
+        0.86,
+      );
+    }
+    const last = rows.at(-1),
+      q = at(last.measured),
+      p = at(last.simulated);
+    if (inside(q)) {
+      ring(q, 4.1, color, 1, 1.4);
+      text(
+        +last.measured.toPrecision(4) + ' m',
+        { x: q.x + side * 10, y: q.y + 3 },
+        color,
+        11,
+        side < 0 ? 'right' : 'left',
+      );
+    }
+    if (inside(p))
+      line(
+        [
+          { ...p, x: p.x - side * 8 },
+          { ...p, x: p.x - side * 18 },
+        ],
+        '#67efd5',
+        2.4,
+        0.96,
+      );
+  }
   function draw(tape, forecast, selected, opt, time = performance.now()) {
     oldDraw = [tape, forecast, selected, opt];
     view();
@@ -955,6 +1023,9 @@ function createSpaceCanvas(canvas, api) {
         }
       }
       paths(forecast.states, from, forecast.states.length - 1, true, 1);
+      if (opt.trails && opt.observations?.target && !omitted.has(opt.observations.target)) {
+        observedHeights(opt.observations, D.byId(forecast.states[0], opt.observations.target));
+      }
       if (forecast.target && opt.trails && !omitted.has(forecast.target)) {
         const guess = D.byId(forecast.states[w.frame - forecast.first], forecast.target),
           actual = D.byId(w, forecast.target);

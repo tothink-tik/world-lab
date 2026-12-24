@@ -1,15 +1,17 @@
-// Fit a one-dimensional radial basis model to velocity changes. No network or packages.
+// Fit a radial basis model from sampled trajectories. No network or packages.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('../src/hydrogen.js');
 
-function train() {
-  const count = 40,
-    start = 0.1,
-    spacing = 0.13,
-    sigma = 0.15,
-    ridge = 1e-5;
+function train({
+  count = 40,
+  start = 0.1,
+  spacing = 0.13,
+  sigma = 0.15,
+  ridge = 1e-5,
+  positions = false,
+} = {}) {
   const system = Array.from({ length: count }, (_, j) => {
     const row = new Float64Array(count + 1);
     row[j] = ridge;
@@ -35,7 +37,14 @@ function train() {
       for (let i = 1; i < points.length - 1; i++) {
         const r = points[i].r;
         if (r > 6.5) continue;
-        const y = (points[i + 1].v.x - points[i - 1].v.x) / (2 * dt);
+        // At a full position step of unconfined, undamped Verlet, the
+        // second spatial difference recovers the kick at the middle sample.
+        // Project onto the direction toward the other atom.
+        const y = positions
+          ? ((points[i + 1].p.x - points[i].p.x - (points[i].p.x - points[i - 1].p.x)) *
+              Math.sign(points[i].q.x - points[i].p.x)) /
+            (dt * dt)
+          : (points[i + 1].v.x - points[i - 1].v.x) / (2 * dt);
         const features = [];
         for (let j = 0; j < count; j++) {
           const d = (r - start - spacing * j) / sigma;
@@ -67,7 +76,7 @@ function train() {
     }
   }
   return {
-    name: 'RBF-40',
+    name: 'RBF-' + count + (positions ? '-X' : ''),
     trajectories,
     examples,
     range: [+min.toFixed(4), +max.toFixed(4)],

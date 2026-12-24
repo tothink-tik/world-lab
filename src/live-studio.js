@@ -273,6 +273,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   let fresh = !pages.length;
   const starters = {
     cascade: ['斜坡与连锁装置', LiveChain.scene],
+    fall: ['钢球落体与外部测量', LiveFreeFall.scene],
     transducer: ['从成键到活塞', LiveControls.pistonScene],
     incline: ['斜面碰撞与 AI 辨识', LiveImpact.scene],
     drive: ['四轮驱动与打滑', LiveControls.driveScene],
@@ -289,6 +290,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    fall: '用两颗钢球对照公开实验的二十个高度与计时读数。试试修改重力或空气密度。',
     cascade: '预测七个运动体的轨迹。球推方块、弹簧带动车架，移开光电门再对照。',
     transducer: '预测何时形成氢分子、气室何时取样，核对压强和活塞行程的变化。',
     incline: '用自己的球和斜面探测摩擦与回弹，先预测再逐步核对。换成放行检查模型何时失效。',
@@ -316,6 +318,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
       const p = N.page(name, starters[starter][1]());
       p.macroStarter = starter;
+      if (starter === 'fall') {
+        p.running = false;
+        p.rate = 0.25;
+        p.selected = 1;
+      }
       if (starter === 'transducer') {
         p.running = false;
         p.rate = 2;
@@ -645,14 +652,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.follow = false;
     const defaultCamera = view.init();
     if (!keepUndo) labEditor.show('forces');
-    if (pg().chain || ['cascade', 'transducer'].includes(pg().macroStarter)) {
+    if (pg().chain || ['cascade', 'transducer', 'fall'].includes(pg().macroStarter)) {
       panel = 'balance';
       if (!keepUndo) labEditor.show('cascade');
       Object.assign(
         defaultCamera,
-        pg().macroStarter === 'transducer'
-          ? { yaw: 0.16, pitch: 0.52, zoom: 1.28, center: P.V(0.12, 0, 1.03) }
-          : { yaw: -0.2, pitch: 0.32, zoom: 1.02, center: P.V(0, 0, 0.82) },
+        pg().macroStarter === 'fall'
+          ? { yaw: 0.04, pitch: 0.15, zoom: 3.1, center: P.V(0, 0, 0.63) }
+          : pg().macroStarter === 'transducer'
+            ? { yaw: 0.16, pitch: 0.52, zoom: 1.28, center: P.V(0.12, 0, 1.03) }
+            : { yaw: -0.2, pitch: 0.32, zoom: 1.02, center: P.V(0, 0, 0.82) },
       );
     } else if (pg().impact || pg().macroStarter === 'incline') {
       const r = pg().impact;
@@ -1844,6 +1853,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     view.draw(tape, forecast, pg().selected, opt);
   }
   const cascade = createChainView({
+    persist,
     now,
     page: pg,
     currentTape: () => tape,
@@ -2524,6 +2534,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   function display() {
     cascade.sync();
+    opt.observations =
+      forecast?.type === 'chain' && pg().chain?.external ? cascade.calc()?.external : null;
     const p = pg(),
       w = now();
     set(
@@ -2543,7 +2555,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('step').title = '计算下一步 ' + D.timeLabel(w, 1);
     $('predict').title = pg().chain
       ? '切换多体预测轨迹'
-      : ['transducer', 'cascade'].includes(pg().macroStarter)
+      : ['transducer', 'cascade', 'fall'].includes(pg().macroStarter)
         ? '按面板设置冻结轨迹'
         : '推演未来 ' + D.timeLabel(w, 400);
     for (const id of ['step', 'predict'])
@@ -2885,6 +2897,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     persist();
     const p = N.page(nextName() + ' · ' + label + (variant ? '复验' : ''), variant?.w || make());
     p.macroStarter = key;
+    if (key === 'fall') {
+      p.running = false;
+      p.rate = 0.25;
+      p.selected = 1;
+    }
     if (key === 'transducer') {
       p.running = false;
       p.rate = 2;
@@ -2907,7 +2924,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.trails = true;
     toolMode();
     newPage(p);
-    if (['cascade', 'transducer'].includes(key)) return;
+    if (['cascade', 'transducer', 'fall'].includes(key)) return;
     if ((run || key === 'timing') && key !== 'incline')
       root.querySelector('[data-prop="measure"]').click();
     if (run) control();
@@ -3227,7 +3244,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       cascade.toggle();
       return;
     }
-    if (['cascade', 'transducer'].includes(pg().macroStarter)) {
+    if (['cascade', 'transducer', 'fall'].includes(pg().macroStarter)) {
       labEditor.section('cascade');
       $('detail').querySelector('[data-lc="freeze"]')?.click();
       return;
@@ -3352,7 +3369,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (
         starter &&
         Object.hasOwn(tips, starter) &&
-        !['incline', 'cascade', 'transducer'].includes(starter) &&
+        !['incline', 'cascade', 'transducer', 'fall'].includes(starter) &&
         !pg().impact &&
         !pg().chain
       )

@@ -245,6 +245,91 @@
   font-weight: 500;
   color: #91b2c6;
 }
+#bench .lr-link {
+  font-size: 11.5px;
+  color: #90d3ff;
+  align-self: center;
+}
+#bench .lr-digest {
+  background: #112636;
+  padding: 10px;
+  display: grid;
+  gap: 7px;
+  border: 1px solid #29485d;
+  border-radius: 7px;
+  font-size: 12px;
+}
+#bench .lr-digest th {
+  font-size: 10.5px;
+}
+#bench .lr-digest td {
+  font-variant-numeric: tabular-nums;
+}
+#bench .lr-fast {
+  color: #f4b96d;
+}
+#bench .lr-primary {
+  color: #60e0c8;
+}
+#bench .lr-half {
+  color: #a4b6ff;
+}
+#bench .lr-actual {
+  color: #f1f5ff;
+}
+#bench .lr-times {
+  max-height: 195px;
+  overflow: auto;
+}
+#bench .le-main button.lr-jump {
+  width: 100%;
+  padding: 6px 9px;
+  border-color: #48749a;
+  background: #19354f;
+  color: #c7e9ff;
+}
+#bench .le-main .lr-file {
+  position: relative;
+  cursor: pointer;
+  border: 1px solid #45627b;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#bench .lr-file input {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+#bench .lr-file:focus-within {
+  outline: 1px solid #68e1c6;
+}
+#bench .lc-main textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+  resize: vertical;
+  color: #ddecfa;
+  background: #0c1822;
+  border: 1px solid #345066;
+  border-radius: 6px;
+  font: 12px/1.55 monospace;
+}
+#bench .lc-main [data-lc='ref-source'] {
+  width: 100%;
+  display: block;
+}
+#bench .lc-main :is(.lr-help, [data-lc='ref-status']) {
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+#bench .lc-stack > * {
+  min-width: 0;
+}
 @container (max-width:231px) {
   #bench .le-main .le-tabs {
     grid-template-columns: 1fr 1fr;

@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "world_chain",
-      "description": "多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置或 preset=transducer 的氢气活塞，最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。",
+      "description": "多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置，可选 preset=transducer 的氢气活塞或 fall 的双钢球落体（附公开教学样例读数，target 为 1 或 2），最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。profile 可选 fast（兼容默认）、refined（同步预测）或 audit（三路核对）。resolution 设置标定读数分辨率，默认 0.01。external 仅用于外部核对。CSV 首列 frame 或 t_s，其他列可用 x_m、y_m、z_m、pressure_kPa、stroke_m，分别指定 target 物体或 cell 气室。位置插值 interpolation 可选 linear 或 hermite。fitGravity 可请求用前半段 z_m 读数估计自由落体重力，后半段单独复核。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -15,7 +15,8 @@
             "type": "string",
             "enum": [
               "cascade",
-              "transducer"
+              "transducer",
+              "fall"
             ]
           },
           "scene": {
@@ -66,7 +67,7 @@
                     },
                     "radius": {
                       "type": "number",
-                      "minimum": 0.01,
+                      "minimum": 0.005,
                       "maximum": 100
                     },
                     "rest": {
@@ -721,7 +722,7 @@
                         },
                         "radius": {
                           "type": "number",
-                          "minimum": 0.01,
+                          "minimum": 0.005,
                           "maximum": 100
                         },
                         "rest": {
@@ -1169,6 +1170,68 @@
             "minimum": 1,
             "maximum": 48
           },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "refined",
+              "audit"
+            ]
+          },
+          "resolution": {
+            "type": "number",
+            "enum": [
+              0.01,
+              0.001,
+              0.0001
+            ]
+          },
+          "external": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "instrument"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "csv": {
+                "type": "string",
+                "maxLength": 65536
+              },
+              "target": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 48
+              },
+              "cell": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 48
+              },
+              "fitGravity": {
+                "type": "boolean"
+              },
+              "interpolation": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "hermite"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "source",
+              "csv"
+            ],
+            "additionalProperties": false
+          },
           "range": {
             "type": "boolean"
           },
@@ -1287,7 +1350,7 @@
               "maxLength": 1024
             },
             "minItems": 0,
-            "maxItems": 18
+            "maxItems": 36
           },
           "check": {
             "type": "object",
@@ -2001,6 +2064,712 @@
             },
             "minItems": 0,
             "maxItems": 48
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "refined",
+              "audit"
+            ]
+          },
+          "resolution": {
+            "type": "number",
+            "enum": [
+              0.01,
+              0.001,
+              0.0001
+            ]
+          },
+          "diagnostics": {
+            "type": "object",
+            "properties": {
+              "training": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "domain": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "examples": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "trajectories": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6000
+                  }
+                },
+                "required": [
+                  "name",
+                  "domain",
+                  "examples",
+                  "trajectories"
+                ],
+                "additionalProperties": false
+              },
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "fast",
+                        "primary",
+                        "half",
+                        "actual"
+                      ]
+                    },
+                    "position": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "matched": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "sameFrame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "observed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "extra": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "missed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "pending": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "f1": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "secondsMAE": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "fsMAE": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pressureMAE": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "strokeMAE": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "outside": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500000
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "position",
+                    "matched",
+                    "sameFrame",
+                    "observed",
+                    "extra",
+                    "missed",
+                    "pending",
+                    "f1",
+                    "secondsMAE",
+                    "fsMAE",
+                    "pressureMAE",
+                    "strokeMAE",
+                    "outside"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 3
+              },
+              "first": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "frame": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 360
+                      },
+                      "pair": {
+                        "type": "string",
+                        "maxLength": 1024
+                      },
+                      "readings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "enum": [
+                                "fast",
+                                "primary",
+                                "half",
+                                "actual"
+                              ]
+                            },
+                            "r": {
+                              "type": "number"
+                            },
+                            "energy": {
+                              "type": "number"
+                            },
+                            "time": {
+                              "type": "number"
+                            },
+                            "bond": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "r",
+                            "energy",
+                            "time",
+                            "bond"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 4
+                      }
+                    },
+                    "required": [
+                      "frame",
+                      "pair",
+                      "readings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstBond": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "fast",
+                        "primary",
+                        "half",
+                        "actual"
+                      ]
+                    },
+                    "frame": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 360
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "frame"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 0,
+                "maxItems": 4
+              },
+              "contacts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 360
+                    },
+                    "pair": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "fast",
+                              "primary",
+                              "half",
+                              "actual"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6000
+                          },
+                          "steps": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000000
+                          },
+                          "threshold": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "seconds": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 0,
+                            "maxItems": 3000
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "count",
+                          "steps",
+                          "threshold",
+                          "seconds"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 4
+                    }
+                  },
+                  "required": [
+                    "frame",
+                    "pair",
+                    "changed",
+                    "paths"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 0,
+                "maxItems": 12000
+              },
+              "clipped": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6000
+              }
+            },
+            "required": [
+              "training",
+              "metrics",
+              "first",
+              "firstBond",
+              "contacts",
+              "clipped"
+            ],
+            "additionalProperties": false
+          },
+          "external": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "instrument"
+                ]
+              },
+              "interpolation": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "hermite"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 1024
+              },
+              "target": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 48
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cell": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 48
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6000
+              },
+              "until": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "x_m",
+                        "y_m",
+                        "z_m",
+                        "pressure_kPa",
+                        "stroke_m"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "m",
+                        "kPa"
+                      ]
+                    },
+                    "used": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "pending": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "interpolated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6000
+                    },
+                    "predicted": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "mae": {
+                              "type": "number"
+                            },
+                            "rmse": {
+                              "type": "number"
+                            },
+                            "bias": {
+                              "type": "number"
+                            },
+                            "peak": {
+                              "type": "number"
+                            },
+                            "at": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "mae",
+                            "rmse",
+                            "bias",
+                            "peak",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "simulated": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "mae": {
+                              "type": "number"
+                            },
+                            "rmse": {
+                              "type": "number"
+                            },
+                            "bias": {
+                              "type": "number"
+                            },
+                            "peak": {
+                              "type": "number"
+                            },
+                            "at": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "mae",
+                            "rmse",
+                            "bias",
+                            "peak",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "samples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "frame": {
+                            "type": "number"
+                          },
+                          "seconds": {
+                            "type": "number"
+                          },
+                          "measured": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "early",
+                              "later",
+                              "pending",
+                              "missing",
+                              "edit",
+                              "jump",
+                              "impact",
+                              "limit"
+                            ]
+                          },
+                          "predicted": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "simulated": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "frame",
+                          "seconds",
+                          "measured",
+                          "status",
+                          "predicted",
+                          "simulated"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 720
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "unit",
+                    "used",
+                    "pending",
+                    "skipped",
+                    "interpolated",
+                    "predicted",
+                    "simulated",
+                    "samples"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 0,
+                "maxItems": 5
+              },
+              "gravity": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 1024
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "estimated": {
+                        "type": "number"
+                      },
+                      "baseline": {
+                        "type": "number"
+                      },
+                      "train": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6000
+                      },
+                      "test": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6000
+                      },
+                      "cutoff": {
+                        "type": "number"
+                      },
+                      "trainMAE": {
+                        "type": "number"
+                      },
+                      "baseMAE": {
+                        "type": "number"
+                      },
+                      "testMAE": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "estimated",
+                      "baseline",
+                      "train",
+                      "test",
+                      "cutoff",
+                      "trainMAE",
+                      "baseMAE",
+                      "testMAE"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "interpolation",
+              "source",
+              "target",
+              "cell",
+              "total",
+              "until",
+              "channels"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -2089,7 +2858,7 @@
               },
               "radius": {
                 "type": "number",
-                "minimum": 0.01,
+                "minimum": 0.005,
                 "maximum": 100
               },
               "rest": {
@@ -3336,7 +4105,7 @@
                 },
                 "radius": {
                   "type": "number",
-                  "minimum": 0.01,
+                  "minimum": 0.005,
                   "maximum": 100
                 },
                 "rest": {
@@ -3991,7 +4760,7 @@
                     },
                     "radius": {
                       "type": "number",
-                      "minimum": 0.01,
+                      "minimum": 0.005,
                       "maximum": 100
                     },
                     "rest": {
@@ -6738,7 +7507,7 @@
                     },
                     "radius": {
                       "type": "number",
-                      "minimum": 0.01,
+                      "minimum": 0.005,
                       "maximum": 100
                     },
                     "rest": {
@@ -7393,7 +8162,7 @@
                         },
                         "radius": {
                           "type": "number",
-                          "minimum": 0.01,
+                          "minimum": 0.005,
                           "maximum": 100
                         },
                         "rest": {

@@ -2,6 +2,7 @@
 // A single pending job belongs to one page and one snapshot. Forecast steps
 // run in small slices. Only a completed job may replace a notebook record.
 function createChainView({
+  persist,
   page,
   now,
   currentTape,
@@ -21,7 +22,8 @@ function createChainView({
   followPaths,
   edit,
 }) {
-  const K = LiveChain,
+  const RV = LiveResolutionView,
+    K = LiveChain,
     E = LiveChainEvidence,
     D = LiveDynamics,
     M = D.macro,
@@ -96,7 +98,7 @@ function createChainView({
     const task = (job = { percent: 0, mode });
     lastMessage = '';
     const pool = [c.root, c.recent].filter((r) => r && !get(r));
-    const total = pool.reduce((n, r) => n + r.span * (r.range ? 3 : 1), 0);
+    const total = pool.reduce((n, r) => n + r.span * K.paths(r).length, 0);
     let it = null,
       steps = 0;
     const loop = () => {
@@ -180,6 +182,14 @@ function createChainView({
     const next = rebase
       ? K.rebase(page().chain, now(), { target: opts.target, range: opts.range, reuse: opts.reuse })
       : K.make(K.freeze(now(), opts));
+    if (
+      !rebase &&
+      page().macroStarter === 'fall' &&
+      now().frame === 0 &&
+      [1, 2].includes(opts.target)
+    ) {
+      next.external = LiveFreeFall.record(opts.target);
+    }
     run(next, mode);
   }
   function fork(choice, here, opts) {
@@ -192,6 +202,7 @@ function createChainView({
       opts,
     );
     p.chain = K.rebase(p.chain, new N.Tape(p).now, { reuse: opts.reuse });
+    if (page().chain.external) p.chain.external = structuredClone(page().chain.external);
     p.rate = page().rate || 0.5;
     p.selected = p.chain.recent.target;
     delete p.particle;
@@ -472,18 +483,23 @@ function createChainView({
     const chambers = w.bodies.filter((o) => o.k === 'cell');
     const startRecord = K.current(page().chain);
     const pref = preferences.get(page()) || {
-      span: startRecord?.span ?? (w.pistons?.length ? 300 : 70),
+      span:
+        startRecord?.span ?? (page().macroStarter === 'fall' ? 12 : w.pistons?.length ? 300 : 70),
       target: startRecord?.target || cur()?.id,
-      range: startRecord?.range ?? true,
+      profile: startRecord ? startRecord.profile || 'fast' : 'audit',
+      resolution: startRecord ? LiveChainModel.resolution(startRecord.raw) : 0.0001,
+      range: startRecord?.range ?? false,
       linear: false,
       old: false,
       preview: true,
-      opened: {},
+      opened: { external: page().macroStarter === 'fall' && !!page().chain?.external },
     };
     preferences.set(page(), pref);
     if (!movable.some((o) => o.id === pref.target)) pref.target = movable[0]?.id;
     const opts = {
       target: pref.target,
+      profile: pref.profile,
+      resolution: pref.resolution,
       range: pref.range,
       span: pref.span,
       reuse: pref.reuse ?? startRecord?.method === 'reuse',
@@ -506,6 +522,7 @@ function createChainView({
       '</select></label><label>新一轮步数<input type="number" min="1" max="360" required step="1" value="' +
       esc(opts.span) +
       '" data-lc="span"></label></div>' +
+      RV.settings(opts) +
       '<label class="lc-check"><input type="checkbox" data-lc="range" ' +
       (opts.range ? 'checked' : '') +
       '>测量精度扰动 · 额外推演两次</label>' +
@@ -520,7 +537,14 @@ function createChainView({
     const locked = root && page().chain.changes.some((x) => x.frame <= root.seed.frame);
     const startScene = root && currentTape().states[root.seed.frame];
     const hasStart = !locked && startScene;
-    let choices = K.variations(hasStart ? startScene : w);
+    const variations = (world) => {
+      const list = K.variations(world);
+      if (page().macroStarter !== 'fall') return list;
+      const g = list.find((x) => x.kind === 'gravity');
+      g.value = g.value === 9.5 ? 9.81 : 9.5;
+      return [g, ...list.filter((x) => x !== g)];
+    };
+    let choices = variations(hasStart ? startScene : w);
     const variants = choices.length
       ? '<div class="le-box"><div class="le-title"><strong>单变量对照</strong><small>保留原页</small></div>' +
         '<select aria-label="选择分支起点" data-lc="origin">' +
@@ -547,11 +571,13 @@ function createChainView({
         : (!root
             ? '<p>先用副本测量接触和弹簧参数。冻结全部运动体的轨迹后，实验台从同一初态逐步独立计算。</p>' +
               setup +
-              (chambers.length
-                ? '<section class="lc-instrument"><strong>追踪取样对负载的影响</strong><p>氢原子相互作用使用训练过的力模型。预测何时形成 H₂，再把取样、压强和活塞位置逐步对照。</p><p>按步同步两种时间尺度，气量另设。可在新页只改取样量。</p></section>'
-                : page().macroStarter === 'cascade'
-                  ? '<section class="lc-instrument"><strong>观察装置怎样相互影响</strong><p>球下坡后能否把方块推向小车？车架通过光电门才会打开挡板，启动轮轴电机。</p><p>可在运行前修改斜面、球速或弹簧。完成后试试移开光电门。</p></section>'
-                  : '') +
+              (page().macroStarter === 'fall'
+                ? '<section class="lc-instrument"><strong>两颗钢球，二十组计时</strong><p>选择跟踪球 1 或 2，模型从 1.2 m 处静止释放。每颗球对照十组独立落体读数。可切换钢球、改重力再比较。</p><p>公开教学样例只覆盖首次着地前。碰撞、反弹和球体显示大小不参与实测校验。</p></section>'
+                : chambers.length
+                  ? '<section class="lc-instrument"><strong>追踪取样对负载的影响</strong><p>氢原子相互作用使用训练过的力模型。预测何时形成 H₂，再把取样、压强和活塞位置逐步对照。</p><p>按步同步两种时间尺度，气量另设。可在新页只改取样量。</p></section>'
+                  : page().macroStarter === 'cascade'
+                    ? '<section class="lc-instrument"><strong>观察装置怎样相互影响</strong><p>球下坡后能否把方块推向小车？车架通过光电门才会打开挡板，启动轮轴电机。</p><p>可在运行前修改斜面、球速或弹簧。完成后试试移开光电门。</p></section>'
+                    : '') +
               '<div class="le-tools">' +
               btn('edit', '编辑当前对象') +
               btn('sample', '另建连锁装置') +
@@ -565,6 +591,7 @@ function createChainView({
               (pref.linear ? 'checked' : '') +
               '>显示匀速基线 <span data-lc="baseline"></span></label>' +
               '<div class="lc-notes" data-lc="notes"></div>' +
+              RV.forms({ page: page(), movable, chambers, opts, pref, block, btn, esc, name }) +
               (chambers.length
                 ? '<div class="lc-between"><select aria-label="跟踪气室" data-lc="chamber">' +
                   chambers
@@ -633,6 +660,9 @@ function createChainView({
       pref.target = opts.target = +q('target').value;
       pref.span = opts.span = q('span').valueAsNumber;
       pref.range = opts.range = q('range').checked;
+      pref.profile = opts.profile = q('profile').value;
+      pref.resolution = opts.resolution = +q('resolution').value;
+      set('explain', RV.explain(opts));
       set(
         'duration',
         q('span').validity.valid
@@ -645,7 +675,7 @@ function createChainView({
           : '填入 1 至 360 的整数。',
       );
     };
-    for (const id of ['target', 'range', 'span']) q(id).oninput = config;
+    for (const id of ['target', 'range', 'span', 'profile', 'resolution']) q(id).oninput = config;
     config();
     bind('start', () => start(opts, 'play'));
     bind('freeze', () => start(opts, 'freeze'));
@@ -681,7 +711,7 @@ function createChainView({
         set('fork', c.title + ' · 新页');
       })();
       q('origin').onchange = () => {
-        choices = K.variations(q('origin').value === 'here' ? now() : startScene);
+        choices = variations(q('origin').value === 'here' ? now() : startScene);
         q('variant').innerHTML = choices
           .map((o, i) => '<option value="' + i + '">' + esc(o.label) + '</option>')
           .join('');
@@ -713,6 +743,35 @@ function createChainView({
       cacheMeasure,
       cacheLinear,
       cacheOld;
+    const paint = root
+      ? RV.mount({
+          q,
+          bind,
+          esc,
+          pref,
+          page: page(),
+          calc,
+          tryGravity: (value) =>
+            fork({ kind: 'gravity', id: 0, value, title: '验证估计重力' }, false, {
+              ...opts,
+              reuse: true,
+            }),
+          getRun: () => {
+            const c = page().chain;
+            return c.recent && now().frame >= c.recent.seed.frame ? c.recent : c.root;
+          },
+          recalc: () => {
+            comparison = null;
+            cacheMeasure = null;
+            persist();
+            repaint();
+            update();
+          },
+          output,
+          seek,
+          busy: () => !!job,
+        })
+      : null;
     function update() {
       clock();
       q('progress').hidden = !job;
@@ -741,7 +800,8 @@ function createChainView({
       set('ticks', m.rows.length + ' / ' + (m.last - m.first));
       q('chart').innerHTML = graph(m, pref.linear);
       set('baseline', E.distance(m.linear));
-      q('notes').innerHTML = E.signals(m)
+      paint(m);
+      q('notes').innerHTML = E.signals(m, false)
         .map((x) => '<p>' + esc(x) + '</p>')
         .join('');
       if (q('gas')) {

@@ -9,6 +9,8 @@ const LiveChain = (() => {
   const Machine = node ? require('./live-machines.js') : LiveMachines;
   const Learner = node ? require('./live-chain-model.js') : LiveChainModel;
   const T = node ? require('./live-impact.js') : LiveImpact;
+  const O = node ? require('./live-observations.js') : LiveObservations;
+  const R = node ? require('./live-resolution.js') : LiveResolution;
   const Evidence = node ? require('./live-chain-evidence.js') : LiveChainEvidence;
   const M = D.macro,
     B = M.body,
@@ -106,7 +108,7 @@ const LiveChain = (() => {
 
     if (!M.valid(w)) throw Error('请检查连接、质量与材料参数。');
   }
-  function calibrate(o) {
+  function calibrate(o, res) {
     const w = D.blank();
     M.enable(w);
     // Probe a copy of the surface with a unit reference sphere. The model
@@ -116,7 +118,7 @@ const LiveChain = (() => {
     const read = (u) => {
       const t = 12 * u,
         r = T.probe(w, b, p, { u, t, s: 0, angle: 0 });
-      return { n: q(r.n, setup.speedRes), loss: q(t - r.v, setup.speedRes) };
+      return { n: q(r.n, res), loss: q(t - r.v, res) };
     };
     const observations = setup.speeds.map(read);
     return {
@@ -126,11 +128,11 @@ const LiveChain = (() => {
       check: read(setup.check),
     };
   }
-  function calibrateLink(s) {
+  function calibrateLink(s, res) {
     const read = (extension, rate) => {
       const a = { ...V(0, 0, 0), vx: 0, vy: 0, vz: 0 },
         b = { ...V(s.length + extension, 0, 0), vx: rate, vy: 0, vz: 0 };
-      return q(M.coupling.read({ s, a, b }).load, setup.forceRes);
+      return q(M.coupling.read({ s, a, b }).load, res);
     };
     return {
       a: s.a,
@@ -170,6 +172,7 @@ const LiveChain = (() => {
     };
     return {
       version: Learner.version,
+      ...(source.raw.resolution !== undefined ? { resolution: source.raw.resolution } : {}),
       surfaces: w.bodies
         .filter(isSurface)
         .map((o) => requireKnown(D.byId(source.seed, o.id)?.k === o.k && surfaces.get(o.id))),
@@ -178,7 +181,14 @@ const LiveChain = (() => {
       ),
     };
   }
-  function freeze(w, { span = 70, target, range = true, calibration = null } = {}) {
+  const profiles = Object.freeze(['fast', 'refined', 'audit']);
+  function freeze(
+    w,
+    { span = 70, target, range = true, calibration = null, profile, resolution } = {},
+  ) {
+    const res = Learner.resolution({ resolution });
+    if (calibration && resolution !== undefined && res !== Learner.resolution(calibration.raw))
+      throw Error('沿用标定时分辨率必须和初次标定一致。');
     suitable(w, span);
     const m = N.snapshot(w);
     const id = B.body(D.byId(m, target)) ? target : m.bodies.find(B.body).id;
@@ -186,8 +196,9 @@ const LiveChain = (() => {
       ? transfer(m, calibration)
       : {
           version: Learner.version,
-          surfaces: m.bodies.filter(isSurface).map(calibrate),
-          springs: (m.springs || []).map(calibrateLink),
+          ...(resolution !== undefined ? { resolution } : {}),
+          surfaces: m.bodies.filter(isSurface).map((o) => calibrate(o, res)),
+          springs: (m.springs || []).map((s) => calibrateLink(s, res)),
         };
     const seed = scrub(m);
     return restoreRun({
@@ -197,6 +208,7 @@ const LiveChain = (() => {
       span,
       target: id,
       range,
+      ...(profile !== undefined ? { profile } : {}),
       method: calibration ? 'reuse' : 'probes',
     });
   }
@@ -224,6 +236,7 @@ const LiveChain = (() => {
       r.raw.version !== Learner.version
     )
       fail();
+    if (r.profile !== undefined && !profiles.includes(r.profile)) fail();
     if (r.method !== undefined && !['probes', 'reuse'].includes(r.method)) fail();
     const seed = scrub(r.seed);
     validateState(seed);
@@ -252,7 +265,12 @@ const LiveChain = (() => {
       if (s?.a !== a || s.b !== b || !finite(s.check)) fail();
       return { a, b, loads: read(s.loads), drag: read(s.drag), check: s.check };
     });
-    const raw = { version: Learner.version, surfaces, springs };
+    const raw = {
+      version: Learner.version,
+      ...(r.raw.resolution !== undefined ? { resolution: r.raw.resolution } : {}),
+      surfaces,
+      springs,
+    };
     Learner.fit(raw);
     return {
       version,
@@ -261,6 +279,7 @@ const LiveChain = (() => {
       span: r.span,
       target: r.target,
       range: r.range,
+      ...(r.profile !== undefined ? { profile: r.profile } : {}),
       method: r.method ?? 'probes',
     };
   }
@@ -279,24 +298,22 @@ const LiveChain = (() => {
     return world;
   }
   function snapshot(world) {
-    const bodies = world.bodies
-      .filter(B.body)
-      .map((o) => ({
-        k: o.k,
-        id: o.id,
-        massKg: o.massKg,
-        ...xyz(o),
-        vx: o.vx,
-        vy: o.vy,
-        vz: o.vz,
-        wx: o.wx,
-        wy: o.wy,
-        wz: o.wz,
-        radius: o.radius,
-        rx: o.rx,
-        ry: o.ry,
-        a: o.a,
-      }));
+    const bodies = world.bodies.filter(B.body).map((o) => ({
+      k: o.k,
+      id: o.id,
+      massKg: o.massKg,
+      ...xyz(o),
+      vx: o.vx,
+      vy: o.vy,
+      vz: o.vz,
+      wx: o.wx,
+      wy: o.wy,
+      wz: o.wz,
+      radius: o.radius,
+      rx: o.rx,
+      ry: o.ry,
+      a: o.a,
+    }));
     if (
       bodies.some(
         (o) => ![o.x, o.y, o.z, o.vx, o.vy, o.vz, o.wx, o.wy, o.wz].every(Number.isFinite),
@@ -310,39 +327,61 @@ const LiveChain = (() => {
       species: Evidence.species(world),
     };
   }
+  function paths(r) {
+    const mode = r.profile === 'audit' ? 'refined' : r.profile || 'fast';
+    const list = [{ band: 'value', mode }];
+    if (r.range) for (const band of ['low', 'high']) list.push({ band, mode });
+    if (r.profile === 'audit')
+      for (const mode of ['fast', 'half']) list.push({ band: mode, mode, compare: true });
+    return list;
+  }
   function* integrate(r) {
     const fit = Learner.fit(r.raw),
       check = Learner.check(fit, r.raw);
-    const first = r.seed.frame;
-    const states = [],
+    const first = r.seed.frame,
+      states = [],
       events = [],
       limited = [],
-      envelope = [];
-    const paths = r.range ? ['value', 'low', 'high'] : ['value'];
-    for (const band of paths) {
-      const w = compose(r, fit, band);
+      envelope = [],
+      alternatives = {};
+    const runs = paths(r);
+    for (const { band, mode, compare } of runs) {
+      const w = compose(r, fit, compare ? 'value' : band);
+      const path = compare
+        ? (alternatives[band] = {
+            first,
+            last: first + r.span,
+            target: r.target,
+            states: [],
+            events: [],
+          })
+        : { states, events };
       for (let step = 0; step <= r.span; step++) {
         let before;
         if (step) {
           before = Evidence.springState(w);
-          D.projectMechanical(w);
+          D.projectMechanical(w, mode);
         }
         const state = snapshot(w);
-        if (band === 'value') {
-          states.push(state);
-          envelope.push(0);
-          if (step) events.push(...Evidence.events(w, before));
-          if (events.length > 3000) throw Error('接触事件过密，请缩短预测窗口。');
+        if (band === 'value' || compare) {
+          if (r.profile && r.profile !== 'fast' && step) state.diagnostics = R.sample(w, mode);
+          path.states.push(state);
+          if (!compare) envelope.push(0);
+          if (step) path.events.push(...Evidence.events(w, before));
+          if (path.events.length > 3000) throw Error('接触事件过密，请缩短预测窗口。');
         } else {
           const p = D.byId(state, r.target),
             a = D.byId(states[step], r.target);
           envelope[step] = Math.max(envelope[step], norm(diff(p, a)));
         }
         if (w.solverLimited || w.eventLimit) limited.push({ band, frame: w.frame });
-        if (step) yield { band, step, total: r.span, bands: paths.length };
+        if (step) yield { band, step, total: r.span, bands: runs.length };
       }
     }
     return {
+      ...(r.profile ? { profile: r.profile } : {}),
+      ...(r.raw.resolution !== undefined ? { resolution: r.raw.resolution } : {}),
+      ...(r.profile === 'audit' ? { alternatives } : {}),
       type: 'chain',
       method: r.method,
       model: '多体连续推演',
@@ -407,6 +446,7 @@ const LiveChain = (() => {
       changes,
       ...(recent ? { recent } : {}),
       ...(control ? { control } : {}),
+      ...(raw.external !== undefined ? { external: O.restore(raw.external) } : {}),
     };
   }
   function annotate(p, frame, action, before) {
@@ -437,6 +477,8 @@ const LiveChain = (() => {
     const recent = freeze(w, {
       span: remaining > 0 ? remaining : current(c).span,
       range: current(c).range,
+      profile: current(c).profile,
+      resolution: options.reuse ? c.root.raw.resolution : current(c).raw.resolution,
       target: c.root.target,
       ...options,
       calibration: options.reuse ? c.root : null,
@@ -552,6 +594,8 @@ const LiveChain = (() => {
       target: settings.target ?? prev.target,
       span: remain > 0 && remain <= 360 ? remain : (settings.span ?? prev.span),
       range: settings.range ?? prev.range,
+      profile: settings.profile ?? prev.profile,
+      resolution: settings.resolution ?? prev.raw.resolution,
     });
     const p = tape.fork(name);
     p.chain = make(r);
@@ -614,6 +658,8 @@ const LiveChain = (() => {
       input,
       calibrationHoldout: held,
       prediction: {
+        ...(forecast.profile ? { profile: forecast.profile } : {}),
+        ...(forecast.alternatives ? { alternatives: forecast.alternatives } : {}),
         states: forecast.states,
         events: forecast.events,
         parameters: forecast.parameters,
@@ -630,6 +676,8 @@ const LiveChain = (() => {
         overlap: m.overlap,
         complete: m.complete,
       },
+      ...(m.diagnostics ? { diagnostics: m.diagnostics } : {}),
+      ...(m.external ? { externalHoldout: m.external } : {}),
       notes: Evidence.signals(m),
     };
   }
@@ -638,6 +686,8 @@ const LiveChain = (() => {
     scene,
     dataset,
     suitable,
+    profiles,
+    paths,
     freeze,
     restoreRun,
     project,
