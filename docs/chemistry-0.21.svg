@@ -1,0 +1,42 @@
+<svg viewBox="0 0 990 455" width="990" height="455" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+<title id="title">水的 O–H 键，同帧拉伸对照</title>
+<desc id="desc">按实算逐步轨迹绘图。两次计算从同一位置和速度开始，仅改变拉伸脉冲能量。断键后停止绘制该条曲线。</desc>
+<rect width="990" height="455" rx="16" fill="#101b26"/>
+<g font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="33" y="39" font-size="14" font-weight="600" fill="#75ebce" text-anchor="start">WORLD LAB    /    0.21                                     150 STEPS   +   80 STEPS</text>
+<text x="33" y="83" font-size="28" font-weight="650" fill="#edf8ff" text-anchor="start">同一条 O–H 键，改变拉伸能量会怎样？</text>
+<text x="34" y="115" font-size="16" font-weight="400" fill="#a9bfce" text-anchor="start">从 15 fs 的同一构型开始计算。各曲线止于首次断开或观察窗结束。</text>
+<path d="M655 139 L655 380" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="34" y="146" font-size="15" font-weight="400" fill="#a9bfce" text-anchor="start">Å</text>
+<path d="M92 349 L612 349" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="75" y="354" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="end">0.6</text>
+<path d="M92 297 L612 297" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="75" y="302" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="end">1.0</text>
+<path d="M92 245 L612 245" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="75" y="250" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="end">1.4</text>
+<path d="M92 193 L612 193" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="75" y="198" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="end">1.8</text>
+<path d="M92 141 L612 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="75" y="146" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="end">2.2</text>
+<path d="M92 349 L92 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="92" y="376" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="middle">0 fs</text>
+<path d="M222 349 L222 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="222" y="376" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="middle">2 fs</text>
+<path d="M352 349 L352 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="352" y="376" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="middle">4 fs</text>
+<path d="M482 349 L482 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="482" y="376" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="middle">6 fs</text>
+<path d="M612 349 L612 141" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="612" y="376" font-size="14" font-weight="400" fill="#a9bfce" text-anchor="middle">8 fs</text>
+<polyline points="92,270.77 98.5,267.78 105,264.88 111.5,262.08 118,259.36 124.5,256.73 131,254.2 137.5,251.75 144,249.39 150.5,247.11 157,244.92 163.5,242.81 170,240.78 176.5,238.83 183,236.96 189.5,235.18 196,233.5 202.5,231.91 209,230.42 215.5,229.04 222,227.76 228.5,226.58 235,225.51 241.5,224.54 248,223.68 254.5,222.93 261,222.28 267.5,221.73 274,221.29 280.5,220.95 287,220.71 293.5,220.57 300,220.54 306.5,220.6 313,220.77 319.5,221.03 326,221.39 332.5,221.85 339,222.41 345.5,223.06 352,223.81 358.5,224.65 365,225.58 371.5,226.6 378,227.71 384.5,228.91 391,230.19 397.5,231.55 404,232.99 410.5,234.5 417,236.08 423.5,237.73 430,239.43 436.5,241.18 443,242.98 449.5,244.82 456,246.71 462.5,248.66 469,250.65 475.5,252.68 482,254.77 488.5,256.9 495,259.09 501.5,261.32 508,263.59 514.5,265.92 521,268.29 527.5,270.7 534,273.16 540.5,275.66 547,278.2 553.5,280.78 560,283.38 566.5,286.02 573,288.68 579.5,291.36 586,294.05 592.5,296.75 599,299.44 605.5,302.12 612,304.77" fill="none" stroke="#ffbd7c" stroke-width="3.2" stroke-linejoin="round"/><circle cx="612" cy="304.77" r="5.5" fill="#ffbd7c"/>
+<polyline points="92,270.77 98.5,265.05 105,259.46 111.5,253.97 118,248.6 124.5,243.34 131,238.19 137.5,233.15 144,228.23 150.5,223.45 157,218.8 163.5,214.28 170,209.88 176.5,205.59 183,201.41 189.5,197.33 196,193.32 202.5,189.39 209,185.52 215.5,181.7 222,177.92 228.5,174.17 235,170.45 241.5,166.74 248,163.04 254.5,159.34" fill="none" stroke="#75ebce" stroke-width="3.2" stroke-linejoin="round"/><circle cx="254.5" cy="159.34" r="5.5" fill="#75ebce"/>
+<text x="687" y="161" font-size="16" font-weight="600" fill="#75ebce" text-anchor="start">9 eV   ·   实算</text>
+<text x="687" y="200" font-size="26" font-weight="600" fill="#edf8ff" text-anchor="start">+2.5 fs 断开</text>
+<text x="687" y="237" font-size="16" font-weight="600" fill="#ffbd7c" text-anchor="start">2 eV   ·   对照</text>
+<text x="687" y="273" font-size="23" font-weight="600" fill="#edf8ff" text-anchor="start">8 fs 内保持连接</text>
+<path d="M686 294 L950 294" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="687" y="324" font-size="18" font-weight="600" fill="#edf8ff" text-anchor="start">水 · 判对  25 → 30 / 30</text>
+<text x="687" y="354" font-size="15" font-weight="400" fill="#a9bfce" text-anchor="start">6 个时刻，各留出 5 次模拟</text>
+<path d="M33 395 L957 395" stroke="#2f4657" fill="none" stroke-dasharray="none"/>
+<text x="33" y="429" font-size="15" font-weight="400" fill="#a9bfce" text-anchor="start">中性原子有效势模型    ·    时间为干预后的间隔    ·    断开条件属于模型设定，未测量真实水的解离能</text>
+</g></svg>

@@ -9,6 +9,9 @@ function createSpaceCanvas(canvas, api) {
     p: '#ff8057',
     e: '#54cdff',
     h: '#76eadd',
+    o: '#ff846e',
+    c: '#c4cfdf',
+    n: '#86a9ff',
     m: '#6af8c4',
     plane: '#9faafe',
     board: '#6ae1da',
@@ -163,7 +166,16 @@ function createSpaceCanvas(canvas, api) {
     const c = tint || colors[k],
       dark = tint
         ? '#22598d'
-        : { p: '#9e3627', e: '#0a5ca9', h: '#147c82', m: '#0c875e', ball: '#925527' }[k];
+        : {
+            p: '#9e3627',
+            e: '#0a5ca9',
+            h: '#147c82',
+            o: '#a93732',
+            c: '#546883',
+            n: '#385aaf',
+            m: '#0c875e',
+            ball: '#925527',
+          }[k];
     halo(p, r * 2.3, c, 0.29);
     const g = ctx.createRadialGradient(p.x - r * 0.34, p.y - r * 0.5, r * 0.04, p.x, p.y, r * 1.05);
     g.addColorStop(0, '#ffffff');
@@ -517,7 +529,18 @@ function createSpaceCanvas(canvas, api) {
       f = p.f;
     let r = Math.max(
       7,
-      f * ({ e: 0.118, p: 0.205, h: 0.215, m: 0.19, ball: o.radius, beam: 0.14 }[o.k] || 0.2),
+      f *
+        ({
+          e: 0.118,
+          p: 0.205,
+          h: 0.215,
+          c: 0.305,
+          n: 0.29,
+          o: 0.28,
+          m: 0.19,
+          ball: o.radius,
+          beam: 0.14,
+        }[o.k] || 0.2),
     );
     if (o.k === 'meter') return solids.meter(o, w, sel);
     if (D.macro.body.rigid(o)) {
@@ -605,7 +628,7 @@ function createSpaceCanvas(canvas, api) {
         r = Math.max(r, radius + Math.hypot(q.x - p.x, q.y - p.y));
       }
     } else {
-      if (o.k === 'h' && sel && !o.pin) velocityArrow(o, D.vel(o), r);
+      if (D.chemistry.isAtom(o) && sel && !o.pin) velocityArrow(o, D.vel(o), r);
       if (o.k === 'e' || o.k === 'p') halo(p, r * 4, c, 0.28);
       sphere(
         p,
@@ -628,7 +651,15 @@ function createSpaceCanvas(canvas, api) {
         const dot = proj(offset(o, visible, o.radius * 0.94));
         ring(dot, Math.max(1.6, r * 0.15), '#492a08', 0.95, 2);
       }
-      if (o.k === 'h') text('H', p, '#103b39', Math.max(10, r * 1.2), 'center', true);
+      if (D.chemistry.isAtom(o))
+        text(
+          D.symbols[o.k],
+          p,
+          o.k === 'o' ? '#4d1c1b' : '#102d3f',
+          Math.max(10, r * 1.1),
+          'center',
+          true,
+        );
       if (o.k === 'p' || o.k === 'e')
         text(
           o.k === 'p' ? '+' : '−',
@@ -646,6 +677,50 @@ function createSpaceCanvas(canvas, api) {
     }
     return r;
   }
+  function drawBonds(w, selected, opt) {
+    if (!D.chemistry.active(w)) return false;
+    const field = D.inspectChem(w);
+    for (const link of field.links) {
+      const { a, b, edge, r, r0, order } = link;
+      if (omitted.has(a.id) || omitted.has(b.id)) continue;
+      const p = proj(a),
+        q = proj(b);
+      const length = Math.hypot(q.x - p.x, q.y - p.y);
+      if (length < 2) continue;
+      const dx = (p.y - q.y) / length,
+        dy = (q.x - p.x) / length;
+      const selectedLink = opt.bondId === link.id;
+      const near = selected === a.id || selected === b.id;
+      const emphasis = selectedLink || (!opt.bondId && near);
+      if (!edge) {
+        line([p, q], link.E < 0 ? '#72dacf' : '#fbc275', emphasis ? 2 : 1.35, 0.72, [4, 5]);
+      } else {
+        const stretch = Math.abs(r / r0 - 1),
+          hot = stretch > 0.26;
+        const c = hot ? '#ffb967' : emphasis ? '#afffe9' : '#87b8cf';
+        const width = Math.min(9, Math.max(3, 0.065 * p.f)) / (order > 1 ? 1.55 : 1);
+        const delta = width + 2.5;
+        for (let i = 0; i < order; i++) {
+          const t = (i - (order - 1) / 2) * delta;
+          const pair = [p, q].map((x) => ({ x: x.x + dx * t, y: x.y + dy * t }));
+          line(pair, '#0a212e', width + 3, 0.92);
+          line(pair, c, width, hot ? 0.96 : 0.84);
+          line(
+            pair.map((x) => ({ x: x.x + dx * width * 0.22, y: x.y + dy * width * 0.22 })),
+            '#ffffff',
+            Math.max(1, width * 0.21),
+            0.58,
+          );
+        }
+      }
+      if (emphasis && opt.labels && length > 80) {
+        const flip = dy < 0 ? -1 : 1;
+        const t = { x: (p.x + q.x) / 2 + dx * 17 * flip, y: (p.y + q.y) / 2 + dy * 17 * flip };
+        text(r.toFixed(3) + ' Å', t, edge ? '#bcf7ed' : '#d0d5e0', 11, 'center', true);
+      }
+    }
+    return field.atoms.some((a) => a.id === selected);
+  }
   function tip(o, sel, r, used, micro, groupCenter) {
     const c = colors[o.k],
       p = proj(o);
@@ -657,7 +732,13 @@ function createSpaceCanvas(canvas, api) {
       : D.macro.body.rigid(o)
         ? D.macro.body.name(o)
         : D.macro.isBody(o)
-          ? (o.cartPart === 'load' ? '载荷 ' : o.cartPart === 'roller' ? '滚动球 ' : '球 ') + o.id
+          ? (o.batch
+              ? LiveChemistryLab.sub(o.batch.formula) + ' 载荷 '
+              : o.cartPart === 'load'
+                ? '载荷 '
+                : o.cartPart === 'roller'
+                  ? '滚动球 '
+                  : '球 ') + o.id
           : D.symbols[o.k] +
             '  ' +
             D.labels[o.k] +
@@ -979,11 +1060,33 @@ function createSpaceCanvas(canvas, api) {
     }
     const cur = D.byId(w, selected);
     if (opt.follow && D.macro.isBody(cur) && !cur.held && !grab) {
-      cam.center = w.hinges?.some((s) => s.a === cur.id)
-        ? offset(cur, V(0.38, 0, 0.1))
-        : cur.cartPart === 'load'
-          ? offset(cur, V(0.83, 0, -0.4))
-          : P.xyz(cur);
+      if (opt.follow === 'loads' && cur.batch) {
+        const loads = w.bodies.filter((o) => o.batch);
+        const mid = (k) =>
+          (Math.max(...loads.map((o) => o[k])) + Math.min(...loads.map((o) => o[k]))) / 2;
+        cam.center = V(mid('x'), mid('y'), mid('z'));
+        // Hold the whole group in frame. Zoom follows only the visible
+        // bounding spheres, with extra space reserved for labels.
+        let zoom = 1.8;
+        const base = Math.min(W / 10.7, H / 6.9);
+        for (const o of loads) {
+          const d = diff(o, cam.center),
+            margin = 1.2 * o.radius;
+          const depth = Math.max(3, 20 + inner(d, forward) - margin) / 20;
+          zoom = Math.min(
+            zoom,
+            (W * 0.35 * depth) / (base * (Math.abs(inner(d, right)) + margin)),
+            (H * 0.31 * depth) / (base * (Math.abs(inner(d, up)) + margin)),
+          );
+        }
+        cam.zoom = D.clamp(zoom, 0.001, 1.8);
+        S = base * cam.zoom;
+      } else
+        cam.center = w.hinges?.some((s) => s.a === cur.id)
+          ? offset(cur, V(0.38, 0, 0.1))
+          : cur.cartPart === 'load'
+            ? offset(cur, V(0.83, 0, -0.4))
+            : P.xyz(cur);
     }
     items = [];
     gizmos = [];
@@ -1051,7 +1154,8 @@ function createSpaceCanvas(canvas, api) {
     }
     for (const o of order) if (o.k === 'beam') lightPath(w, o);
     const gauge = D.gauge(w, selected);
-    const links = drawChargeLinks(w, opt);
+    const showChem = drawBonds(w, selected, opt);
+    const links = drawChargeLinks(w, opt) || showChem;
     for (const pair of D.macro.coupling.pairs(w)) spring(pair);
     if (w.rods?.length) rods(w, cur);
     if (w.hinges?.length) solids.axes(w, cur);
@@ -1207,6 +1311,13 @@ function createSpaceCanvas(canvas, api) {
         continue;
       if (!sel && o.k === 'board' && w.rods?.length) continue;
       if (!sel && o.k === 'plane' && centers.length && (H < 320 || o.separate === 'allow'))
+        continue;
+      if (
+        D.chemistry.isAtom(o) &&
+        D.chemistry.active(w) &&
+        (W < 510 || H < 290) &&
+        opt.level === 'atom'
+      )
         continue;
       if (opt.labels || sel)
         tip(o, sel, r, used, opt.level === 'micro', o.k === 'timer' ? W / 2 : groupCenter);
@@ -1624,6 +1735,7 @@ function createSpaceCanvas(canvas, api) {
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
+    if (oldDraw?.[3].follow === 'loads') api.freeCamera();
     cam.zoom = D.clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.001, 7);
     redraw();
     api.camera(cam);

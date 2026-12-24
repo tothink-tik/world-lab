@@ -1,0 +1,438 @@
+/* Neutral-atom lab shares the existing scene, navigation and time controls. */
+#bench .q-view .q-traces {
+  padding: 3px 5px 6px;
+  background: #172230;
+  margin-top: 6px;
+  border-radius: 4px;
+}
+#bench .q-view .q-traces > div:first-child span:first-child {
+  color: #70e4c0;
+}
+#bench .q-view .q-traces > div:first-child span:last-child {
+  color: #ffbd77;
+}
+#bench .q-view .q-traces svg {
+  width: 100%;
+  display: block;
+}
+#bench .q-view .q-study-actions:not(:has(> button:not([hidden]))) {
+  display: none;
+}
+#bench .q-view .q-warning {
+  color: #ffd09b;
+}
+#bench .q-view .q-stop {
+  font-size: 11px;
+  margin-top: 5px;
+  color: #b7cadb;
+}
+#bench .q-view .q-stop input {
+  width: 78px;
+  min-height: 25px;
+  height: 25px;
+  font-size: 11px;
+}
+#bench .q-view .q-shortcuts {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.86fr 1fr;
+  gap: 4px;
+}
+#bench .q-view .q-shortcuts button {
+  padding-inline: 1px;
+  font-size: 12px;
+}
+#bench .q-view .q-window {
+  margin-bottom: 7px;
+}
+#bench .q-view .q-restart {
+  width: 100%;
+  margin-top: 6px;
+}
+#bench .q-view .q-study-actions {
+  margin-top: 7px;
+}
+#bench .q-view .q-study-actions button {
+  flex: 1;
+  margin-top: 0;
+}
+#bench .q-view .q-selection {
+  margin-bottom: 8px;
+}
+#bench .q-view .q-selection .q-groups {
+  margin: 0;
+  flex: 1;
+}
+#bench .q-view [data-act='all'] {
+  font-size: 11px;
+  min-height: 23px;
+  padding: 3px 6px;
+}
+#bench .q-rotor {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 2.05;
+  text-align: right;
+  table-layout: auto;
+}
+#bench .q-rotor :is(th, td) {
+  padding: 2px 3px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+  line-height: 1.8;
+  border-bottom: 1px solid var(--edge);
+}
+#bench .q-rotor td:nth-child(3) {
+  color: var(--accent);
+}
+#bench .q-rotor :is(th, td):first-child {
+  text-align: left;
+}
+@media (max-width: 720px) {
+  #bench #ws-space #ws-scale {
+    top: 5px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: auto;
+  }
+  #bench #ws-space #ws-scale button {
+    height: 26px;
+    font-size: 11px;
+    padding: 1px 5px;
+  }
+  #bench #ws-space #ws-scale :is(.ws-pair, b) {
+    display: none;
+  }
+  #bench #ws-space #ws-flash {
+    font-size: 11px;
+    max-width: 94%;
+    width: max-content;
+    top: auto;
+    bottom: 6px;
+    pointer-events: none;
+    white-space: normal;
+  }
+  #bench #ws-space:has(#ws-flash:not([hidden])) #ws-hint {
+    visibility: hidden;
+  }
+  #bench #ws-q-samples {
+    min-width: 190px;
+  }
+}
+#bench .g-o {
+  color: #ff9486;
+  background: #ff776422;
+}
+#bench .g-c {
+  color: #c5d3e3;
+  background: #c6d6eb1f;
+}
+#bench .g-n {
+  color: #99baff;
+  background: #789aff2b;
+}
+#bench #ws-log [data-kind='bond'] {
+  color: #78ebca;
+}
+#bench #ws-log [data-kind='cleave'] {
+  color: #ffad7c;
+}
+#bench .ws-right > .ws-tabs {
+  overflow-x: auto;
+  gap: 1px;
+  padding-inline: 4px;
+  scrollbar-width: thin;
+}
+#bench .ws-right > .ws-tabs button {
+  flex: 1 0 auto;
+  padding-inline: 2px;
+  white-space: nowrap;
+}
+#bench .q-view {
+  font-size: 12px;
+  line-height: 1.58;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+#bench .q-view .q-block {
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--edge);
+}
+#bench .q-view .q-head {
+  background: linear-gradient(125deg, #192831, #19232f 80%);
+}
+#bench .q-view button,
+#bench .q-view input,
+#bench .q-view select,
+#bench .q-shelf .q-title button {
+  border: 1px solid #385060;
+  color: #dce9f6;
+  background: #253542;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 500;
+  border-radius: 5px;
+  min-width: 0;
+}
+#bench .q-view input,
+#bench .q-view select {
+  background: #101b24;
+  color: #deedf7;
+}
+#bench .q-view select {
+  flex: 1 1 0;
+  width: 120px;
+  cursor: pointer;
+}
+#bench .q-view button.q-main {
+  background: #8eeacc;
+  color: #0d3532;
+  border-color: #8eeacc;
+  font-weight: 650;
+}
+#bench .q-view button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#bench .q-view :is(button, select):not(:disabled):hover,
+#bench .q-view button[aria-pressed='true'] {
+  color: #9df5d8;
+  background: #213f40;
+  border-color: #419581;
+}
+#bench .q-view :is(button, input, select, summary):focus-visible {
+  outline: 2px solid #80e4cf;
+  outline-offset: 1px;
+}
+#bench .q-view p {
+  font-size: 12px;
+  margin: 6px 0 0;
+  color: #abbdce;
+  line-height: 1.62;
+}
+#bench .q-flex,
+#bench .q-title,
+#bench .q-line,
+#bench .q-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#bench .q-flex {
+  flex-wrap: wrap;
+}
+#bench .q-line {
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  color: #c5d7e5;
+}
+#bench .q-view .q-title,
+#bench .q-shelf .q-title {
+  color: #ebf7ff;
+  margin-bottom: 7px;
+  font-weight: 650;
+  font-size: 13px;
+}
+#bench .q-title button {
+  margin-left: auto;
+  min-height: 24px;
+  font-size: 11px;
+}
+#bench .q-view .q-foot,
+#bench .q-view small,
+#bench .q-shelf .q-title small {
+  color: #9bb3c5;
+  font-size: 11px;
+  font-weight: 400;
+}
+#bench .q-name {
+  margin: 11px 0;
+  gap: 12px;
+}
+#bench .q-name strong {
+  font-size: clamp(18px, 2vw, 27px);
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+  color: #91f1d4;
+  max-width: 46%;
+  overflow-wrap: anywhere;
+}
+#bench .q-name small {
+  display: block;
+}
+#bench .q-name > small {
+  margin-left: auto;
+  text-align: right;
+  flex-shrink: 0;
+}
+#bench .q-groups {
+  margin-bottom: 9px;
+  max-height: 73px;
+  overflow: auto;
+}
+#bench .q-view .q-groups button {
+  min-height: 24px;
+  font-size: 11px;
+  padding: 2px 7px;
+  gap: 4px;
+}
+#bench .q-view .q-bond {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  padding: 5px 8px;
+  gap: 3px;
+  text-align: right;
+  margin-top: 4px;
+  min-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+#bench .q-view .q-bond b {
+  text-align: left;
+}
+#bench .q-view [data-edges] {
+  max-height: 162px;
+  overflow: auto;
+}
+#bench .q-view [data-plot]:not(:empty) {
+  background: #101b25;
+  border-radius: 6px;
+  padding: 4px 7px;
+  margin: 9px 0;
+}
+#bench .q-view [data-plot] svg {
+  display: block;
+  width: 100%;
+  max-height: 64px;
+}
+#bench .q-ref,
+#bench .q-model {
+  margin-top: 8px;
+  border-left: 2px solid #618eab;
+  padding: 4px 9px 7px;
+  background: #1d3040;
+}
+#bench .q-view a {
+  color: #9bddff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#bench .q-view label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #acc2d4;
+}
+#bench .q-view input {
+  width: 67px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 5px;
+}
+#bench .q-study label {
+  flex: 1 0 auto;
+}
+#bench .q-study input {
+  width: 58px;
+}
+#bench .q-view .q-model {
+  color: #bccde6;
+  border-color: #aaa2e7;
+  background: #262e43;
+  line-height: 1.8;
+}
+#bench .q-model strong {
+  color: #dfd6ff;
+  font-size: 13px;
+}
+#bench .q-learn-strip {
+  display: flex;
+  gap: 3px;
+  margin: 7px 0 3px;
+}
+#bench .q-learn-strip i {
+  display: block;
+  height: 7px;
+  flex: 1;
+  background: #6ccdb0;
+  border-radius: 2px;
+}
+#bench .q-learn-strip .q-broken {
+  background: #f7ad72;
+}
+#bench .q-observed {
+  margin-top: 5px;
+  color: #97efd8;
+}
+#bench .q-view summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d4e4f3;
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--edge);
+}
+#bench .q-view summary:hover {
+  background: #203646;
+}
+#bench .q-view summary::marker {
+  color: #78a99e;
+}
+#bench .q-view [data-dose] {
+  margin-bottom: 8px;
+}
+#bench .q-view [data-history] button,
+#bench .q-view [data-dose] button {
+  display: block;
+  height: auto;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+  margin-top: 5px;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+#bench .q-view .q-field {
+  display: grid;
+  grid-template-columns: 1fr 87px 42px;
+  margin-bottom: 6px;
+  gap: 7px;
+}
+#bench .q-view .q-field input {
+  width: 100%;
+}
+#bench .q-shelf .q-title button {
+  width: auto;
+}
+#bench .q-shelf .ws-stored :is([data-dl], [data-remove]) {
+  width: 19px;
+  flex: none;
+  justify-content: center;
+}
+#bench .q-shelf .ws-stored [data-remove] {
+  color: #ffb49a;
+}
+#bench .q-view [data-act='export'] {
+  margin-top: 7px;
+}
+#bench .q-view [hidden],
+#bench .q-shelf [hidden] {
+  display: none;
+}
+@media (max-width: 1110px) {
+  #bench .ws-right > .ws-tabs button {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  #bench .q-view .q-block {
+    padding: 9px 10px;
+  }
+  #bench .q-view button {
+    padding-inline: 6px;
+  }
+}

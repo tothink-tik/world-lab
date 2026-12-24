@@ -13,6 +13,8 @@ const LiveNotebook = (() => {
   const SceneEdit = node ? require('./live-scene-edit.js') : LiveSceneEdit;
   const version = 'world-lab/live-1';
   // Resolve lazily. A chain's evidence is kept outside the live dynamics.
+  const stretch = () => (node ? require('./live-chemistry-study.js') : LiveChemistryStudy);
+  const chemLab = () => (node ? require('./live-chemistry-lab.js') : LiveChemistryLab);
   const chain = () => (node ? require('./live-chain.js') : LiveChain);
   const evidence = () => (node ? require('./live-chain-evidence.js') : LiveChainEvidence);
   const clean = (w) => ({ ...w, events: [], overflow: undefined });
@@ -20,6 +22,15 @@ const LiveNotebook = (() => {
     return {
       ...w,
       rules: { ...w.rules },
+      ...(w.chem
+        ? {
+            chem: {
+              settings: { ...w.chem.settings },
+              edges: w.chem.edges.map((e) => ({ ...e })),
+              pending: w.chem.pending.map((e) => ({ ...e })),
+            },
+          }
+        : {}),
       ...(w.macro ? { macro: { ...w.macro } } : {}),
       ...(w.springs ? { springs: w.springs.map((s) => ({ ...s })) } : {}),
       ...(w.rods ? { rods: w.rods.map((s) => ({ ...s })) } : {}),
@@ -196,10 +207,12 @@ const LiveNotebook = (() => {
         n = p.frame,
         w = snapshot(this.now);
       apply(w);
+      if (p.bondStudy && n <= p.bondStudy.first) delete p.bondStudy;
       if (p.chain) chain().annotate(p, n, action, this.now);
       const run = p.impact?.run;
       if (run && n <= run.last) run.editedAt = Math.min(n, run.editedAt ?? n);
       D.meter.reconcile(w);
+      D.reconcileChem(w);
       w.stop = false;
       p.end = n;
       if (p.moves) for (const k of Object.keys(p.moves)) if (+k >= n) delete p.moves[k];
@@ -465,12 +478,14 @@ const LiveNotebook = (() => {
         if (['fieldY', 'fieldZ'].includes(k) && Math.abs(w.rules[k]) > 1) fail();
         if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
       }
-      if (!D.macro.valid(w) || !D.meter.valid(w)) fail();
+      if (!D.macro.valid(w) || !D.meter.valid(w) || !D.chemistry.valid(w)) fail();
       const seen = new Set();
       for (const o of w.bodies) {
         if (
+          typeof o.k !== 'string' ||
           !Object.hasOwn(D.labels, o.k) ||
           !D.scale.valid(o) ||
+          (o.batch !== undefined && !chemLab().validBatch(o, w.frame)) ||
           !Number.isSafeInteger(o.id) ||
           o.id <= 0 ||
           (o.createdFrame !== undefined &&
@@ -630,6 +645,7 @@ const LiveNotebook = (() => {
       )
         fail();
     }
+    if (p.bondStudy != null) p.bondStudy = stretch().restore(p);
     if (p.impact != null) p.impact = Impact.restore(p.impact);
     if (p.probe != null) p.probe = Learn.restoreProbe(p.probe);
     if (p.rebound != null) {
@@ -806,7 +822,9 @@ const LiveNotebook = (() => {
         '空场景'
       );
     }
-    const rows = [];
+    const rows = D.chemistry.active(w) || w.bodies.some((o) => o.batch) ? chemLab().summary(w) : [];
+    const study = tape.page.bondStudy && stretch().report(tape);
+    if (study) rows.push(stretch().describe(study));
     const probe = verification(tape);
     if (tape.page.impact)
       rows.push('AI 碰撞 · ' + Impact.summary(tape.page.impact, Impact.measure(tape)));
@@ -993,7 +1011,7 @@ const LiveNotebook = (() => {
           ' eV。该对照未参与配对。',
       );
     const last = changes.at(-1);
-    if (last) rows.push(`最近干预发生在 ${D.timeLabel(w, last.frame)}。${last.text}。`);
+    if (last) rows.push(`最近干预发生在 ${D.eventTime(w,last.type,last.frame)}。${last.text}。`);
     const reaction = w.events
       .filter((e) => e.product || e.type === 'break' || e.type === 'extract')
       .at(-1);
@@ -1104,6 +1122,7 @@ const LiveNotebook = (() => {
     const frames = Array.from(tape.history(), (w) => ({
       frame: w.frame,
       fs: w.frame / 10,
+      ...(D.chemistry.active(w) ? { chemistry: chemLab().frame(w) } : {}),
       ...(w.solverLimited || w.eventLimit ? { incomplete: true } : {}),
       ...(w.macro ? { seconds: w.frame * D.macro.dt, macro: { ...w.macro } } : {}),
       ...(w.macro
@@ -1130,6 +1149,7 @@ const LiveNotebook = (() => {
       bodies: w.bodies.map((o) => ({
         id: o.id,
         k: o.k,
+        ...(o.batch ? { batch: structuredClone(o.batch) } : {}),
         ...P.xyz(o),
         vx: o.vx,
         vy: o.vy,
@@ -1230,6 +1250,7 @@ const LiveNotebook = (() => {
       version,
       page: structuredClone(page),
       summary: summarize(tape, prediction, chainCheck),
+      ...(page.bondStudy ? { bondStudy: stretch().report(tape) } : {}),
       ...(chainCheck ? { chainCheck } : {}),
       ...(page.impact?.run ? { impactCheck: Impact.measure(tape) } : {}),
       ...(page.rebound ? { reboundCheck: Rebound.measure(tape) } : {}),

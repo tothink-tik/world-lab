@@ -1,6 +1,1287 @@
 {
   "tools": [
     {
+      "name": "world_chemistry",
+      "description": "从可编辑初态逐步积分中性原子。可传 preset 或 1 至 12 个 atoms，坐标为 Å，速度为 Å/fs。steps 最多 1200，每步 0.1 fs。stretch 用 at、键 id（如 1/6）与 work（eV）施加拉伸，learn=true 时先训练，再观察 windowFs 指定的 8、16 或 24 fs（默认 8）。control 设置同帧对照能量（默认 2 eV）。dose 用末态原子 id、moles 和水平推力 force（N）取样，observeSteps 可指定宏观步数，pair=true 增加同力双倍质量对照。参考几何参与校准。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "water",
+              "methane",
+              "ammonia",
+              "carbon",
+              "oxygen",
+              "nitrogen"
+            ]
+          },
+          "atoms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "k": {
+                  "type": "string",
+                  "enum": [
+                    "h",
+                    "o",
+                    "c",
+                    "n",
+                    "p",
+                    "e"
+                  ]
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "z": {
+                  "type": "number",
+                  "minimum": -10000,
+                  "maximum": 10000
+                },
+                "vx": {
+                  "type": "number",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "vy": {
+                  "type": "number",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "vz": {
+                  "type": "number",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "k",
+                "x",
+                "y",
+                "z"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "depth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "drag": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5
+              },
+              "bend": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "scale": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.35
+              },
+              "dwell": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 8
+              },
+              "waterAngle": {
+                "type": "number",
+                "minimum": 45,
+                "maximum": 180
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1200
+          },
+          "stretch": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1199
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,5}/[1-9][0-9]{0,5}$",
+                "maxLength": 13
+              },
+              "work": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 50
+              },
+              "learn": {
+                "type": "boolean"
+              },
+              "control": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 50
+              },
+              "windowFs": {
+                "type": "integer",
+                "enum": [
+                  8,
+                  16,
+                  24
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "id",
+              "work"
+            ],
+            "additionalProperties": false
+          },
+          "dose": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "moles": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 10000
+              },
+              "force": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "pair": {
+                "type": "boolean"
+              },
+              "observeSteps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              }
+            },
+            "required": [
+              "id",
+              "moles",
+              "force"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "dtFs": {
+            "type": "number"
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "depth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "drag": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 0.5
+              },
+              "bend": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 4
+              },
+              "scale": {
+                "type": "number",
+                "minimum": 0.75,
+                "maximum": 1.35
+              },
+              "dwell": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 8
+              },
+              "waterAngle": {
+                "type": "number",
+                "minimum": 45,
+                "maximum": 180
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "number"
+                },
+                "fs": {
+                  "type": "number"
+                },
+                "atoms": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "number"
+                      },
+                      "k": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "position": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "velocity": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "k",
+                      "position",
+                      "velocity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 12
+                },
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "order": {
+                        "type": "number"
+                      },
+                      "r": {
+                        "type": "number"
+                      },
+                      "energy": {
+                        "type": "number"
+                      },
+                      "linked": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "order",
+                      "r",
+                      "energy",
+                      "linked"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 24
+                }
+              },
+              "required": [
+                "frame",
+                "fs",
+                "atoms",
+                "links"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 123
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "number"
+                },
+                "type": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "frame",
+                "type",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 4096
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "formula": {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                "molar": {
+                  "type": "number"
+                },
+                "bonds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "a": {
+                        "type": "number"
+                      },
+                      "b": {
+                        "type": "number"
+                      },
+                      "type": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "order": {
+                        "type": "number"
+                      },
+                      "since": {
+                        "type": "number"
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 512
+                      },
+                      "r": {
+                        "type": "number"
+                      },
+                      "dr": {
+                        "type": "number"
+                      },
+                      "energy": {
+                        "type": "number"
+                      },
+                      "potential": {
+                        "type": "number"
+                      },
+                      "r0": {
+                        "type": "number"
+                      },
+                      "cutoff": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "a",
+                      "b",
+                      "type",
+                      "order",
+                      "since",
+                      "label",
+                      "r",
+                      "dr",
+                      "energy",
+                      "potential",
+                      "r0",
+                      "cutoff"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 24
+                },
+                "angles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "a": {
+                        "type": "number"
+                      },
+                      "b": {
+                        "type": "number"
+                      },
+                      "center": {
+                        "type": "number"
+                      },
+                      "theta": {
+                        "type": "number"
+                      },
+                      "target": {
+                        "type": "number"
+                      },
+                      "potential": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "a",
+                      "b",
+                      "center",
+                      "theta",
+                      "target",
+                      "potential"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 72
+                },
+                "center": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "z": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "z"
+                  ],
+                  "additionalProperties": false
+                },
+                "velocity": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "z": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "z"
+                  ],
+                  "additionalProperties": false
+                },
+                "internal": {
+                  "type": "number"
+                },
+                "potential": {
+                  "type": "number"
+                },
+                "rotor": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 512
+                        },
+                        "axes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "axis": {
+                                "type": "string",
+                                "maxLength": 512
+                              },
+                              "moment": {
+                                "type": "number"
+                              },
+                              "value": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "reference": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "errorPct": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "axis",
+                              "moment",
+                              "value",
+                              "reference",
+                              "errorPct"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 3,
+                          "maxItems": 3
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "axes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reference": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 512
+                        },
+                        "cas": {
+                          "type": "number"
+                        },
+                        "url": {
+                          "type": "string",
+                          "maxLength": 512
+                        },
+                        "r": {
+                          "type": "number"
+                        },
+                        "theta": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "lengthError": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 0,
+                          "maxItems": 24
+                        },
+                        "angleError": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 0,
+                          "maxItems": 72
+                        },
+                        "calibrated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "cas",
+                        "url",
+                        "r",
+                        "theta",
+                        "count",
+                        "lengthError",
+                        "angleError",
+                        "calibrated"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "ids",
+                "formula",
+                "molar",
+                "bonds",
+                "angles",
+                "center",
+                "velocity",
+                "internal",
+                "potential",
+                "rotor",
+                "reference"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "study": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "first": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "horizonFs": {
+                    "type": "number"
+                  },
+                  "trainingBreaks": {
+                    "type": "number"
+                  },
+                  "trainingCount": {
+                    "type": "number"
+                  },
+                  "train": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "work": {
+                          "type": "number"
+                        },
+                        "brokenAt": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "peak": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "work",
+                        "brokenAt",
+                        "peak"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 11,
+                    "maxItems": 11
+                  },
+                  "probes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "work": {
+                          "type": "number"
+                        },
+                        "brokenAt": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "peak": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "work",
+                        "brokenAt",
+                        "peak"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0,
+                    "maxItems": 4
+                  },
+                  "baselineCorrect": {
+                    "type": "number"
+                  },
+                  "baselineMae": {
+                    "type": "number"
+                  },
+                  "check": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "work": {
+                          "type": "number"
+                        },
+                        "brokenAt": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "peak": {
+                          "type": "number"
+                        },
+                        "prediction": {
+                          "type": "object",
+                          "properties": {
+                            "work": {
+                              "type": "number"
+                            },
+                            "broken": {
+                              "type": "boolean"
+                            },
+                            "peak": {
+                              "type": "number"
+                            },
+                            "bracket": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 2,
+                              "maxItems": 2
+                            },
+                            "outside": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "work",
+                            "broken",
+                            "peak",
+                            "bracket",
+                            "outside"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "correct": {
+                          "type": "boolean"
+                        },
+                        "error": {
+                          "type": "number"
+                        },
+                        "baselineCorrect": {
+                          "type": "boolean"
+                        },
+                        "baselineError": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "work",
+                        "brokenAt",
+                        "peak",
+                        "prediction",
+                        "correct",
+                        "error",
+                        "baselineCorrect",
+                        "baselineError"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 5,
+                    "maxItems": 5
+                  },
+                  "correct": {
+                    "type": "number"
+                  },
+                  "mae": {
+                    "type": "number"
+                  },
+                  "prediction": {
+                    "type": "object",
+                    "properties": {
+                      "work": {
+                        "type": "number"
+                      },
+                      "broken": {
+                        "type": "boolean"
+                      },
+                      "peak": {
+                        "type": "number"
+                      },
+                      "bracket": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "outside": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "work",
+                      "broken",
+                      "peak",
+                      "bracket",
+                      "outside"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "control": {
+                    "type": "object",
+                    "properties": {
+                      "work": {
+                        "type": "number"
+                      },
+                      "peak": {
+                        "type": "number"
+                      },
+                      "brokenAt": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "number"
+                      },
+                      "done": {
+                        "type": "boolean"
+                      },
+                      "editedAt": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "work",
+                      "peak",
+                      "brokenAt",
+                      "steps",
+                      "done",
+                      "editedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "trace": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "step": {
+                          "type": "number"
+                        },
+                        "main": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "control": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "mainLinked": {
+                          "type": "boolean"
+                        },
+                        "controlLinked": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "step",
+                        "main",
+                        "control",
+                        "mainLinked",
+                        "controlLinked"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 241
+                  },
+                  "actual": {
+                    "type": "object",
+                    "properties": {
+                      "peak": {
+                        "type": "number"
+                      },
+                      "brokenAt": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "steps": {
+                        "type": "number"
+                      },
+                      "done": {
+                        "type": "boolean"
+                      },
+                      "editedAt": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "correct": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "error": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "peak",
+                      "brokenAt",
+                      "steps",
+                      "done",
+                      "editedAt",
+                      "correct",
+                      "error"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "first",
+                  "id",
+                  "horizonFs",
+                  "trainingBreaks",
+                  "trainingCount",
+                  "train",
+                  "probes",
+                  "baselineCorrect",
+                  "baselineMae",
+                  "check",
+                  "correct",
+                  "mae",
+                  "prediction",
+                  "control",
+                  "trace",
+                  "actual"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dose": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "formula": {
+                    "type": "string",
+                    "maxLength": 512
+                  },
+                  "molar": {
+                    "type": "number"
+                  },
+                  "moles": {
+                    "type": "number"
+                  },
+                  "kg": {
+                    "type": "number"
+                  },
+                  "force": {
+                    "type": "number"
+                  },
+                  "ax": {
+                    "type": "number"
+                  },
+                  "trace": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "elapsedS": {
+                          "type": "number"
+                        },
+                        "loads": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "number"
+                              },
+                              "moles": {
+                                "type": "number"
+                              },
+                              "kg": {
+                                "type": "number"
+                              },
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "z": {
+                                "type": "number"
+                              },
+                              "vx": {
+                                "type": "number"
+                              },
+                              "fx": {
+                                "type": "number"
+                              },
+                              "forceOnlyAx": {
+                                "type": "number"
+                              },
+                              "actualAx": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "moles",
+                              "kg",
+                              "x",
+                              "y",
+                              "z",
+                              "vx",
+                              "fx",
+                              "forceOnlyAx",
+                              "actualAx"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 2
+                        }
+                      },
+                      "required": [
+                        "elapsedS",
+                        "loads"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0,
+                    "maxItems": 121
+                  }
+                },
+                "required": [
+                  "formula",
+                  "molar",
+                  "moles",
+                  "kg",
+                  "force",
+                  "ax",
+                  "trace"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "minItems": 0,
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "dtFs",
+          "settings",
+          "frames",
+          "events",
+          "truncated",
+          "groups",
+          "study",
+          "dose",
+          "notes"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "world_chain",
       "description": "多体装置的参数辨识、连续预测与干预对照，使用 SI 单位。默认七体连锁装置，可选 preset=transducer 的氢气活塞或 fall 的双钢球落体（附公开教学样例读数，target 为 1 或 2），最多 360 步。自建宏观 scene 最多 100 步。微观与宏观仅按步号同步，前者用 fs，气压用 kPa。change.at 为干预步，默认 0。move 改门或探针的 Y 坐标，spring 和 detach 使用从 0 起的弹簧索引，gravity 的 id 为 0。其余操作用对象编号。干预后仅比较共同的后续时刻。profile 可选 fast（兼容默认）、refined（同步预测）或 audit（三路核对）。resolution 设置标定读数分辨率，默认 0.01。external 仅用于外部核对。CSV 首列 frame 或 t_s，其他列可用 x_m、y_m、z_m、pressure_kPa、stroke_m，分别指定 target 物体或 cell 气室。位置插值 interpolation 可选 linear 或 hermite。fitGravity 可请求用前半段 z_m 读数估计自由落体重力，后半段单独复核。",
       "inputSchema": {

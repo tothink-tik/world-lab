@@ -179,6 +179,7 @@ test('MCP 握手与错误边界', () => {
     exposed.sort(),
     [
       'world_chain',
+      'world_chemistry',
       'world_contact',
       'world_macro',
       'world_discover',

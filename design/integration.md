@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 分子实验 | `POST /v1/chemistry` | `world_chemistry` | 传入原子或场景初态，返回连接、事件、几何和光谱对照。可加同帧拉伸、局部学习与宏观取样 |
 | 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
 | 斜面碰撞 | `POST /v1/contact` | `world_contact` | 传入球与绝对平面，返回探测过程、留出结果、可选外部对照及冻结后的逐步核对 |
 | 观测学习 | `POST /v1/discover` | `world_discover` | 提交实验初态或自定义数据，返回训练、验证、推测、时间序列与可选新高度复验 |
@@ -32,6 +33,26 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 分子实验 · 1.12
+
+[水的拉伸请求](../examples/World-Lab-v0.21-request.json)、[氧气长观察窗](../examples/World-Lab-v0.21-oxygen-request.json)与[同推力载荷](../examples/World-Lab-v0.21-loads-request.json)均可直接作为 HTTP 请求体或 MCP 的 `arguments`。本机也可用下列命令直接调用共用入口。
+
+```sh
+node -e "const api=require('./design/interfaces.cjs'),req=require('./examples/World-Lab-v0.21-request.json'); console.log(api.call('world_chemistry',req).study.actual)"
+```
+
+| 字段 | 约束与含义 |
+| --- | --- |
+| `steps`、`every` | 运行 1 至 1200 步，微观每步 0.1 fs。默认按步数除以 100 向上取整采样，最多 120 个常规间隔。额外保留干预帧和末帧 |
+| `preset` 或 `atoms` | 默认 `water`，也可用 `methane`、`ammonia`、`carbon`（二氧化碳）、`oxygen`、`nitrogen`。自定义时给出 1 至 12 个对象，每个含 `k`（小写 h、o、c、n、p、e）和三维坐标 `x,y,z`（Å）。可选 `vx,vy,vz`（Å/fs）和 `pin`。固定对象不能带非零速度 |
+| `settings` | 可选参数 `depth`、`drag`、`bend`、`scale`、`dwell`、`waterAngle`，默认值和上下限与界面共用[规则表](../src/live-chemistry.js) |
+| `stretch` | 第 `at` 步对已确认的键 `id`（较小编号在前，如 `1/6`）输入 `work`，单位 eV。启用 `learn` 才能设置同帧 `control`（默认 2 eV）和 `windowFs`（8、16 或 24，默认 8）。干预后须保留完整观察窗。两个能量均限 0.001 至 50 eV |
+| `dose` | 对末态原子 `id` 所在组分，用 `moles` 和 `force` 返回千克与推力单独贡献的加速度。给出 `observeSteps`（1 至 120）才继续运行宏观副本。开启 `pair` 时加入同推力双倍质量球，未指定观察步数时默认走 10 步。每球至少 1 g，取样量至多 10000 mol |
+
+返回 `frames` 中的 `linked` 区分候选和已确认的键。`groups` 使用分子实验末态。`study` 的 `train`、`probes` 和 `check` 分别是初始训练、自选探测和留出验证。读 `trainingBreaks` 和 `trainingCount` 判断是否见过两种结局。`trace` 同时保存两条路径的距离与连接状态。断开时间 `brokenAt` 是相对干预的步数，乘以 `dtFs` 才是 fs。
+
+`dose.trace` 从取样一刻重新计秒。每步 0.05 s，`loads` 同时给出当前推力贡献 `forceOnlyAx` 和通过速度差算出的 `actualAx`，第一行后者为 `null`。这些步骤在副本内继续计算，不改写分子末态。接口验证示例见[自动测试](../tests/chemistry.test.js)，参数和适用范围见[实验手册](../docs/lab-0.21.md)。
 
 ### 复算三维实验与独立案例
 

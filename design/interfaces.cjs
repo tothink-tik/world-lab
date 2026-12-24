@@ -171,7 +171,16 @@ function simulateMacro(args) {
 
 const contact = require('./contact.cjs');
 const chain = require('./chain.cjs');
+const chemistry = require('./chemistry.cjs');
 const table = [
+  [
+    'world_chemistry',
+    'POST',
+    '/v1/chemistry',
+    '从可编辑初态逐步积分中性原子。可传 preset 或 1 至 12 个 atoms，坐标为 Å，速度为 Å/fs。steps 最多 1200，每步 0.1 fs。stretch 用 at、键 id（如 1/6）与 work（eV）施加拉伸，learn=true 时先训练，再观察 windowFs 指定的 8、16 或 24 fs（默认 8）。control 设置同帧对照能量（默认 2 eV）。dose 用末态原子 id、moles 和水平推力 force（N）取样，observeSteps 可指定宏观步数，pair=true 增加同力双倍质量对照。参考几何参与校准。',
+    chemistry.input,
+    chemistry.run,
+  ],
   [
     'world_chain',
     'POST',
@@ -415,6 +424,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_chemistry: chemistry.output,
   world_chain: chain.output,
   world_contact: contact.output,
   world_discover: machines.output,
@@ -630,7 +640,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.11.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.12.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

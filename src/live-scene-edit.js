@@ -359,6 +359,15 @@ const LiveSceneEdit = (() => {
         D.pneumatics.reset(copy);
         next.pistons.push(copy);
       }
+    if (w.chem) {
+      for (const e of w.chem.edges)
+        if (table.has(e.a) && table.has(e.b)) {
+          const a = table.get(e.a),
+            b = table.get(e.b);
+          next.chem.edges.push({ a: Math.min(a, b), b: Math.max(a, b), since: w.frame });
+        }
+      D.reconcileChem(next);
+    }
     D.meter.reconcile(next);
     if (!D.validParticles(next) || !D.meter.valid(next) || !M.valid(next))
       throw Error('副本的连接或物性无效，原场景保持不变');

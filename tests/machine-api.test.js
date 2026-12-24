@@ -13,6 +13,9 @@ const { buildScene } = require('../design/machines.cjs');
 const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) < t, a + ' != ' + b);
 const incline = require('../examples/World-Lab-v0.18-request.json');
 const published = require('../examples/World-Lab-v0.17-request.json');
+const waterStretch = require('../examples/World-Lab-v0.21-request.json');
+const oxygenStretch = require('../examples/World-Lab-v0.21-oxygen-request.json');
+const pairedLoads = require('../examples/World-Lab-v0.21-loads-request.json');
 const clean = (a) => JSON.parse(JSON.stringify(a));
 const gas = {
   rigids: [{ kind: 'box', x: 0, y: 0, z: 1, massKg: 2.4 }],
@@ -198,6 +201,9 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_macro', { ...motor, steps: 4 }],
     ['world_discover', { kind: 'gas', scene: gas }],
     ['world_discover', published],
+    ['world_chemistry', waterStretch],
+    ['world_chemistry', oxygenStretch],
+    ['world_chemistry', pairedLoads],
     ['world_chain', { preset: 'fall', steps: 12, profile: 'audit', resolution: 0.0001, target: 2 }],
     ['world_chain', { steps: 4, change: { kind: 'move', id: 10, value: 1.2, at: 1 } }],
     ['world_contact', incline],
@@ -217,7 +223,8 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
   const child = spawnSync(process.execPath, [join(__dirname, '../design/bridge.cjs'), '--stdio'], {
     encoding: 'utf8',
     input: lines.map((v) => JSON.stringify(v)).join('\n') + '\n',
-    timeout: 10000,
+    timeout: 30000,
+    maxBuffer: 4 * 1024 * 1024,
     windowsHide: true,
   });
   assert.equal(child.status, 0, child.stderr);
@@ -248,6 +255,9 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
       body: JSON.stringify(data),
     });
   for (const [path, args] of [
+    ['chemistry', waterStretch],
+    ['chemistry', oxygenStretch],
+    ['chemistry', pairedLoads],
     ['macro', { ...gas, steps: 7 }],
     ['discover', { kind: 'flight', scene: gas, trajectorySteps: 12 }],
     ['discover', published],
@@ -275,5 +285,6 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), clean(call('world_' + path, args)));
   }
+  assert.equal((await post('chemistry', { ...oxygenStretch, steps: 181 })).status, 422);
   assert.ok((await post('discover', { kind: 'gas', scene: {} })).status >= 400);
 });

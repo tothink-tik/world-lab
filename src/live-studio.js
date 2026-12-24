@@ -63,14 +63,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   root.classList.add('wc-split');
   root.innerHTML = `<div class="ws-top"><strong>${document.querySelector('.brand svg').outerHTML}World Lab</strong>
- <div id="ws-pages"></div>${btn('new', 'plus', '新建空白页', '新建页')}${btn('fork', 'copy', '复制当前页与时间轴', '复制页')}
+ <div id="ws-pages"></div><select id="ws-scene-picker" aria-label="切换场景页"></select>${btn('new', 'plus', '新建空白页', '新建页')}${btn('fork', 'copy', '复制当前页与时间轴', '复制页')}
  <span class="ws-spacer"></span><span id="ws-status"></span>
  <button id="ws-dock" aria-pressed="true" title="切换控制面板与完整视口">展开视口</button>
  ${btn('import', 'upload', '导入场景 JSON', '导入')}${btn('save', 'download', '导出场景、操作和逐帧数据', '导出')}
  <button id="ws-intelligence" aria-pressed="false" title="从当前对象学习未知性质，进行独立验证">AI 学习</button>
  <button id="ws-recommend" aria-expanded="false" aria-controls="ws-trials">实验推荐</button>
  <div id="ws-trials" hidden></div>
- <button id="ws-menu-btn">${ic('stack')}研究工具 <small>⌄</small></button>
+ <button id="ws-menu-btn" aria-label="研究工具" title="研究工具">${ic('stack')}研究工具 <small>⌄</small></button>
  <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-cascade">连续推演 · 当前页</button><button id="ws-timing">＋ 双门测速 · 新页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
    tools,
  )
@@ -84,6 +84,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
    'p',
    'e',
    'h',
+   'o',
+   'c',
+   'n',
    'ball',
    'box',
    'wheel',
@@ -166,7 +169,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div class="ws-events"><div class="ws-section">事件记录 <small>点击回看</small>${btn('report', 'summary', '导出当前实验分析报告', '报告')}</div><div id="ws-log"></div></div></div>
  </section>
  <aside class="ws-right">
- <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="edit">编辑</button><button data-prop="object">属性</button><button data-prop="balance">力学</button><button data-prop="measure">测量</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
+ <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="chemistry">分子</button><button data-prop="edit">编辑</button><button data-prop="object">属性</button><button data-prop="balance">力学</button><button data-prop="measure">测量</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
  <section id="ws-console" aria-label="实时控制面板" hidden></section>
  <div id="ws-detail"></div></aside>
  </div><dialog id="ws-dialog" aria-labelledby="ws-dialog-title" aria-describedby="ws-dialog-info">
@@ -271,7 +274,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   );
   ({ pages, index, serial } = loaded);
   let fresh = !pages.length;
+  const isChemScene = (k) => Object.hasOwn(LiveChemistryLab.labels, k);
   const starters = {
+    ...Object.fromEntries(
+      Object.entries(LiveChemistryLab.labels).map(([k, label]) => [
+        k,
+        [label, (pauseAt = 0) => LiveChemistryLab.scene(k, pauseAt)],
+      ]),
+    ),
     cascade: ['斜坡与连锁装置', LiveChain.scene],
     fall: ['钢球落体与外部测量', LiveFreeFall.scene],
     transducer: ['从成键到活塞', LiveControls.pistonScene],
@@ -290,6 +300,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    water: '从两对质子和电子开始。跟踪 O–H 成键，改变拉伸能量，对照 AI 预测与断开时刻。',
     fall: '用两颗钢球对照公开实验的二十个高度与计时读数。试试修改重力或空气密度。',
     cascade: '预测七个运动体的轨迹。球推方块、弹簧带动车架，移开光电门再对照。',
     transducer: '预测何时形成氢分子、气室何时取样，核对压强和活塞行程的变化。',
@@ -310,14 +321,29 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     new URLSearchParams(location.search).get('scene') ||
     (fresh ? document.body.dataset.openScene : null);
   if (Object.hasOwn(starters, starter)) {
+    const requested = Number(new URLSearchParams(location.search).get('pauseAt'));
+    const pauseAt = isChemScene(starter) && LiveChemistryLab.validPause(requested) ? requested : 0;
     const at = pages.findIndex(
-      (p) => p.macroStarter === starter && p.edits.at(-1).state.bodies.some(D.macro.isBody),
+      (p) =>
+        p.macroStarter === starter &&
+        (!isChemScene(starter) || LiveChemistryLab.timedPause(p.edits[0].state) === pauseAt) &&
+        (isChemScene(starter)
+          ? p.edits.at(-1).state.bodies.some(D.chemistry.isAtom)
+          : p.edits.at(-1).state.bodies.some(D.macro.isBody)),
     );
     if (at >= 0) index = at;
     else {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
-      const p = N.page(name, starters[starter][1]());
+      const p = N.page(
+        name,
+        isChemScene(starter) ? starters[starter][1](pauseAt) : starters[starter][1](),
+      );
       p.macroStarter = starter;
+      if (isChemScene(starter)) {
+        p.level = 'atom';
+        p.rate = 1;
+        p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
       if (starter === 'fall') {
         p.running = false;
         p.rate = 0.25;
@@ -454,7 +480,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       return peer ? previewPeer(peer.uid) : false;
     },
     drop: (k, p) => {
-      if (k.startsWith('sample:')) insertSample(k.slice(7), p);
+      if (/^specimen:\d+$/.test(k)) chemView.place(+k.slice(9), p);
+      else if (k.startsWith('sample:')) insertSample(k.slice(7), p);
       else if (/^structure:\d+$/.test(k)) insertStructure(+k.slice(10), p);
       else if (['cart', 'vehicle'].includes(k) || Object.hasOwn(D.labels, k)) insert(k, p);
     },
@@ -480,6 +507,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     freeCamera: () => {
       opt.follow = false;
       $('follow').setAttribute('aria-pressed', 'false');
+      set($('follow'), '跟随物体');
+      if (panel === 'chemistry') panelUpdate?.();
     },
     camera: (camera) => {
       pg().camera = structuredClone(camera);
@@ -565,6 +594,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     for (const k of Object.keys(w.pairs)) if (k.split('/').includes(String(id))) delete w.pairs[k];
   }
   function pageHeader() {
+    const picker = $('scene-picker');
+    picker.replaceChildren(
+      ...pages.map((p, i) => new Option(p.name, String(i), false, i === index)),
+    );
+    picker.onchange = () => {
+      const i = picker.selectedIndex;
+      if (i >= 0 && i !== index) open(i);
+    };
     $('pages').innerHTML = pages
       .map(
         (p, i) =>
@@ -652,7 +689,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.follow = false;
     const defaultCamera = view.init();
     if (!keepUndo) labEditor.show('forces');
-    if (pg().chain || ['cascade', 'transducer', 'fall'].includes(pg().macroStarter)) {
+    if (
+      isChemScene(pg().macroStarter) ||
+      (!pg().chain &&
+        D.chemistry.active(now()) &&
+        now().bodies.some((o) => ['c', 'n', 'o'].includes(o.k)))
+    ) {
+      panel = 'chemistry';
+      Object.assign(defaultCamera, { yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.V(0, 0, 1.65) });
+    } else if (pg().chain || ['cascade', 'transducer', 'fall'].includes(pg().macroStarter)) {
       panel = 'balance';
       if (!keepUndo) labEditor.show('cascade');
       Object.assign(
@@ -788,7 +833,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           : null;
     track(uid);
     pg().selected = id;
-    if (!['controls', 'measure', 'edit', 'balance'].includes(panel) && (uid || panel !== 'summary'))
+    if (
+      !['controls', 'measure', 'edit', 'balance', 'chemistry'].includes(panel) &&
+      (uid || panel !== 'summary')
+    )
       panel = 'object';
     refresh();
     persist();
@@ -984,7 +1032,31 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     };
     if (k === 'h' && now().bodies.filter((o) => o.k === 'h').length % 2)
       defaults.h = { x: 1.45, vx: -0.085 };
-    if (panel !== 'controls') panel = 'object';
+    if (['o', 'c', 'n'].includes(k) || (k === 'h' && D.chemistry.active(now()))) {
+      const hub =
+        chosen && ['c', 'n', 'o'].includes(chosen.k)
+          ? chosen
+          : now().bodies.find((o) => ['c', 'n', 'o'].includes(o.k));
+      if (k === 'h' && hub) {
+        const count = now().bodies.filter(
+          (o) => o.k === 'h' && P.norm(P.diff(o, hub)) < 2.3,
+        ).length;
+        const dir =
+          hub.k === 'c'
+            ? [
+                [1, 1, 1],
+                [-1, -1, 1],
+                [-1, 1, -1],
+                [1, -1, -1],
+              ][count % 4]
+            : hub.k === 'n'
+              ? [Math.cos((count * 2 * Math.PI) / 3), Math.sin((count * 2 * Math.PI) / 3), -0.38]
+              : [count % 2 ? -1 : 1, 0, 0.76];
+        defaults.h = P.offset(hub, P.unit(P.V(...dir)), 1.45);
+      } else if (hub) defaults[k] = P.offset(hub, P.V(1.7, 0, 0));
+      panel = 'chemistry';
+      showLevel((pg().level = 'atom'));
+    } else if (panel !== 'controls') panel = 'object';
     const mechanical = [
       'ball',
       'timer',
@@ -1068,6 +1140,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (k === 'timer') flash('质心穿过圆盘时计时 · 放置第二道门可测平均速度');
     if (k === 'board' && cur()?.k === k)
       flash('旋转 Y 调坡角 · 选中板，点「四轮车」或「球架车」贴面放置');
+    if (now().bodies.length === 1 && D.chemistry.isAtom(cur()) && cur().k !== 'h' && !pg().camera)
+      view.setCamera({
+        ...view.init(),
+        yaw: 0.23,
+        pitch: 0.32,
+        zoom: 1.98,
+        center: P.offset(cur(), P.V(0, 0, 0.3)),
+      });
     if (auto && now().bodies.length) control();
   }
   function duplicate(delta) {
@@ -1155,12 +1235,60 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     library();
     flash(note + (saved ? '' : ' · 本机存储不可用，结构仅保留在本次会话'));
   }
+  const chemView = createChemistryView({
+    now,
+    pg,
+    tape: () => tape,
+    opt,
+    pause,
+    play: () => {
+      if (!playing) control();
+    },
+    changed,
+    flash,
+    persist,
+    refresh,
+    library,
+    select,
+    group: (ids) => selectSet(ids, ids[0]),
+    fork(before) {
+      const p = LiveChemistryStudy.fork(
+        tape,
+        nextName() + ' · ' + (before ? '拉伸前' : pg().bondStudy.control + ' eV 对照'),
+        !!before,
+      );
+      if (before) before(p);
+      p.running = !before && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      newPage(p);
+    },
+    trackLoads(enabled) {
+      opt.follow = enabled ? 'loads' : false;
+      if (enabled) {
+        const camera = { ...view.init(), yaw: 0, pitch: 0.91, zoom: 1.65, center: P.xyz(cur()) };
+        pg().camera = structuredClone(camera);
+        view.setCamera(camera);
+      }
+      display();
+      persist();
+    },
+    focusSample(id) {
+      const a = D.byId(now(), id);
+      showLevel((pg().level = 'atom'));
+      if (!pg().camera)
+        view.setCamera({ ...view.init(), yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.xyz(a) });
+    },
+    download: (name, body) => downloadable(name, body),
+    begin: (key, pauseAt) => startExperiment(key, true, null, pauseAt),
+    choosePanel: setPanel,
+    seek,
+    openShelf: () => root.querySelector('[data-left="library"]').click(),
+  });
   function library() {
     const rows = L.all()
       .filter((r) => Object.hasOwn(LiveSamples.kinds, r.kind))
       .slice(0, 60);
     $('samples').innerHTML =
-      `<div class="ws-shelf">
+      `<div id="ws-q-samples"></div><div class="ws-shelf">
       <form id="ws-collect">
         <input aria-label="结构名称" placeholder="结构名称（可选）" maxlength="30">
         <button type="submit">${ic('cart')}保存选中结构</button>
@@ -1182,6 +1310,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
             `<button title="${safe(r.name)} · ${safe(LiveSamples.detail(r))} · ${safe(r.id.slice(0, 6))}" data-sample="${safe(r.id)}" draggable="true">${tag(LiveSamples.kinds[r.kind])}<span>${safe(r.name)}<small>${safe(LiveSamples.detail(r))} · ${safe(r.id.slice(0, 6))}</small></span></button>`,
         )
         .join('') || '<p>形成的 H 和 H₂ 会自动收进这里，可跨页再放入。</p>');
+    chemView.shelf($('q-samples'));
     $('preserve').onclick = () => {
       const o = cur();
       if (o?.k === 'cell') return saveGas(o);
@@ -1262,6 +1391,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const name = o.k === 'h' ? '束缚对' : '氢分子';
       return `<span class="ws-pair">${o.k === 'm' ? '2' : ''}<b>p⁺</b> ${o.k === 'm' ? '2' : ''}<b>e⁻</b></span> ${name}`;
     }
+    if (o.batch) return tag(o.k) + LiveChemistryLab.sub(o.batch.formula) + ' 载荷';
     if (o.cartPart === 'roller') return '<i class="ws-glyph g-ball g-roller"></i>滚动球';
     return tag(o.k) + (o.cartPart === 'load' ? '载荷球' : D.labels[o.k]);
   }
@@ -1319,6 +1449,23 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const row = record(o);
     let html = `<div class="ws-section">${tag(o.k)}<b>${D.labels[o.k]} ${safe(A.identity(o))}</b><span class="ws-spacer"></span>${btn('dup', 'copy', '复制对象 Ctrl + D')}${btn('remove', 'trash', '删除对象 Delete')}</div>`;
     if (particle) html += editor.markup(particle);
+    if (o.batch)
+      html += section(
+        '分子取样',
+        '<p>' +
+          LiveChemistryLab.sub(o.batch.formula) +
+          ' · ' +
+          o.batch.moles +
+          ' mol × ' +
+          o.batch.molar +
+          ' g/mol，取样时 ' +
+          fmt(o.batch.kg * 1000, 5) +
+          ' g。来自第 ' +
+          o.batch.sourceFrame +
+          ' 步，原子 ' +
+          o.batch.ids.join('、') +
+          '。</p>',
+      );
     if (D.scale.composite(o)) {
       const atom = opt.level === 'atom';
       html += section(
@@ -2025,6 +2172,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     for (const b of root.querySelectorAll('[data-prop]'))
       b.setAttribute('aria-pressed', b.dataset.prop === panel);
     refreshMeasure = panelUpdate = null;
+    opt.bondId = null;
     $('intelligence').setAttribute('aria-pressed', String(panel === 'discovery'));
     if (panel === 'edit' || panel === 'balance') {
       const host = $('detail'),
@@ -2036,6 +2184,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       return;
     }
     delete $('detail').dataset.scene;
+    if (panel === 'chemistry') {
+      panelUpdate = chemView.mount($('detail'));
+      return;
+    }
     if (panel === 'discovery') {
       discovery.mount();
       return;
@@ -2302,7 +2454,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         ]);
         if (g.blocked) note = '两者之间有隔离平面。';
         else if (g.atomic && !D.permitted(w, o, g.b)) note = '当前配对设置不允许这两颗粒子束缚。';
-        else if (g.atomic || g.pair) {
+        else if (g.chemical) {
+          rows.push(
+            ['相对能量', fmt(g.energy) + ' eV'],
+            [g.linked ? '已成键' : '束缚计时', fmt(g.time) + ' fs'],
+          );
+          note = '在分子面板查看价态、伸缩速度、键角和参考偏差。';
+        } else if (g.atomic || g.pair) {
           rows.push(
             ['相对能量', fmt(g.energy) + ' eV'],
             ['满足条件', fmt(g.time) + ' / ' + (g.atomic ? 0.5 : 8) + ' fs'],
@@ -2315,7 +2473,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (o.k === 'm') {
         rows.push(['当前键长', fmt(o.bond, 4) + ' Å']);
         note = '可添加光源照射，或把气室移到分子附近取样。';
-      } else if (o.k === 'h' && !g?.pair) note = '再放入一颗 H，调节两者的速度和间距。';
+      } else if (o.k === 'h' && !g?.pair && !g?.chemical)
+        note = '再放入一颗 H，调节两者的速度和间距。';
       if (o.custom) note += ' 自定义样本，现实身份待核对。';
     } else if (o.k === 'timer') {
       rows.push(['过门次数', o.hits + ' 次']);
@@ -2412,7 +2571,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       (w.rods?.some((s) => s.a === sel.id || s.b === sel.id) ||
         w.hinges?.some((s) => s.a === sel.id || s.b === sel.id) ||
         forecast?.target === sel.id);
-    const partner = sel?.k === 'm' || connected ? undefined : g?.b?.id;
+    const selectedPair = opt.bondId?.split('/').map(Number);
+    const partner =
+      sel?.k === 'm' || connected
+        ? undefined
+        : selectedPair?.includes(sel?.id)
+          ? selectedPair.find((id) => id !== sel.id)
+          : g?.b?.id;
     const active = A.find(w, opt.particle);
     const internal = (opt.level === 'micro' || active?.partner) && D.scale.composite(sel);
     const siteIndex = internal && active?.index >= 0 ? active.index : 0;
@@ -2546,7 +2711,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           : ''),
     );
     const ball = D.macro.isBody(cur()) ? cur() : null;
-    if (!ball) opt.follow = false;
+    if (!ball || (opt.follow === 'loads' && !ball.batch)) opt.follow = false;
+    set($('follow'), opt.follow === 'loads' ? '载荷同框' : '跟随物体');
     $('scale').hidden =
       !!ball || (!!w.macro && !w.bodies.some((o) => D.mobile(o) && !D.macro.isBody(o)));
     $('motion-info').hidden = !ball;
@@ -2640,7 +2806,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           .slice(0, 32)
           .map(
             ([n, text, kind, seconds]) =>
-              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${Number.isFinite(seconds) ? fmt(seconds, 5) + ' s' : D.timeLabel(w, n)}</b>${safe(text)}</button>`,
+              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${Number.isFinite(seconds) ? fmt(seconds, 5) + ' s' : D.eventTime(w, kind, n)}</b>${safe(text)}</button>`,
           )
           .join('') || '<p>碰撞、生成物与干预会记录在这里。</p>';
       $('log')
@@ -2732,6 +2898,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       ev = D.frameEvents(w);
     followSelection(pg().selected);
     if (ev.length) {
+      if (ev.some((e) => e.type === 'bond')) chemView.capture(ev);
       if (ev.some((e) => e.product)) {
         library();
         const made = ev.filter((e) => e.product);
@@ -2748,6 +2915,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       }
       if (ev.length) persist();
     }
+    if (
+      w.stop &&
+      panel === 'chemistry' &&
+      w.triggers.some((t) => t.action === 'pause' && t.when === 'clock' && t.at === w.frame)
+    )
+      flash('已在第 ' + w.frame + ' 步暂停 · 可先预测，再施加拉伸');
     if (w.stop || w.frame === pg().impact?.run?.last || w.frame === LiveChain.end(pg().chain)) {
       pause();
       persist();
@@ -2888,15 +3061,23 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('trials').hidden = !show;
     $('recommend').setAttribute('aria-expanded', String(show));
   }
-  function startExperiment(key, run, variant = null) {
+  function startExperiment(key, run, variant = null, pauseAt = 0) {
     const [label, make] = starters[key];
     $('menu').hidden = true;
     showSuggestions(false);
     if (!root.classList.contains('wc-split')) $('dock').click();
     pause();
     persist();
-    const p = N.page(nextName() + ' · ' + label + (variant ? '复验' : ''), variant?.w || make());
+    const p = N.page(
+      nextName() + ' · ' + label + (variant ? '复验' : ''),
+      variant?.w || (isChemScene(key) ? make(pauseAt) : make()),
+    );
     p.macroStarter = key;
+    if (isChemScene(key)) {
+      p.level = 'atom';
+      p.running = run && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      p.rate = 1;
+    }
     if (key === 'fall') {
       p.running = false;
       p.rate = 0.25;
@@ -2924,7 +3105,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.trails = true;
     toolMode();
     newPage(p);
-    if (['cascade', 'transducer', 'fall'].includes(key)) return;
+    if (isChemScene(key) || ['cascade', 'transducer', 'fall'].includes(key)) return;
     if ((run || key === 'timing') && key !== 'incline')
       root.querySelector('[data-prop="measure"]').click();
     if (run) control();
@@ -3090,7 +3271,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       '',
       ...all.map(
         (e) =>
-          `- ${Number.isFinite(e.seconds) ? fmt(e.seconds, 5) + ' s' : D.timeLabel(w, e.frame)}　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
+          `- ${Number.isFinite(e.seconds) ? fmt(e.seconds, 5) + ' s' : D.eventTime(w, e.type, e.frame)}　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
       ),
       '',
       '## 分析',
@@ -3209,6 +3390,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   $('follow').onclick = () => {
     opt.follow = !opt.follow;
+    set($('follow'), '跟随物体');
     $('follow').setAttribute('aria-pressed', String(opt.follow));
     if (opt.follow) view.orient('track', cur());
     $('canvas').focus({ preventScroll: true });
@@ -3369,6 +3551,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (
         starter &&
         Object.hasOwn(tips, starter) &&
+        !isChemScene(starter) &&
         !['incline', 'cascade', 'transducer', 'fall'].includes(starter) &&
         !pg().impact &&
         !pg().chain

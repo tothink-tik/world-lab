@@ -1,0 +1,11 @@
+{
+  "preset": "water",
+  "steps": 150,
+  "dose": {
+    "id": 1,
+    "moles": 10,
+    "force": 1,
+    "pair": true,
+    "observeSteps": 10
+  }
+}

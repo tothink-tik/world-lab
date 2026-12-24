@@ -251,6 +251,9 @@ const LiveControls = (() => {
     'e-': 'e',
     'e⁻': 'e',
     h: 'h',
+    c: 'c',
+    n: 'n',
+    o: 'o',
     h2: 'm',
     'h₂': 'm',
     m: 'm',
@@ -425,6 +428,7 @@ const LiveControls = (() => {
       throw Error('选择与测量量匹配的负载或气室，参考物体须不同，间隔须为整步');
     if (!D.pneumatics.valid(w)) throw Error('含水时仅支持 298.15 K 等温，或将水量设为 0 后改温度');
     if (!D.macro.valid(w)) throw Error('宏观参数超出范围，请检查质量、几何尺寸与连接');
+    D.reconcileChem(w);
     const orbits = orbit ? setOrbit(w, orbit, patches) : [];
     changes.push(...orbits);
     const summary = changes
@@ -812,6 +816,12 @@ const LiveControls = (() => {
     if (item.p || A.composite(item.host))
       for (const a of axes)
         names['rel' + a] = [(item.k === 'm' ? '首对 ' : '') + '电子相对 ' + a.toUpperCase(), 'Å'];
+    if (!item.p && D.chemistry.isAtom(item.host))
+      Object.assign(names, {
+        bondCount: ['已成键数', '条'],
+        bondForce: ['中性原子相互作用力', 'eV/Å'],
+        bondLength: ['平均键长', 'Å'],
+      });
     if (item.k === 'm')
       Object.assign(names, {
         bond: ['键长', 'Å'],
@@ -891,6 +901,14 @@ const LiveControls = (() => {
     if (kind === 'count') return w.bodies.length;
     const o = point(w, key);
     if (!o) return null;
+    if (['bondCount', 'bondForce', 'bondLength'].includes(kind)) {
+      if (!D.chemistry.isAtom(o)) return null;
+      const out = D.inspectChem(w);
+      if (kind === 'bondForce') return P.norm(out.forces.get(o));
+      const pairs = out.links.filter((p) => p.edge && (p.a === o || p.b === o));
+      if (kind === 'bondCount') return pairs.length;
+      return pairs.length ? pairs.reduce((sum, p) => sum + p.r, 0) / pairs.length : null;
+    }
     if (o.k === 'timer' && ['interval', 'displacementRate', 'lastSpeed'].includes(kind))
       return o.latest?.[kind === 'lastSpeed' ? 'speed' : kind] ?? null;
     if (kind === 'angularSpeed' && B.body(o)) return P.norm(B.spin(o));

@@ -613,6 +613,7 @@
     grid-template-rows: minmax(0, 1fr) clamp(348px, 48dvh, 500px);
   }
   #bench.wc-split .ws-middle {
+    min-width:0;
     height: auto;
     grid-template-rows: 34px minmax(0, 1fr) 40px;
   }
@@ -736,7 +737,69 @@
     padding-inline: 3px;
   }
 }
+#bench #ws-scene-picker {
+  display: none;
+}
+@media (max-width: 640px) {
+  #bench, #bench.wc-split {
+    grid-template-rows: 76px minmax(0, 1fr);
+  }
+  #bench .ws-top {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 34px);
+    align-content: center;
+    padding: 0 4px;
+    gap: 2px;
+  }
+  #bench .ws-top :is(#ws-pages, .ws-spacer) {
+    display: none;
+  }
+  #bench .ws-top strong {
+    padding: 0;
+    justify-content: center;
+  }
+  #bench .ws-top #ws-scene-picker {
+    display: block;
+    grid-column: span 7;
+    height: 32px;
+    min-width: 0;
+    width: 100%;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    background-color: #213540;
+    color: #d9f8f2;
+    border: 1px solid #3c686b;
+  }
+  #bench .ws-top > button {
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  #bench .ws-top > :is(#ws-dock, #ws-intelligence, #ws-recommend, #ws-menu-btn) {
+    grid-row: 2;
+    grid-column: span 3;
+    height: 31px;
+    padding-inline: 0;
+    font-size: 12px;
+    gap: 2px;
+  }
+  #bench .ws-top #ws-menu-btn small {
+    display: none;
+  }
+  #bench .ws-top :is(#ws-trials, #ws-menu) {
+    top: 74px;
+    max-height: calc(100dvh - 86px);
+  }
+}
 @media (max-width: 465px) {
+  #bench .ws-middle, #bench #ws-transport {
+    min-width: 0;
+  }
+  #bench #ws-transport #ws-live-status {
+    min-width: 0;
+    flex: 1 1 0;
+  }
   #bench.wc-split .wc-instrument {
     grid-template-columns: 100px minmax(0, 1fr);
   }

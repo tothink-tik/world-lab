@@ -1,10 +1,40 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[钢球与外部测量](https://tothink-tik.github.io/world-lab/?v=0.20&scene=fall) · [七体连锁](https://tothink-tik.github.io/world-lab/?v=0.20&scene=cascade) · [从成键到活塞](https://tothink-tik.github.io/world-lab/?v=0.20&scene=transducer) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.20) · [更新记录](CHANGELOG.md)
+**世界模拟工具与 AI 学习环境**　[进入实时实验](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water) · [复验 9 eV 与 2 eV](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water&pauseAt=150) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.21) · [操作与复验](docs/lab-0.21.md) · [更新记录](CHANGELOG.md) · [本周进度](docs/progress.md)
 
 ## 项目说明
 
-World Lab 是一个可以编辑、运行和复查的三维世界模拟工具，也是 AI 从实验轨迹学习规律的环境。只看成品，很难分清差异是从玩家的操作、模型的预测还是数值计算产生的。玩家可以在同一场景放置粒子、刚体和仪器，改速度、质量、重力和约束，先冻结模型预测，再实时推进世界，回到任意已记录的时刻另开一页做对照。项目使用 JavaScript、Canvas、刚体接触求解、参数拟合和径向基函数力模型，提供本地 HTTP 与 MCP 接口。v0.20 已能对照公开落体读数，检验重力估计在新数据上是否有效，也能追踪短时碰撞和双氢成键误差怎样传到下一个环节。
+World Lab 让玩家搭建能持续运行的三维世界，也让 AI 从玩家的干预和实验轨迹中学习。只看最后的分子或装置，很难解释是哪一次操作改变了结果，也很难判断一次预测对在哪里。玩家可以逐个移动粒子，调整成键规则、质量、重力和边界，先让模型在副本里探测并冻结预测，再从同一时刻运行实验和对照。程序用 JavaScript、Canvas、数值积分、刚体接触求解和本地监督学习记录轨迹与误差，提供 HTTP 和 MCP 接口。v0.21 已跑通从质子和电子形成氢、氢与氧连接、保存并再次放入分子、对照光谱参考值，再按组成换算宏观载荷的操作。微观采用简化有效势，结果适合做模拟研究和模型验证。
+
+## 一分钟上手 · 同一条键，拉伸多少才会断？
+
+1. [打开水实验](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water&pauseAt=150)。两对质子与电子靠近一个氧原子。切换 **微观 / 原子**，看成键后仍能单独移动的三个原子。第 150 步会自动暂停。若已恢复旧页，可在分子面板选水，把「新页暂停步数」设为 150，再点「新页实验」。若第 0 步处于暂停状态，点 **继续计算**。
+2. 出现 H₂O 后，点 **分子 → 拉伸实验 ↓**，保留实算 9 eV、对照 2 eV 和 8 fs，点 **AI 预测**。程序暂停当前页，在副本里试探不同能量，先显示预测和五个留出点的误差。
+3. 点 **施加拉伸并核对**。看青色实算曲线和橙色对照曲线何时分开。点 **另页运行对照** 可在视口中操作另一组。也可以 **从拉伸前另开一页**，只改观察窗再预测。
+4. 在仍连接的分子上点 **保存分子**，从 **样本库** 放入新页。展开 **跨层级取样 · 宏观受力**，点 **同力对照 · 1× / 2×** 后继续计算，观察两个球的加速度。
+
+**可复查的结果**　固定在水实验第 150 步拉伸 O1–H6。9 eV 组在 2.5 fs 后断开，2 eV 组在随后的 8 fs 内仍连接。手动开始的时刻会影响结果。下图取自[逐步实算数据](examples/World-Lab-v0.21-stretch.csv)，[操作页面](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water)会按你的输入重新计算。
+
+[![水分子两组拉伸的键长变化和六组初态的学习核对](docs/chemistry-0.21.svg)](docs/lab-0.21.md)
+
+[氢氧初态](examples/World-Lab-v0.21-water.json) · [已保存的水分子](examples/World-Lab-v0.21-specimen.json) · [拉伸现场](examples/World-Lab-v0.21-stretch.json) · [六种分子对照](examples/World-Lab-v0.21-geometry.csv) · [接口示例](design/integration.md) · [参赛文案](docs/submission-0.21.md)
+
+### 在本机运行
+
+直接用浏览器打开 [index.html](index.html)，可在「实验推荐」中换实验。需要本地服务或复算时，使用 Node.js 18 以上版本，在项目根目录执行下列命令。无需安装第三方依赖。
+
+```sh
+npm start
+```
+
+在另一个终端按需执行以下命令，分别运行测试、重算分子数据、核对完整实验集和生成离线单页。
+
+```sh
+npm test
+npm run check:chemistry
+npm run check:lab
+npm run bundle -- ../World-Lab-v0.21.html --water
+```
 
 ## 一分钟上手 · 用一半数据学到的重力可靠吗？
 
@@ -24,16 +54,9 @@ World Lab 是一个可以编辑、运行和复查的三维世界模拟工具，�
 
 这两组实验测量模型与主模拟的一致性。预测路径共享力学与成键规则，接触参数由探测读数拟合。三条路径同时保留，便于查清快慢、事件数和位置误差的取舍。
 
-### 本机运行与复验
+### 钢球、氢气活塞与七体装置复验
 
-用桌面浏览器直接打开 [index.html](index.html)，或安装 Node.js 18 及以上版本，在根目录运行 `npm start`。运行和复验都不需要安装第三方依赖。离线单文件支持从「实验推荐」切换实验。
-
-```sh
-npm test
-npm run check:precision
-npm run evaluate:refined
-npm run bundle -- ../World-Lab-v0.20.html --cascade
-```
+`npm run check:precision` 会核对三组数据，`npm run evaluate:refined` 可查看双氢模型误差。
 
 [实验手册](docs/lab-0.20.md) · [钢球初态](examples/World-Lab-v0.20-fall.json) · [气缸初态](examples/World-Lab-v0.19-transducer.json) · [七体初态](examples/World-Lab-v0.19-cascade.json) · [接口示例](examples/World-Lab-v0.20-request.json) · [评审说明](docs/submission-0.20.md) · [本周进度](docs/progress.md)
 

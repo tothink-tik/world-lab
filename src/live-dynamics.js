@@ -3,6 +3,7 @@
 const LiveDynamics = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
+  const chemistry = node ? require('./live-chemistry.js') : LiveChemistry;
   const macro = node ? require('./macro-physics.js') : MacroPhysics;
   const meter = node ? require('./live-meter.js') : LiveMeter;
   const positionLimit = 1e9;
@@ -12,6 +13,23 @@ const LiveDynamics = (() => {
     (Boolean(w.macro) && ['plane', 'probe', 'cell'].includes(o?.k));
   const timeLabel = (w, frame = w.frame) =>
     w.macro ? (frame * macro.dt).toFixed(2) + ' s' : (frame / 10).toFixed(1) + ' fs';
+  const microEvents = new Set([
+    'h',
+    'm',
+    'assign',
+    'particle',
+    'extract',
+    'impulse',
+    'exchange',
+    'break',
+    'bond',
+    'cleave',
+    'stretch',
+    'place',
+    'light',
+    'blocked',
+  ]);
+  const eventTime = (w, type, frame) => timeLabel(microEvents.has(type) ? {} : w, frame);
   const A = node ? require('./atomic-scale.js') : AtomicScale;
   const H = node ? require('./hydrogen.js') : Hydrogen;
   const M = node ? require('./materials.js') : Materials;
@@ -30,6 +48,9 @@ const LiveDynamics = (() => {
     p: '质子',
     e: '电子',
     h: '氢原子',
+    c: '碳原子',
+    n: '氮原子',
+    o: '氧原子',
     m: '氢分子',
     ball: '碰撞球',
     box: '刚体方块',
@@ -48,6 +69,9 @@ const LiveDynamics = (() => {
     p: 'p⁺',
     e: 'e⁻',
     h: 'H',
+    c: 'C',
+    n: 'N',
+    o: 'O',
     m: 'H₂',
     ball: '●',
     box: '▣',
@@ -62,10 +86,10 @@ const LiveDynamics = (() => {
     screen: '▥',
     cell: '◫',
   };
-  const moving = ['p', 'e', 'h', 'm', 'ball', 'box', 'wheel'];
+  const moving = ['p', 'e', 'h', 'c', 'n', 'o', 'm', 'ball', 'box', 'wheel'];
   // Reduced inertial masses for the capture sandbox, in eV fs² / Å².
   // Their sum matches the original Morse simulator. They are not the measured masses.
-  const masses = { ...A.masses, h: H.MASS, m: 2 * H.MASS, ball: 240 };
+  const masses = { ...A.masses, ...chemistry.mass, h: H.MASS, m: 2 * H.MASS, ball: 240 };
   const rules = {
     electric: 1,
     cross: 0.02,
@@ -247,6 +271,7 @@ const LiveDynamics = (() => {
       steer(o);
     }
     macro.pneumatics.align(w, id);
+    reconcileChem(w);
   }
   function drop(w, id, start) {
     const o = byId(w, id);
@@ -474,7 +499,17 @@ const LiveDynamics = (() => {
   function separated(sides, a, b) {
     return sides.some((s) => s.o.separate === 'block' && dist(s, a) * dist(s, b) < 0);
   }
+  function inspectChem(w) {
+    const sides = walls(w);
+    return chemistry.evaluate(w, (a, b) => separated(sides, a, b));
+  }
+  function reconcileChem(w) {
+    if (!w.chem) return;
+    const sides = walls(w);
+    chemistry.update(w, (a, b) => separated(sides, a, b), metric, DT, false);
+  }
   function remove(w, id) {
+    chemistry.remove(w, id, metric);
     w.bodies = w.bodies.filter((o) => o.id !== id);
     meter.detach(w, id);
     if (w.springs?.length) w.springs = w.springs.filter((s) => s.a !== id && s.b !== id);
@@ -484,12 +519,35 @@ const LiveDynamics = (() => {
     for (const key in w.pairs) if (key.split('/').includes(String(id))) delete w.pairs[key];
   }
   const identity = (a, b) => Math.min(a.id, b.id) + '/' + Math.max(a.id, b.id);
-  function contact(a, b, w) {
+  function contact(a, b, w, field = null) {
     const r = Math.max(1e-6, norm(diff(a, b))),
       v = diff(vel(a), vel(b));
     const kinetic = (((mass(a) * mass(b)) / (mass(a) + mass(b))) * inner(v, v)) / 2;
+    if (!field && chemistry.isAtom(a) && chemistry.isAtom(b) && chemistry.active(w))
+      field = inspectChem(w);
+    const chem =
+      field?.engaged.has(a.id) &&
+      field.engaged.has(b.id) &&
+      field.links.find((l) => l.id === identity(a, b));
+    if (chem) {
+      const e = chem.edge || w.chem?.pending.find((x) => x.a === chem.a.id && x.b === chem.b.id);
+      return {
+        r,
+        energy: chem.E,
+        kinetic,
+        potential: chem.V,
+        chemical: true,
+        linked: !!chem.edge,
+        atomic: false,
+        pair: false,
+        time: e ? round((w.frame - e.since + Number(!chem.edge)) * DT) : 0,
+      };
+    }
     const atomic = charge(a) * charge(b) === -1,
-      pair = a.k === 'h' && b.k === 'h';
+      pair =
+        a.k === 'h' &&
+        b.k === 'h' &&
+        !(field && (field.engaged.has(a.id) || field.engaged.has(b.id)));
     const potential = atomic
       ? K.potential(r, w.rules.electric)
       : pair
@@ -510,11 +568,13 @@ const LiveDynamics = (() => {
     if (!a) return null;
     if (a.k === 'cell') return gas(a);
     if (!mobile(a)) return null;
+    const field = chemistry.isAtom(a) && chemistry.active(w) ? inspectChem(w) : null;
     const scored = w.bodies
       .filter((b) => mobile(b) && a !== b && macro.isBody(a) === macro.isBody(b))
-      .map((b) => ({ b, ...contact(a, b, w) }));
+      .map((b) => ({ b, ...contact(a, b, w, field) }));
     // Measure the designated partner even if another opposite charge is closer.
-    const priority = (c) => (c.atomic ? (permitted(w, a, c.b) ? 2 : 1) : Number(c.pair));
+    const priority = (c) =>
+      c.chemical ? (c.linked ? 4 : 3) : c.atomic ? (permitted(w, a, c.b) ? 2 : 1) : Number(c.pair);
     const nearest = scored.sort((x, y) => priority(y) - priority(x) || x.r - y.r)[0];
     if (nearest) nearest.blocked = separated(walls(w), a, nearest.b);
     return nearest;
@@ -665,7 +725,9 @@ const LiveDynamics = (() => {
         };
       });
   }
-  function kick(parts, sides, rules, dt, predict) {
+  function kick(parts, sides, rules, dt, predict, chemWorld) {
+    const engaged =
+      chemWorld && chemistry.kick(chemWorld, parts, (a, b) => separated(sides, a, b), dt);
     // v0.8 replay keeps its sequential damping. All new scenes evaluate each
     // charge pair from the same velocities, including when cross is set to zero.
     const initial = rules.cross !== undefined && parts.length > 2 ? [] : null;
@@ -684,7 +746,12 @@ const LiveDynamics = (() => {
           b = parts[j],
           q = charge(a) * charge(b),
           pair = a.k === 'h' && b.k === 'h';
-        if (!(q || pair) || separated(sides, a, b)) continue;
+        if (
+          !(q || pair) ||
+          (pair && engaged && (engaged.has(a.id) || engaged.has(b.id))) ||
+          separated(sides, a, b)
+        )
+          continue;
         const d = diff(b, a),
           r = Math.max(norm(d), 1e-6);
         const f = pair
@@ -914,6 +981,10 @@ const LiveDynamics = (() => {
   }
 
   function reactions(w, parts, sides) {
+    const field = chemistry.active(w)
+      ? chemistry.update(w, (a, b) => separated(sides, a, b), metric, DT)
+      : null;
+    const engaged = field?.engaged;
     const used = new Set(),
       pairs = {};
     for (let i = 0; i < parts.length; i++)
@@ -922,8 +993,9 @@ const LiveDynamics = (() => {
           b = parts[j];
         if (used.has(a) || used.has(b) || held(a) || held(b) || separated(sides, a, b)) continue;
         if (!(charge(a) * charge(b) === -1 || (a.k === 'h' && b.k === 'h'))) continue;
+        if (engaged && (engaged.has(a.id) || engaged.has(b.id))) continue;
         if (charge(a) && !permitted(w, a, b)) continue;
-        const c = contact(a, b, w),
+        const c = contact(a, b, w, field),
           atom = c.atomic,
           goal = atom ? 0.5 : binding.duration;
         const valid = atom
@@ -1170,6 +1242,8 @@ const LiveDynamics = (() => {
     light: '光屏收到脉冲',
     h: '形成 H',
     m: '形成 H₂',
+    bond: '中性原子成键',
+    cleave: '中性原子断键',
     break: '发生解离或电离',
     fill: '气室取样',
   };
@@ -1239,6 +1313,7 @@ const LiveDynamics = (() => {
     }
     const sides = walls(w),
       parts = w.bodies.filter((o) => mobile(o) && !macro.isBody(o)),
+      chemWorld = chemistry.active(w) ? w : null,
       dt = DT / sub;
     if (w.macro) macro.step(w, sides, metric, coarse);
     crossKick(parts, sides, w.rules, DT / 2);
@@ -1248,7 +1323,7 @@ const LiveDynamics = (() => {
     const relative = () => diff(vel(e.state), vel(p.state));
     for (let i = 0; i < sub; i++) {
       const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
-      kick(parts, sides, w.rules, dt / 2, predict);
+      kick(parts, sides, w.rules, dt / 2, predict, chemWorld);
       if (record) record.halfV = relative();
       for (const o of parts) travel(w, o, sides, dt);
       for (let j = 0; j < parts.length; j++)
@@ -1261,7 +1336,7 @@ const LiveDynamics = (() => {
           )
             bump(w, a, b);
         }
-      kick(parts, sides, w.rules, dt / 2, predict);
+      kick(parts, sides, w.rules, dt / 2, predict, chemWorld);
       if (record) trace.steps.push({ ...record, r1: diff(e.state, p.state), v1: relative() });
     }
     const field = internalField(w.rules);
@@ -1319,7 +1394,11 @@ const LiveDynamics = (() => {
       const match = events.find(
         (e) =>
           e.type === t.when &&
-          (!t.source || e.id === t.source || e.target === t.source || e.source === t.source),
+          (!t.source ||
+            e.id === t.source ||
+            e.target === t.source ||
+            e.source === t.source ||
+            (['bond', 'cleave'].includes(e.type) && e.b === t.source)),
       );
       if (t.when === 'clock' ? w.frame < t.at : !match) continue;
       t.done = !t.repeat || t.when === 'clock';
@@ -1348,11 +1427,15 @@ const LiveDynamics = (() => {
 
   return {
     macro,
+    chemistry,
+    inspectChem,
+    reconcileChem,
     projectMechanical,
     binding,
     positionLimit,
     isSI,
     timeLabel,
+    eventTime,
     scale: A,
     internalField,
     exchangeOptions,

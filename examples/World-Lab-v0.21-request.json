@@ -1,0 +1,12 @@
+{
+  "preset": "water",
+  "steps": 230,
+  "every": 5,
+  "stretch": {
+    "at": 150,
+    "id": "1/6",
+    "work": 9,
+    "control": 2,
+    "learn": true
+  }
+}

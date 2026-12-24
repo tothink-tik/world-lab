@@ -1,0 +1,12 @@
+{
+  "preset": "oxygen",
+  "steps": 340,
+  "stretch": {
+    "at": 180,
+    "id": "1/2",
+    "work": 18,
+    "control": 2,
+    "windowFs": 16,
+    "learn": true
+  }
+}

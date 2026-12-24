@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.20) · [新版操作手册](docs/lab-0.20.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water) · [新版操作手册](docs/lab-0.21.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.21 · 2026-12-25 · 从单个粒子到可以再做实验的分子
+
+- [分子实验](https://tothink-tik.github.io/world-lab/?v=0.21&scene=water)新增中性 C、N、O 和七种相互作用。原子保留独立编号、位置和速度。规则、平面隔离、移动和拉伸都可改变连接。
+- 新键会触发分子存档。样本可下载、导入、跨页放置。六种已收录结构可查看键长、键角、主惯量和转动常数与参考值的差异。
+- AI 从当前状态探测并冻结预测，保留五个验证点。可同帧对照两种拉伸能量，按 8、16、24 fs 改变观察时间，回到拉伸前再试。训练只出现一种结果时标明局限。
+- 可按物质的量放入一球，或用相同推力比较两球。按实际速度变化显示加速度。宏观质量由组成换算，两个尺度使用不同的时钟。
+- 本地接口升级至 1.12.0，新增 `world_chemistry` 和 `POST /v1/chemistry`。手机增加场景选择器。[复验说明](docs/lab-0.21.md)列出模型假设、数据文件与复算方法。
 
 ## v0.20 · 2026-12-24 · 从测量到独立验证
 
