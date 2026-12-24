@@ -38,6 +38,22 @@ const MacroInstruments = (() => {
       ]) {
         const s = sums.get(body);
         if (!s) continue;
+        // Multiple contact iterations can occur within one display frame.
+        // Keep impulses per physical peer rather than summing their magnitudes.
+        if (inner(impulse, impulse) > 1e-30 || impact) {
+          const peer = body === a ? b : a;
+          s.peers ??= new Map();
+          const record = s.peers.get(peer.id) || {
+            id: peer.id,
+            normal: zero(),
+            tangent: zero(),
+            impacts: 0,
+          };
+          record.normal = offset(record.normal, normal, sign);
+          record.tangent = offset(record.tangent, tangent, sign);
+          if (impact) record.impacts++;
+          s.peers.set(peer.id, record);
+        }
         s.normal = offset(s.normal, normal, sign);
         s.tangent = offset(s.tangent, tangent, sign);
       }
@@ -168,6 +184,15 @@ const MacroInstruments = (() => {
       for (const [b, s] of sums) {
         b.stepReading = {
           frame: w.frame,
+          ledger: {
+            mass: b.massKg,
+            // Actual integrated contributions, not endpoint force estimates.
+            weight: times(s.weight || zero(), 1 / dt),
+            applied: times(s.applied || zero(), 1 / dt),
+            ...(s.drag ? { drag: times(s.drag, 1 / dt) } : {}),
+            ...(s.spring ? { spring: times(s.spring, 1 / dt) } : {}),
+            peers: s.peers ? Array.from(s.peers.values()) : [],
+          },
           normalImpulse: s.normal,
           tangentImpulse: s.tangent,
           meanNormal: times(s.normal, 1 / dt),

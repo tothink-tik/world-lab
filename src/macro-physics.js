@@ -133,6 +133,27 @@ const MacroPhysics = (() => {
       (body.body(o) &&
         s &&
         s.frame === frame &&
+        (s.ledger === undefined ||
+          (s.ledger &&
+            Number.isFinite(s.ledger.mass) &&
+            s.ledger.mass > 0 &&
+            vector(s.ledger.weight) &&
+            vector(s.ledger.applied) &&
+            ['drag', 'spring'].every((k) => s.ledger[k] === undefined || vector(s.ledger[k])) &&
+            Array.isArray(s.ledger.peers) &&
+            s.ledger.peers.length < 48 &&
+            s.ledger.peers.every(
+              (p) =>
+                p &&
+                Number.isSafeInteger(p.id) &&
+                p.id > 0 &&
+                p.id !== o.id &&
+                Number.isSafeInteger(p.impacts) &&
+                p.impacts >= 0 &&
+                vector(p.normal) &&
+                vector(p.tangent),
+            ) &&
+            new Set(s.ledger.peers.map((p) => p.id)).size === s.ledger.peers.length)) &&
         [
           'meanRod',
           'meanJoint',
@@ -202,14 +223,20 @@ const MacroPhysics = (() => {
     );
   }
   // Solve quadratic drag relative to the moving medium exactly over each split kick.
-  function kick(r, o, t) {
+  function kick(r, o, t, measure) {
     if (fixed(o)) return;
-    const a = offset(gravity(r), applied(o), 1 / o.massKg);
+    const g = gravity(r),
+      push = applied(o);
+    const a = offset(g, push, 1 / o.massKg);
+    measure.reaction(o, 'weight', g, t * o.massKg);
+    measure.reaction(o, 'applied', push, t);
     let v = offset(speed(o), a, t / 2);
     if (r.air && o.cd) {
       const flow = wind(r),
         u = diff(v, flow);
-      v = offset(flow, u, 1 / (1 + (t * dragFactor(r, o, u) * norm(u)) / o.massKg));
+      const next = offset(flow, u, 1 / (1 + (t * dragFactor(r, o, u) * norm(u)) / o.massKg));
+      measure.reaction(o, 'drag', diff(next, v), o.massKg);
+      v = next;
     }
     put(o, offset(v, a, t / 2));
   }
@@ -263,11 +290,12 @@ const MacroPhysics = (() => {
       return -vn;
     }
     if (vn >= -1e-10) return 0;
-    const e = -vn > threshold ? Math.min(a.rest, b.rest) : 0;
+    const law = body.contactLaw(a, b);
+    const e = -vn > threshold ? law.rest : 0;
     const j = (-(1 + e) * vn) / sum;
     const tangent = offset(v, n, -vn);
     // I = 2mr²/5. Each free sphere adds 1/m + r²/I to the inverse tangential mass.
-    const friction = Math.min(norm(tangent) / (3.5 * sum), Math.sqrt(a.mu * b.mu) * j);
+    const friction = Math.min(norm(tangent) / (3.5 * sum), law.mu * j);
     const total = offset(times(n, j), unit(tangent), -friction);
     const before = isBall(b) && -vn > threshold ? [speed(a), speed(b)] : null;
     const approachState = before
@@ -417,8 +445,8 @@ const MacroPhysics = (() => {
             supported.get(o).add(wall.o);
           }
       }
-      for (const o of balls) kick(r, o, h / 2);
-      coupling.kick(links, h / 2, false);
+      for (const o of balls) kick(r, o, h / 2, measure);
+      coupling.kick(links, h / 2, false, measure);
       if (rods.length) for (let i = 0; i < 6; i++) structure.project(rods, measure, false);
       if (piston) {
         piston.before(h, measure);
@@ -426,8 +454,8 @@ const MacroPhysics = (() => {
       }
       if (!travel(balls, walls, h, substep * h, measure, restSpeed, supported))
         w.solverLimited = true;
-      coupling.kick(links, h / 2, true);
-      for (const o of balls) kick(r, o, h / 2);
+      coupling.kick(links, h / 2, true, measure);
+      for (const o of balls) kick(r, o, h / 2, measure);
       if (piston) piston.after(h, measure);
       // Alternate support and rod impulses so a load can be carried by several balls.
       for (let pass = 0; pass < passes; pass++) {

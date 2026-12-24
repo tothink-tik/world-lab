@@ -11,6 +11,7 @@ const D = require('../src/live-dynamics'),
   A = require('../src/live-discovery');
 const { buildScene } = require('../design/machines.cjs');
 const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) < t, a + ' != ' + b);
+const incline = require('../examples/World-Lab-v0.18-request.json');
 const published = require('../examples/World-Lab-v0.17-request.json');
 const clean = (a) => JSON.parse(JSON.stringify(a));
 const gas = {
@@ -136,11 +137,69 @@ test('自定数值性质通过 API 查询，分批选点与学习界面的训练
   assert.equal(r.reuse.training.length, 8);
   assert.equal(r.report, A.report(direct));
 });
-test('MCP stdio 实际握手后连续运行电机和气体学习，错误参数独立返回', () => {
+test('world_contact 重现斜面、换条件、导入观测和表格材料，拒绝无效的组合', () => {
+  const r = call('world_contact', incline);
+  near(r.fit.e, 0.74);
+  near(r.fit.mu, Math.sqrt(0.11 * 0.18));
+  near(r.measured.mean, 0.00800371189612113);
+  const q = call('world_contact', { ...incline, condition: 'pass' });
+  near(q.measured.free, 0);
+  assert.ok(q.measured.mean > 5);
+  assert.deepEqual(r.training, q.training);
+  const material = {
+    field: 'rho',
+    data: Array.from({ length: 9 }, (_, x) => ({ x, y: 1 - 0.03 * x })),
+    unitX: '°C',
+    unitY: 'g/cm³',
+    x: '温度',
+    y: '密度',
+    source: '假设',
+    query: 4,
+  };
+  const a = call('world_contact', {
+    ...incline,
+    material,
+    reference: {
+      source: '测试',
+      data: [
+        [1, 0.75],
+        [2, 1, 0, 1.4, 0.85, 0.23],
+      ],
+    },
+  });
+  near(a.material.value, 880);
+  near(a.reference.normal, 0.045);
+  const b = call('world_contact', {
+    ...incline,
+    run: 'trial',
+    trial: { u: 2, t: 3, s: 1, angle: 24 },
+  });
+  near(b.measured.mean, 0);
+  const short = call('world_contact', {
+    ...incline,
+    budget: 3,
+    plane: { mu: 1 },
+    ball: { ...incline.ball, mu: 1 },
+  });
+  assert.equal(short.fit.complete, false);
+  assert.equal(short.measured, undefined);
+  for (const patch of [
+    { budget: 2 },
+    { run: 'trial' },
+    { material: { ...material, unitY: 'kPa' } },
+    { reference: { source: 'a', data: [[3, 4, 5]] } },
+    { condition: 'other' },
+    { mode: 'bad' },
+  ])
+    assert.throws(() => call('world_contact', { ...incline, ...patch }));
+});
+test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识，错误参数独立返回', () => {
   const requests = [
     ['world_macro', { ...motor, steps: 4 }],
     ['world_discover', { kind: 'gas', scene: gas }],
     ['world_discover', published],
+    ['world_contact', incline],
+    ['world_contact', { ...incline, condition: 'pass' }],
   ];
   const msg = (id, method, params) => ({ jsonrpc: '2.0', id, method, params });
   const lines = [
@@ -151,7 +210,7 @@ test('MCP stdio 实际握手后连续运行电机和气体学习，错误参数�
     }),
     { jsonrpc: '2.0', method: 'notifications/initialized' },
     ...requests.map(([name, args], i) => msg(i + 2, 'tools/call', { name, arguments: args })),
-    msg(5, 'tools/call', { name: 'world_macro', arguments: { steps: 4 } }),
+    msg(2 + requests.length, 'tools/call', { name: 'world_macro', arguments: { steps: 4 } }),
   ];
   const child = spawnSync(process.execPath, [join(__dirname, '../design/bridge.cjs'), '--stdio'], {
     encoding: 'utf8',
@@ -168,7 +227,7 @@ test('MCP stdio 实际握手后连续运行电机和气体学习，错误参数�
     assert.equal(data[i + 1].isError, false);
     assert.deepEqual(data[i + 1].structuredContent, clean(call(name, args)));
   }
-  assert.equal(data[4].isError, true);
+  assert.equal(data[requests.length + 1].isError, true);
 });
 test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一致', async (t) => {
   const secret = randomBytes(32).toString('hex'),
@@ -190,6 +249,8 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     ['macro', { ...gas, steps: 7 }],
     ['discover', { kind: 'flight', scene: gas, trajectorySteps: 12 }],
     ['discover', published],
+    ['contact', incline],
+    ['contact', { ...incline, condition: 'pass' }],
   ]) {
     const response = await post(path, args);
     assert.equal(response.status, 200);

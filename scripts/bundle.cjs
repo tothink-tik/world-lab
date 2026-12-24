@@ -25,13 +25,14 @@ const args = process.argv.slice(2);
 const version = require('../package.json').version.replace(/\.0$/, '');
 const flags = args.filter((a) => a.startsWith('--'));
 const names = args.filter((a) => !a.startsWith('--'));
-const scene = (flags[0] || '--drive').slice(2);
+const scene = (flags[0] || '--incline').slice(2);
 if (
   names.length > 1 ||
   flags.length > 1 ||
   ![
     'drive',
     'forecast',
+    'incline',
     'spin',
     'piston',
     'default',
@@ -46,7 +47,7 @@ if (
     'macro',
   ].includes(scene)
 )
-  throw new Error('指定目标 HTML 和一个初始场景，例如 --drive 或 --forecast');
+  throw new Error('指定目标 HTML 和一个初始场景，例如 --incline 或 --drive');
 const target = path.resolve(names[0] || 'World-Lab-v' + version + '.html');
 if (
   path.extname(target) !== '.html' ||

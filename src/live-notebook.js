@@ -8,6 +8,9 @@ const LiveNotebook = (() => {
   const H = node ? require('./hydrogen.js') : Hydrogen;
   const PP = node ? require('./particles.js') : ParticlePhysics;
   const M = node ? require('./materials.js') : Materials;
+  const Impact = node ? require('./live-impact.js') : LiveImpact;
+  const Profiles = node ? require('./live-profiles.js') : LiveProfiles;
+  const SceneEdit = node ? require('./live-scene-edit.js') : LiveSceneEdit;
   const version = 'world-lab/live-1';
   const clean = (w) => ({ ...w, events: [], overflow: undefined });
   function snapshot(w) {
@@ -73,6 +76,8 @@ const LiveNotebook = (() => {
       this.recent = new Set();
       this.edits = new Map(p.edits.map((e) => [e.state.frame, e.state]));
       this.build(p.frame);
+      if (p.impact?.run && p.impact.run.last <= p.frame && !this.states[p.impact.run.first])
+        this.build(p.impact.run.last);
     }
     get now() {
       return this.states[this.page.frame];
@@ -85,6 +90,9 @@ const LiveNotebook = (() => {
       if (
         i % 600 === 0 ||
         (this.page.rebound && i <= this.page.rebound.last) ||
+        (this.page.impact?.run &&
+          i >= this.page.impact.run.first &&
+          i <= this.page.impact.run.last) ||
         (this.page.probe && Learn.protocols[this.page.probe.record.def.kind].readAt === i)
       )
         return;
@@ -172,6 +180,8 @@ const LiveNotebook = (() => {
         n = p.frame,
         w = snapshot(this.now);
       apply(w);
+      const run = p.impact?.run;
+      if (run && n <= run.last) run.editedAt = Math.min(n, run.editedAt ?? n);
       D.meter.reconcile(w);
       w.stop = false;
       p.end = n;
@@ -190,6 +200,31 @@ const LiveNotebook = (() => {
       p.name = name;
       return p;
     }
+  }
+  // Fork exactly at the forecast origin. Keep every other state variable and
+  // the pre-computed model frozen, including absolute time and scheduled actions.
+  function contactFork(tape, name, mode) {
+    const run = tape.page.impact?.run;
+    if (!run || run.first > tape.page.end || (run.editedAt != null && run.editedAt <= run.first))
+      throw Error('预测初态有变动，请先重新冻结');
+    const p = tape.fork(name);
+    p.frame = run.first;
+    p.running = false;
+    p.compareName = tape.page.name;
+    const copy = new Tape(p);
+    const wall = D.byId(copy.now, run.wall);
+    if (!['pass', 'bounce', 'stick'].includes(mode) || wall?.k !== 'plane' || wall.solid === mode)
+      throw Error('请选择另一种接触模式');
+    const learned = structuredClone(tape.page.impact);
+    delete learned.run.editedAt;
+    learned.run.condition = mode;
+    copy.change('仅改变绝对平面作用', (w) => {
+      D.byId(w, run.wall).solid = mode;
+    });
+    p.impact = Impact.restore(learned);
+    p.selected = run.target;
+    delete p.particle;
+    return validate(p);
   }
   function initialPage(tape, name) {
     const p = tape.fork(name),
@@ -336,6 +371,8 @@ const LiveNotebook = (() => {
     };
     if (
       !p ||
+      !SceneEdit.validLayout(p.layout) ||
+      (p.rate !== undefined && ![0.25, 0.5, 1, 2, 4, 8].includes(p.rate)) ||
       (p.level !== undefined && !['micro', 'atom'].includes(p.level)) ||
       (p.particle != null && !D.scale.validId(p.particle)) ||
       typeof p.name !== 'string' ||
@@ -428,6 +465,10 @@ const LiveNotebook = (() => {
         )
           fail();
         seen.add(o.id);
+        if (o.profile !== undefined) {
+          if (!Profiles.supported(o)) fail();
+          o.profile = Profiles.restore(o.profile);
+        }
         const params = {
           gate: ['aperture'],
           probe: ['rad', 'hits', 'lastSpeed'],
@@ -552,12 +593,68 @@ const LiveNotebook = (() => {
         )
           fail();
     }
+    // Camera is view metadata. A damaged transform must not lose valid time steps.
+    const c = p.camera;
+    if (
+      c != null &&
+      (![c.yaw, c.pitch, c.zoom, c.center?.x, c.center?.y, c.center?.z].every(Number.isFinite) ||
+        c.zoom < 0.001 ||
+        c.zoom > 7 ||
+        [c.center.x, c.center.y, c.center.z].some((x) => Math.abs(x) > 1e12))
+    )
+      delete p.camera;
+    if (p.impact != null) p.impact = Impact.restore(p.impact);
     if (p.probe != null) p.probe = Learn.restoreProbe(p.probe);
     if (p.rebound != null) {
       if (p.probe) fail();
       p.rebound = Rebound.canonical(p.rebound);
     }
     return p;
+  }
+  // A bad page should not replace a whole workspace on the first autosave.
+  // Keep the original JSON before continuing, or stay in session-only mode.
+  function loadWorkspace(storage, key) {
+    const result = { pages: [], index: 0, serial: 1, skipped: 0, protected: false };
+    let raw;
+    try {
+      raw = storage.getItem(key);
+    } catch {
+      return { ...result, protected: true };
+    }
+    if (raw === null) return result;
+    try {
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data.pages)) throw Error();
+      for (const [at, p] of data.pages.entries()) {
+        try {
+          const page = validate(p);
+          if (at === data.index) result.index = result.pages.length;
+          result.pages.push(page);
+        } catch {
+          result.skipped++;
+        }
+      }
+      result.serial = Math.max(
+        1,
+        data.pages.length,
+        Number.isSafeInteger(data.serial) && data.serial < Number.MAX_SAFE_INTEGER
+          ? data.serial
+          : 0,
+      );
+    } catch {
+      result.skipped++;
+    }
+    if (result.skipped) {
+      try {
+        const backup = key + '.backup.' + Date.now();
+        if (storage.getItem(backup) != null) throw Error();
+        storage.setItem(backup, raw);
+        result.backup = backup;
+      } catch {
+        result.protected = true;
+      }
+    }
+    return result;
   }
   function describeParticle(w, p) {
     const target = D.targetOf(w, p.uid);
@@ -684,6 +781,8 @@ const LiveNotebook = (() => {
     }
     const rows = [];
     const probe = verification(tape);
+    if (tape.page.impact)
+      rows.push('AI 碰撞 · ' + Impact.summary(tape.page.impact, Impact.measure(tape)));
     if (tape.page.rebound)
       rows.push('换高度复验 · ' + Rebound.note(tape.page.rebound, Rebound.measure(tape)));
     if (probe)
@@ -691,6 +790,7 @@ const LiveNotebook = (() => {
         '新页验算 · ' + probeText(probe).replace('\n', '。') + '。差值取预测减去仪表读数。',
       );
     const ball = D.byId(w, tape.page.selected);
+    if (ball?.profile) rows.push(Profiles.describe(ball));
     if (w.rods?.length) {
       const r = D.macro.structure.inspect(w);
       rows.push(`共 ${r.rows.length} 根定长杆，当前最大长度偏差 ${fmt(r.error * 1000, 6)} mm。`);
@@ -1096,6 +1196,7 @@ const LiveNotebook = (() => {
       version,
       page: structuredClone(page),
       summary: summarize(tape, prediction),
+      ...(page.impact?.run ? { impactCheck: Impact.measure(tape) } : {}),
       ...(page.rebound ? { reboundCheck: Rebound.measure(tape) } : {}),
       ...(page.probe ? { verification: verification(tape) } : {}),
       frames,
@@ -1121,6 +1222,8 @@ const LiveNotebook = (() => {
     version,
     snapshot,
     initialPage,
+    loadWorkspace,
+    contactFork,
     stamp,
     lookup,
     page,

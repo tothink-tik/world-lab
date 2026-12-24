@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.17) · [操作手册](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.18) · [新版操作手册](docs/lab-0.18.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.18 · 2026-12-24 · 从同一初态核对两种碰撞结果
+
+- **装置编辑**　多选、框选、选中连接件、切换支点、吸附、批量变换、复制装置、锁定和显隐。保留 20 步编辑历史，分开管理各页的时间轴与视角。损坏页不会覆盖整份旧存档。
+- **受力和材料**　逐步列出重力、外力、流体阻力、弹簧、气缸、约束与接触作用，核对动量变化。材料可记录来源和单位，从自定义观测推测一个性质，用于场景并再次修改条件。
+- **AI 学习**　从斜面碰撞探测接触响应，再以不同方向和自转留出检验。可以从同一个时刻只改变平面作用。预测、求解器结果、无接触基线与可选外部读数分别记录。支持场景 JSON、Markdown 和 CSV。
+- **接口与验收**　加入 `POST /v1/contact` 和 `world_contact`，本机接口版本 1.9。用 `npm run check:lab` 复算旧版实验与新增对照。另提供[可导入初态](examples/World-Lab-v0.18-incline.json)及[逐步说明](docs/lab-0.18.md)。
+- **边界**　碰撞学习只覆盖球与单个固定绝对平面首次接触的受控条件。在同一数值模型内核对，不据此断言真实材料的性质或精度。
 
 ## v0.17 · 2026-12-24 · 从预测偏差继续学习
 

@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 斜面碰撞 | `POST /v1/contact` | `world_contact` | 传入球与绝对平面，返回探测过程、留出结果、可选外部对照及冻结后的逐步核对 |
 | 观测学习 | `POST /v1/discover` | `world_discover` | 提交实验初态或自定义数据，返回训练、验证、推测、时间序列与可选新高度复验 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
 | 性质探究 | `POST /v1/inquire` | `world_inquire` | 直接传入[性质定义](contracts/example.inquiry.json)。返回预测、复验值、现实对照、训练数据、逐轮问题和 Markdown 报告 |
@@ -94,6 +95,35 @@
 - `metrics` 对应末段历史留出，`series.metrics` 对应冻结后新取得的读数。两组不能混用。
 - `meterSeries.reboundZ` 是新球心高度。仅允许竖直单球、水平反弹面和逐步 Z 速度采样。返回 `rebound.baseline`、`rebound.revised` 和 `rebound.rows`。两种速度误差都使用预测减去模拟仪表，单位 m/s。
 - `trajectorySteps` 适用于已识别质量和重力的自由运动。训练数据与请求副本不写入浏览器档案。[协议回归](../tests/machine-api.test.js)与[换高度测试](../tests/rebound.test.js)覆盖参数、边界及读数。
+
+### 单次接触与材料 · 1.9
+
+[最小完整请求](../examples/World-Lab-v0.18-request.json)同时适用于 `POST /v1/contact` 与 MCP 的 `world_contact`。调用仅使用请求中的球与平面，返回结果不会写入网页档案。运行以下 Node.js 代码可直接对照本机内核。网络和进程接入见下文。
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const input = require('./examples/World-Lab-v0.18-request.json');
+for (const options of [{}, { condition: 'pass' }]) {
+  const result = call('world_contact', { ...input, ...options });
+  console.log(result.fit, result.measured.mean, result.measured.rows.at(-1).position);
+}
+```
+
+| 输入 | 含义 |
+| --- | --- |
+| `ball`、`plane` | 必填，宏观碰撞球与绝对平面，字段沿用 `world_macro` 单件输入。可提供 `environment` 指定重力、风和空气密度 |
+| `advance`、`budget` | 先推进 0 至 80 步，默认 0。探测上限 3 至 12 次，默认 9。每步 0.05 s |
+| `run` | `learn` 默认仅学习，`live` 冻结当前初态并实算，`trial` 在独立副本核对不同的入射条件 |
+| `trial` | 仅在 `run: "trial"` 时必填。提供法向入射速率 `u`、沿面速度 `t`、有符号轮缘速度 `s`（m/s）及面内方位 `angle`（度） |
+| `condition` | 可在 live 或 trial 冻结后只改为 `bounce`、`pass` 或 `stick`。同初态的 live 分支需与当前模式不同。省略会沿用原模式 |
+| `material` | 可选。用 `data` 中的 `{x,y}` 数值对拟合一个性质。需提供 `x,y,unitX,unitY,query,source`，可选 `mode,holdout`。以 `field` 指定 `rho,rest,mu,cd` 之一。换算后在推进前应用到球 |
+| `reference` | 可选。写明 `source` 与 `data`，每行 `[u,n]` 或 `[u,t,s,n,v,w]`，共 1 至 64 行。只做外部误差对比，具体方向见[斜面说明](../docs/lab-0.18.md) |
+
+`training` 与 `tests` 分列探测和留出。若 `fit.complete` 为假，只报告可识别范围，不能假定存在 `run` 或 `measured`。完整核对结果里，`measured.mean` 为三维速度误差均值，`measured.free` 为无接触预测的对应误差，`measured.position` 是平均位置差，终点差要读 `measured.rows.at(-1).position`。返回的 `report` 含方法、逐步读数及复验建议。
+
+`world_macro` 另提供可选 `stepReading.ledger`，含当步质量、重力、外力、平均阻力、弹簧力与各接触对象的法向、切向冲量。冲量单位 N·s，按步长换算成 N 后再与平均力汇总。无有效积分步时不应把缺失读数当成零力。
+
+`npm run check:contact` 会检查两份逐步 CSV 与共用入口的计算结果。[协议测试](../tests/machine-api.test.js)另行通过 HTTP 与标准输入输出调用。浏览器离线包不包含 Node.js 服务进程。
 
 ## 2. 本机 AI API
 

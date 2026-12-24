@@ -5,6 +5,7 @@ const LiveMachines = (() => {
   const D = node ? require('./live-dynamics.js') : LiveDynamics;
   const P = node ? require('./physics.js') : WorldPhysics;
   const N = node ? require('./live-notebook.js') : LiveNotebook;
+  const Profiles = node ? require('./live-profiles.js') : LiveProfiles;
   const { body: B, geometry: G, structure: S } = D.macro;
   const { V, offset, basis, diff } = P;
   const pose = (q, f) => B.euler(B.turn(q, f));
@@ -145,10 +146,15 @@ const LiveMachines = (() => {
     'cartPart',
     'material',
     'massMode',
+    'profile',
     'rho',
   ];
   const copyParams = (b) =>
-    Object.fromEntries(fields.filter((k) => Object.hasOwn(b, k)).map((k) => [k, b[k]]));
+    Object.fromEntries(
+      fields
+        .filter((k) => Object.hasOwn(b, k))
+        .map((k) => [k, k === 'profile' ? Profiles.restore(b[k]) : b[k]]),
+    );
   function collectStructure(w, id, name) {
     if (!B.body(D.byId(w, id))) throw Error('先在场景中选一个宏观运动体');
     const group = S.component(w, id, true);

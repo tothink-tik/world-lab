@@ -1,5 +1,6 @@
 'use strict';
 function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
+  const E = LiveSceneEdit;
   const D = LiveDynamics,
     N = LiveNotebook,
     L = ResearchLog,
@@ -23,6 +24,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     step: 'M20 5v14M4 5l12 7-12 7z',
     pause: 'M8 5v14M16 5v14',
     home: 'M8 3H3v5M16 3h5v5M16 21h5v-5M8 21H3v-5M12 8a4 4 0 1 0 .01 0',
+    rect: 'M9 3H3V9M3 15V21H9M15 21H21V15M21 9V3H15M8 8H16V16H8Z',
+    redo: 'M15 5L21 11L15 17M21 11H9a6 6 0 0 0-6 6v1',
     undo: 'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v1',
     trash: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
     settings:
@@ -129,13 +132,19 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
    })
    .join('')}</div>
  <div id="ws-samples" hidden></div>
- <div class="ws-section">场景对象 <small id="ws-count"></small>${btn('undo', 'undo', '撤销上一次编辑 Ctrl + Z')}</div>
+ <div class="ws-section">场景对象 <small id="ws-count"></small>${btn('undo', 'undo', '撤销上一次编辑 Ctrl + Z')}${btn('redo', 'redo', '重做上一次编辑 Ctrl + Shift + Z')}</div>
  <div id="ws-tree"></div>
  <div id="ws-page-actions">${btn('rename', 'pencil', '重命名当前页', '改名')}${btn('close', 'trash', '删除当前页', '删除页')}</div>
  </aside>
  <section class="ws-middle">
  <div class="ws-tools">
- ${Object.entries({ move: '移动 G', rotate: '旋转 R', orbit: '环绕视角', cursor: '设置放置点' })
+ ${Object.entries({
+   move: '移动 G',
+   rect: '框选对象 B',
+   rotate: '旋转 R',
+   orbit: '环绕视角',
+   cursor: '设置放置点',
+ })
    .map(([k, v]) => `<button data-pointer="${k}" title="${v}" aria-label="${v}">${ic(k)}</button>`)
    .join('')}
  <u></u>${btn('fit', 'home', '视角复位 F')}
@@ -143,7 +152,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  ${btn('grid', 'grid', '切换参考网格')}${btn('labels', 'stack', '切换名称', '名称')}${btn('trails', 'graph', '切换运动轨迹', '轨迹')}
  <span class="ws-spacer"></span>${btn('predict', 'predict', '预测未来 40 fs · H–H 使用本机训练模型', '推演未来')}
  </div>
- <div id="ws-space"><div id="ws-nav"><button type="button" id="ws-nav-toggle" aria-expanded="false">镜头 · WASD</button><div id="ws-nav-keys" hidden><p>W/S 前后　A/D 左右　Q/E 降升</p><p>方向键全周环绕　Shift 加速　F 聚焦</p><p>G 移动对象　X/Y/Z 锁轴　方向键微调</p><p>回车确认　Esc 取消　Shift + ←/→ 逐帧</p><div id="ws-steps"></div></div></div><div id="ws-motion" hidden></div><canvas id="ws-canvas" tabindex="0" aria-label="三维编辑视口。左键拖动对象或环绕，右键平移，滚轮缩放"></canvas>
+ <div id="ws-space"><div id="ws-nav"><button type="button" id="ws-nav-toggle" aria-expanded="false">镜头 · WASD</button><div id="ws-nav-keys" hidden><p>W/S 前后　A/D 左右　Q/E 降升</p><p>方向键全周环绕　Shift 加速　F 聚焦</p><p>B 框选　Ctrl 点击多选　G 移动　X/Y/Z 锁轴　方向键微调</p><p>回车确认　Esc 取消　Shift + ←/→ 逐帧</p><div id="ws-steps"></div></div></div><div id="ws-motion" hidden></div><canvas id="ws-canvas" tabindex="0" aria-label="三维编辑视口。左键拖动对象或环绕，右键平移，滚轮缩放"></canvas>
  <div id="ws-scale" role="group" aria-label="观察层级"><button data-scale="micro" title="跟踪质子和电子 · L" aria-pressed="true"><span class="ws-pair"><b>p⁺</b> <b>e⁻</b></span>微观</button><button data-scale="atom" title="把束缚对显示为氢原子 · L" aria-pressed="false"><b>H</b>原子</button></div>
  <div id="ws-motion-info" hidden><button id="ws-follow" type="button" aria-pressed="false" title="让镜头跟随选中的物体，手动平移可退出">跟随物体</button><button id="ws-forces" type="button" aria-pressed="false" title="切换重力、外力、阻力与整步平均接触力箭头">受力</button><span id="ws-height"></span></div>
  <div class="ws-read"><span id="ws-runstate"></span><strong id="ws-time"></strong><small id="ws-pop"></small></div>
@@ -157,7 +166,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div class="ws-events"><div class="ws-section">事件记录 <small>点击回看</small>${btn('report', 'summary', '导出当前实验分析报告', '报告')}</div><div id="ws-log"></div></div></div>
  </section>
  <aside class="ws-right">
- <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="object">属性</button><button data-prop="measure">测量</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
+ <div class="ws-tabs"><button data-prop="controls" aria-pressed="true">控制面板</button><button data-prop="edit">编辑</button><button data-prop="object">属性</button><button data-prop="balance">力学</button><button data-prop="measure">测量</button><button data-prop="rules">世界规则</button><button data-prop="link">联动</button><button data-prop="summary">总结</button></div>
  <section id="ws-console" aria-label="实时控制面板" hidden></section>
  <div id="ws-detail"></div></aside>
  </div><dialog id="ws-dialog" aria-labelledby="ws-dialog-title" aria-describedby="ws-dialog-info">
@@ -196,7 +205,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     panel = 'controls',
     left = 'objects',
     serial = 1;
-  let undo = [],
+  const histories = new WeakMap();
+  let changes = new E.History(),
+    dragStart = null,
+    movingSet = null,
+    panelUpdate = null,
     removedPage = null,
     traces = '',
     previous = '',
@@ -231,6 +244,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   function persist() {
     if (loading || moved || !tape) return;
+    if (loaded.protected) {
+      failed = true;
+      $('status').textContent = '旧存档受保护 · 请导出';
+      return;
+    }
     if (!hidden) pg().running = playing;
     try {
       localStorage.setItem(key, JSON.stringify({ pages, index, serial }));
@@ -244,19 +262,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         ? '档案仅本次有效'
         : '本机保存';
   }
-  let fresh = true;
-  try {
-    const data = JSON.parse(localStorage.getItem(key));
-    if (data?.pages?.length) {
-      pages = data.pages.map(N.validate);
-      serial = data.serial;
-      index = data.index;
-      fresh = false;
-    }
-  } catch {
-    flash('旧工作区读取失败，已打开新页。');
-  }
+  const loaded = N.loadWorkspace(
+    {
+      getItem: (k) => localStorage.getItem(k),
+      setItem: (k, v) => localStorage.setItem(k, v),
+    },
+    key,
+  );
+  ({ pages, index, serial } = loaded);
+  let fresh = !pages.length;
   const starters = {
+    incline: ['斜面碰撞与 AI 辨识', LiveImpact.scene],
     drive: ['四轮驱动与打滑', LiveControls.driveScene],
     piston: ['氢气推动活塞', LiveControls.pistonScene],
     spin: ['偏心撞击与自转', LiveControls.spinScene],
@@ -271,6 +287,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    incline: '用自己的球和斜面探测摩擦与回弹，先预测再逐步核对。换成放行检查模型何时失效。',
     drive: '调电机转速或制动。另页将地面摩擦设为 0，比较车架速度与轮速。',
     piston: '由质子与电子形成 H₂，取样后推动负载。另页只改气量，观察行程。',
     forecast: '先测 10 次竖直速度，冻结后 12 次预测。把平面改为放行，比较误差。',
@@ -295,7 +312,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
       const p = N.page(name, starters[starter][1]());
       p.macroStarter = starter;
-      if (['drive', 'forecast', 'spin', 'piston'].includes(starter))
+      if (['drive', 'forecast', 'spin', 'piston', 'incline'].includes(starter))
         p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (starter === 'piston') p.selected = p.edits[0].state.bodies.find((o) => o.k === 'cell').id;
       index = pages.push(p) - 1;
@@ -319,20 +336,53 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('play').dataset.live = playing;
     $('play').setAttribute('aria-pressed', String(playing));
   }
+  function updateHistory() {
+    $('undo').disabled = !changes.back.length || !!moved;
+    $('redo').disabled = !changes.forward.length || !!moved;
+  }
   function pushUndo() {
-    undo.push(structuredClone(pg()));
-    if (undo.length > 12) undo.shift();
+    changes.accept(structuredClone(pg()));
+    updateHistory();
+  }
+  function restoreEdit(snapshot) {
+    if (!snapshot) return;
+    const previousPanel = panel;
+    histories.set(snapshot, changes);
+    pages[index] = snapshot;
+    open(index, true);
+    if (['balance', 'edit', 'materials', 'measure', 'controls'].includes(previousPanel)) {
+      panel = previousPanel;
+      refresh();
+    }
+  }
+  function changeLayout(apply) {
+    if (moved) return;
+    const p = pg(),
+      staged = { ...p, layout: structuredClone(p.layout || E.blank()) };
+    try {
+      E.prune(staged, now());
+      apply(staged);
+      if (!E.validLayout(staged.layout)) throw Error('布局参数无效');
+      pushUndo();
+      p.layout = staged.layout;
+      previous = '';
+      refresh();
+      persist();
+    } catch (err) {
+      flash(err.message);
+    }
   }
   function changed(action, apply, skip = false, metadata = false) {
-    if (!skip) pushUndo();
+    const saved = !skip && structuredClone(pg());
     try {
       tape.change(action, apply);
     } catch (e) {
-      if (!skip) undo.pop();
       flash(e.message);
       return false;
     }
-    if (!metadata) forecast = null;
+    if (saved) changes.accept(saved);
+    if (pg().layout) E.prune(pg(), now());
+    if (!metadata && !pg().impact?.run) forecast = null;
     previous = '';
     refresh();
     persist();
@@ -401,8 +451,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     },
     cancel() {
       if (!moved) return;
-      moved = null;
-      $('undo').click();
+      moved = movingSet = null;
+      const saved = dragStart;
+      dragStart = null;
+      restoreEdit(saved);
     },
     freeCamera: () => {
       opt.follow = false;
@@ -412,34 +464,77 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       pg().camera = structuredClone(camera);
       persist();
     },
-
+    multi: toggleSelection,
+    box(ids, add) {
+      opt.tool = 'move';
+      toolMode();
+      selectSet(add ? [...new Set([...E.picked(now(), pg()), ...ids])] : ids);
+    },
     begin: (id, part) => {
       if (moved) return null;
-      pushUndo();
+      const saved = structuredClone(pg());
       try {
-        moved = tape.beginDrag(id, part);
-        track(['p', 'e'].includes(moved.k) ? D.scale.identity(moved) : null);
+        const list = E.picked(now(), pg());
+        const group = !part && list.length > 1 && list.includes(id);
+        const affected = E.closure(now(), group ? list : [id]);
+        E.editable(pg(), affected);
+        if (group) {
+          const base = affected.map((i) => structuredClone(D.byId(now(), i)));
+          const active = base.find((o) => o.id === id);
+          tape.change('整组抓取', (w) => {
+            for (const i of affected) D.take(w, i);
+          });
+          movingSet = { base, ids: affected };
+          moved = active;
+        } else {
+          moved = tape.beginDrag(id, part);
+        }
+        dragStart = saved;
+        track(!group && ['p', 'e'].includes(moved.k) ? D.scale.identity(moved) : null);
       } catch (e) {
-        undo.pop();
         flash(e.message);
         return null;
       }
       previous = '';
-      forecast = null;
+      if (!pg().impact?.run) forecast = null;
       if (part) flash('已取出' + D.labels[moved.k] + ' · 松手后重新计算相互作用');
       refresh();
       return moved;
     },
     drag: (id, values) => {
       if (!moved || id !== moved.id) return;
-      tape.drag(id, values);
-      readings();
-      view.draw(tape, forecast, pg().selected, opt);
+      try {
+        if ('x' in values && pg().layout?.snap) {
+          const step = pg().layout.snap;
+          const next = E.snap(values, step);
+          values = Object.fromEntries(
+            ['x', 'y', 'z'].map((k) => [k, values[k] === moved[k] ? moved[k] : next[k]]),
+          );
+        }
+        if (movingSet) {
+          const { ids, base } = movingSet;
+          const motion =
+            'x' in values
+              ? { translate: P.diff(values, moved) }
+              : { rotate: P.V(0, values.ry - moved.ry, values.a - moved.a) };
+          tape.change('整组变换', (w) => E.transform(w, ids, { base, active: id, ...motion }));
+        } else tape.drag(id, values);
+        readings();
+        view.draw(tape, forecast, pg().selected, opt);
+      } catch (e) {
+        flash(e.message);
+      }
     },
     commit: () => {
       if (!moved) return;
-      tape.endDrag(moved);
-      moved = null;
+      if (movingSet) {
+        const { base } = movingSet;
+        tape.change('整组放置', (w) => {
+          for (const start of base) D.drop(w, start.id, start);
+        });
+      } else tape.endDrag(moved);
+      changes.accept(dragStart);
+      dragStart = movingSet = moved = null;
       traces = '';
       refresh();
       persist();
@@ -495,6 +590,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   for (const b of $('scale').querySelectorAll('button'))
     b.onclick = () => changeLevel(b.dataset.scale);
+  function fitStudy(r, prediction, source = tape, angles = pg().camera) {
+    const samples = prediction.states.map((q) => q.bodies[0]);
+    if (r.run.condition === 'pass' || r.fit.mode === 'pass')
+      for (const state of prediction.states) samples.push(state.baseline.point);
+    if (source) {
+      const m = LiveImpact.measure(source, r, prediction);
+      for (const row of m.rows) samples.push(row.actual);
+    }
+    return E.framePaths(samples, Math.min(50, r.run.radius + 0.12), angles);
+  }
   function open(i, keepUndo = false) {
     $('flash').hidden = true;
     pause();
@@ -503,8 +608,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     previous = '';
     traces = '';
     moved = null;
-    if (!keepUndo) undo = [];
+    changes = histories.get(pg()) || new E.History();
+    histories.set(pg(), changes);
+    movingSet = dragStart = null;
     const resume = pg().running === true;
+    $('speed').value = String(
+      [0.25, 0.5, 1, 2, 4, 8].includes(pg().rate)
+        ? pg().rate
+        : pg().macroStarter === 'incline' || pg().impact?.run?.condition === 'trial'
+          ? 0.25
+          : 1,
+    );
     tape = new N.Tape(pg());
     opt.forces = !!now().springs?.length;
     $('forces').setAttribute('aria-pressed', String(opt.forces));
@@ -516,7 +630,21 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.cursor = null;
     opt.follow = false;
     const defaultCamera = view.init();
-    if (pg().rebound) {
+    if (!keepUndo) labEditor.show('forces');
+    if (pg().impact || pg().macroStarter === 'incline') {
+      const r = pg().impact;
+      panel = 'balance';
+      if (!keepUndo) labEditor.show('impact');
+      forecast = LiveImpact.trajectory(r);
+      if (r?.run) Object.assign(defaultCamera, fitStudy(r, forecast));
+      else
+        Object.assign(defaultCamera, {
+          yaw: 0.28,
+          pitch: 0.34,
+          zoom: 1.12,
+          center: P.V(0.12, 0.12, 1.14),
+        });
+    } else if (pg().rebound) {
       panel = 'measure';
       const r = pg().rebound;
       forecast = LiveRebound.trajectory(r);
@@ -578,6 +706,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     pageHeader();
     refresh();
     if (!loading && resume && pg().end === pg().frame && now().bodies.length && !playing) control();
+    if (loading && (loaded.skipped || loaded.protected))
+      flash(
+        loaded.protected
+          ? '保留旧存档，本次修改请用右上角导出。'
+          : '已备份旧存档，跳过 ' + loaded.skipped + ' 个无法读取的场景。',
+      );
     persist();
   }
   function newPage(p) {
@@ -592,7 +726,26 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (opt.particle !== uid) opt.peer = null;
     pg().particle = opt.particle = uid || null;
   }
-  function select(id, part = null) {
+  function toggleSelection(id) {
+    const ids = E.picked(now(), pg());
+    selectSet(ids.includes(id) ? ids.filter((i) => i !== id) : ids.concat(id));
+  }
+  function selectSet(ids, active) {
+    if (moved) return;
+    E.choose(pg(), ids, active);
+    track(null);
+    panel = 'edit';
+    refresh();
+    persist();
+  }
+  function select(id, part = null, preserve = false) {
+    const list = E.picked(now(), pg());
+    if (preserve && !part && list.includes(id) && list.length > 1) {
+      selectSet(list, id);
+      return;
+    }
+    if (pg().layout) pg().layout.selection = id ? [id] : [];
+
     const o = D.byId(now(), id);
     const uid =
       part && ['e', 'p'].includes(part.k)
@@ -602,7 +755,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           : null;
     track(uid);
     pg().selected = id;
-    if (panel !== 'controls' && panel !== 'measure' && (uid || panel !== 'summary'))
+    if (!['controls', 'measure', 'edit', 'balance'].includes(panel) && (uid || panel !== 'summary'))
       panel = 'object';
     refresh();
     persist();
@@ -698,7 +851,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     page: pg,
     track,
     undo: () => $('undo').click(),
-    canUndo: () => undo.length > 0,
+    canUndo: () => changes.back.length > 0,
     current: () => LiveControls.keyOf(cur(), opt.particle),
     choose(key) {
       const item = LiveControls.resolve(now(), key);
@@ -884,7 +1037,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       flash('旋转 Y 调坡角 · 选中板，点「四轮车」或「球架车」贴面放置');
     if (auto && now().bodies.length) control();
   }
-  function duplicate() {
+  function duplicate(delta) {
+    const ids = E.picked(now(), pg());
+    if (ids.length > 1 || delta || D.macro.isBody(cur())) {
+      return changed('复制所选对象', (w) => {
+        const map = E.duplicate(w, ids, delta, (o) => record(o)?.id);
+        E.choose(pg(), [...map.values()], map.get(pg().selected));
+        pg().layout.solo = [];
+        track(null);
+        panel = 'edit';
+      });
+    }
     const o = cur();
     if (!o) return;
     if (opt.particle && A.composite(o)) {
@@ -901,12 +1064,30 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     insert(o.k, null, { ...clone, y: o.y + 0.85 });
   }
   function erase() {
+    const ids = E.picked(now(), pg());
+    if (!ids.length) return;
+    try {
+      E.editable(pg(), ids);
+    } catch (e) {
+      return flash(e.message);
+    }
+    if (ids.length > 1) {
+      return changed('移除 ' + ids.length + ' 件对象', (w) => {
+        for (const id of ids) D.remove(w, id);
+        w.triggers = w.triggers.filter((t) => !ids.includes(t.source) && !ids.includes(t.target));
+        E.prune(pg(), w, ids);
+        E.choose(pg(), []);
+        track(null);
+      });
+    }
     const o = cur();
     if (opt.particle && A.composite(o))
       return flash('已选中组分。请先取出组分，或返回整体再删除。');
     if (o)
       changed('移除' + D.labels[o.k], (w) => {
         D.remove(w, o.id);
+        w.triggers = w.triggers.filter((t) => t.source !== o.id && t.target !== o.id);
+        E.prune(pg(), w, [o.id]);
         track(null);
         pg().selected = w.bodies[0]?.id || 0;
       });
@@ -1053,8 +1234,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   function tree() {
     const w = now();
+    const selected = E.picked(w, pg()),
+      invisible = E.visibility(w, pg());
     const key =
-      w.bodies.map((o) => o.k + o.id + o.pin).join('') + '/' + pg().selected + '/' + opt.particle;
+      selected.join(',') +
+      ';' +
+      w.bodies.map((o) => o.k + o.id + o.pin).join('') +
+      '/' +
+      pg().selected +
+      '/' +
+      opt.particle;
     if (previous === key) return;
     previous = key;
     const count = A.list(w).length;
@@ -1063,12 +1252,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       w.bodies
         .map(
           (o) =>
-            `<div class="ws-entity"><button data-object="${o.id}" aria-pressed="${o === cur() && (!A.composite(o) || !opt.particle)}">${caption(o)}${o.owner ? `<span class="ws-owner-tag">${safe(o.owner)}</span>` : ''}<small>${o.pin ? '固定 ' : ''}${safe(A.identity(o).padStart(2, '0'))}</small></button>${editor.chips(o, opt.particle)}</div>`,
+            `<div class="ws-entity"><button data-object="${o.id}" data-hidden="${invisible.has(o.id)}" aria-pressed="${selected.includes(o.id) && (!A.composite(o) || !opt.particle)}">${caption(o)}${o.owner ? `<span class="ws-owner-tag">${safe(o.owner)}</span>` : ''}<small>${invisible.has(o.id) ? '隐 ' : ''}${pg().layout?.locked.includes(o.id) ? '锁 ' : ''}${o.pin ? '固定 ' : ''}${safe(A.identity(o).padStart(2, '0'))}</small></button>${editor.chips(o, opt.particle)}</div>`,
         )
         .join('') || '<p>空白场景</p>';
     for (const b of $('tree').querySelectorAll('[data-object]'))
       b.onclick = (event) => {
         const host = D.byId(now(), +b.dataset.object);
+        if (event.ctrlKey || event.metaKey) return toggleSelection(host.id);
         if (event.shiftKey && host && D.charge(host) && previewPeer(A.identity(host))) return;
         select(+b.dataset.object);
       };
@@ -1547,6 +1737,18 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     flash,
     downloadable,
     forecast: () => forecast,
+    material() {
+      const target = LiveProfiles.supported(cur())
+        ? cur()
+        : now().bodies.find((o) => D.macro.isBody(o)) ||
+          now().bodies.find((o) => LiveBalance.eligible(now(), o));
+      if (!target) {
+        flash('请先在本页添加一个碰撞球、方块或车轮，再到力学的材料库应用推测。');
+        return;
+      }
+      if (target !== cur()) select(target.id);
+      labEditor.section('profiles');
+    },
     transfer({ record, w }) {
       if (moved) throw Error('请先结束拖动');
       const p = N.page(nextName() + ' · 换高度复验', w);
@@ -1607,6 +1809,109 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     detail();
     readings();
   };
+  function setPanel(value) {
+    panel = value;
+    if (panel === 'balance' && D.macro.isBody(cur())) {
+      opt.forces = true;
+      $('forces').setAttribute('aria-pressed', 'true');
+    }
+    detail();
+    readings();
+    view.draw(tape, forecast, pg().selected, opt);
+  }
+  const labEditor = createLabEditor({
+    host: $('detail'),
+    now,
+    page: pg,
+    currentTape: () => tape,
+    cur,
+    pick: selectSet,
+    layout: changeLayout,
+    apply: changed,
+    duplicate,
+    erase,
+    flash,
+    tool(value) {
+      opt.tool = value;
+      toolMode();
+      refresh();
+      $('canvas').focus({ preventScroll: true });
+    },
+    focus(o) {
+      view.orient('focus', o);
+    },
+    options: opt,
+    setPanel,
+    seek,
+    step: () => $('step').click(),
+    output: downloadable,
+    history: (forward) => $(forward ? 'redo' : 'undo').click(),
+    record: () => discovery.record(),
+    fitImpact() {
+      if (!pg().impact?.run) return;
+      forecast = LiveImpact.trajectory(pg().impact);
+      opt.follow = false;
+      $('follow').setAttribute('aria-pressed', 'false');
+      pg().camera = fitStudy(pg().impact, forecast);
+      view.setCamera(structuredClone(pg().camera));
+      display();
+      persist();
+    },
+    branchImpact(mode) {
+      if (moved) throw Error('请先结束拖动');
+      const p = N.contactFork(
+        tape,
+        nextName() + ' · 同初态' + { pass: '放行', bounce: '反弹', stick: '吸附' }[mode],
+        mode,
+      );
+      // Preserve the player's direction, but fit both paths even after a close zoom.
+      // A new branch has no observations yet. Do not use the source page's future.
+      p.camera = fitStudy(p.impact, LiveImpact.trajectory(p.impact), null, p.camera);
+      pause();
+      persist();
+      opt.trails = true;
+      toolMode();
+      newPage(p);
+      $('detail').scrollTop = 0;
+      control();
+    },
+    startImpact(record, w = null, run = false) {
+      if (moved) throw Error('请先结束拖动');
+      if (!w && run && pg().frame < pg().end)
+        throw Error('此处有后续记录。请回到最新一步，或复制一页后再分支。');
+      const data = LiveImpact.restore(record);
+      pause();
+      if (w) {
+        const p = N.page(
+          nextName() + ' · ' + (data.run.condition === 'trial' ? '换入射角核对' : '改接触规则核对'),
+          w,
+        );
+        p.impact = data;
+        p.rate = 0.25;
+        p.selected = data.run.target;
+        p.edits[0].action = '冻结三维碰撞预测';
+        N.validate(p);
+        persist();
+        opt.trails = true;
+        toolMode();
+        newPage(p);
+      } else {
+        pushUndo();
+        pg().impact = data;
+        forecast = LiveImpact.trajectory(data);
+        if (run && pg().selected !== data.run.target) {
+          E.choose(pg(), [data.run.target]);
+          track(null);
+        }
+        refresh();
+        persist();
+      }
+      if (run) {
+        $('detail').scrollTop = 0;
+        control();
+      }
+    },
+  });
   let refreshMeasure = null;
   function detail() {
     const o = cur();
@@ -1616,8 +1921,18 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     desk.activate(controls);
     for (const b of root.querySelectorAll('[data-prop]'))
       b.setAttribute('aria-pressed', b.dataset.prop === panel);
-    refreshMeasure = null;
+    refreshMeasure = panelUpdate = null;
     $('intelligence').setAttribute('aria-pressed', String(panel === 'discovery'));
+    if (panel === 'edit' || panel === 'balance') {
+      const host = $('detail'),
+        key = panel + '-' + index + '-' + pg().selected,
+        top = host.dataset.scene === key ? host.scrollTop : 0;
+      host.dataset.scene = key;
+      panelUpdate = panel === 'edit' ? labEditor.mountEdit() : labEditor.mountBalance();
+      host.scrollTop = top;
+      return;
+    }
+    delete $('detail').dataset.scene;
     if (panel === 'discovery') {
       discovery.mount();
       return;
@@ -1679,7 +1994,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       LiveEquipment.bind({ now, changed });
     }
     if ($('dup')) {
-      $('dup').onclick = duplicate;
+      $('dup').onclick = () => duplicate();
       $('remove').onclick = erase;
     }
     for (const b of $('detail').querySelectorAll('[data-impulse]'))
@@ -1793,6 +2108,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     else $('pause-summary').hidden = true;
     if (panel === 'summary') return;
     if (panel === 'discovery') return discovery.refresh();
+    if (panelUpdate) return panelUpdate();
     if (panel === 'measure') return refreshMeasure?.();
     if (panel === 'controls') {
       desk.refresh();
@@ -2262,7 +2578,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     monitor();
   }
   function refresh() {
-    $('undo').disabled = !undo.length;
+    updateHistory();
     detail();
     display();
     view.draw(tape, forecast, pg().selected, opt);
@@ -2283,13 +2599,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const event = ev.find((e) => e.parents?.includes(id) || (e.type === 'break' && e.id === id));
     pg().selected = event?.children?.[0] || event?.id || w.bodies[0]?.id || 0;
     syncTracked();
-    if (panel === 'object') detail();
+    if (['object', 'edit', 'balance'].includes(panel)) detail();
   }
   function advance() {
     if (pg().frame < pg().end) {
       pushUndo();
       tape.branch();
-      $('undo').disabled = false;
+      updateHistory();
       traces = '';
     }
     const frameAudit = desk.observeStart();
@@ -2311,12 +2627,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           );
       }
       if (ev.some((e) => e.product || e.type === 'break')) {
-        if (panel === 'link') detail();
+        if (['link', 'edit', 'balance'].includes(panel)) detail();
         else if (panel === 'object') $('partner')?.dispatchEvent(new Event('partners-changed'));
       }
       if (ev.length) persist();
     }
-    if (w.stop) pause();
+    if (w.stop || w.frame === pg().impact?.run?.last) pause();
   }
   function control() {
     if (playing) {
@@ -2474,7 +2790,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.trails = true;
     toolMode();
     newPage(p);
-    if (run || key === 'timing') root.querySelector('[data-prop="measure"]').click();
+    if ((run || key === 'timing') && key !== 'incline')
+      root.querySelector('[data-prop="measure"]').click();
     if (run) control();
   }
   function retest(change) {
@@ -2492,6 +2809,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   $('recommend').onclick = () => showSuggestions($('trials').hidden);
   for (const item of $('trials').querySelectorAll('[data-trial]'))
     item.onclick = () => startExperiment(item.dataset.trial, true);
+  $('speed').onchange = () => {
+    pg().rate = Number($('speed').value);
+    persist();
+  };
   $('new').onclick = () => newPage(N.page(nextName()));
   for (const [key, name, make, uid] of [
     ['spatial', '三维双氢', LiveControls.defaultScene, '2'],
@@ -2519,9 +2840,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   $('fork').onclick = () => newPage(tape.fork(nextName() + ' · 副本'));
   $('undo').onclick = () => {
-    if (!undo.length) return;
-    pages[index] = undo.pop();
-    open(index, true);
+    if (!moved) restoreEdit(changes.go(pg()));
+  };
+  $('redo').onclick = () => {
+    if (!moved) restoreEdit(changes.go(pg(), true));
   };
   $('import').onclick = () => {
     $('file').click();
@@ -2684,6 +3006,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const r = record(o);
       if (r) report.push('', RealityScale.markdown(RealityScale.material(r, L.get)));
     }
+    if (LiveBalance.eligible(w, cur()))
+      report.push('', LiveBalance.markdown(tape, cur(), labEditor.localPeer()));
+    if (pg().impact) report.push('', LiveImpact.markdown(tape));
     if (pg().probe)
       report.push('', '## 试样对应的冻结模型', '', LiveDiscovery.report(pg().probe.record));
     if (discovery.record()) report.push('', LiveDiscovery.report(discovery.record()));
@@ -2715,14 +3040,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     };
   for (const b of root.querySelectorAll('[data-prop]'))
     b.onclick = () => {
-      panel = b.dataset.prop;
-      detail();
-      readings();
+      setPanel(b.dataset.prop);
     };
   for (const b of root.querySelectorAll('[data-pointer]'))
     b.onclick = () => {
       opt.tool = b.dataset.pointer;
       toolMode();
+      if (opt.tool === 'rect') setPanel('edit');
+      else if (panel === 'edit') refresh();
     };
   for (const k of ['labels', 'grid', 'trails'])
     $(k).onclick = () => {
@@ -2733,7 +3058,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     opt.forces = !opt.forces;
     $('forces').setAttribute('aria-pressed', String(opt.forces));
     if (opt.forces) {
-      panel = 'measure';
+      panel = 'balance';
+      labEditor.show('forces');
       detail();
       readings();
     }
@@ -2775,6 +3101,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const progressive =
       !!(now().rods?.length || now().pistons?.length || now().bodies.some(D.macro.body.rigid)) &&
       !forecast;
+    if (pg().impact?.run && now().frame <= pg().impact.run.last) {
+      forecast = forecast ? null : LiveImpact.trajectory(pg().impact);
+      display();
+      if (forecast) flash('已恢复冻结的三维接触预测');
+      return;
+    }
     forecast = forecast ? null : N.predict(now(), progressive ? 0 : 400);
     display();
     if (progressive) {
@@ -2814,19 +3146,42 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (moved) return;
     const k = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey) {
+      if (k === 'a' && root.contains(e.target)) {
+        e.preventDefault();
+        selectSet(
+          now().bodies.map((o) => o.id),
+          pg().selected,
+        );
+        return;
+      }
+      if (k === 'g' && root.contains(e.target)) {
+        e.preventDefault();
+        setPanel('edit');
+        const name = $('detail').querySelector('[data-ek="name"]');
+        name?.focus();
+        name?.select();
+        return;
+      }
       if (k === 'd') {
         e.preventDefault();
         duplicate();
       }
-      if (k === 'z') {
+      if (k === 'z' || k === 'y') {
         e.preventDefault();
-        $('undo').click();
+        $(e.shiftKey || k === 'y' ? 'redo' : 'undo').click();
       }
       return;
     }
     if (k === ' ') {
       e.preventDefault();
       if (!e.repeat) control();
+    }
+    if (k === 'b' && !e.repeat) {
+      opt.tool = opt.tool === 'rect' ? 'move' : 'rect';
+      toolMode();
+      if (opt.tool === 'rect') setPanel('edit');
+      else if (panel === 'edit') refresh();
+      flash(opt.tool === 'rect' ? '拖出矩形选中对象 · Ctrl 追加' : '已回到移动工具');
     }
     if (k === 'delete' || k === 'backspace') {
       e.preventDefault();
@@ -2860,7 +3215,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (!tape) {
       open(index);
       toolMode();
-      if (starter && Object.hasOwn(tips, starter)) panel = 'measure';
+      if (starter && Object.hasOwn(tips, starter) && starter !== 'incline' && !pg().impact)
+        panel = 'measure';
     } else if (pg().running && !playing && pg().frame === pg().end && now().bodies.length)
       control();
     library();

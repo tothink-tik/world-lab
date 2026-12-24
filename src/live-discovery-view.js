@@ -14,6 +14,7 @@ function createDiscoveryView({
   currentTape,
   continueRun,
   retestFloor,
+  material,
   transfer,
 }) {
   const D = LiveDynamics,
@@ -250,12 +251,17 @@ function createDiscoveryView({
     if ($('floor')) $('floor').hidden = !done;
     if ($('rebound')) {
       $('rebound').hidden = true;
+      text('otherImpact', '');
       if (done && !values.intervened && values.hit) {
         try {
           const { parameters } = LiveRebound.prepare(currentTape(), r, $('newZ').valueAsNumber);
           text('inferred', '由速度跃升估计恢复系数 ' + fmt(parameters.e) + '，换一个高度检验。');
           $('rebound').hidden = false;
-        } catch {
+        } catch (e) {
+          text(
+            'otherImpact',
+            e.message + '。斜面或有水平初速度的球可到「力学 → AI 碰撞」单独辨识。',
+          );
           // A history-only import can have a valid chart without its source scene.
           text('inferred', '');
         }
@@ -384,7 +390,7 @@ function createDiscoveryView({
               : ''
           }
           ${page().macroStarter === 'forecast' ? button('floor', '另页复验 · 切换平面作用') : ''}
-          <p data-ai="futureNote"></p>
+          <p data-ai="otherImpact"></p><p data-ai="futureNote"></p>
         </div>
       </div>
       <details><summary>按秒核对后续读数</summary><div data-ai="futureTable"></div></details>
@@ -411,6 +417,7 @@ function createDiscoveryView({
         ${chart(r)}
         <div class="wd-row">${input('query', d.x + ' ' + d.unitX, r.query?.x ?? r.hold[0], 'number', 'step="any"')}${button('ask', '推测')}</div>
         <div class="wd-out" data-ai="answer"></div>
+            ${d.kind === 'table' ? button('toMat', '将推测用于场景材料', 'wd-main') : ''}
         ${
           r.def.id
             ? `<div class="wd-actions">${button('probe', '新页验算', 'wd-main')}${button('check', '冻结模型复验')}${r.parameters.massKg ? button('project', '现场轨迹预测', 'wd-main') : ''}</div>
@@ -464,6 +471,16 @@ function createDiscoveryView({
       };
       $('ask').click();
     }
+    if ($('toMat'))
+      $('toMat').onclick = () => {
+        try {
+          r.query = A.query(r, $('query').valueAsNumber);
+          if (history.includes(r)) persist();
+          material();
+        } catch (e) {
+          text('answer', e.message);
+        }
+      };
     if ($('probe'))
       $('probe').onclick = () => {
         try {
@@ -646,6 +663,7 @@ function createDiscoveryView({
         ${input('title', '性质名称', '自定义性质')}${input('source', '数据来源')}
         <div class="wd-row">${input('x', '输入', '输入量')}${input('unitX', '单位', '1')}</div>
         <div class="wd-row">${input('y', '输出', '观测值')}${input('unitY', '单位', '1')}</div>
+        <div class="wd-actions">${button('exampleDensity', '填入假设密度数据')}</div>
         <textarea data-ai="data" aria-label="训练数据" placeholder="两列数字，每行一组。至少六组，输入不能重复。" rows="6"></textarea>
       </div>
       <div data-ai="range"><small data-ai="span"></small><div class="wd-row">
@@ -675,6 +693,25 @@ function createDiscoveryView({
       <input type="file" data-ai="file" hidden accept=".json,application/json">
       <p>跨设备请导出档案。载入后重新计算模型与误差，保留训练时的原始观测。</p>
     </section></div>`;
+    $('exampleDensity').onclick = () => {
+      if ($('data').value.trim() || $('reference').value.trim()) {
+        flash('请先保留已有数据。清空训练和对照数据后可填入示例');
+        return;
+      }
+      for (const [key, value] of Object.entries({
+        title: '温度与密度',
+        source: '自设模拟数据 · 无现实材料对应',
+        x: '温度',
+        unitX: '°C',
+        y: '密度',
+        unitY: 'g/cm³',
+        hold: '20, 60',
+        data: '0, 1.02\n10, 1.016\n20, 1.014\n30, 1.009\n40, 1.006\n50, 1.002\n60, 0.998\n70, 0.995\n80, 0.991',
+      }))
+        $(key).value = value;
+      $('reuse').checked = false;
+      capture();
+    };
     $('kind').onchange = () => {
       kind = $('kind').value;
       $('hold').value = '';

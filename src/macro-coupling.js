@@ -79,7 +79,7 @@ const MacroCoupling = (() => {
   }
   // At fixed separation the relative axial velocity obeys a linear ODE. Integrate
   // the damper exactly during this kick, then apply equal and opposite impulses.
-  function kick(links, t, reverse) {
+  function kick(links, t, reverse, measure) {
     for (let i = 0; i < links.length; i++) {
       const pair = links[reverse ? links.length - i - 1 : i];
       const { a, b, s } = pair;
@@ -93,6 +93,7 @@ const MacroCoupling = (() => {
         [b, -ib],
       ]) {
         if (!k) continue;
+        measure?.reaction(o, 'spring', impulse, k > 0 ? 1 : -1);
         o.vx += impulse.x * k;
         o.vy += impulse.y * k;
         o.vz += impulse.z * k;

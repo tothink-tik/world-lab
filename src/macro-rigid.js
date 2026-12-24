@@ -25,10 +25,10 @@ const MacroRigid = (() => {
   function invI(a, v) {
     return a.inv ? B.transform(a.q, a.diag, v) : zero();
   }
-  function kick(a, h, airKick, env) {
+  function kick(a, h, airKick, env, measure) {
     const o = a.o;
     if (!a.inv) return;
-    airKick(env, o, h);
+    airKick(env, o, h, measure);
     if (o.tx || o.ty || o.tz)
       B.rotate(o, offset(spin(o), invI(a, V(o.tx || 0, o.ty || 0, o.tz || 0)), h));
   }
@@ -162,8 +162,7 @@ const MacroRigid = (() => {
       impactPoint = manifold[0].p;
     const n = manifold[0].n,
       [u, v] = tangents(n);
-    const mu = Math.sqrt(a.o.mu * b.o.mu);
-    const rest = Math.min(a.o.rest, b.o.rest);
+    const { mu, rest } = B.contactLaw(a.o, b.o);
     for (const c of manifold) {
       const ra = offset(diff(c.p, a.o), n, c.gap / 2),
         rb = offset(diff(c.p, b.o), n, -c.gap / 2);
@@ -375,8 +374,8 @@ const MacroRigid = (() => {
     // chassis when its wheels are resting on a support.
     for (let step = 0; step < steps; step++) {
       const at = step * h;
-      for (const a of objects) kick(a, h / 2, airKick, env);
-      coupling.kick(springs, h / 2, false);
+      for (const a of objects) kick(a, h / 2, airKick, env, measure);
+      coupling.kick(springs, h / 2, false, measure);
       if (ops.piston) ops.piston.before(h, measure);
       constrain(Math.max(0, at - h), step === 0 ? h / 2 : h, step === 0 ? 0 : h);
       for (const a of objects) {
@@ -384,8 +383,8 @@ const MacroRigid = (() => {
         drift(a, h);
       }
       measure.flush();
-      coupling.kick(springs, h / 2, true);
-      for (const a of objects) kick(a, h / 2, airKick, env);
+      coupling.kick(springs, h / 2, true, measure);
+      for (const a of objects) kick(a, h / 2, airKick, env, measure);
       if (ops.piston) ops.piston.after(h, measure);
     }
     constrain(dt - h, h / 2, h);

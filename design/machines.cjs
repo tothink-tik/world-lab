@@ -350,6 +350,15 @@ function extendOutput(frame, measurementEvent, stepReading) {
     rotationAfter: number,
   });
   Object.assign(stepReading.properties, {
+    ledger: optional(
+      {
+        mass: num(0.001, 1e6),
+        weight: vec,
+        applied: vec,
+        peers: list(object({ id, normal: vec, tangent: vec, impacts: int(0, 1000000) }), 47),
+      },
+      { drag: vec, spring: vec },
+    ),
     meanJoint: vec,
     meanAxleTorque: vec,
     meanPiston: vec,

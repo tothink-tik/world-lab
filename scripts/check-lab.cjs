@@ -174,6 +174,10 @@ function compute() {
   const data = { car, slip, off, center, high, low, fall, pass, record, result, sweep, one, two };
   files[prefix + 'learn.json'] = stringify(fall);
   files[prefix + 'thermal.json'] = stringify(two);
+  // v0.17 snapshots predate the additional substep force breakdown. Only this
+  // frozen file keeps the old schema. All original readings are checked verbatim.
+  for (const frame of packet.frames)
+    for (const b of frame.bodies) if (b.stepReading) delete b.stepReading.ledger;
   files[prefix + 'rebound.json'] = stringify(packet);
   files[prefix + 'rebound.csv'] = R.csv(result).replaceAll('\r\n', '\n');
   files[prefix + 'drive.csv'] = M.deviceCsv(pairs.drive[0]).replaceAll('\r\n', '\n');

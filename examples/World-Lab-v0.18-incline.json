@@ -1,0 +1,138 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "斜面碰撞与 AI 辨识 · 第 5 步",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 4,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "ball",
+              "x": -1.18,
+              "y": -0.28,
+              "z": 2.22,
+              "vx": 2.4,
+              "vy": 0.76,
+              "vz": -0.15,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 1,
+              "radius": 0.23,
+              "rest": 0.74,
+              "mu": 0.11,
+              "cd": 0.47,
+              "fx": 0,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 1.25,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 1
+            },
+            {
+              "k": "plane",
+              "x": 0,
+              "y": 0,
+              "z": 0.15,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 11,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 0.86,
+              "mu": 0.18,
+              "light": "mirror",
+              "separate": "allow",
+              "id": 2
+            },
+            {
+              "k": "meter",
+              "x": -2.65,
+              "y": 0.28,
+              "z": 1.15,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "subject": 1,
+              "reference": 0,
+              "channel": "speed",
+              "every": 1,
+              "threshold": 1,
+              "edge": "rising",
+              "samples": 0,
+              "crossings": 0,
+              "id": 3
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [
+            {
+              "when": "clock",
+              "at": 5,
+              "action": "pause",
+              "target": 0,
+              "source": 0,
+              "value": 0,
+              "done": false
+            },
+            {
+              "when": "clock",
+              "at": 25,
+              "action": "pause",
+              "target": 0,
+              "source": 0,
+              "value": 0,
+              "done": false
+            }
+          ],
+          "macro": {
+            "gravity": 9.81,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          }
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 5,
+    "end": 5,
+    "refs": {},
+    "selected": 1,
+    "macroStarter": "incline",
+    "running": false,
+    "rate": 0.25
+  }
+}

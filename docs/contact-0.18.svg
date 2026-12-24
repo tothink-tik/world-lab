@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 968 364" font-family="system-ui,sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">同一条冻结预测，反弹和放行两种结果</title>
+<desc id="desc">横轴为第 5 步之后经过的时间，纵轴为沿斜面法线的速度。反弹后速度转正，改为放行后速度继续下降。每条线来自 17 次逐步计算。</desc>
+<rect width="968" height="364" rx="16" fill="#11222e"/>
+<text x="32" y="41" fill="#edfbff" font-size="22" text-anchor="start">只改变平面作用，原来的预测还准吗？</text>
+<text x="32" y="77" fill="#bad1d9" font-size="14" text-anchor="start">法向速度 (m/s)</text>
+<text x="535" y="77" fill="#62e7c1" font-size="14" text-anchor="start">● 反弹实算</text>
+<text x="658" y="77" fill="#c9acff" font-size="14" text-anchor="start">┄ 冻结预测</text>
+<text x="806" y="77" fill="#ffbf67" font-size="14" text-anchor="start">● 放行实算</text>
+<path d="M64 102 L908 102" fill="none" stroke="#365162" stroke-dasharray="4 6"/>
+<text x="50" y="107" fill="#a7c1d4" font-size="13" text-anchor="end">5</text>
+<path d="M64 149.06 L908 149.06" fill="none" stroke="#365162" stroke-dasharray="none"/>
+<text x="50" y="154.06" fill="#a7c1d4" font-size="13" text-anchor="end">0</text>
+<path d="M64 196.12 L908 196.12" fill="none" stroke="#365162" stroke-dasharray="4 6"/>
+<text x="50" y="201.12" fill="#a7c1d4" font-size="13" text-anchor="end">-5</text>
+<path d="M64 243.18 L908 243.18" fill="none" stroke="#365162" stroke-dasharray="4 6"/>
+<text x="50" y="248.18" fill="#a7c1d4" font-size="13" text-anchor="end">-10</text>
+<path d="M64 102 L64 262" fill="none" stroke="#365162" stroke-dasharray="none"/>
+<path d="M64 262 L908 262" fill="none" stroke="#365162" stroke-dasharray="none"/>
+<text x="113.65" y="284" fill="#bad1d9" font-size="13" text-anchor="middle">0.05</text>
+<text x="312.24" y="284" fill="#bad1d9" font-size="13" text-anchor="middle">0.25</text>
+<text x="510.82" y="284" fill="#bad1d9" font-size="13" text-anchor="middle">0.45</text>
+<text x="709.41" y="284" fill="#bad1d9" font-size="13" text-anchor="middle">0.65</text>
+<text x="908" y="284" fill="#bad1d9" font-size="13" text-anchor="middle">0.85</text>
+<text x="490" y="306" fill="#bad1d9" font-size="13" text-anchor="middle">距冻结时刻 (s)</text>
+<path d="M416.93 102 L416.93 262" fill="none" stroke="#365162" stroke-dasharray="4 3"/>
+<text x="408.93" y="122" fill="#c0d9ef" font-size="13" text-anchor="end">预计接触</text>
+<polyline points="113.65,173.32 163.29,177.86 212.94,182.39 262.59,186.92 312.24,191.45 361.88,195.98 411.53,200.51 461.18,205.05 510.82,209.58 560.47,214.11 610.12,218.64 659.76,223.17 709.41,227.7 759.06,232.24 808.71,236.77 858.35,241.3 908,245.83" stroke="#ffbf67" stroke-width="3" stroke-dasharray="none" fill="none" stroke-linejoin="round"/>
+<polyline points="113.65,173.32 163.29,177.86 212.94,182.39 262.59,186.92 312.24,191.45 361.88,195.98 411.53,200.51 461.18,114.53 510.82,119.06 560.47,123.59 610.12,128.12 659.76,132.65 709.41,137.19 759.06,141.72 808.71,146.25 858.35,150.78 908,155.31" stroke="#62e7c1" stroke-width="5" stroke-dasharray="none" fill="none" stroke-linejoin="round"/>
+<polyline points="113.65,173.32 163.29,177.86 212.94,182.39 262.59,186.92 312.24,191.45 361.88,195.98 411.53,200.51 461.18,114.66 510.82,119.19 560.47,123.72 610.12,128.25 659.76,132.78 709.41,137.31 759.06,141.85 808.71,146.38 858.35,150.91 908,155.44" stroke="#c9acff" stroke-width="2.5" stroke-dasharray="7 6" fill="none" stroke-linejoin="round"/>
+<text x="32" y="338" fill="#e8f4fc" font-size="16" text-anchor="start">终点位置偏差</text>
+<text x="194" y="338" fill="#62e7c1" font-size="17" text-anchor="start">反弹  6.76 mm</text>
+<text x="423" y="338" fill="#ffbf67" font-size="17" text-anchor="start">放行  4.773 m</text>
+<text x="930" y="338" fill="#a4bac9" font-size="14" text-anchor="end">仿真对照  ·  17 步</text>
+</svg>

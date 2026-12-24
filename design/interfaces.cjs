@@ -169,7 +169,16 @@ function simulateMacro(args) {
   return { dt: D.macro.dt, substeps: D.macro.substeps, frames };
 }
 
+const contact = require('./contact.cjs');
 const table = [
+  [
+    'world_contact',
+    'POST',
+    '/v1/contact',
+    '三维球面接触辨识。球和平面为 SI 初态。run 可选 learn、live 或 trial。trial 的 u、t、s 为法向入速、切向入速和轮缘速度，单位 m/s，angle 为度。condition 只在冻结后改变表面作用。可先用自定义数据求球的材料参数，也可附加外部观测。',
+    contact.input(siInput, learningInput),
+    contact.run,
+  ],
   [
     'world_macro',
     'POST',
@@ -388,6 +397,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_contact: contact.output,
   world_discover: machines.output,
   world_macro: object({
     dt: number,
@@ -601,7 +611,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.8.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.9.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

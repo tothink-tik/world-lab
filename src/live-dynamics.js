@@ -140,7 +140,8 @@ const LiveDynamics = (() => {
       ...(w.frame ? { createdFrame: w.frame } : {}),
     };
     if (k === 'box') delete o.radius;
-    if (props.material || props.massMode || props.rho !== undefined) macro.body.apply(o, props);
+    if (props.material || props.massMode || props.rho !== undefined)
+      macro.body.apply(o, { ...props, k, id: o.id, ...(w.frame ? { createdFrame: w.frame } : {}) });
     if (!w.frame) delete o.createdFrame;
     delete o.uid;
     A.initialize(o);

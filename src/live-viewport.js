@@ -38,7 +38,8 @@ function createSpaceCanvas(canvas, api) {
     items = [],
     gizmos = [],
     down = null,
-    oldDraw;
+    oldDraw,
+    omitted = new Set();
   const setCamera = (c) => {
     cam = c || init();
   };
@@ -408,19 +409,17 @@ function createSpaceCanvas(canvas, api) {
     }
   }
   function forceDiagram(w, o, r) {
-    const s = D.macro.read(w.macro, o, w);
-    const loads = [
-      [s.weight, '重力', '#ffb96e'],
-      [V(o.fx, o.fy, o.fz), '外力', '#fc9edd'],
-      [s.drag, '风阻', '#b9aeff'],
-      [s.spring, '弹力', '#73e8f5'],
-      [o.stepReading?.meanJoint, '转轴', '#ffda8d'],
-      [o.stepReading?.meanPiston, '活塞', '#7eebee'],
-      [o.stepReading?.meanGuide, '导轨', '#c6a2ff'],
-      [o.stepReading?.meanRod, '杆合力', '#63e6d6'],
-      [o.stepReading?.meanNormal, '法向', '#7ef9c8'],
-      [o.stepReading?.meanTangent, '切向', '#80caff'],
-    ].filter(([v]) => v && norm(v) > 1e-9);
+    const tape = oldDraw[0];
+    const live = tape.now;
+    const measured = LiveBalance.forces(
+      live,
+      D.byId(live, o.id),
+      tape.edits.has(live.frame) && live.frame > 0,
+    );
+    if (!measured) return;
+    const loads = measured.rows
+      .filter((row) => row.value > 1e-9)
+      .map((row) => [row.vector, row.label, row.color]);
     if (!loads.length) return;
     const largest = Math.max(...loads.map(([v]) => norm(v)));
     const scale = Math.min(22, H / 24) / (proj(o).f * largest);
@@ -763,7 +762,7 @@ function createSpaceCanvas(canvas, api) {
       const state = states[i];
       if (!state) continue;
       for (const o of state.bodies) {
-        if (!D.mobile(o)) continue;
+        if (!D.mobile(o) || omitted.has(o.id)) continue;
         if (!predicted && micro && D.scale.composite(o)) {
           for (const pair of D.scale.components(o))
             for (const part of [pair.p, pair.e]) {
@@ -894,6 +893,22 @@ function createSpaceCanvas(canvas, api) {
           x: (D.byId(w, s.cell).volume - s.base) / (0.1 * s.area),
         }));
     }
+    const picks = LiveSceneEdit.picked(w, tape.page);
+    omitted = LiveSceneEdit.visibility(w, tape.page);
+    if (omitted.size) {
+      const visible = (id) => !omitted.has(id);
+      const connections = {};
+      for (const k of ['springs', 'rods', 'hinges'])
+        if (w[k]) connections[k] = w[k].filter((s) => visible(s.a) && visible(s.b));
+      if (w.pistons)
+        connections.pistons = w.pistons.filter((s) => visible(s.cell) && visible(s.load));
+      w = {
+        ...w,
+        ...connections,
+        bodies: w.bodies.filter((o) => visible(o.id)),
+        events: w.events.filter((e) => visible(e.id) && visible(e.target)),
+      };
+    }
     const cur = D.byId(w, selected);
     if (opt.follow && D.macro.isBody(cur) && !cur.held && !grab) {
       cam.center = w.hinges?.some((s) => s.a === cur.id)
@@ -919,8 +934,23 @@ function createSpaceCanvas(canvas, api) {
     }
     for (const o of order) if (['plane', 'screen', 'gate'].includes(o.k)) plane(o, o === cur);
     for (const o of order) if (o.k === 'board') board(o, o === cur);
-    if (forecast && w.frame >= forecast.first && w.frame < forecast.last)
-      paths(forecast.states, w.frame - forecast.first, forecast.states.length - 1, true, 1);
+    let marker;
+    if (forecast && w.frame >= forecast.first && w.frame <= forecast.last) {
+      const from = forecast.target && opt.trails ? 0 : w.frame - forecast.first;
+      paths(forecast.states, from, forecast.states.length - 1, true, 1);
+      if (forecast.target && opt.trails && !omitted.has(forecast.target)) {
+        const guess = D.byId(forecast.states[w.frame - forecast.first], forecast.target),
+          actual = D.byId(w, forecast.target);
+        if (guess && actual) {
+          const g = proj(guess),
+            a = proj(actual);
+          if (Math.hypot(g.x - a.x, g.y - a.y) > Math.max(12, (actual.radius || 0) * a.f + 6)) {
+            marker = { a, g };
+            line([a, g], '#dbc5ff', 1.2, 0.82, [2, 4]);
+          }
+        }
+      }
+    }
     if (opt.trails) {
       let start = Math.max(0, w.frame - 144);
       // Never connect two positions across a user edit.
@@ -1008,6 +1038,17 @@ function createSpaceCanvas(canvas, api) {
           ring(point, radius + 8, '#ffd980', 0.75, 1, [2, 3]);
         }
       }
+      if (picks.length > 1 && picks.includes(o.id)) {
+        const pos = proj(o);
+        const size = Math.max(12, Math.min(r + 6, 72));
+        ring(pos, size, o === cur ? '#fff4b2' : '#76e9c4', 0.98, 1.8, [5, 3]);
+        dot(
+          { x: pos.x + size * 0.707, y: pos.y - size * 0.707 },
+          3.5,
+          o === cur ? '#fff4b2' : '#76e9c4',
+          1,
+        );
+      }
       labels.push([o, o === cur, r]);
     }
     for (const e of w.events.slice(-14)) {
@@ -1034,6 +1075,37 @@ function createSpaceCanvas(canvas, api) {
     const groupCenter =
       centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
     const used = items.filter((i) => i.box && i.o?.k === 'meter').map((i) => i.box);
+    if (marker) {
+      // Keep the frozen position visible even if the meter lies above it.
+      const g = marker.g,
+        color = '#e0ceff';
+      dot(g, 7, '#302448', 0.9);
+      ring(g, 6, color, 1, 1.8);
+      dot(g, 2, color);
+      if (opt.labels) {
+        const spot = [
+          { x: g.x + 12, y: g.y - 11 },
+          { x: g.x - 52, y: g.y - 11 },
+          { x: g.x - 20, y: g.y + 12 },
+          { x: g.x - 20, y: g.y - 34 },
+        ].find(
+          ({ x, y }) =>
+            x > 0 &&
+            x + 40 < W &&
+            y > 0 &&
+            y + 22 < H &&
+            !used.some((b) => x < b.x + b.w && x + 40 > b.x && y < b.y + b.h && y + 22 > b.y),
+        );
+        if (spot) {
+          ctx.save();
+          ctx.fillStyle = '#302448';
+          ctx.fillRect(spot.x, spot.y, 40, 22);
+          ctx.restore();
+          text('预测', { x: spot.x + 20, y: spot.y + 11 }, color, 11, 'center', true);
+          used.push({ ...spot, w: 40, h: 22 });
+        }
+      }
+    }
     for (const [o, sel, r] of labels) {
       if (!D.mobile(o) && o.k !== 'cell') continue;
       const pt = proj(o),
@@ -1070,6 +1142,17 @@ function createSpaceCanvas(canvas, api) {
       );
     }
     if (cur && opt.tool === 'move' && !opt.playing) axesAt(proj(cur), true);
+    if (down?.mode === 'rect' && down.end) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(72,230,193,0.10)';
+      ctx.strokeStyle = '#80ebce';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      const box = [down.p.x, down.p.y, down.end.x - down.p.x, down.end.y - down.p.y];
+      ctx.fillRect(...box);
+      ctx.strokeRect(...box);
+      ctx.restore();
+    }
     axesAt({ x: W - 51, y: 55 });
     const bar = D.clamp(Math.pow(2, Math.round(Math.log2(68 / S))), 0.0625, 16);
     const px = bar * S;
@@ -1208,6 +1291,13 @@ function createSpaceCanvas(canvas, api) {
     }
   }
   function keydown(e) {
+    if (down && e.key === 'Escape') {
+      const cancel = down.drag && ['move', 'rotate'].includes(down.mode);
+      down = null;
+      if (cancel) api.cancel();
+      redraw();
+      return true;
+    }
     if (!oldDraw || down || e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return false;
     const key = e.key.toLowerCase();
     if (grab) {
@@ -1308,6 +1398,11 @@ function createSpaceCanvas(canvas, api) {
           Math.hypot(p.x - object.p.x, p.y - object.p.y) < Math.max(8, object.r - 6)));
     const axis = direct ? undefined : gizmos.find((a) => close(p, a.a, a.b) < 9);
     const picked = axis && !e.shiftKey ? null : object;
+    if (e.button === 0 && opt.tool === 'rect') {
+      canvas.setPointerCapture(e.pointerId);
+      down = { mode: 'rect', p, add: e.ctrlKey || e.metaKey || e.shiftKey };
+      return;
+    }
     if (e.button === 0 && e.shiftKey && picked?.o && api.pairWith(picked.o.id, picked.part)) return;
     const hit = axis ? D.byId(tape.now, id) : picked?.o;
     const mode =
@@ -1322,15 +1417,24 @@ function createSpaceCanvas(canvas, api) {
       api.cursor(world(p.x, p.y, V(0, 0, 1.25)));
       return;
     }
-    if (mode === 'move' || mode === 'rotate')
-      api.select(hit.id, mode === 'move' && !e.ctrlKey && !e.metaKey ? picked?.part : null);
+    const multi = (e.ctrlKey || e.metaKey) && !axis && hit && ['move', 'rotate'].includes(mode);
+    const part =
+      mode === 'move' &&
+      !multi &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      LiveSceneEdit.picked(tape.now, tape.page).length < 2
+        ? picked?.part
+        : null;
+    if ((mode === 'move' || mode === 'rotate') && !multi) api.select(hit.id, part, true);
     canvas.setPointerCapture(e.pointerId);
     down = {
       p,
       mode,
       start: structuredClone(cam),
       item: hit && { ...hit },
-      part: mode === 'move' && !e.ctrlKey && !e.metaKey ? picked?.part : null,
+      part,
+      multi: !!multi,
       axis: axis?.j,
       base: hit && world(p.x, p.y, hit),
     };
@@ -1350,7 +1454,14 @@ function createSpaceCanvas(canvas, api) {
     const dx = p.x - down.p.x,
       dy = p.y - down.p.y;
     if (!down.drag && Math.hypot(dx, dy) < 3) return;
+    if (mode === 'rect') {
+      down.drag = true;
+      down.end = p;
+      redraw();
+      return;
+    }
     if (!down.drag && item && ['move', 'rotate'].includes(mode)) {
+      if (down.multi) api.select(item.id, null, true);
       const current = api.begin(item.id, down.part);
       if (!current) {
         down = null;
@@ -1395,15 +1506,37 @@ function createSpaceCanvas(canvas, api) {
   };
   function upPointer() {
     if (!down) return;
+    if (down.mode === 'rect') {
+      const { p, end, add } = down;
+      down = null;
+      const inside = (pos) =>
+        end &&
+        pos.x >= Math.min(p.x, end.x) &&
+        pos.x <= Math.max(p.x, end.x) &&
+        pos.y >= Math.min(p.y, end.y) &&
+        pos.y <= Math.max(p.y, end.y);
+      const list = oldDraw[0].now.bodies
+        .filter((o) => !omitted.has(o.id) && inside(proj(o)))
+        .map((o) => o.id);
+      const item = !end && pick(p);
+      if (item) list.push(item.o.id);
+      api.box(list, add);
+      redraw();
+      return;
+    }
+    if (!down.drag && down.multi) api.multi(down.item.id);
     if (down.drag && ['move', 'rotate'].includes(down.mode)) api.commit();
     if (down.drag && ['orbit', 'pan'].includes(down.mode)) api.camera(cam);
     if (!down.drag && !down.item && down.mode === 'orbit') api.select(0);
     down = null;
   }
-  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = upPointer;
+  canvas.onpointerup = canvas.onlostpointercapture = upPointer;
+  canvas.onpointercancel = () => {
+    if (down) keydown({ key: 'Escape' });
+  };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    cam.zoom = D.clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.18, 7);
+    cam.zoom = D.clamp(cam.zoom * Math.exp(-e.deltaY * 0.0012), 0.001, 7);
     redraw();
     api.camera(cam);
   };

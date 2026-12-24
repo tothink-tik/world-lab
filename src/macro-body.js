@@ -24,6 +24,10 @@ const MacroBody = (() => {
     o.wy = v.y;
     o.wz = v.z;
   };
+  // The solver, the inspector and intervention trials share this mixing rule.
+  function contactLaw(a, b) {
+    return { rest: Math.min(a.rest, b.rest), mu: Math.sqrt(a.mu * b.mu) };
+  }
   const materials = Object.freeze({
     wood: { name: '木质', rho: 600, rest: 0.36, mu: 0.46, color: '#dba66c' },
     alloy: { name: '铝质', rho: 2700, rest: 0.44, mu: 0.29, color: '#99c8e1' },
@@ -174,6 +178,10 @@ const MacroBody = (() => {
       if (!m || m.mu !== next.mu || m.rest !== next.rest || (body(next) && next.rho !== m.rho))
         next.material = 'custom';
     }
+    if (patch.material && patch.material !== 'custom' && !patch.profile) {
+      delete next.profile;
+      delete o.profile;
+    }
     Object.assign(o, next);
     return o;
   }
@@ -305,6 +313,7 @@ const MacroBody = (() => {
     put,
     rotate,
     materials,
+    contactLaw,
     materialNames,
     defaults,
     dimensions,
