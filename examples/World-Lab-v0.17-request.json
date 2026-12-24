@@ -1,0 +1,31 @@
+{
+  "kind": "table",
+  "scene": {
+    "balls": [
+      {
+        "x": 0,
+        "y": 0,
+        "z": 2,
+        "massKg": 1
+      }
+    ],
+    "planes": [
+      {
+        "z": 0,
+        "ry": 0
+      }
+    ],
+    "meters": [
+      {
+        "subject": 1,
+        "channel": "vz"
+      }
+    ]
+  },
+  "meterSeries": {
+    "id": 3,
+    "steps": 10,
+    "ahead": 12,
+    "reboundZ": 3
+  }
+}

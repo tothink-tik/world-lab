@@ -98,7 +98,11 @@ function verify(packet) {
       );
       matches(M.molecule(report, atoms, row.state.prototype));
     } else if (Object.hasOwn(M.stages, kind)) {
-      const t = M.transform(parents[0], kind, row.parameter.value);
+      if(row.declared) {
+        assert.equal(kind,'gas');assert.equal(row.declared,'H2');assert.equal(parents.length,0);
+      }
+      const t = row.declared ? M.declaredGas(row.parameter.value,row.state.custom) :
+        M.transform(parents[0],kind,row.parameter.value,kind==='cell'?row.state.temperature:undefined);
       matches(t);
       if (row.prediction) {
         const model = get(row.prediction.modelId);

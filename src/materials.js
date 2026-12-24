@@ -5,7 +5,7 @@ const Materials = (() => {
   const P = node ? require('./particles.js') : ParticlePhysics;
   const NA = 6.02214076e23,
     R = NA * 1.380649e-23,
-    T = 298.15,
+    roomTemperature = 298.15,
     evKg = P.value('p', 'chargeC') / 299792458 ** 2;
   const law = [
     '理想气体定律',
@@ -40,7 +40,7 @@ const Materials = (() => {
       parameter: '气室容积',
       unit: 'L',
       min: 0.5,
-      max: 3,
+      max: 60,
       step: 0.01,
       start: 1,
     },
@@ -209,12 +209,28 @@ const Materials = (() => {
         (atoms.every(Boolean) ? '两份原料均可追溯。' : '有原料来自标准模板或缺少历史记录。'),
     );
   }
-  function transform(parent, kind, input) {
+  // Direct H2 declarations have no recorded bond history. Reuse only the
+  // stoichiometric calculation and mark this separate provenance explicitly.
+  function declaredGas(amount,custom=false) {
+    const atomMass=P.value('p','massKg')+P.value('e','massKg')-P.hydrogen().ionizationEv*evKg;
+    const composition={kind:'molecule',state:{molar:2*atomMass*1000*NA,custom:!!custom},
+      checks:[check('H₂ 的两颗氕原子具有正质量',atomMass>0)]};
+    const result=transform(composition,'gas',amount);
+    result.declared='H2';
+    result.method='依据已指定的 H₂ 气样组成，按两颗氕原子计算近似摩尔质量。N = nNₐ，m = nM。没有可复核的上游成键档案。';
+    return result;
+  }
+  function transform(parent, kind, input, temperature) {
     const spec = stages[kind];
     if (!next(parent.kind).includes(kind) || !parent.checks.every((c) => c.ok))
       throw new RangeError('原料不匹配或检验未通过');
     if (!Number.isFinite(input) || input < spec.min || input > spec.max)
       throw new RangeError(`${spec.parameter}应在 ${spec.min} 到 ${spec.max} 之间`);
+    // Only a new cell can set a bath. An isothermal continuation inherits it.
+    const T = (kind === 'cell' ? temperature : parent.state.temperature) ?? roomTemperature;
+    if (!Number.isFinite(T) || T <= 0 || T > 1e7) throw new RangeError('气室温度无效');
+    if (kind === 'solution' && T !== roomTemperature)
+      throw new RangeError('水相参考系数只适用于 298.15 K，请先把气样调回该温度');
     const { molar, custom, n, volume, pressure } = parent.state,
       base = { molar, custom };
     const build = (name, extra, metrics, checks, comparison, method) => {
@@ -266,7 +282,7 @@ const Materials = (() => {
       if (!cell) metrics.push(metric('等温可逆膨胀功', n * R * T * Math.log(input), 'J'));
       return build(
         cell ? '密闭气室' : '等温变容后的气室',
-        { n, volume: v, pressure: p },
+        { n, volume: v, pressure: p, ...(T === roomTemperature ? {} : {temperature:T}) },
         metrics,
         [
           check('气体物质的量守恒', same((p * v) / (R * T), n)),
@@ -386,7 +402,9 @@ const Materials = (() => {
     return a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
   }
   function train(parent, kind) {
-    const { min, max, parameter, unit } = stages[kind];
+    const { min, parameter, unit } = stages[kind];
+    // Preserve the observation grid of archived piecewise-linear/1 models.
+    const max = kind === 'cell' ? 3 : stages[kind].max;
     const sample = (i) => {
       const x = i === 16 ? max : min + ((max - min) * i) / 16;
       return { x, y: transform(parent, kind, x).metrics[0].value };
@@ -413,6 +431,6 @@ const Materials = (() => {
     };
   }
 
-  return { next, stages, free, atom, molecule, transform, train, infer, measure };
+  return { next, stages, free, atom, molecule, declaredGas, transform, train, infer, measure };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Materials;

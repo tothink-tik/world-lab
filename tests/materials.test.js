@@ -15,6 +15,19 @@ const gas = M.transform(h2, 'gas', 20);
 const cell = M.transform(gas, 'cell', 1);
 const physics = M.transform(cell, 'physics', 1.25);
 const solution = M.transform(physics, 'solution', 0.5);
+test('大容积气样档案沿用现场温度，等温功保持量纲，未校准的溶解条件不可直接套用', () => {
+  const hot = M.transform(gas, 'cell', 16.237, 356.55);
+  const next = M.transform(hot, 'physics', 1.8);
+  const nRT = 0.02 * 8.31446261815324 * 356.55;
+  near(hot.state.temperature, 356.55);
+  near(hot.state.pressure, nRT / 16.237);
+  near(next.state.temperature, 356.55);
+  near(next.state.pressure, nRT / (16.237 * 1.8));
+  near(next.metrics.at(-1).value, nRT * Math.log(1.8));
+  strict.throws(() => M.transform(next, 'solution', 0.5), /298.15/);
+  strict.throws(() => M.transform(gas, 'cell', 1, NaN));
+  strict.throws(() => M.transform(gas, 'cell', 60.1));
+});
 const membrane = M.transform(solution, 'membrane', 0.12);
 test('电子与质子形成中性氢，只有持续束缚的双氢可作为放大样本', () => {
   strict.equal(h.state.charge, 0);

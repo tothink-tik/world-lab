@@ -151,12 +151,18 @@ function createLiveConsole({
         `<div class="wc-members">${A.composite(t.host) ? `<button type="button" data-whole="${t.host.id}" aria-pressed="${!t.p}">${D.symbols[t.host.k]} ${t.host.id}</button>${chips}` : `<span>自由${D.labels[t.k]}</span>`}${t.p ? '<span class="ws-spacer"></span><button type="button" id="wc-links">作用明细 ↗</button>' : ''}</div>`,
       );
     }
-    const si = D.macro.isBall(t.host);
+    const si = D.macro.isBody(t.host);
     const env = C.resolve(now(), 'macro');
     if (t.k === 'timer')
-      rows.push(group('光电门', '按球心通过计时',
-        input(t, 'rad') + input(t, 'direction') +
-        '<p>圆盘只测量宏观球。调整旋转角来改变计数方向。两道门配对后的用时和速度可在「测量」查看。</p>'));
+      rows.push(
+        group(
+          '光电门',
+          '按质心通过计时',
+          input(t, 'rad') +
+            input(t, 'direction') +
+            '<p>圆盘只测量宏观运动体。调整旋转角来改变计数方向。两道门配对后的用时和速度可在「测量」查看。</p>',
+        ),
+      );
     if (si) {
       rows.push(
         `<section class="wc-group wc-mechanics"><div class="wc-heading">宏观力学 <small>米 · 千克 · 秒</small></div>${input(t, 'massKg')}${input(env, 'gravity')}<div class="wc-presets"><span>重力 −Z</span><button data-gravity="0">失重</button><button data-gravity="1.62">月球</button><button data-gravity="9.81">地球</button></div></section>`,
@@ -183,15 +189,34 @@ function createLiveConsole({
           'N',
           matrix(t, ['fx', 'fy', 'fz']) +
             '<div class="wc-heading">角速度<small>rad/s</small></div>' +
-            matrix(t, ['wx', 'wy', 'wz']),
+            matrix(t, ['wx', 'wy', 'wz']) +
+            (t.schema.tx
+              ? '<div class="wc-heading">外力矩<small>N·m</small></div>' +
+                matrix(t, ['tx', 'ty', 'tz'])
+              : ''),
         ),
       );
       rows.push(
         group(
-          '球体与接触',
-          '均匀实心球',
-          ['radius', 'rest', 'mu', 'cd', 'pin'].map((k) => input(t, k)).join('') +
-            '<p>恢复系数取接触双方较小值。表面摩擦可使小球转动。</p>',
+          '材料、尺寸与接触',
+          { ball: '均匀实心球', box: '均匀长方体', wheel: '实心圆柱 · Y 轴' }[t.k],
+          [
+            'material',
+            'massMode',
+            'rho',
+            'length',
+            'width',
+            'height',
+            'radius',
+            'rest',
+            'mu',
+            'cd',
+            'pin',
+          ]
+            .filter((k) => t.schema[k])
+            .map((k) => input(t, k))
+            .join('') +
+            '<p>选预设后按密度计算质量，手填质量可覆盖。材料系数为示例，可单独修订。转轴与电机在「联动」中设置。</p>',
         ),
       );
     }
@@ -199,7 +224,7 @@ function createLiveConsole({
       rows.push(
         group(
           '宏观环境',
-          '所有宏观球共用',
+          '所有宏观运动体共用',
           (si ? '' : input(env, 'gravity')) +
             ['gx', 'gy', 'air'].map((k) => input(env, k)).join('') +
             '<div class="wc-presets"><span>空气密度</span><button data-air="0">真空</button><button data-air="1.225">空气</button></div><div class="wc-heading">风速<small>m/s</small></div>' +
@@ -207,14 +232,15 @@ function createLiveConsole({
             '<p>重力 −Z 填负值可向上加速。空气密度为 0 时无风阻。每步推进 0.05 秒，微观物体另按 Å 和 fs 演算。</p>',
         ),
       );
-    const rest = si || t.k === 'timer'
-      ? []
-      : Object.keys(t.schema).filter((k) => ![...C.axes, ...C.speeds, ...C.angles].includes(k));
+    const rest =
+      si || t.k === 'timer'
+        ? []
+        : Object.keys(t.schema).filter((k) => ![...C.axes, ...C.speeds, ...C.angles].includes(k));
     if (rest.length)
       rows.push(
         group(
           t.p ? '粒子设置' : D.labels[t.k] + '参数',
-          t.k === 'cell' ? '298.15 K' : '',
+          t.k === 'cell' ? '含水时 298.15 K' : '',
           rest.map((k) => input(t, k)).join(''),
         ),
       );
@@ -553,10 +579,10 @@ function createLiveConsole({
         el.setAttribute('aria-invalid', 'true');
       }
     }
-    if (id === 'macro' && D.macro.isBall(C.resolve(now(), selection)?.host))
+    if (id === 'macro' && D.macro.isBody(C.resolve(now(), selection)?.host))
       changeMetric({ gx: 'x', gy: 'y', gravity: 'z' }[k] || 'drag', C.resolve(now(), selection));
     if (id === selection) {
-      if (D.macro.isBall(t.host) && ['fx', 'fy', 'fz', 'massKg', 'wx', 'wy', 'wz'].includes(k))
+      if (D.macro.isBody(t.host) && ['fx', 'fy', 'fz', 'massKg', 'wx', 'wy', 'wz'].includes(k))
         changeMetric(
           k === 'massKg' ? 'momentum' : k.startsWith('f') ? 'v' + k[1] : 'rotational',
           t,
@@ -924,10 +950,14 @@ function createLiveConsole({
     if (o.k === 'm')
       return `双氢 Morse 势 · 键长 ${fmt(o.bond)} Å · 转速 ${fmt(D.molecule(o, w.rules.strength).omega)} rad/fs。组分电荷按相对坐标积分。`;
     if (o.k === 'cell')
-      return `P = n / [V/(RT) + kH·m水/100] · ${fmt(D.gas(o).pressure)} kPa，298.15 K，液相 ${fmt(D.gas(o).liquid)} mmol`;
-    if (D.macro.isBall(o)) return '均匀实心球。平动和自转按质量、受力与接触冲量实时更新。';
+      return `P = n / [V/(RT) + kH·m水/100] · ${fmt(D.gas(o).pressure)} kPa，${fmt(D.pneumatics.temperature(o))} K，液相 ${fmt(D.gas(o).liquid)} mmol`;
+    if (D.macro.body.rigid(o))
+      return '均匀刚体。平动、角动量和接触冲量实时更新，主惯量随质量和尺寸变化。';
+    if (D.macro.isBody(o)) return '均匀实心球。平动和自转按质量、受力与接触冲量实时更新。';
     if (o.k === 'ball') return '重力加速度与碰撞冲量。平面法向速度按恢复系数反向，切向有损失。';
     if (o.k === 'plane') return '无限平面按带符号距离检测穿越，反射光线 d′ = d − 2(d·n)n。';
+    if (o.k === 'board')
+      return '有限板只接触宏观球。旋转 Y 调坡角，板面、边和角都参与碰撞。选中板点「小车」可对齐放置。';
     if (o.k === 'beam')
       return `光线与平面或粒子求交，当前路径 ${D.ray(w, o).length} 段。光子能量和脉冲间隔由输入指定。`;
     if (o.k === 'gate') return '光线到达板面时，交点到孔心的距离与通光半径比较。';

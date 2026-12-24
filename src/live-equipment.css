@@ -1,0 +1,111 @@
+/* Direct manipulation and instrument controls share the existing two docks. */
+#bench :is(.g-wheel, .g-vehicle, .g-hinge, .g-box) {
+  color: #f2ba70;
+}
+#bench :is(.g-meter, .g-piston, .g-cell) {
+  color: #79dfdc;
+}
+#bench .we-editor > form {
+  display: grid;
+  gap: 9px;
+}
+#bench .we-editor label:not(.ws-check) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #c0d1df;
+}
+#bench .we-editor select {
+  width: 62%;
+  min-width: 0;
+}
+#bench .we-editor .wm-knobs label:not(.ws-check) {
+  display: block;
+  font-size: 11px;
+}
+#bench .we-list,
+#bench .we-editor .wm-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#bench .we-list button {
+  padding: 6px 10px;
+  background: #203e4c;
+  color: #a8dfe5;
+}
+#bench .we-editor .wm-files button {
+  flex: 1;
+  height: 32px;
+  background: #253848;
+}
+#bench .we-editor [type='submit'],
+#bench [data-ms='motor'] button:first-child,
+#bench [data-ms='air'] button {
+  background: #78e5c8;
+  color: #0a302f;
+}
+#bench .we-pump {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#bench [data-ms='air'] button {
+  margin-block: 8px;
+  width: 100%;
+}
+#bench :is(.we-editor, .wm-panel) [hidden] {
+  display: none !important;
+}
+#bench .wm-files {
+  flex-wrap: wrap;
+}
+#bench .wm-panel .wm-files button {
+  min-width: 70px;
+  font-size: 12px;
+  flex: 1 0 auto;
+}
+#bench .wm-panel .wm-knobs label {
+  font-size: 11px;
+}
+#bench #ws-trials button small {
+  white-space: normal;
+  text-align: left;
+}
+@media (min-width: 641px) {
+  #bench #ws-palette {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px;
+    overflow: auto;
+    max-height: min(56dvh, 435px);
+  }
+  #bench #ws-palette button {
+    height: clamp(43px, 6.3vh, 56px);
+    padding: 2px 0;
+    gap: 4px;
+    font-size: 11px;
+    min-width: 0;
+  }
+  #bench #ws-palette button span {
+    white-space: nowrap;
+  }
+  #bench #ws-palette .ws-glyph {
+    width: 21px;
+    height: 20px;
+  }
+  #bench #ws-palette [draggable='false'] {
+    cursor: pointer;
+  }
+}
+#bench #ws-palette[hidden] {
+  display: none;
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  #bench.wc-split #ws-palette {
+    padding: 4px;
+    gap: 3px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

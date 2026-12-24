@@ -269,7 +269,7 @@ const RealityScale = (() => {
         3,
         known,
         `可观察压力表读数${change ? '和容积变化' : ''}。容器内的氢气本身无色。`,
-        `${amount}，298.15 K，容积 ${fmt(s.volume)} L，预测绝对压强 ${fmt(s.pressure)} kPa。${change && r.parameter ? '变容前约 ' + fmt(s.pressure * r.parameter.value) + ' kPa。' : ''}`,
+        `${amount}，${fmt(s.temperature??298.15)} K，容积 ${fmt(s.volume)} L，预测绝对压强 ${fmt(s.pressure)} kPa。${change && r.parameter ? '变容前约 ' + fmt(s.pressure * r.parameter.value) + ' kPa。' : ''}`,
         '用于比较等温压缩和膨胀，在气体总量固定时核对 PV。',
         hydrogenUse,
         '若用于设备判断，还需独立的压力测量和设备规格。',

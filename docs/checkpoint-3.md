@@ -1,6 +1,8 @@
 # World Lab 世界实验室 · 一分钟看懂双氢对照
 
-[直接进入双氢实验](https://tothink-tik.github.io/world-lab/?v=0.13&view=compare)　·　[氢气物性探究](https://tothink-tik.github.io/world-lab/?v=0.13&view=inquiry)　·　[三维实验台](https://tothink-tik.github.io/world-lab/?v=0.13)　·　[每周进度](progress.md)
+**v0.17 补充**　[从两米落体学习反弹、换三米复验](submission-0.17.md)，另附[逐步误差与新高度验证](verification-0.17.md)。下文保留双氢对照与存档步骤。
+
+[直接进入双氢实验](https://tothink-tik.github.io/world-lab/?v=0.17&view=compare)　·　[氢气物性探究](https://tothink-tik.github.io/world-lab/?v=0.17&view=inquiry)　·　[三维实验台](https://tothink-tik.github.io/world-lab/?v=0.17)　·　[每周进度](progress.md)
 
 如果只看氢原子最终分开还是结合，很难判断究竟是哪项设置起了作用。World Lab 把一次干预前后的输入、预测和模拟逐项列出，让玩家能检验自己的解释，也能看见 AI 在什么时候算偏。
 
@@ -8,7 +10,7 @@
 
 ## 0–20 秒　只改一个速度
 
-进入[双氢对照](https://tothink-tik.github.io/world-lab/?v=0.13&view=compare)。保留第二颗原子的 X 初速度 −0.085 Å/fs，边界、初始位置、相互作用强度与耗散都相同。B、C 两组只改变第一颗原子的 X 初速度。先看「两组模拟的核间距」。
+进入[双氢对照](https://tothink-tik.github.io/world-lab/?v=0.17&view=compare)。保留第二颗原子的 X 初速度 −0.085 Å/fs，边界、初始位置、相互作用强度与耗散都相同。B、C 两组只改变第一颗原子的 X 初速度。先看「两组模拟的核间距」。
 
 | 观测量 | B 组 | C 组 |
 | --- | ---: | ---: |
@@ -31,15 +33,15 @@ B 组接近后反复振荡。最后 8 fs 各采样点的核间距均小于 1.9 �
 
 ## 40–60 秒　用留出数据复验并存档
 
-点 **AI 探究与存档**，进入[独立的氢气物性实验](https://tothink-tik.github.io/world-lab/?v=0.13&view=inquiry)。保留「氢气 · 从样本推测」和 800 K，点 **运行并存档**。初次打开时显示的预览尚未存档。
+点 **AI 探究与存档**，进入[独立的氢气物性实验](https://tothink-tik.github.io/world-lab/?v=0.17&view=inquiry)。保留「氢气 · 从样本推测」和 800 K，点 **运行并存档**。初次打开时显示的预览尚未存档。
 
 - 看定压摩尔热容。预测约 29.6512 J/(mol·K)，内置参考值为 29.624 J/(mol·K)，相对差约 +0.09183%。展开「样本与训练顺序」可看 4 个初始样本和 5 轮选点。
-- 记下报告编号开头几位，刷新后进入[物质与数据](https://tothink-tik.github.io/world-lab/?v=0.13&view=materials)，打开同一编号的报告，核对预测值和参考值。刷新后的编辑区会重新显示模板预览。
+- 记下报告编号开头几位，刷新后进入[物质与数据](https://tothink-tik.github.io/world-lab/?v=0.17&view=materials)，打开同一编号的报告，核对预测值和参考值。刷新后的编辑区会重新显示模板预览。
 - 档案保存在当前浏览器的本机存储中。跨设备请先导出。热容实验将 800 K 的数据排除在训练集之外，参考行和训练行来自同一张表，只能说明表内插值效果。
 
 ## 再试一个能直接干预的场景
 
-打开[迎面对撞](https://tothink-tik.github.io/world-lab/?v=0.13&scene=duel)，从初态点「继续计算」。两球约在 0.88 s 首次接触。点「测量 → 另页复验」将球 2 横移 0.4 m，接触时间变为约 0.9268 s，出现方向相反的横向速度。打开[弹簧双球](https://tothink-tik.github.io/world-lab/?v=0.13&scene=spring)，启动计算并拖住一端，观察另一端如何响应。也可以从「实验推荐」开启新页。宏观作用由力学求解器计算。
+打开[迎面对撞](https://tothink-tik.github.io/world-lab/?v=0.17&scene=duel)，从初态点「继续计算」。两球约在 0.88 s 首次接触。点「测量 → 另页复验」将球 2 横移 0.4 m，接触时间变为约 0.9268 s，出现方向相反的横向速度。打开[弹簧双球](https://tothink-tik.github.io/world-lab/?v=0.17&scene=spring)，启动计算并拖住一端，观察另一端如何响应。也可以从「实验推荐」开启新页。宏观作用由力学求解器计算。
 
 ## 技术与复现
 

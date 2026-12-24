@@ -90,7 +90,7 @@ const LiveAudit = (() => {
     const near = (fn) =>
       w.bodies
         .filter((b) => b !== o && D.mobile(b))
-        .map((b) => ({ id: b.id, si: D.macro.isBall(b), ...fn(b) }))
+        .map((b) => ({ id: b.id, si: D.macro.isBody(b), ...fn(b) }))
         .sort((a, b) => a.distance - b.distance)[0];
     if (item.p) {
       const q = D.charge(item.p.state);
@@ -128,6 +128,27 @@ const LiveAudit = (() => {
       record('光致电离阈值 eV', D.photonThreshold(w, o));
       return output('E相对 = mH |Δv|²/4 + s U(r)');
     }
+    if (o.k === 'board') {
+      const shape = D.macro.structure.box(o);
+      record('板面法向', shape.axes[2]);
+      record('半尺寸 m', V(...shape.half));
+      record('摩擦系数', o.mu);
+      record('恢复系数', o.rest);
+      for (const b of w.bodies.filter(D.macro.isBody)) {
+        if (D.macro.body.rigid(b)) {
+          const G = D.macro.geometry;
+          const contacts = G.contacts(G.shape(b), G.shape(o));
+          record(D.macro.body.name(b) + ' 接触点', contacts.length);
+          continue;
+        }
+        const c = D.macro.structure.closest(shape, b);
+        record('球 ' + b.id + ' 表面间隙 m', c.gap);
+        record('球 ' + b.id + ' 法向速度 m/s', inner(c.n, D.vel(b)));
+      }
+      return output(
+        '将球心投影到板局部坐标，逐轴夹到半尺寸内。板外间隙 = |球心 − 最近点| − r，板内按最近面推出。',
+      );
+    }
     if (o.k === 'plane') {
       const n = P.basis(o).n;
       record('平面法向', n);
@@ -144,7 +165,7 @@ const LiveAudit = (() => {
       }
       return output('d = (x − x₀) · n　 vₙ = v · n');
     }
-    if (D.macro.isBall(o)) {
+    if (D.macro.isBody(o)) {
       const r = D.macro.read(w.macro, o, w);
       record('质量 kg', o.massKg);
       record('平均密度 kg/m³', r.density);
@@ -160,16 +181,36 @@ const LiveAudit = (() => {
         record('整步切向冲量 N·s', step.tangentImpulse);
         record('平均法向力 N', step.meanNormal);
         record('平均切向力 N', step.meanTangent);
+        if (step.meanPiston) record('平均气缸净力 N', step.meanPiston);
+        if (step.meanGuide) record('平均导轨约束力 N', step.meanGuide);
+        if (step.meanRod) record('平均杆合力 N', step.meanRod);
         record('实算 Δv/Δt m/s²', step.actualAcceleration);
       }
       if (w.solverLimited || w.eventLimit) record('注意', '本帧触发计算或记录上限');
       record('动量 kg·m/s', r.momentum);
-      record('转动惯量 kg·m²', D.macro.inertia(o));
+      const B = D.macro.body;
+      if (B.rigid(o)) {
+        record('主惯量 kg·m²', B.moments(o));
+        record('角速度 rad/s', B.spin(o));
+        record('外力矩 N·m', V(o.tx, o.ty, o.tz));
+        if (step?.meanJoint) record('转轴合力 N', step.meanJoint);
+        if (step?.meanAxleTorque) record('轴转矩 N·m', step.meanAxleTorque);
+        if (step?.angularAcceleration) record('角加速度 rad/s²', step.angularAcceleration);
+      } else record('转动惯量 kg·m²', D.macro.inertia(o));
       record('平动动能 J', r.kinetic);
       record('转动动能 J', r.rotational);
       record('重力势能 J', r.potential);
       record('机械能 J', r.energy);
-      return output('F自由 = mg + F外 + F弹簧 − ½ρCᴅπr²|v−u|(v−u)　平均接触力 = ΣJ / 0.05 s　I = ⅖mr²　E球 = ½mv² + ½Iω² − mg·x');
+      if (B.rigid(o))
+        return output(
+          (o.k === 'box'
+            ? 'Iₓ = m(b²+c²)/12，其余轴轮换。'
+            : 'Iᵧ = mr²/2，Iₓ = I𝓏 = m(3r²+宽²)/12。') +
+            ' F = m·dv/dt　τ = d(Iω)/dt　E转 = ½ω·Iω　F阻 = −½ρCᴅA|v−u|(v−u)',
+        );
+      return output(
+        'F自由 = mg + F外 + F弹簧 − ½ρCᴅπr²|v−u|(v−u)　平均接触力 = ΣJ / 0.05 s　I = ⅖mr²　E球 = ½mv² + ½Iω² − mg·x',
+      );
     }
     if (o.k === 'ball') {
       const v = D.vel(o);
@@ -196,12 +237,43 @@ const LiveAudit = (() => {
       }
       return output('x(t) = x₀ + t d　 t = (x板 − x₀) · n / (d · n)');
     }
+    if (o.k === 'meter') {
+      const [name, unit] = D.meter.channels[o.channel];
+      record('测量', name + ' · ' + unit);
+      record('目标编号', o.subject || '未连接');
+      record('采样周期 s', o.every * D.macro.dt);
+      record('越阈次数', o.crossings);
+      if (o.samples) {
+        record('上次读数', o.reading);
+        record('均值', o.sum / o.samples);
+        record('最低值', o.low);
+        record('最高值', o.high);
+      }
+      return output('样本均值 = Σyᵢ/N。阈值事件只在相邻有效采样点跨过阈值时触发。');
+    }
     if (o.k === 'cell') {
       const g = D.gas(o);
       record('总量 mmol', g.total);
       record('气相 mmol', g.gas);
       record('液相 mmol', g.liquid);
       record('容积 L', o.volume);
+      record('温度 K', D.pneumatics.temperature(o));
+      const p = D.pneumatics.pairs(w).find((p) => p.c === o);
+      if (p) {
+        const r = D.pneumatics.read(p);
+        record('活塞位移 m', r.x);
+        record('压差推力 N', r.force);
+        record('导轨阻尼力 N', r.dampingForce);
+        record('压差功率 W', r.power);
+        record('气体做功 J', r.gasWork);
+        record('克服背压 J', r.backWork);
+        record('阻尼耗散 J', r.heatLoss);
+        record('止点耗散 J', r.stopLoss);
+        return output(
+          'p = n/(V/RT + kH·m水/100)，V = V₀ + Ax，F = (p−p外)A，W = ∫p dV。' +
+            (r.mode === 'adiabatic' ? '绝热时 TV^(γ−1) = 常量。' : '等温时由热浴维持温度。'),
+        );
+      }
       return output('n总 = pV/(RT) + kH (p/100) m水');
     }
     if (o.k === 'timer') {

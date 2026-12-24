@@ -115,7 +115,7 @@ test('每种场景对象都可拖动。抓取期间世界照常推演，未抓�
   for (const k of Object.keys(D.labels)) {
     const w = D.blank(),
       item = D.add(w, k, { on: false }),
-      ball = D.add(w, 'ball', { x: 2, z: 2 });
+      ball = D.add(w, 'ball', { x: 2, z: 2, vx: 0.052 });
     const t = new N.Tape(N.page(k, w)),
       start = t.beginDrag(item.id);
     t.drag(start.id, { x: -2, y: -1, z: 1 });

@@ -6,6 +6,9 @@ const LiveControls = (() => {
   const N = node ? require('./live-notebook.js') : LiveNotebook;
   const P = node ? require('./physics.js') : WorldPhysics;
   const A = D.scale;
+  const machines = node ? require('./live-machines.js') : LiveMachines;
+  const B = D.macro.body;
+  const { addVehicle, driveScene, tuneMotor, collectStructure, placeStructure } = machines;
   const axes = ['x', 'y', 'z'],
     speeds = ['vx', 'vy', 'vz'],
     angles = ['rx', 'ry', 'a'];
@@ -53,8 +56,34 @@ const LiveControls = (() => {
       axes.map((a) => ['w' + a, number('角速度 ' + a.toUpperCase(), -10000, 10000, 'rad/s', 0.1)]),
     ),
   };
+  function bodySchema(o) {
+    const s = {
+      ...sphere,
+      material: menu('接触材料', B.materialNames),
+      massMode: menu('质量来源', { manual: '手动质量', density: '密度 × 体积' }),
+      rho: number('材料密度', 1e-9, 1e9, 'kg/m³', 0.1),
+    };
+    if (B.rigid(o)) {
+      s.width = number('宽度 Y', 0.01, 100, 'm');
+      if (o.k === 'box') {
+        delete s.radius;
+        s.length = number('长度 X', 0.01, 100, 'm');
+        s.height = number('高度 Z', 0.01, 100, 'm');
+      }
+      for (const a of axes) s['t' + a] = number('外力矩 ' + a.toUpperCase(), -1e5, 1e5, 'N·m', 0.1);
+    }
+    return s;
+  }
   const specific = {
     m: { bond: number('键长', 0.28, 2.5, 'Å'), rv: number('伸缩速度', -1, 1, 'Å/fs') },
+    board: {
+      length: number('板长', 0.01, 100, 'm'),
+      width: number('板宽', 0.01, 100, 'm'),
+      thickness: number('板厚', 0.01, 100, 'm'),
+      solid: menu('表面', { bounce: '碰撞反弹', stick: '吸附固定', pass: '允许穿过' }),
+      rest: number('恢复系数', 0, 1),
+      mu: number('摩擦系数', 0, 2),
+    },
     plane: {
       solid: menu('运动接触', { bounce: '碰撞反弹', stick: '吸附固定', pass: '允许穿过' }),
       separate: menu('跨面作用', { allow: '允许作用', block: '隔离' }),
@@ -80,8 +109,9 @@ const LiveControls = (() => {
     cell: {
       intake: flag('自动取样'),
       amount: number('气量', 1, 40, 'mmol', 0.1),
-      volume: number('当前容积', 0.5, 3, 'L'),
-      target: number('目标容积', 0.5, 3, 'L'),
+      volume: number('当前容积', 0.5, 60, 'L'),
+      target: number('目标容积', 0.5, 60, 'L'),
+      temperature: number('温度', 1, 1000, 'K', 0.1),
       water: number('用水量', 0, 2, 'kg', 0.05),
     },
   };
@@ -126,11 +156,40 @@ const LiveControls = (() => {
     if (!['p', 'e', 'h', 'ball'].includes(k))
       for (const [i, a] of angles.entries())
         schema[a] = number('旋转 ' + 'XYZ'[i], -360, 360, '°', 1);
-    Object.assign(schema, D.macro.isBall(host) ? sphere : specific[k]);
+    Object.assign(schema, B.body(host) ? bodySchema(host) : specific[k]);
+    if (B.body(host)) {
+      data.massMode ??= 'manual';
+      data.rho ??= host.massKg / B.volume(host);
+    }
+    if (si && ['board', 'plane'].includes(k)) schema.material = menu('接触材料', B.materialNames);
+    if (schema.material) data.material ??= 'custom';
     if (si && k === 'probe') schema.rad = number('探测半径', 0.01, 100, 'm');
     if (si && k === 'plane') schema.mu = number('摩擦系数', 0, 1);
     if (k === 'ball' && !si) data.massScale = D.mass(host);
+    if (k === 'meter') {
+      const choices = { 0: '未连接' },
+        refs = { 0: '仪表原点 / 第一条连接' };
+      for (const b of w.bodies) {
+        if (D.meter.eligible(b)) choices[b.id] = D.labels[b.k] + ' ' + b.id;
+        if (B.body(b)) refs[b.id] = B.name(b);
+      }
+      Object.assign(schema, {
+        subject: menu('测量对象', choices),
+        channel: menu('测量量', D.meter.names),
+        reference: menu('参考物体', refs),
+        every: number('采样间隔', 1, 400, '步', 1),
+        threshold: number('触发阈值', -1e12, 1e12, D.meter.channels[data.channel][1]),
+        edge: menu('触发方向', { rising: '上升', falling: '下降', both: '双向', off: '只测量' }),
+      });
+      data.subject = String(host.subject);
+      data.reference = String(host.reference);
+    }
     if (k === 'cell') {
+      data.temperature = D.pneumatics.temperature(host);
+      if (D.pneumatics.link(w, host.id)) {
+        delete schema.target;
+        delete schema.volume;
+      }
       const feeds = { none: '未取样' };
       for (const b of w.bodies) if (b.k === 'm') feeds[b.id] = 'H₂ ' + b.id;
       if (host.feed && !feeds[host.feed]) feeds[host.feed] = '已取样 H₂ ' + host.feed;
@@ -182,6 +241,10 @@ const LiveControls = (() => {
   }
   const aliases = {
     p: 'p',
+    方块: 'box',
+    车轮: 'wheel',
+    轮: 'wheel',
+    球: 'ball',
     'p+': 'p',
     'p⁺': 'p',
     e: 'e',
@@ -212,14 +275,15 @@ const LiveControls = (() => {
         !(
           parts.length === 3 ||
           (moving && parts.length === 6) ||
-          (si && k === 'ball' && parts.length === 7)
+          (si && ['ball', 'box', 'wheel'].includes(k) && parts.length === 7)
         )
       )
         throw Error(`第 ${i + 1} 行请填类型和三轴位置，运动物体可再填三轴速度`);
       const data = {};
       try {
         [...axes, ...(moving ? speeds : [])].forEach((key, j) => {
-          const limit = j < 3 ? D.positionLimit : si && k === 'ball' ? 1000 : 6;
+          const limit =
+            j < 3 ? D.positionLimit : si && ['ball', 'box', 'wheel'].includes(k) ? 1000 : 6;
           data[key] = parse(number(key, -limit, limit), parts[j] ?? 0);
         });
         if (parts.length === 7) data.massKg = parse(sphere.massKg, parts[6]);
@@ -236,11 +300,24 @@ const LiveControls = (() => {
   }
   function editObject(w, o, values) {
     const { feed, ...attrs } = values;
+    if (o.k === 'meter') {
+      for (const key of ['subject', 'reference']) if (key in attrs) attrs[key] = Number(attrs[key]);
+      if (Object.keys(attrs).some((k) => !axes.includes(k) && attrs[k] !== o[k])) D.meter.reset(o);
+    }
     if ((attrs.pin ?? o.pin) && speeds.some((k) => attrs[k]))
       throw Error('请先解除固定，或在同一批中取消固定');
-    Object.assign(o, attrs);
-    if (D.macro.isBall(o) && axes.some((key) => key in attrs)) delete o.lastGate;
-    if (D.macro.isBall(o) && (attrs.pin ?? o.pin)) {
+    if (B.body(o) || attrs.material) {
+      if (B.rigid(o) && angles.some((a) => a in attrs)) D.turnGroup(w, o, attrs);
+      if (
+        B.body(o) &&
+        w.hinges?.some((s) => s.a === o.id || s.b === o.id) &&
+        axes.some((a) => a in attrs)
+      )
+        D.macro.structure.translate(w, o, P.diff({ ...o, ...attrs }, o));
+      B.apply(o, attrs);
+    } else Object.assign(o, attrs);
+    if (D.macro.isBody(o) && axes.some((key) => key in attrs)) delete o.lastGate;
+    if (D.macro.isBody(o) && (attrs.pin ?? o.pin)) {
       if (attrs.wx || attrs.wy || attrs.wz) throw Error('请先解除固定，再设置角速度');
       Object.assign(o, { wx: 0, wy: 0, wz: 0 });
     }
@@ -248,11 +325,20 @@ const LiveControls = (() => {
     if (angles.some((a) => Object.hasOwn(attrs, a))) D.steer(o);
     if (attrs.on === true) o.last = -1000;
     if (feed === 'none') {
-      o.feed = null;
-      o.origin = null;
-      o.custom = false;
-      if (!Object.hasOwn(attrs, 'intake')) o.intake = false;
+      D.emptyCell(w, o);
+      if (Object.hasOwn(attrs, 'intake')) o.intake = attrs.intake;
     } else if (feed && Number(feed) !== o.feed) D.fill(w, o, D.byId(w, Number(feed)));
+    if (D.pneumatics.link(w, o.id)) {
+      if (axes.concat(angles).some((k) => k in attrs)) D.pneumatics.align(w, o.id);
+      if (o.k === 'cell' && 'amount' in attrs) D.pneumatics.reset(D.pneumatics.link(w, o.id));
+    }
+    if (
+      o.k === 'cell' &&
+      o.water > 0 &&
+      (D.pneumatics.temperature(o) !== D.gasConstants.T ||
+        D.pneumatics.link(w, o.id)?.mode === 'adiabatic')
+    )
+      throw Error('含水时只支持 298.15 K 等温。请将用水量调为 0，或调整温度和工作模式。');
     if (o.k === 'plane') w.pairs = {};
     else if (D.mobile(o)) clearTimers(w, o.id);
   }
@@ -263,10 +349,13 @@ const LiveControls = (() => {
       changes = [],
       plans = [],
       pairings = new Map();
-    const rows = parseRows(text, !w.bodies.some((o) => o.k === 'ball' && !D.macro.isBall(o)));
-    if (rows.some((r) => r.k === 'ball' || r.k === 'timer') && !D.macro.enable(w) &&
-        rows.some((r) => r.k === 'timer'))
-      throw Error('旧版碰撞球使用微观单位，请新建空白页布置光电门');
+    const rows = parseRows(text, !w.bodies.some((o) => o.k === 'ball' && !D.macro.isBody(o)));
+    if (
+      rows.some((r) => ['ball', 'box', 'wheel', 'board', 'timer', 'meter'].includes(r.k)) &&
+      !D.macro.enable(w) &&
+      rows.some((r) => ['board', 'timer', 'box', 'wheel', 'meter'].includes(r.k))
+    )
+      throw Error('旧版碰撞球使用微观单位，请新建空白页布置宏观器材');
     for (const [key, patch] of Object.entries(patches)) {
       const item = resolve(w, key);
       if (!item) throw Error(`目标 ${key.slice(2)} 已变化，请清除或修正输入`);
@@ -330,6 +419,12 @@ const LiveControls = (() => {
     for (const [uid, to] of pairings) if (D.targetOf(w, uid) !== to) D.assign(w, uid, to);
     if (w.bodies.length + rows.length > 48) throw Error('本页最多容纳 48 件对象，请减少新增行');
     for (const { k, data } of rows) added.push(keyOf(D.add(w, k, data)));
+    if (!D.macro.structure.valid(w))
+      throw Error('请检查板尺寸与定长杆，球的半径之和不能大于杆长。');
+    if (!D.meter.valid(w))
+      throw Error('选择与测量量匹配的负载或气室，参考物体须不同，间隔须为整步');
+    if (!D.pneumatics.valid(w)) throw Error('含水时仅支持 298.15 K 等温，或将水量设为 0 后改温度');
+    if (!D.macro.valid(w)) throw Error('宏观参数超出范围，请检查质量、几何尺寸与连接');
     const orbits = orbit ? setOrbit(w, orbit, patches) : [];
     changes.push(...orbits);
     const summary = changes
@@ -481,6 +576,78 @@ const LiveControls = (() => {
     D.add(w, 'plane', { z: 0, ry: 0, rest: 0.85, mu: 0.42 });
     return w;
   }
+  // Add ordinary, independently editable balls and rods. No cart controller runs
+  // after insertion. The surface basis is used only to set initial coordinates.
+  function addCart(w, ramp = null, center = P.V(0, 0, 1.25), massKg = 1.2, fx = 0) {
+    if (w.bodies.length > 43 || (w.rods?.length || 0) > 86)
+      throw Error('小车需要 5 个对象和 10 根杆的空间');
+    if (!D.macro.enable(w)) throw Error('旧版球使用微观单位，请另建一页');
+    const { i, j, n } = P.basis(ramp || { rx: 0, ry: 0, a: 0 });
+    const radius = 0.18;
+    const base = ramp
+      ? P.offset(
+          P.offset(ramp, n, ramp.thickness / 2 + radius),
+          i,
+          Math.sign(i.z) * Math.max(0, ramp.length / 2 - 0.81),
+        )
+      : center;
+    const common = { rest: 0.04, mu: 0.75 };
+    const cargo = D.add(w, 'ball', {
+      ...P.offset(base, n, 0.4),
+      ...common,
+      radius: 0.235,
+      massKg,
+      fx,
+      cartPart: 'load',
+    });
+    const members = [cargo];
+    for (const x of [-0.48, 0.48])
+      for (const y of [-0.33, 0.33]) {
+        const wheel = D.add(w, 'ball', {
+          ...P.offset(P.offset(base, i, x), j, y),
+          ...common,
+          radius,
+          massKg: 0.35,
+          cartPart: 'roller',
+        });
+        for (const b of members) D.macro.structure.connect(w, b.id, wheel.id);
+        members.push(wheel);
+      }
+    return cargo;
+  }
+  function cartScene() {
+    const w = D.blank();
+    const ramp = { ...D.macro.structure.board, rx: 0, a: 0, x: -0.8, y: 0, z: 1.35 };
+    addCart(w, ramp);
+    D.add(w, 'board', ramp);
+    D.add(w, 'plane', { z: 0, ry: 0, rest: 0.1, mu: 0.6, separate: 'allow' });
+    return w;
+  }
+  function tuneCart(w, loadId, boardId, settings) {
+    const load = D.byId(w, loadId),
+      ramp = D.byId(w, boardId);
+    if (!D.macro.isBody(load) || ramp?.k !== 'board') throw Error('需要当前页中的载荷球与有限板');
+    const ry = parse(resolve(w, keyOf(ramp)).schema.ry, settings.ry);
+    const massKg = parse(sphere.massKg, settings.massKg),
+      fx = parse(sphere.fx, settings.fx);
+    // Only the initial setup follows a change of incline. During a run the
+    // board alone turns, so moving the support can actually release the load.
+    if (!w.frame && ry !== ramp.ry) {
+      const before = P.basis(ramp),
+        after = P.basis({ ...ramp, ry });
+      const group = D.macro.structure.component(w, load.id);
+      if (group.some((b) => b.pin || b.held)) throw Error('调整初态坡角前，请先解除小车的固定');
+      for (const b of group) {
+        const local = P.diff(b, ramp);
+        let pos = P.xyz(ramp);
+        for (const k of ['i', 'j', 'n']) pos = P.offset(pos, after[k], P.inner(local, before[k]));
+        Object.assign(b, pos);
+      }
+    }
+    ramp.ry = ry;
+    Object.assign(load, { massKg, fx });
+    return `板 ${boardId} 旋转 Y ${ry}° · 载荷 ${massKg} kg · X 推力 ${fx} N`;
+  }
   function timingScene() {
     const w = D.blank();
     D.macro.enable(w);
@@ -495,11 +662,20 @@ const LiveControls = (() => {
     const w = D.blank();
     D.macro.enable(w);
     w.macro.gravity = 0;
-    const ball = (x, vx, massKg = 1, y = 0) => D.add(w, 'ball', {
-      x, y, z: 1.3, vx, massKg, radius: 0.32, rest: 1, mu: 0,
-    });
+    const ball = (x, vx, massKg = 1, y = 0) =>
+      D.add(w, 'ball', {
+        x,
+        y,
+        z: 1.3,
+        vx,
+        massKg,
+        radius: 0.32,
+        rest: 1,
+        mu: 0,
+      });
     if (kind === 'spring') {
-      const a = ball(-1.5, 0), b = ball(1.5, 0, 2);
+      const a = ball(-1.5, 0),
+        b = ball(1.5, 0, 2);
       D.macro.coupling.connect(w, a.id, b.id, { length: 2.2, stiffness: 6, damping: 0.08 });
       return w;
     }
@@ -513,18 +689,35 @@ const LiveControls = (() => {
     for (const x of [-3.1, 3.1]) D.add(w, 'plane', { x, rest: 1, mu: 0, separate: 'allow' });
     // Visible and removable side walls keep oblique rebounds in the working area.
     if (kind !== 'chain')
-      for (const y of [-2.5, 2.5]) D.add(w, 'plane', { y, a: 90, rest: 1, mu: 0, separate: 'allow' });
+      for (const y of [-2.5, 2.5])
+        D.add(w, 'plane', { y, a: 90, rest: 1, mu: 0, separate: 'allow' });
     return w;
   }
   // Apply a single intervention to a copy of the player's actual first frame.
   function variation(kind, initial) {
     if (!initial.macro || !kind) return null;
     const w = N.snapshot(initial);
-    const balls = w.bodies.filter(D.macro.isBall);
+    const balls = w.bodies.filter(D.macro.isBody);
     const b = balls[1];
     if (!balls.length || balls.some((o) => o.held)) return null;
     let name;
-    if (kind === 'timing' && !balls[0].pin) {
+    if (kind === 'forecast') {
+      const floor = w.bodies.find((o) => o.k === 'plane');
+      if (!floor) return null;
+      floor.solid = floor.solid === 'pass' ? 'bounce' : 'pass';
+      name = '平面改为' + (floor.solid === 'pass' ? '放行' : '反弹');
+    } else if (kind === 'piston') {
+      const chamber = w.bodies.find((o) => o.k === 'cell' && D.pneumatics.link(w, o.id));
+      if (!chamber) return null;
+      chamber.amount = chamber.amount === 24 ? 33 : 24;
+      name = '指定气量改为 ' + chamber.amount + ' mmol';
+    } else if (kind === 'drive') {
+      const floor = w.bodies.find((o) => o.k === 'plane' && o.solid === 'bounce');
+      if (!floor || !w.hinges?.length) return null;
+      floor.mu = floor.mu === 0 ? 0.82 : 0;
+      if (floor.material) floor.material = 'custom';
+      name = '地面摩擦系数改为 ' + floor.mu;
+    } else if (kind === 'timing' && !balls[0].pin) {
       const a = balls[0];
       a.vx = a.vx && Math.abs(a.vx) >= 0.001 ? a.vx / 2 : 3;
       name = '球 ' + a.id + ' 的 X 初速度改为 ' + +a.vx.toPrecision(5) + ' m/s';
@@ -535,12 +728,21 @@ const LiveControls = (() => {
     } else if (kind === 'duel') {
       b.y += 0.4;
       name = '球 ' + b.id + ' 的 Y 坐标 +0.4 m';
+    } else if (kind === 'spin' && balls[0].k === 'box' && b.k === 'ball') {
+      b.y = balls[0].y + (b.y === balls[0].y ? 0.2 : 0);
+      name = '球 ' + b.id + ' 的 Y 坐标改为 ' + b.y + ' m';
     } else if (kind === 'glance') {
       b.rest = b.rest === 0.3 ? 1 : 0.3;
       name = '球 ' + b.id + ' 的恢复系数改为 ' + b.rest;
     } else if (kind === 'chain') {
       b.massKg *= b.massKg <= 5e5 ? 2 : 0.5;
       name = '球 ' + b.id + ' 的质量改为 ' + +b.massKg.toFixed(4) + ' kg';
+    } else if (kind === 'cart') {
+      const load = balls.find((o) => o.cartPart === 'load');
+      if (!load || load.pin || !w.rods?.some((s) => s.a === load.id || s.b === load.id))
+        return null;
+      load.fx = load.fx === 3 ? 0 : 3;
+      name = '载荷球 ' + load.id + ' 的 X 推力改为 ' + load.fx + ' N';
     } else if (kind === 'spring' && w.springs?.length) {
       const s = w.springs[0];
       s.damping = s.damping === 1.5 ? 0 : 1.5;
@@ -564,6 +766,30 @@ const LiveControls = (() => {
         );
       setOrbit(w, draft);
     }
+    return w;
+  }
+  function pistonScene() {
+    const w = defaultScene();
+    const c = D.add(w, 'cell', { x: -0.56, y: -0.74, z: 0.7, amount: 33 });
+    const b = D.add(w, 'box', { length: 0.48, width: 0.48, height: 0.48, massKg: 2.4 });
+    D.pneumatics.connect(w, c.id, b.id, { arm: 2.7 });
+    D.add(w, 'meter', {
+      x: -1.65,
+      y: -0.83,
+      z: 0.52,
+      subject: c.id,
+      channel: 'pressure',
+      threshold: 101.325,
+      edge: 'both',
+    });
+    D.add(w, 'meter', {
+      x: 2.64,
+      y: -1.24,
+      z: 0.12,
+      subject: c.id,
+      channel: 'stroke',
+      threshold: 0.6,
+    });
     return w;
   }
   function exchangeScene() {
@@ -592,11 +818,30 @@ const LiveControls = (() => {
         energy: ['相对能量', 'eV'],
         rv: ['伸缩速度', 'Å/fs'],
       });
+    if (item.k === 'meter') {
+      const [name, unit] = D.meter.channels[item.host.channel];
+      Object.assign(names, {
+        reading: [name, unit],
+        low: ['最小值', unit],
+        high: ['最大值', unit],
+        crossings: ['越过阈值', '次'],
+      });
+    }
     if (item.k === 'cell')
       Object.assign(names, {
         pressure: ['氢分压', 'kPa'],
         liquid: ['液相量', 'mmol'],
         volume: ['气相容积', 'L'],
+        temperature: ['温度', 'K'],
+        ...(!item.schema.target
+          ? {
+              stroke: ['活塞行程', 'm'],
+              pistonForce: ['压差推力', 'N'],
+              gasWork: ['气体做功', 'J'],
+              work: ['扣背压净功', 'J'],
+              power: ['压差功率', 'W'],
+            }
+          : {}),
       });
     if (['gate', 'plane', 'beam'].includes(item.k)) names.hitLight = ['光束命中', '束'];
     if (item.k === 'beam') names.energy = ['光子能量', 'eV'];
@@ -609,7 +854,7 @@ const LiveControls = (() => {
       });
     const length = item.schema.x.unit,
       speedUnit = item.schema.vx?.unit;
-    if (D.macro.isBall(item.host))
+    if (D.macro.isBody(item.host))
       Object.assign(names, {
         z: ['高度 Z', 'm'],
         kinetic: ['平动动能', 'J'],
@@ -621,13 +866,18 @@ const LiveControls = (() => {
         actualAcceleration: ['实算加速度大小', 'm/s²'],
         meanNormal: ['平均法向力大小', 'N'],
         meanTangent: ['平均切向力大小', 'N'],
+        meanRod: ['杆合力大小', 'N'],
         drag: ['阻力大小', 'N'],
+        angularSpeed: ['角速率', 'rad/s'],
+        meanJoint: ['转轴合力大小', 'N'],
+        meanAxleTorque: ['轴转矩大小', 'N·m'],
+        angularAcceleration: ['角加速度大小', 'rad/s²'],
       });
     if (D.mobile(item.host)) names.speed = ['速率', speedUnit];
     for (const k of axes) names[k] ??= ['位置 ' + k.toUpperCase(), length];
     if (D.mobile(item.host))
       for (const k of speeds) names[k] = ['速度 ' + k[1].toUpperCase(), speedUnit];
-    if (item.k === 'plane') names.targets = ['接触次数', '次'];
+    if (item.k === 'plane' || item.k === 'board') names.targets = ['撞击次数', '次'];
     names.count = ['对象数量', '件'];
     return names;
   }
@@ -643,8 +893,20 @@ const LiveControls = (() => {
     if (!o) return null;
     if (o.k === 'timer' && ['interval', 'displacementRate', 'lastSpeed'].includes(kind))
       return o.latest?.[kind === 'lastSpeed' ? 'speed' : kind] ?? null;
-    if (D.macro.isBall(o) && ['actualAcceleration', 'meanNormal', 'meanTangent'].includes(kind))
-      return o.stepReading ? P.norm(o.stepReading[kind]) : null;
+    if (kind === 'angularSpeed' && B.body(o)) return P.norm(B.spin(o));
+    if (
+      B.body(o) &&
+      [
+        'actualAcceleration',
+        'meanNormal',
+        'meanTangent',
+        'meanRod',
+        'meanJoint',
+        'meanAxleTorque',
+        'angularAcceleration',
+      ].includes(kind)
+    )
+      return o.stepReading?.[kind] ? P.norm(o.stepReading[kind]) : null;
     if (kind.startsWith('rel')) {
       const axis = kind[3];
       if (A.composite(o)) return A.sites(o)[0].r[axis];
@@ -658,7 +920,7 @@ const LiveControls = (() => {
       return rel ? (kind === 'gap' ? rel.r : rel.force) : null;
     }
     if (
-      D.macro.isBall(o) &&
+      D.macro.isBody(o) &&
       ['energy', 'rotational', 'kinetic', 'potential', 'momentum', 'acceleration', 'drag'].includes(
         kind,
       )
@@ -666,11 +928,18 @@ const LiveControls = (() => {
       const v = D.macro.read(w.macro, o, w)[kind];
       return typeof v === 'number' ? v : P.norm(v);
     }
+    if (o.k === 'cell') {
+      if (kind === 'temperature') return D.pneumatics.temperature(o);
+      if (['stroke', 'pistonForce', 'gasWork', 'work', 'power'].includes(kind))
+        return D.meter.read(w, { subject: o.id, channel: kind === 'pistonForce' ? 'force' : kind });
+    }
     if (kind === 'speed') return P.norm(D.vel(o));
     if (kind === 'pressure' || kind === 'liquid') return D.gas(o)[kind];
     if (kind === 'energy' && o.k === 'm') return D.molecule(o, w.rules.strength).energy;
     if (kind === 'targets')
-      return w.macro ? (o.impacts || 0) : w.events.filter((e) => e.type === 'hit' && e.target === o.id).length;
+      return w.macro
+        ? o.impacts || 0
+        : w.events.filter((e) => e.type === 'hit' && e.target === o.id).length;
     if (kind === 'hitLight')
       return w.bodies.filter(
         (x) =>
@@ -738,6 +1007,18 @@ const LiveControls = (() => {
     timingScene,
     interactionScene,
     variation,
+    forecastScene: machines.forecastScene,
+    spinScene: machines.spinScene,
+    pistonScene,
+    driveScene,
+    addVehicle,
+    tuneMotor,
+    bodySchema,
+    cartScene,
+    addCart,
+    collectStructure,
+    placeStructure,
+    tuneCart,
     massScene,
     defaultScene,
     exchangeScene,

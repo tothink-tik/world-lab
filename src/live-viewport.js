@@ -11,12 +11,17 @@ function createSpaceCanvas(canvas, api) {
     h: '#76eadd',
     m: '#6af8c4',
     plane: '#9faafe',
+    board: '#6ae1da',
     beam: '#ffba60',
     gate: '#ffbd67',
     probe: '#e39cff',
     timer: '#52e4dc',
     screen: '#6ab1ee',
     ball: '#f7bb59',
+    box: '#f1b876',
+    wheel: '#94d3ef',
+    meter: '#82dfda',
+    roller: '#74ccff',
     cell: '#73d8e9',
   };
   const axes = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)],
@@ -141,9 +146,23 @@ function createSpaceCanvas(canvas, api) {
     ctx.fillText(s, p.x, p.y);
     ctx.restore();
   }
+  const solids = createSolidView({
+    proj,
+    seg,
+    line,
+    polygon,
+    ring,
+    dot,
+    text,
+    ctx,
+    pick: (it) => items.push(it),
+    eye: () => offset(cam.center, forward, -20),
+  });
   function sphere(p, r, k, tint) {
     const c = tint || colors[k],
-      dark = tint ? '#22598d' : { p: '#9e3627', e: '#0a5ca9', h: '#147c82', m: '#0c875e', ball: '#925527' }[k];
+      dark = tint
+        ? '#22598d'
+        : { p: '#9e3627', e: '#0a5ca9', h: '#147c82', m: '#0c875e', ball: '#925527' }[k];
     halo(p, r * 2.3, c, 0.29);
     const g = ctx.createRadialGradient(p.x - r * 0.34, p.y - r * 0.5, r * 0.04, p.x, p.y, r * 1.05);
     g.addColorStop(0, '#ffffff');
@@ -163,18 +182,79 @@ function createSpaceCanvas(canvas, api) {
     ctx.fillRect(0, 0, W, H);
     halo({ x: W * 0.51, y: H * 0.5 }, Math.min(W * 0.79, H * 0.96), '#2b5066', 0.29);
     if (!t.grid) return;
-    const N = 13;
+    const N = 13,
+      cx = Math.round(cam.center.x),
+      cy = Math.round(cam.center.y);
     for (let j = -N * 2; j <= N * 2; j++) {
       const v = j / 2,
         alpha = j % 2 === 0 ? 0.38 : 0.15;
-      seg(V(v, -N, 0), V(v, N, 0), v === 0 ? '#5cd789' : '#43607a', 1, v === 0 ? 0.53 : alpha);
-      seg(V(-N, v, 0), V(N, v, 0), v === 0 ? '#ed776d' : '#43607a', 1, v === 0 ? 0.53 : alpha);
+      const x = cx + v,
+        y = cy + v;
+      seg(
+        V(x, cy - N, 0),
+        V(x, cy + N, 0),
+        x === 0 ? '#5cd789' : '#43607a',
+        1,
+        x === 0 ? 0.53 : alpha,
+      );
+      seg(
+        V(cx - N, y, 0),
+        V(cx + N, y, 0),
+        y === 0 ? '#ed776d' : '#43607a',
+        1,
+        y === 0 ? 0.53 : alpha,
+      );
     }
     for (let i = -6; i <= 6; i++)
-      for (let j = -6; j <= 6; j++) dot(proj(V(i, j, 0)), 1, '#84afc9', 0.46);
+      for (let j = -6; j <= 6; j++) dot(proj(V(cx + i, cy + j, 0)), 1, '#84afc9', 0.46);
     const p = proj(V(0, 0, 0));
     ring(p, 6, '#d6e9ed', 0.65);
     dot(p, 1.5, '#efffff');
+  }
+  function board(o, sel) {
+    const {
+      axes: [i, j, n],
+      half: [l, h, d],
+    } = D.macro.structure.box(o);
+    const pt = (x, y, z) => proj(offset(offset(offset(o, i, x), j, y), n, z));
+    const color = o.solid === 'stick' ? '#dcadff' : solids.material(o, colors.board);
+    const ghost = o.solid === 'pass';
+    const face = (z) => [pt(-l, -h, z), pt(l, -h, z), pt(l, h, z), pt(-l, h, z)];
+    const top = face(d),
+      bottom = face(-d);
+    const sides = [0, 1, 2, 3].map((k) => {
+      const next = (k + 1) % 4;
+      return [top[k], top[next], bottom[next], bottom[k]];
+    });
+    const depth = (corners) => corners.reduce((s, p) => s + p.d, 0);
+    const surface = depth(top) < depth(bottom) ? top : bottom;
+    const z = surface === top ? d : -d;
+    const faces = [...sides, top, bottom].sort((a, b) => depth(b) - depth(a));
+    for (const corners of faces) {
+      const paint =
+        corners === surface ? '#266073' : sides.includes(corners) ? '#174154' : '#102a3c';
+      polygon(corners, paint, ghost ? 0.08 : 0.93, sel ? '#c8fff4' : color, sel ? 1.6 : 0.85);
+      items.push({ o, p: proj(o), r: 5, corners });
+    }
+    for (const s of [-1, 1]) {
+      const y = s * h * 0.85;
+      line([pt(-l, y, z), pt(l, y, z)], '#93ebfa', 1.35, 0.75);
+      line([pt(s * l, -h, z), pt(s * l, h, z)], '#ffbe66', 3.2);
+    }
+    line([pt(-l, 0, z), pt(l, 0, z)], '#a6eaee', 1.1, 0.65, [6, 6]);
+    for (let k = 1; k * 0.25 < 2 * l; k++) {
+      const x = -l + k * 0.25;
+      line([pt(x, -h, z), pt(x, -h * (k % 4 ? 0.9 : 0.74), z)], '#e0fcff', 1.2, 0.8);
+    }
+  }
+  function rods(w, selected) {
+    for (const { a, b } of D.macro.structure.pairs(w)) {
+      const active = a === selected || b === selected;
+      const width = Math.max(2, Math.min(9, proj(a).f * 0.047));
+      seg(a, b, '#0a1c2d', width + 2);
+      seg(a, b, active ? '#54cfc3' : '#678798', width);
+      seg(a, b, active ? '#e3ffed' : '#cde2e9', width * 0.36);
+    }
   }
   function plane(o, sel) {
     const b = basis(o),
@@ -188,7 +268,7 @@ function createSpaceCanvas(canvas, api) {
     if (!sel && o.solid === 'bounce' && o.separate === 'allow') {
       polygon(corners, color, 0.035);
       line([...corners, corners[0]], color, 1.15, 0.47);
-      line([pt(0,-h), pt(0,h)], color, 1.1, 0.45, [5, 5]);
+      line([pt(0, -h), pt(0, h)], color, 1.1, 0.45, [5, 5]);
       for (const q of corners) dot(q, 2, color);
       ring(proj(o), 4, color, 0.8);
       items.push({ o, p: proj(o), r: 12, corners, edgesOnly: true });
@@ -320,11 +400,7 @@ function createSpaceCanvas(canvas, api) {
     const x = (tail.y - b.y) * 0.57,
       y = (b.x - tail.x) * 0.57;
     line([a, b], color, 1.8, 0.95);
-    polygon(
-      [b, { x: tail.x + x, y: tail.y + y }, { x: tail.x - x, y: tail.y - y }],
-      color,
-      0.95,
-    );
+    polygon([b, { x: tail.x + x, y: tail.y + y }, { x: tail.x - x, y: tail.y - y }], color, 0.95);
     if (name) {
       const at = offset2(b, a, -15);
       halo(at, 25, '#061521', 0.9);
@@ -338,6 +414,10 @@ function createSpaceCanvas(canvas, api) {
       [V(o.fx, o.fy, o.fz), '外力', '#fc9edd'],
       [s.drag, '风阻', '#b9aeff'],
       [s.spring, '弹力', '#73e8f5'],
+      [o.stepReading?.meanJoint, '转轴', '#ffda8d'],
+      [o.stepReading?.meanPiston, '活塞', '#7eebee'],
+      [o.stepReading?.meanGuide, '导轨', '#c6a2ff'],
+      [o.stepReading?.meanRod, '杆合力', '#63e6d6'],
       [o.stepReading?.meanNormal, '法向', '#7ef9c8'],
       [o.stepReading?.meanTangent, '切向', '#80caff'],
     ].filter(([v]) => v && norm(v) > 1e-9);
@@ -345,29 +425,47 @@ function createSpaceCanvas(canvas, api) {
     const largest = Math.max(...loads.map(([v]) => norm(v)));
     const scale = Math.min(22, H / 24) / (proj(o).f * largest);
     for (const [v, name, c] of loads)
-      velocityArrow(o, times(v, scale), r + 5, c,
-        (H < 300 && norm(v) < 0.2 * largest) || name === '弹力' ? '' : name);
+      velocityArrow(
+        o,
+        times(v, scale),
+        r + 5,
+        c,
+        (H < 300 && norm(v) < 0.2 * largest) || name === '弹力' ? '' : name,
+      );
   }
   function spring(pair) {
     const { a, b } = pair;
     const { length, load } = D.macro.coupling.read(pair);
-    const span = length - a.radius - b.radius;
+    const G = D.macro.geometry;
+    const extent = (o) => G.extent(G.shape(o), unit(diff(a, b)));
+    const ra = extent(a),
+      rb = extent(b);
+    const span = length - ra - rb;
     if (span < 0.002) return;
-    const n = unit(diff(b, a)), u = unit(P.cross(n, Math.abs(n.z) < 0.97 ? axes[2] : axes[1]));
-    const v = P.cross(n, u), size = Math.min(span / 6, a.radius * 0.45, b.radius * 0.45, 0.16);
+    const n = unit(diff(b, a)),
+      u = unit(P.cross(n, Math.abs(n.z) < 0.97 ? axes[2] : axes[1]));
+    const v = P.cross(n, u),
+      size = Math.min(span / 6, ra * 0.45, rb * 0.45, 0.16);
     const c = load >= 0 ? '#73dbc9' : '#f3a77d';
     const coil = Array.from({ length: 161 }, (_, k) => {
-      const t = k / 160, angle = 10 * tau * t;
+      const t = k / 160,
+        angle = 10 * tau * t;
       const rad = size * Math.min(1, t * 15, (1 - t) * 15);
-      const p = offset(a, n, a.radius + t * span);
+      const p = offset(a, n, ra + t * span);
       return proj(offset(offset(p, u, rad * Math.cos(angle)), v, rad * Math.sin(angle)));
     });
     line(coil, '#08151f', 4, 0.87);
     line(coil, c, 1.7, 0.94);
     if (H > 170) {
       const middle = proj(offset(a, n, length / 2));
-      text((load >= 0 ? '拉 ' : '推 ') + Math.abs(load).toFixed(2) + ' N',
-        { x: middle.x, y: middle.y + middle.f * size + 17 }, c, 12, 'center', true);
+      text(
+        (load >= 0 ? '拉 ' : '推 ') + Math.abs(load).toFixed(2) + ' N',
+        { x: middle.x, y: middle.y + middle.f * size + 17 },
+        c,
+        12,
+        'center',
+        true,
+      );
     }
   }
   function microBody(o, w, sel) {
@@ -422,10 +520,19 @@ function createSpaceCanvas(canvas, api) {
       7,
       f * ({ e: 0.118, p: 0.205, h: 0.215, m: 0.19, ball: o.radius, beam: 0.14 }[o.k] || 0.2),
     );
+    if (o.k === 'meter') return solids.meter(o, w, sel);
+    if (D.macro.body.rigid(o)) {
+      const vehicle = o.k === 'box' && w.hinges?.some((s) => s.a === o.id);
+      r = o.k === 'wheel' ? solids.wheel(o, sel) : solids.box(o, sel, vehicle);
+      if (sel && forces) forceDiagram(w, o, r);
+      else if (sel && !o.pin && !o.held) velocityArrow(o, times(D.vel(o), 0.12), r);
+      items.push({ o, p, r: Math.min(11, r) });
+      return r;
+    }
     if (o.k === 'timer') {
       const { i, j, n } = basis(o);
       const point = (a) => proj(offset(offset(o, i, o.rad * Math.cos(a)), j, o.rad * Math.sin(a)));
-      const hoop = Array.from({ length: 65 }, (_, k) => point(k * tau / 64));
+      const hoop = Array.from({ length: 65 }, (_, k) => point((k * tau) / 64));
       const active = o.latest && w.frame * D.macro.dt - o.latest.seconds < 0.25;
       polygon(hoop, c, active ? 0.26 : 0.055, c, 1);
       line(hoop, c, active ? 3.5 : 1.8, active || sel ? 1 : 0.76);
@@ -436,7 +543,14 @@ function createSpaceCanvas(canvas, api) {
         ring(q, 5, c, 1, 2);
         dot(q, 2, active ? 'white' : c);
       }
-      if (sel) velocityArrow(o, times(n, (o.direction === 'negative' ? -1 : 1) * 0.24), 8, c, o.direction === 'negative' ? '−n' : '+n');
+      if (sel)
+        velocityArrow(
+          o,
+          times(n, (o.direction === 'negative' ? -1 : 1) * 0.24),
+          8,
+          c,
+          o.direction === 'negative' ? '−n' : '+n',
+        );
       ring(p, 4, c);
       r = 10;
     } else if (o.k === 'probe') {
@@ -472,6 +586,8 @@ function createSpaceCanvas(canvas, api) {
       dot(b, 6, o.on ? '#fffccb' : '#635240');
       r = 17;
     } else if (o.k === 'cell') {
+      const piston = D.pneumatics.link(w, o.id);
+      if (piston) return solids.chamber(o, piston, sel);
       chamber(o, w);
       r = 32;
     } else if (o.k === 'm') {
@@ -492,10 +608,22 @@ function createSpaceCanvas(canvas, api) {
     } else {
       if (o.k === 'h' && sel && !o.pin) velocityArrow(o, D.vel(o), r);
       if (o.k === 'e' || o.k === 'p') halo(p, r * 4, c, 0.28);
-      sphere(p, r, o.k, D.macro.isBall(o) && o.id % 2 === 0 ? '#74ccff' : null);
-      if (D.macro.isBall(o)) {
-        if (forces && (sel || w.springs?.some((s) => s.a === o.id || s.b === o.id))) forceDiagram(w, o, r);
-        else if (!o.pin && !o.held) velocityArrow(o, times(D.vel(o), 0.1), r);
+      sphere(
+        p,
+        r,
+        o.k,
+        solids.material(
+          o,
+          D.macro.isBody(o) && (o.cartPart === 'roller' || (!o.cartPart && o.id % 2 === 0))
+            ? '#74ccff'
+            : null,
+        ),
+      );
+      if (D.macro.isBody(o)) {
+        if (forces && (sel || w.springs?.some((s) => s.a === o.id || s.b === o.id)))
+          forceDiagram(w, o, r);
+        else if (!o.pin && !o.held && (sel || o.cartPart !== 'roller'))
+          velocityArrow(o, times(D.vel(o), 0.1), r);
         const marker = V(o.mx, o.my, o.mz);
         const visible = inner(marker, forward) < 0 ? marker : times(marker, -1);
         const dot = proj(offset(o, visible, o.radius * 0.94));
@@ -527,36 +655,56 @@ function createSpaceCanvas(canvas, api) {
       ? o.k === 'h'
         ? 'p⁺  ' + D.scale.sites(o)[0].p + '   ·   e⁻  ' + D.scale.sites(o)[0].e + '   束缚'
         : '2p⁺ · 2e⁻   分子'
-      : D.macro.isBall(o) ? '球 ' + o.id :
-        D.symbols[o.k] + '  ' + D.labels[o.k] + ' ' + String(D.scale.identity(o)).padStart(2, '0');
+      : D.macro.body.rigid(o)
+        ? D.macro.body.name(o)
+        : D.macro.isBody(o)
+          ? (o.cartPart === 'load' ? '载荷 ' : o.cartPart === 'roller' ? '滚动球 ' : '球 ') + o.id
+          : D.symbols[o.k] +
+            '  ' +
+            D.labels[o.k] +
+            ' ' +
+            String(D.scale.identity(o)).padStart(2, '0');
     const title =
       (o.pin ? '▸ ' : '') +
       desc +
-      (D.macro.isBall(o) ? ' · ' + o.massKg + ' kg' : '') +
+      (D.macro.isBody(o) ? ' · ' + +o.massKg.toPrecision(5) + ' kg' : '') +
       (o.k === 'timer' ? ' · ' + o.hits + ' 次' : '') +
       (o.owner ? ' · ' + o.owner : '');
     ctx.font = '12px "Segoe UI","Microsoft YaHei UI",sans-serif';
     const w = ctx.measureText(title).width + 20,
       dir =
-        (D.macro.isBall(o) || o.k === 'timer') && groupCenter != null && p.x > w + 40 && p.x < W - w - 40
+        (D.macro.isBody(o) || o.k === 'timer') &&
+        groupCenter != null &&
+        p.x > w + 40 &&
+        p.x < W - w - 40
           ? p.x > groupCenter
             ? 1
             : -1
           : p.x > W * 0.5
             ? -1
             : 1;
-    let x = D.clamp(p.x + dir * (r + 22) + (dir < 0 ? -w : 0), 7, W - w - 7),
-      y = p.y - r - (o.k === 'timer' ? 66 : 29);
-    if (y < 10) y = p.y + r + 22;
-    for (
-      let i = 0;
-      i < 7 && used.some((m) => Math.abs(m.y - y) < 26 && m.x < x + w && m.x + m.w > x);
-      i++
-    )
-      y += 28;
+    const preferred = p.y - r - (o.k === 'timer' ? 66 : 29);
+    const candidates = [];
+    for (const shift of [0, -28, 28, -56, 56, 84, -84, 112, -112])
+      for (const side of [dir, -dir]) {
+        const x = D.clamp(p.x + side * (r + 22) + (side < 0 ? -w : 0), 7, W - w - 7);
+        const y = (preferred < 10 ? p.y + r + 22 : preferred) + shift;
+        if (
+          y < 48 ||
+          y > H - 30 ||
+          used.some(
+            (m) =>
+              m.y < y + 25 && m.y + (m.h || 22) + 3 > y && m.x < x + w + 4 && m.x + m.w + 4 > x,
+          )
+        )
+          continue;
+        candidates.push({ x, y, side });
+      }
+    if (!candidates.length) return;
+    const { x, y, side } = candidates[0];
     if (y > H - 24 || p.x < 0 || p.x > W || p.y < 0 || p.y > H) return;
     used.push({ x, w, y });
-    const corner = { x: dir === 1 ? x : x + w, y: y + 11 };
+    const corner = { x: side === 1 ? x : x + w, y: y + 11 };
     line([offset2(p, corner, r + 3), corner], c, 0.85, 0.63);
     ctx.fillStyle = sel ? '#244244' : '#111d2aef';
     ctx.strokeStyle = sel ? '#76e4c8' : '#394a5a';
@@ -636,7 +784,8 @@ function createSpaceCanvas(canvas, api) {
         }
 
         const key = o.k + D.scale.identity(o);
-        if (!paths.has(key)) paths.set(key, { k: o.k, list: [] });
+        if (!paths.has(key))
+          paths.set(key, { k: o.cartPart === 'roller' ? 'roller' : o.k, list: [] });
         paths.get(key).list.push(proj(o));
       }
     }
@@ -651,8 +800,13 @@ function createSpaceCanvas(canvas, api) {
             Math.floor((list.length * j) / 8),
             Math.floor((list.length * (j + 1)) / 8) + 1,
           );
-          line(p, colors[k], 2, 0.1 + 0.084 * j);
-          line(p, colors[k], 5, 0.04 + 0.012 * j);
+          line(
+            p,
+            colors[k],
+            k === 'roller' ? 1 : 2,
+            (0.1 + 0.084 * j) * (k === 'roller' ? 0.56 : 1),
+          );
+          if (k !== 'roller') line(p, colors[k], 5, 0.04 + 0.012 * j);
         }
       }
     }
@@ -705,6 +859,15 @@ function createSpaceCanvas(canvas, api) {
         )
           return o;
         const result = { ...o };
+        if (o.k === 'cell') result.committedPressure = D.gas(o).pressure;
+        if (D.macro.body.rigid(o)) {
+          const B = D.macro.body,
+            q0 = basis(start),
+            q1 = basis(o);
+          const blend = (v) => offset(v, diff(B.world(q1, B.toLocal(q0, v)), v), opt.fraction);
+          if (inner(q0.i, q1.i) > -0.95 && inner(q0.j, q1.j) > -0.95)
+            Object.assign(result, B.euler(B.turn(q0, blend)));
+        }
         for (const k of ['x', 'y', 'z', 'bond', 'volume'])
           if (Number.isFinite(o[k]))
             result[k] = o[k] * opt.fraction + start[k] * (1 - opt.fraction);
@@ -725,9 +888,20 @@ function createSpaceCanvas(canvas, api) {
         return result;
       });
       w = { ...w, bodies };
+      if (w.pistons?.length)
+        w.pistons = w.pistons.map((s) => ({
+          ...s,
+          x: (D.byId(w, s.cell).volume - s.base) / (0.1 * s.area),
+        }));
     }
     const cur = D.byId(w, selected);
-    if (opt.follow && D.macro.isBall(cur) && !cur.held && !grab) cam.center = P.xyz(cur);
+    if (opt.follow && D.macro.isBody(cur) && !cur.held && !grab) {
+      cam.center = w.hinges?.some((s) => s.a === cur.id)
+        ? offset(cur, V(0.38, 0, 0.1))
+        : cur.cartPart === 'load'
+          ? offset(cur, V(0.83, 0, -0.4))
+          : P.xyz(cur);
+    }
     items = [];
     gizmos = [];
     floor(opt);
@@ -744,6 +918,7 @@ function createSpaceCanvas(canvas, api) {
       if (opt.grid) line([p, proj(o)], colors[o.k], 0.95, 0.28, [3, 4]);
     }
     for (const o of order) if (['plane', 'screen', 'gate'].includes(o.k)) plane(o, o === cur);
+    for (const o of order) if (o.k === 'board') board(o, o === cur);
     if (forecast && w.frame >= forecast.first && w.frame < forecast.last)
       paths(forecast.states, w.frame - forecast.first, forecast.states.length - 1, true, 1);
     if (opt.trails) {
@@ -760,14 +935,23 @@ function createSpaceCanvas(canvas, api) {
     const gauge = D.gauge(w, selected);
     const links = drawChargeLinks(w, opt);
     for (const pair of D.macro.coupling.pairs(w)) spring(pair);
-    if (!links && cur && gauge?.b && !gauge.blocked &&
-        !w.springs?.some((s) => D.macro.coupling.between(s, cur.id, gauge.b.id))) {
+    if (w.rods?.length) rods(w, cur);
+    if (w.hinges?.length) solids.axes(w, cur);
+    if (
+      !links &&
+      cur &&
+      gauge?.b &&
+      !gauge.blocked &&
+      !w.hinges?.some((s) => D.macro.body.between(s, cur.id, gauge.b.id)) &&
+      !w.rods?.some((s) => D.macro.structure.between(s, cur.id, gauge.b.id)) &&
+      !w.springs?.some((s) => D.macro.coupling.between(s, cur.id, gauge.b.id))
+    ) {
       const a = proj(cur),
         b = proj(gauge.b);
       line([a, b], gauge.time ? '#67e7b7' : '#bed3e3', 1, gauge.time ? 0.9 : 0.44, [3, 5]);
       if (Math.hypot(a.x - b.x, a.y - b.y) > 122)
         text(
-          gauge.r.toFixed(2) + (D.macro.isBall(cur) ? ' m' : ' Å'),
+          gauge.r.toFixed(2) + (D.macro.isBody(cur) ? ' m' : ' Å'),
           { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + 14 },
           '#d5e7ef',
           11,
@@ -805,9 +989,10 @@ function createSpaceCanvas(canvas, api) {
         ring(pts.at(-1), 4, '#ffcf83', 1, 1.8);
       }
     }
-    for (const o of order) {
+    const layers = order.slice().sort((a, b) => Number(a.k === 'meter') - Number(b.k === 'meter'));
+    for (const o of layers) {
       let r = 10;
-      if (!['screen', 'gate', 'plane'].includes(o.k))
+      if (!['screen', 'gate', 'plane', 'board'].includes(o.k))
         r = body(o, w, o === cur, opt.level === 'micro', opt.forces);
       if (o === cur && opt.particle && D.scale.composite(o)) {
         const member = D.scale.members(o).find((p) => p.uid === opt.particle);
@@ -829,7 +1014,9 @@ function createSpaceCanvas(canvas, api) {
       if (!['h', 'm', 'break', 'hit', 'light', 'cross', 'sense'].includes(e.type)) continue;
       const age = (w.frame - e.frame) / 17;
       if (age > 1 || age < 0 || !Number.isFinite(e.x)) continue;
-      const p = proj(e.point && [e.point.x, e.point.y, e.point.z].every(Number.isFinite) ? e.point : e),
+      const p = proj(
+          e.point && [e.point.x, e.point.y, e.point.z].every(Number.isFinite) ? e.point : e,
+        ),
         c = e.type === 'break' ? '#ffc55a' : e.type === 'hit' ? '#e8b5ff' : '#68f8d3';
       if (e.type === 'cross' || e.type === 'sense') {
         ring(p, 5 + age * p.f * 0.4, e.type === 'cross' ? colors.timer : colors.probe, 1 - age, 2);
@@ -843,13 +1030,26 @@ function createSpaceCanvas(canvas, api) {
         dot({ x: p.x + Math.sin(phi) * r, y: p.y + Math.cos(phi) * r }, 2, c, 1 - age);
       }
     }
-    const centers = labels.filter(([o]) => D.macro.isBall(o)).map(([o]) => proj(o).x);
-    const groupCenter = centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
-    const used = [];
-    for (const [o, sel, r] of labels.sort((a,b) => Number(b[1]) - Number(a[1]))) {
-      if (!sel && o.k === 'plane' && centers.length && (H < 320 || o.separate === 'allow')) continue;
-      if (opt.labels || sel) tip(o, sel, r, used, opt.level === 'micro',
-        o.k === 'timer' ? W / 2 : groupCenter);
+    const centers = labels.filter(([o]) => D.macro.isBody(o)).map(([o]) => proj(o).x);
+    const groupCenter =
+      centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
+    const used = items.filter((i) => i.box && i.o?.k === 'meter').map((i) => i.box);
+    for (const [o, sel, r] of labels) {
+      if (!D.mobile(o) && o.k !== 'cell') continue;
+      const pt = proj(o),
+        size = Math.max(9, Math.min(r, 60));
+      used.push({ x: pt.x - size, y: pt.y - size, w: 2 * size, h: 2 * size });
+    }
+    for (const [o, sel, r] of labels.sort((a, b) => Number(b[1]) - Number(a[1]))) {
+      if (o.k === 'meter' || (!sel && o.k === 'wheel' && w.hinges?.some((s) => s.b === o.id)))
+        continue;
+      if (!sel && o.cartPart === 'roller' && w.rods?.some((s) => s.a === o.id || s.b === o.id))
+        continue;
+      if (!sel && o.k === 'board' && w.rods?.length) continue;
+      if (!sel && o.k === 'plane' && centers.length && (H < 320 || o.separate === 'allow'))
+        continue;
+      if (opt.labels || sel)
+        tip(o, sel, r, used, opt.level === 'micro', o.k === 'timer' ? W / 2 : groupCenter);
     }
     if (opt.cursor) {
       const p = proj(opt.cursor);
@@ -884,7 +1084,11 @@ function createSpaceCanvas(canvas, api) {
       1.1,
     );
     text(
-      `${bar} ${w.macro ? (cur && !D.isSI(w, cur) ? 'Å' : 'm') : 'Å'}`,
+      w.macro && w.bodies.some((o) => ['p', 'e', 'h', 'm'].includes(o.k))
+        ? cur && !D.isSI(w, cur)
+          ? '微观 ' + bar + ' Å'
+          : '宏观 ' + bar + ' m'
+        : `${bar} ${w.macro ? (cur && !D.isSI(w, cur) ? 'Å' : 'm') : 'Å'}`,
       { x: 19 + px / 2, y: H - 34 },
       '#a3becf',
       11,
@@ -1091,12 +1295,17 @@ function createSpaceCanvas(canvas, api) {
       return;
     }
     stopNav();
-    const p = loc(e), [tape, , id, opt] = oldDraw;
+    const p = loc(e),
+      [tape, , id, opt] = oldDraw;
     const object = pick(p);
     // A handle projected onto a different body's centre must not steal its drag.
-    const direct = object && object.o.id !== id &&
-      (object.box || (object.p && !object.corners &&
-        Math.hypot(p.x - object.p.x, p.y - object.p.y) < Math.max(8, object.r - 6)));
+    const direct =
+      object &&
+      object.o.id !== id &&
+      (object.box ||
+        (object.p &&
+          !object.corners &&
+          Math.hypot(p.x - object.p.x, p.y - object.p.y) < Math.max(8, object.r - 6)));
     const axis = direct ? undefined : gizmos.find((a) => close(p, a.a, a.b) < 9);
     const picked = axis && !e.shiftKey ? null : object;
     if (e.button === 0 && e.shiftKey && picked?.o && api.pairWith(picked.o.id, picked.part)) return;

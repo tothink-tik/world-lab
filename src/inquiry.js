@@ -1007,6 +1007,7 @@ const Inquiry = (() => {
     version,
     refs,
     presets,
+    thermal:thermal.map((row)=>row.slice()),
     symbols,
     run,
     report,

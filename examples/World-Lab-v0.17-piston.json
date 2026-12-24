@@ -1,0 +1,522 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "氢气推动活塞",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 9,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.02,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "p",
+              "x": -2.204970694970131,
+              "y": -0.003800624285850996,
+              "z": 1.30527335201863,
+              "vx": 0.10106122847616536,
+              "vy": 0.022142866245266277,
+              "vz": -0.006816519681799818,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 1
+            },
+            {
+              "k": "e",
+              "x": -2.552484205224294,
+              "y": 0.08637782467843172,
+              "z": 1.6937874541220488,
+              "vx": -0.4241188290037582,
+              "vy": -0.5032469601196881,
+              "vz": -0.3546245526863678,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 2
+            },
+            {
+              "k": "p",
+              "x": 2.214766659474434,
+              "y": 0.012744282921565002,
+              "z": 1.304008725493797,
+              "vx": -0.05017556239514684,
+              "vy": -0.01091294265677438,
+              "vz": 0.002734201215894367,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 3
+            },
+            {
+              "k": "e",
+              "x": 2.32984864830832,
+              "y": -0.28964279367193185,
+              "z": 1.7225289660500647,
+              "vx": -0.7323735819284809,
+              "vy": 0.24802142401759952,
+              "vz": 0.3774045178205825,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "id": 4
+            },
+            {
+              "k": "cell",
+              "x": -0.56,
+              "y": -0.74,
+              "z": 0.7,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "volume": 0.5,
+              "target": 0.5,
+              "amount": 33,
+              "water": 0,
+              "intake": true,
+              "feed": null,
+              "id": 5
+            },
+            {
+              "k": "box",
+              "x": 2.14,
+              "y": -0.74,
+              "z": 0.7,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 2.4,
+              "rest": 0.25,
+              "mu": 0.46,
+              "cd": 1.05,
+              "fx": 0,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 0,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "length": 0.48,
+              "width": 0.48,
+              "height": 0.48,
+              "tx": 0,
+              "ty": 0,
+              "tz": 0,
+              "id": 6
+            },
+            {
+              "k": "meter",
+              "x": -1.65,
+              "y": -0.83,
+              "z": 0.52,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "subject": 5,
+              "reference": 0,
+              "channel": "pressure",
+              "every": 1,
+              "threshold": 101.325,
+              "edge": "both",
+              "samples": 0,
+              "crossings": 0,
+              "id": 7
+            },
+            {
+              "k": "meter",
+              "x": 2.64,
+              "y": -1.24,
+              "z": 0.12,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "subject": 5,
+              "reference": 0,
+              "channel": "stroke",
+              "every": 1,
+              "threshold": 0.6,
+              "edge": "rising",
+              "samples": 0,
+              "crossings": 0,
+              "id": 8
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [],
+          "macro": {
+            "gravity": 9.81,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          },
+          "pistons": [
+            {
+              "area": 5,
+              "base": 0.5,
+              "stroke": 1.25,
+              "outside": 101.325,
+              "damping": 6,
+              "mode": "isothermal",
+              "gamma": 1.4,
+              "arm": 2.7,
+              "cell": 5,
+              "load": 6,
+              "x": 0,
+              "gasWork": 0,
+              "backWork": 0,
+              "heatLoss": 0,
+              "stopLoss": 0
+            }
+          ]
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 5,
+    "macroStarter": "piston"
+  },
+  "summary": {
+    "fs": 0,
+    "seconds": 0,
+    "initial": "p⁺ 质子 × 2、e⁻ 电子 × 2、◫ 活塞气室 × 1、▣ 刚体方块 × 1、∿ 数字仪表 × 2",
+    "current": "p⁺ 质子 × 2、e⁻ 电子 × 2、◫ 活塞气室 × 1、▣ 刚体方块 × 1、∿ 数字仪表 × 2",
+    "rows": [
+      "仪表 7 · 氢分压，等待有效读数。",
+      "仪表 8 · 活塞位移，等待有效读数。",
+      "气室 5 → 负载 6，行程 0 m，压差推力 -50.6625 N，气体做功 0 J，扣除背压后 0 J。",
+      "宏观物体总质量 2.4 kg，质心速度大小 0 m/s，总动量大小 0 kg·m/s。",
+      "系统机械能 16.4808 J，含平动 0 J、转动 0 J、重力势能 16.4808 J 和弹簧势能 0 J。",
+      "自第 0 步起，|Δp| = 0 kg·m/s，绕质心 |ΔL| = 0 kg·m²/s，ΔE = 0 J。需考虑重力、气缸。气体内能与热量单列在机械能之外。"
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "seconds": 0,
+      "macro": {
+        "gravity": 9.81,
+        "gx": 0,
+        "gy": 0,
+        "air": 0,
+        "windX": 0,
+        "windY": 0,
+        "windZ": 0
+      },
+      "substeps": 12,
+      "system": {
+        "mass": 2.4,
+        "center": {
+          "x": 2.14,
+          "y": -0.74,
+          "z": 0.7
+        },
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "momentum": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "angular": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "translation": 0,
+        "rotation": 0,
+        "kinetic": 0,
+        "gravitational": 16.4808,
+        "elastic": 0,
+        "energy": 16.4808
+      },
+      "springs": [],
+      "pistons": [
+        {
+          "area": 5,
+          "base": 0.5,
+          "stroke": 1.25,
+          "outside": 101.325,
+          "damping": 6,
+          "mode": "isothermal",
+          "gamma": 1.4,
+          "arm": 2.7,
+          "cell": 5,
+          "load": 6,
+          "x": 0,
+          "gasWork": 0,
+          "backWork": 0,
+          "heatLoss": 0,
+          "stopLoss": 0,
+          "axis": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 0,
+          "volume": 0.5,
+          "temperature": 298.15,
+          "pressure": 0,
+          "liquid": 0,
+          "gas": 0,
+          "total": 0,
+          "force": -50.6625,
+          "dampingForce": 0,
+          "power": 0,
+          "work": 0,
+          "alignment": 0,
+          "travel": 0,
+          "atStop": "in"
+        }
+      ],
+      "bodies": [
+        {
+          "id": 1,
+          "k": "p",
+          "x": -2.204970694970131,
+          "y": -0.003800624285850996,
+          "z": 1.30527335201863,
+          "vx": 0.10106122847616536,
+          "vy": 0.022142866245266277,
+          "vz": -0.006816519681799818,
+          "uid": "1",
+          "owner": ""
+        },
+        {
+          "id": 2,
+          "k": "e",
+          "x": -2.552484205224294,
+          "y": 0.08637782467843172,
+          "z": 1.6937874541220488,
+          "vx": -0.4241188290037582,
+          "vy": -0.5032469601196881,
+          "vz": -0.3546245526863678,
+          "uid": "2",
+          "owner": ""
+        },
+        {
+          "id": 3,
+          "k": "p",
+          "x": 2.214766659474434,
+          "y": 0.012744282921565002,
+          "z": 1.304008725493797,
+          "vx": -0.05017556239514684,
+          "vy": -0.01091294265677438,
+          "vz": 0.002734201215894367,
+          "uid": "3",
+          "owner": ""
+        },
+        {
+          "id": 4,
+          "k": "e",
+          "x": 2.32984864830832,
+          "y": -0.28964279367193185,
+          "z": 1.7225289660500647,
+          "vx": -0.7323735819284809,
+          "vy": 0.24802142401759952,
+          "vz": 0.3774045178205825,
+          "uid": "4",
+          "owner": ""
+        },
+        {
+          "id": 5,
+          "k": "cell",
+          "x": -0.56,
+          "y": -0.74,
+          "z": 0.7,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "pressure": 0,
+          "liquid": 0,
+          "gas": 0,
+          "total": 0,
+          "volume": 0.5,
+          "temperature": 298.15,
+          "sample": null,
+          "amount": 33,
+          "water": 0
+        },
+        {
+          "id": 6,
+          "k": "box",
+          "x": 2.14,
+          "y": -0.74,
+          "z": 0.7,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "units": "SI",
+          "massKg": 2.4,
+          "rx": 0,
+          "ry": 0,
+          "a": 0,
+          "width": 0.48,
+          "moments": {
+            "x": 0.09216,
+            "y": 0.09216,
+            "z": 0.09216
+          },
+          "externalTorque": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "height": 0.48,
+          "length": 0.48,
+          "material": "custom",
+          "massMode": "manual",
+          "mu": 0.46,
+          "rest": 0.25,
+          "cd": 1.05,
+          "omega": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 0,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": -23.544
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "spring": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 0,
+            "y": 0,
+            "z": -23.544
+          },
+          "acceleration": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "momentum": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "density": 21.70138888888889,
+          "kinetic": 0,
+          "rotational": 0,
+          "potential": 16.4808,
+          "energy": 16.4808
+        },
+        {
+          "id": 7,
+          "k": "meter",
+          "x": -1.65,
+          "y": -0.83,
+          "z": 0.52,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "subject": 5,
+          "reference": 0,
+          "channel": "pressure",
+          "unit": "kPa",
+          "threshold": 101.325,
+          "edge": "both",
+          "every": 1,
+          "samples": 0,
+          "readAt": null,
+          "reading": null,
+          "low": null,
+          "high": null,
+          "crossings": 0
+        },
+        {
+          "id": 8,
+          "k": "meter",
+          "x": 2.64,
+          "y": -1.24,
+          "z": 0.12,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "subject": 5,
+          "reference": 0,
+          "channel": "stroke",
+          "unit": "m",
+          "threshold": 0.6,
+          "edge": "rising",
+          "every": 1,
+          "samples": 0,
+          "readAt": null,
+          "reading": null,
+          "low": null,
+          "high": null,
+          "crossings": 0
+        }
+      ],
+      "cross": 0.02,
+      "exchange": true,
+      "electricField": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "events": [],
+      "comparison": null
+    }
+  ],
+  "prediction": null
+}

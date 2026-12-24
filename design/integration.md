@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 观测学习 | `POST /v1/discover` | `world_discover` | 提交实验初态或自定义数据，返回训练、验证、推测、时间序列与可选新高度复验 |
 | 三维积分 | `POST /v1/integrate` | `world_integrate` | 输入三维初态和粒子编号。返回逐帧位置、速度、搭档、组成和事件 |
 | 性质探究 | `POST /v1/inquire` | `world_inquire` | 直接传入[性质定义](contracts/example.inquiry.json)。返回预测、复验值、现实对照、训练数据、逐轮问题和 Markdown 报告 |
 | 列模板 | `GET /v1/templates` | `world_templates` | 空参数，返回四份可复制的流程 |
@@ -20,7 +21,7 @@
 | 粒子资料 | `POST /v1/particle` | `world_particle` | 输入 `{"kind":"e"}` 或 `{"kind":"p"}`。每条记录包含单位、不确定度、关系符、来源及限制 |
 | 瞬时观测 | `POST /v1/observe` | `world_observe` | 输入粒子导出中的 `initial`。位置为 Å、速度为 Å/fs、磁场为 T，Z 轴自旋投影用 ℏ 表示。返回力、能量和动量等 |
 
-`scene` 支持三维快照 `layout: "pair/2"`，含两颗 H、最多六块可旋转的绝对平面及作用强度和耗散。自制 H 的子结构可以带速度、自旋和制备磁场。来源 ID 仅作引用，不会赋予外部工具读取本地记录的能力。
+双氢任务的 `scene` 支持三维快照 `layout: "pair/2"`，含两颗 H、最多六块可旋转的绝对平面及作用强度和耗散。自制 H 的子结构可以带速度、自旋和制备磁场。来源 ID 仅作引用，不会赋予外部工具读取本地记录的能力。
 
 旧版 `scene` 保留四个可变参数。速度为第一颗原子的 X 轴分量，范围 −0.5 到 0.5 Å/fs。第二颗固定 −0.085 Å/fs。初始坐标为 (−1.9, 0, 1.6) 和 (1.9, 0, 1.6) Å。平面位于 x = −0.55 Å。强度系数为 0.4 到 1.6，耗散为 0 到 0.15 fs⁻¹。其余参数由版本固定。
 
@@ -38,13 +39,21 @@
 {"id":"C07","x":10,"params":{"initial":16,"rate":0.15}}
 ```
 
-使用 `world_macro` 可直接复算[宏观力学](../docs/live.md#宏观力学)。输入 1 至 12 个均匀实心球、0 至 8 个绝对平面和 1 至 200 步。每个球必须有 `x,y,z,massKg`。其余参数见 [OpenAPI](contracts/openapi.json)。坐标、质量、时间、外力使用 m、kg、s、N，平面角度用度，角速度用 rad/s。重力向量为 (gx, gy, −gravity)，默认 (0, 0, −9.81)。`air` 为介质密度，默认 0。每步 0.05 s，首帧保留输入。下例在一秒时球心为 (1, 0, 5.095) m。
+使用 `world_macro` 可直接复算[宏观力学](../docs/live.md#宏观力学)。可组合球、方块和圆柱轮共最多 12 个运动体，或使用已指定氢气的独立气室，支持最多 8 个绝对平面和 1 至 200 步。每个球必须有 `x,y,z,massKg`。其余参数见 [OpenAPI](contracts/openapi.json)。坐标、质量、时间、外力使用 m、kg、s、N，平面角度用度，角速度用 rad/s。重力向量为 (gx, gy, −gravity)，默认 (0, 0, −9.81)。`air` 为介质密度，默认 0。每步 0.05 s，首帧保留输入。下例在一秒时球心为 (1, 0, 5.095) m。
 
 ```json
 {"steps":20,"balls":[{"x":0,"y":0,"z":10,"massKg":2,"fx":4}],"environment":{"gravity":9.81},"planes":[{"z":0,"ry":0}]}
 ```
 
-协议 1.6 的 `world_macro` 还支持最多 12 件 `instruments` 和 48 根 `springs`。球从 1 开始编号，依次分配平面和仪器编号。弹簧参数 `a,b` 是两个球的编号，`length,stiffness,damping` 分别为原长、刚度、阻尼，单位为 m、N/m、N·s/m。同一对球最多连接一次。
+协议 1.6 的 `world_macro` 还支持最多 12 件 `instruments` 和 48 根 `springs`。仅使用这些旧字段时球从 1 开始编号，依次分配平面和仪器编号。弹簧参数 `a,b` 是两个球的编号，`length,stiffness,damping` 分别为原长、刚度、阻尼，单位为 m、N/m、N·s/m。同一对球最多连接一次。
+
+协议 1.7 新增 `boards` 和 `rods`。最多 8 块有限板，编号接在仪器后。板中心用 `x,y,z`，尺寸用 `length,width,thickness`，旋转角用 `rx,ry,a`。杆按两球输入时的距离连接，最长 100 m，12 球最多 66 对。相同端点不能再接弹簧。各帧 `rods` 提供设计长度、实际间距和有符号误差，`stepReading.meanRod` 表示该球的整帧平均杆合力，单位 N。
+
+下例中两颗球的质量分别为 1 kg 和 3 kg。第一颗球受水平 8 N 推力。无重力时定长杆使两球的水平加速度均为 2 m/s²，杆合力的 X 分量分别为 −6 N 和 +6 N。有限板位于球下方。
+
+```json
+{"steps":20,"balls":[{"x":0,"y":0,"z":1,"massKg":1,"fx":8},{"x":1,"y":0,"z":1,"massKg":3}],"environment":{"gravity":0},"boards":[{"z":0,"ry":0,"length":5,"width":2,"thickness":0.1}],"rods":[{"a":1,"b":2}]}
+```
 
 ```json
 {"steps":20,"environment":{"gravity":0},"balls":[{"x":-1.5,"y":0,"z":1.3,"massKg":1},{"x":1.5,"y":0,"z":1.3,"massKg":2}],"springs":[{"a":1,"b":2,"length":2.2,"stiffness":6,"damping":0.08}],"instruments":[{"kind":"timer","x":-1.2,"y":0,"z":1.3,"ry":90,"rad":0.6,"direction":"positive"}]}
@@ -59,6 +68,32 @@
 ```
 
 当可相互作用的粒子恰为两个质子和一个电子时，每帧的 `ion` 附带[双中心计算](../docs/mechanics.md)的核间距、重叠、成键与反键能量和力。其他构型返回 null。独立计算不会修改浏览器中的实验或读取本地存档。
+
+### 装置与仪表学习 · 1.8
+
+`world_macro` 按 `balls → rigids → cells → planes → instruments → boards → meters` 从 1 分配对象编号。`hinges`、`springs`、`rods` 是连接，不占对象编号。轮轴默认通过 B 的质心，支持世界坐标系中的轴向和锚点。转速为 rad/s，限矩为 N·m。下例把一只轮装到固定的基座上，通过仪表读取相对角速度。
+
+```json
+{"steps":12,"rigids":[{"kind":"box","x":0,"y":0,"z":1,"pin":true},{"kind":"wheel","x":0,"y":-0.45,"z":1}],"hinges":[{"a":1,"b":2,"speed":5,"limit":1}],"meters":[{"subject":2,"channel":"rate","threshold":1}]}
+```
+
+气缸示例使用指定的 H₂ 气样。负载编号为 1，气室编号为 2。气量单位 mmol，温度 K，面积 cm²，容积 L，背压与压力读数 kPa，行程 m。下例返回气缸行程、功、压力、仪表与机械系统读数。实际微观来源可在三维工作台的取样记录中检查。
+
+```json
+{"steps":12,"rigids":[{"kind":"box","x":0,"y":0,"z":1,"massKg":2.4}],"cells":[{"species":"H2","amount":33,"piston":{"load":1}}],"meters":[{"subject":2,"channel":"pressure","threshold":132,"edge":"falling"}]}
+```
+
+`world_discover` 的 `scene` 采用上述宏观输入，省略 `steps`。现场任务 `flight`、`impact`、`spring`、`gas` 分别控制施力、入射速度、弹簧端距、气室体积。`id` 和 `peer` 指定目标与搭档。`thermal` 使用仓库参考表，`table` 接收 `data` 数值对或仪表序列。可用 `reference`、`referenceSource` 补充对照，`reuse` 接收上次响应里的同名训练字段。工作流的 `test` 在冻结留出预测后才进行核对。
+
+```json
+{"kind":"thermal","n":7,"workflow":["plan","sample","fit","sample","fit","test","report"],"holdout":[450,800,1300],"query":800}
+```
+
+[可直接发送的仪表学习请求](../examples/World-Lab-v0.17-request.json)在第 10 步冻结 12 个预测，再将起始高度改为 3 m。仪表使用 `kind: "table"` 与 `meterSeries`，不能同时指定外部表格、历史样本、轨迹或其他留出点。原试验与可选的换高度试验合计不超过 400 步。
+
+- `metrics` 对应末段历史留出，`series.metrics` 对应冻结后新取得的读数。两组不能混用。
+- `meterSeries.reboundZ` 是新球心高度。仅允许竖直单球、水平反弹面和逐步 Z 速度采样。返回 `rebound.baseline`、`rebound.revised` 和 `rebound.rows`。两种速度误差都使用预测减去模拟仪表，单位 m/s。
+- `trajectorySteps` 适用于已识别质量和重力的自由运动。训练数据与请求副本不写入浏览器档案。[协议回归](../tests/machine-api.test.js)与[换高度测试](../tests/rebound.test.js)覆盖参数、边界及读数。
 
 ## 2. 本机 AI API
 

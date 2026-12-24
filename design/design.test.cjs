@@ -174,7 +174,7 @@ test('MCP 握手与错误边界', () => {
   assert.ok(send(msg(1, 'tools/list')).error);
   assert.equal(send(handshake).result.protocolVersion, protocolVersion);
   assert.equal(send(ready), undefined);
-  assert.equal(send(msg(2, 'tools/list')).result.tools.length, 11);
+  assert.equal(send(msg(2, 'tools/list')).result.tools.length, 12);
   const research = send(
     msg(13, 'tools/call', {
       name: 'world_inquire',
@@ -239,7 +239,7 @@ test('MCP 真实标准输入输出只返回 JSON-RPC，和内核一致', () => {
   assert.deepEqual(r.structuredContent, json(E.run(flow(2))));
   assert.deepEqual(JSON.parse(r.content[0].text), r.structuredContent);
 });
-test('本机 HTTP 仅接受鉴权请求，检查长度和来源，十一个入口与内核一致', async (t) => {
+test('本机 HTTP 仅接受鉴权请求，检查长度和来源，十二个入口与内核一致', async (t) => {
   assert.throws(() => server('short'));
   const secret = randomBytes(32).toString('hex');
   const s = server(secret);
@@ -275,6 +275,7 @@ test('本机 HTTP 仅接受鉴权请求，检查长度和来源，十一个入�
     ['macro', { steps: 5, balls: [{ x: 0, y: 0, z: 5, massKg: 1 }] }],
     ['integrate', { rows: 'p,0,0,1.25\ne,.529,0,1.25', steps: 10, follow: '2' }],
     ['inquire', require('../src/inquiry.js').presets.e],
+    ['discover', { kind:'thermal', n:7 }],
     ['observe', { objects: [{ k: 'e', x: 0, y: 0, z: 1 }], index: 0, bzTesla: 0 }],
   ]) {
     const out = await post(name, args);

@@ -1,0 +1,306 @@
+{
+  "version": "world-lab/live-1",
+  "page": {
+    "name": "落体预测与反弹",
+    "level": "micro",
+    "edits": [
+      {
+        "state": {
+          "frame": 0,
+          "next": 4,
+          "rules": {
+            "electric": 1,
+            "cross": 0.02,
+            "strength": 1,
+            "damping": 0.055,
+            "cooling": 0.26,
+            "gravity": 0,
+            "field": 0,
+            "fieldY": 0,
+            "fieldZ": 0,
+            "exchange": true
+          },
+          "bodies": [
+            {
+              "k": "ball",
+              "x": 0,
+              "y": 0,
+              "z": 2,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "massKg": 1,
+              "radius": 0.25,
+              "rest": 0.8,
+              "mu": 0.35,
+              "cd": 0.47,
+              "fx": 0,
+              "fy": 0,
+              "fz": 0,
+              "wx": 0,
+              "wy": 0,
+              "wz": 0,
+              "mx": 0,
+              "my": 0,
+              "mz": 1,
+              "id": 1
+            },
+            {
+              "k": "plane",
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "locked": false,
+              "solid": "bounce",
+              "rest": 0.86,
+              "mu": 0.42,
+              "light": "mirror",
+              "separate": "block",
+              "id": 2
+            },
+            {
+              "k": "meter",
+              "x": 1.35,
+              "y": 0.1,
+              "z": 1.65,
+              "vx": 0,
+              "vy": 0,
+              "vz": 0,
+              "rx": 0,
+              "ry": 0,
+              "a": 0,
+              "pin": false,
+              "subject": 1,
+              "reference": 0,
+              "channel": "vz",
+              "every": 1,
+              "threshold": 0,
+              "edge": "rising",
+              "samples": 0,
+              "crossings": 0,
+              "id": 3
+            }
+          ],
+          "pairs": {},
+          "events": [],
+          "triggers": [
+            {
+              "when": "clock",
+              "at": 10,
+              "action": "pause",
+              "target": 0,
+              "source": 0,
+              "value": 0,
+              "done": false
+            },
+            {
+              "when": "clock",
+              "at": 22,
+              "action": "pause",
+              "target": 0,
+              "source": 0,
+              "value": 0,
+              "done": false
+            }
+          ],
+          "macro": {
+            "gravity": 9.81,
+            "gx": 0,
+            "gy": 0,
+            "air": 0,
+            "windX": 0,
+            "windY": 0,
+            "windZ": 0
+          }
+        },
+        "action": "初态"
+      }
+    ],
+    "frame": 0,
+    "end": 0,
+    "refs": {},
+    "selected": 1,
+    "macroStarter": "forecast"
+  },
+  "summary": {
+    "fs": 0,
+    "seconds": 0,
+    "initial": "● 碰撞球 × 1、▱ 绝对平面 × 1、∿ 数字仪表 × 1",
+    "current": "● 碰撞球 × 1、▱ 绝对平面 × 1、∿ 数字仪表 × 1",
+    "rows": [
+      "仪表 3 · Z 速度，等待有效读数。",
+      "球 1 · 1 kg，高度 2 m，速度 (0, 0, 0) m/s。",
+      "重力 9.81 N，空气阻力 0 N，动量大小 0 kg·m/s。平动 0 J，转动 0 J，重力势能 19.62 J，机械能 19.62 J。",
+      "宏观物体总质量 1 kg，质心速度大小 0 m/s，总动量大小 0 kg·m/s。",
+      "系统机械能 19.62 J，含平动 0 J、转动 0 J、重力势能 19.62 J 和弹簧势能 0 J。",
+      "自第 0 步起，|Δp| = 0 kg·m/s，绕质心 |ΔL| = 0 kg·m²/s，ΔE = 0 J。需考虑重力、接触面。气体内能与热量单列在机械能之外。"
+    ]
+  },
+  "frames": [
+    {
+      "frame": 0,
+      "fs": 0,
+      "seconds": 0,
+      "macro": {
+        "gravity": 9.81,
+        "gx": 0,
+        "gy": 0,
+        "air": 0,
+        "windX": 0,
+        "windY": 0,
+        "windZ": 0
+      },
+      "substeps": 12,
+      "system": {
+        "mass": 1,
+        "center": {
+          "x": 0,
+          "y": 0,
+          "z": 2
+        },
+        "velocity": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "momentum": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "angular": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "translation": 0,
+        "rotation": 0,
+        "kinetic": 0,
+        "gravitational": 19.62,
+        "elastic": 0,
+        "energy": 19.62
+      },
+      "springs": [],
+      "bodies": [
+        {
+          "id": 1,
+          "k": "ball",
+          "x": 0,
+          "y": 0,
+          "z": 2,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "units": "SI",
+          "massKg": 1,
+          "radius": 0.25,
+          "material": "custom",
+          "massMode": "manual",
+          "mu": 0.35,
+          "rest": 0.8,
+          "cd": 0.47,
+          "omega": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "externalForce": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "speed": 0,
+          "weight": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "drag": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "spring": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "force": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "acceleration": {
+            "x": 0,
+            "y": 0,
+            "z": -9.81
+          },
+          "momentum": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "density": 15.278874536821954,
+          "kinetic": 0,
+          "rotational": 0,
+          "potential": 19.62,
+          "energy": 19.62
+        },
+        {
+          "id": 2,
+          "k": "plane",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0
+        },
+        {
+          "id": 3,
+          "k": "meter",
+          "x": 1.35,
+          "y": 0.1,
+          "z": 1.65,
+          "vx": 0,
+          "vy": 0,
+          "vz": 0,
+          "subject": 1,
+          "reference": 0,
+          "channel": "vz",
+          "unit": "m/s",
+          "threshold": 0,
+          "edge": "rising",
+          "every": 1,
+          "samples": 0,
+          "readAt": null,
+          "reading": null,
+          "low": null,
+          "high": null,
+          "crossings": 0
+        }
+      ],
+      "cross": 0.02,
+      "exchange": true,
+      "electricField": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "events": [],
+      "comparison": null
+    }
+  ],
+  "prediction": null
+}

@@ -4,9 +4,12 @@ const LiveDynamics = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
   const macro = node ? require('./macro-physics.js') : MacroPhysics;
+  const meter = node ? require('./live-meter.js') : LiveMeter;
   const positionLimit = 1e9;
   const isSI = (w, o) =>
-    macro.isBall(o) || o?.k === 'timer' || (Boolean(w.macro) && ['plane', 'probe'].includes(o?.k));
+    macro.isBody(o) ||
+    ['timer', 'meter', 'board'].includes(o?.k) ||
+    (Boolean(w.macro) && ['plane', 'probe', 'cell'].includes(o?.k));
   const timeLabel = (w, frame = w.frame) =>
     w.macro ? (frame * macro.dt).toFixed(2) + ' s' : (frame / 10).toFixed(1) + ' fs';
   const A = node ? require('./atomic-scale.js') : AtomicScale;
@@ -26,11 +29,15 @@ const LiveDynamics = (() => {
     h: '氢原子',
     m: '氢分子',
     ball: '碰撞球',
+    box: '刚体方块',
+    wheel: '圆柱轮',
     plane: '绝对平面',
+    board: '有限板',
     beam: '光源',
     gate: '小孔板',
     probe: '探针',
     timer: '光电门',
+    meter: '数字仪表',
     screen: '光屏',
     cell: '活塞气室',
   };
@@ -40,15 +47,19 @@ const LiveDynamics = (() => {
     h: 'H',
     m: 'H₂',
     ball: '●',
+    box: '▣',
+    wheel: '◉',
     plane: '▱',
+    board: '▰',
     beam: '↣',
     gate: '◉',
     probe: '◎',
     timer: '◫',
+    meter: '∿',
     screen: '▥',
     cell: '◫',
   };
-  const moving = ['p', 'e', 'h', 'm', 'ball'];
+  const moving = ['p', 'e', 'h', 'm', 'ball', 'box', 'wheel'];
   // Reduced inertial masses for the capture sandbox, in eV fs² / Å².
   // Their sum matches the original Morse simulator. They are not the measured masses.
   const masses = { ...A.masses, h: H.MASS, m: 2 * H.MASS, ball: 240 };
@@ -67,7 +78,7 @@ const LiveDynamics = (() => {
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const putV = (o, v) => Object.assign(o, { vx: v.x, vy: v.y, vz: v.z });
   const mass = (o) =>
-    macro.isBall(o)
+    macro.isBody(o)
       ? o.massKg
       : o.k === 'ball'
         ? (o.massScale ?? masses.ball)
@@ -91,9 +102,13 @@ const LiveDynamics = (() => {
   }
   function add(w, k, props = {}) {
     if (!Object.hasOwn(labels, k) || w.bodies.length >= 48) throw Error('每页最多容纳 48 件对象');
+    if (['board', 'box', 'wheel', 'meter'].includes(k) && !macro.enable(w))
+      throw Error('请新建宏观场景放置刚体和有限板');
     const common = { k, x: 0, y: 0, z: 1.25, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, a: 0, pin: false };
     const defs = {
       plane: { ...P.newPlane(0, 0, 1.25, 0, 90), rest: 0.86, mu: 0.03 },
+      board: macro.structure.board,
+      meter: meter.defaults,
       screen: { x: 3.6, ry: 90, hits: 0 },
       gate: { x: -1.5, ry: 90, aperture: 0.32 },
       probe: { rad: 0.85, hits: 0, inside: [], lastSpeed: 0 },
@@ -116,11 +131,16 @@ const LiveDynamics = (() => {
     const o = {
       ...common,
       ...defs[k],
+      ...(macro.body.defaults[k]
+        ? { ...macro.sphere, ...macro.body.defaults[k], tx: 0, ty: 0, tz: 0 }
+        : {}),
       ...props,
       k,
       id: w.next++,
       ...(w.frame ? { createdFrame: w.frame } : {}),
     };
+    if (k === 'box') delete o.radius;
+    if (props.material || props.massMode || props.rho !== undefined) macro.body.apply(o, props);
     if (!w.frame) delete o.createdFrame;
     delete o.uid;
     A.initialize(o);
@@ -191,20 +211,38 @@ const LiveDynamics = (() => {
       }
     }
     o.held = true;
-    if (macro.isBall(o)) delete o.lastGate;
+    if (macro.isBody(o)) delete o.lastGate;
     for (const key of Object.keys(w.pairs))
       if (key.split('/').includes(String(o.id))) delete w.pairs[key];
     return o;
   }
+  function turnGroup(w, o, attrs) {
+    const B = macro.body;
+    if (!B.rigid(o)) return;
+    const group = macro.structure.component(w, o.id).filter((b) => b !== o);
+    if (!group.length || group.some(B.fixed)) return;
+    const before = basis(o),
+      after = basis({ ...o, ...attrs });
+    for (const b of group) {
+      const next = offset(o, B.world(after, B.toLocal(before, diff(b, o))));
+      B.reorient(b, before, after);
+      pos(b, next);
+      delete b.lastGate;
+    }
+  }
   function move(w, id, values) {
     const o = byId(w, id);
     if (!o?.held) throw Error('没有抓取这个对象');
-    if ('x' in values) pos(o, values);
-    else {
+    if ('x' in values) {
+      if (macro.isBody(o)) macro.structure.translate(w, o, diff(values, o));
+      pos(o, values);
+    } else {
+      turnGroup(w, o, values);
       o.a = values.a;
       o.ry = values.ry;
       steer(o);
     }
+    macro.pneumatics.align(w, id);
   }
   function drop(w, id, start) {
     const o = byId(w, id);
@@ -434,7 +472,11 @@ const LiveDynamics = (() => {
   }
   function remove(w, id) {
     w.bodies = w.bodies.filter((o) => o.id !== id);
+    meter.detach(w, id);
     if (w.springs?.length) w.springs = w.springs.filter((s) => s.a !== id && s.b !== id);
+    if (w.rods?.length) w.rods = w.rods.filter((s) => s.a !== id && s.b !== id);
+    if (w.pistons?.length) w.pistons = w.pistons.filter((s) => s.cell !== id && s.load !== id);
+    if (w.hinges?.length) w.hinges = w.hinges.filter((s) => s.a !== id && s.b !== id);
     for (const key in w.pairs) if (key.split('/').includes(String(id))) delete w.pairs[key];
   }
   const identity = (a, b) => Math.min(a.id, b.id) + '/' + Math.max(a.id, b.id);
@@ -465,7 +507,7 @@ const LiveDynamics = (() => {
     if (a.k === 'cell') return gas(a);
     if (!mobile(a)) return null;
     const scored = w.bodies
-      .filter((b) => mobile(b) && a !== b && macro.isBall(a) === macro.isBall(b))
+      .filter((b) => mobile(b) && a !== b && macro.isBody(a) === macro.isBody(b))
       .map((b) => ({ b, ...contact(a, b, w) }));
     // Measure the designated partner even if another opposite charge is closer.
     const priority = (c) => (c.atomic ? (permitted(w, a, c.b) ? 2 : 1) : Number(c.pair));
@@ -492,19 +534,7 @@ const LiveDynamics = (() => {
       electron: members.find((x) => x.k === 'e').uid,
     };
   }
-  const gasConstants = Object.freeze({
-    R: 8.31446261815324,
-    T: 298.15,
-    NA: 6.02214076e23,
-    kH: 0.00078,
-  });
-  function gas(o) {
-    const { R, T, kH } = gasConstants;
-    const n = o.feed ? o.amount * 0.001 : 0;
-    const pressure = n / (o.volume / (R * T) + (kH * o.water) / 100);
-    const liquid = kH * pressure * o.water * 10;
-    return { pressure, liquid, gas: n * 1000 - liquid, total: n * 1000 };
-  }
+  const { gas, constants: gasConstants } = macro.pneumatics;
 
   // Cross-site forces are evaluated at the actual particle positions. A bound
   // site's relative motion responds to all external charges. The existing H-H
@@ -1059,11 +1089,28 @@ const LiveDynamics = (() => {
       children: [a.id, b.id],
     });
   }
+  function emptyCell(w, o) {
+    if (o.k !== 'cell') throw Error('请选择气室');
+    Object.assign(o, { feed: null, intake: false, origin: null, custom: false });
+    delete o.sample;
+    delete o.recipe;
+    const s = macro.pneumatics.link(w, o.id);
+    if (s) macro.pneumatics.reset(s);
+  }
   function fill(w, o, m) {
     if (o.k !== 'cell' || m?.k !== 'm') throw Error('仅可用 H₂ 作为气样模板');
+    delete o.recipe;
     o.feed = m.id;
     o.custom = !!m.custom;
     o.origin = m.origin || null;
+    o.sample = {
+      source: m.id,
+      frame: w.frame,
+      bond: m.bond,
+      components: A.members(m).map((p) => p.uid),
+    };
+    const piston = macro.pneumatics.link(w, o.id);
+    if (piston) macro.pneumatics.reset(piston);
     metric(w, 'fill', `气室 ${o.id} 取样 H₂ · ${o.amount} mmol`, o, { source: m.id });
   }
   function operate(w, t) {
@@ -1084,15 +1131,30 @@ const LiveDynamics = (() => {
     } else if (t.action === 'push' && mobile(o)) {
       o.vx = t.value;
       o.pin = false;
-    } else if (t.action === 'volume' && o.k === 'cell') o.target = t.value;
+    } else if (t.action === 'motor' && macro.body.body(o)) {
+      const axes = w.hinges?.filter((s) => s.a === o.id || s.b === o.id);
+      if (!axes?.length) return false;
+      for (const s of axes) s.speed = t.value;
+    } else if (t.action === 'force' && macro.body.body(o)) o.fx = t.value;
+    else if (
+      t.action === 'bath' &&
+      o.k === 'cell' &&
+      !o.water &&
+      macro.pneumatics.link(w, o.id)?.mode !== 'adiabatic'
+    )
+      o.temperature = t.value;
+    else if (t.action === 'volume' && o.k === 'cell' && !macro.pneumatics.link(w, o.id))
+      o.target = t.value;
     else return false;
     return true;
   }
   const conditions = {
     clock: '到达时间',
     sense: '进入探针范围',
-    leave: '宏观球离开探针',
-    cross: '球心通过光电门',
+    leave: '运动体离开探针',
+    cross: '质心通过光电门',
+    meter: '仪表越过阈值',
+    stop: '活塞到达止点',
     blocked: '小孔板遮光',
     hit: '发生碰撞',
     light: '光屏收到脉冲',
@@ -1109,7 +1171,10 @@ const LiveDynamics = (() => {
     on: '打开光源',
     off: '关闭光源',
     push: '设置 X 速度',
-    volume: '调整容积',
+    volume: '调整独立气室容积',
+    force: '设置 X 外力',
+    motor: '设置关联电机转速',
+    bath: '设置等温热浴温度',
   };
   // The cutoff matches the editable model's internal range. Rebuild by UID
   // because one molecular split can change both original host IDs.
@@ -1133,7 +1198,7 @@ const LiveDynamics = (() => {
       }
       release(w, uid, 'escape');
     }
-    return w.bodies.filter(mobile);
+    return w.bodies.filter((o) => mobile(o) && !macro.isBody(o));
   }
   // Scenes saved before 0.11 applied X fields only to free charges.
   function internalField(rules) {
@@ -1163,7 +1228,7 @@ const LiveDynamics = (() => {
       metric(w, 'break', '失去束缚 · H₂ → H + H', o, { children, energy });
     }
     const sides = walls(w),
-      parts = w.bodies.filter((o) => mobile(o) && !macro.isBall(o)),
+      parts = w.bodies.filter((o) => mobile(o) && !macro.isBody(o)),
       dt = DT / sub;
     if (w.macro) macro.step(w, sides, metric);
     crossKick(parts, sides, w.rules, DT / 2);
@@ -1196,7 +1261,11 @@ const LiveDynamics = (() => {
     for (const o of w.bodies.slice()) {
       if (o.k === 'beam') irradiate(w, o);
       if (o.k === 'cell') {
-        o.volume = round(o.volume + clamp(o.target - o.volume, -0.02, 0.02));
+        if (!macro.pneumatics.link(w, o.id)) {
+          const delta = o.target - o.volume;
+          o.volume =
+            Math.abs(delta) <= 0.02 + 1e-12 ? o.target : o.volume + Math.sign(delta) * 0.02;
+        }
         if (!o.feed && o.intake) {
           const m = w.bodies.find(
             (m) => m.k === 'm' && norm(diff(o, m)) <= 1.15 && !separated(sides, o, m),
@@ -1206,8 +1275,10 @@ const LiveDynamics = (() => {
       }
     }
     for (const probe of w.bodies.filter((b) => b.k === 'probe')) {
-      const si = probe.inside.filter((id) => macro.isBall(byId(w, id)));
-      const inside = w.bodies.filter((o) => mobile(o) && !macro.isBall(o) && norm(diff(probe, o)) <= probe.rad);
+      const si = probe.inside.filter((id) => macro.isBody(byId(w, id)));
+      const inside = w.bodies.filter(
+        (o) => mobile(o) && !macro.isBody(o) && norm(diff(probe, o)) <= probe.rad,
+      );
       for (const o of inside) {
         if (probe.inside.includes(o.id)) continue;
         probe.hits++;
@@ -1221,11 +1292,13 @@ const LiveDynamics = (() => {
       }
       probe.inside = si.concat(inside.map((o) => o.id));
     }
+    meter.step(w, metric);
     const events = frameEvents(w);
     for (const t of w.triggers) {
       if (t.done) continue;
       const match = events.find(
-        (e) => e.type === t.when &&
+        (e) =>
+          e.type === t.when &&
           (!t.source || e.id === t.source || e.target === t.source || e.source === t.source),
       );
       if (t.when === 'clock' ? w.frame < t.at : !match) continue;
@@ -1237,9 +1310,13 @@ const LiveDynamics = (() => {
         'trigger',
         `${conditions[t.when]} → ${actions[t.action]}${ok ? '' : ' · 目标已失效'}`,
         byId(w, t.target),
-        { ok, ...(Number.isFinite(match?.seconds)
-          ? { causeSeconds: match.seconds, seconds: w.frame * macro.dt }
-          : {}) },
+        {
+          ok,
+          action: t.action,
+          ...(Number.isFinite(match?.seconds)
+            ? { causeSeconds: match.seconds, seconds: w.frame * macro.dt }
+            : {}),
+        },
       );
     }
     if (w.eventLimit) {
@@ -1277,6 +1354,7 @@ const LiveDynamics = (() => {
     historySize,
     take,
     move,
+    turnGroup,
     drop,
     molecule,
     impulse,
@@ -1293,6 +1371,9 @@ const LiveDynamics = (() => {
     ray,
     gas,
     fill,
+    emptyCell,
+    meter,
+    pneumatics: macro.pneumatics,
     contact,
     gauge,
     actions,

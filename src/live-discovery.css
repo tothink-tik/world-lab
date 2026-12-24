@@ -1,0 +1,214 @@
+#bench #ws-intelligence {
+  font-size: 12px;
+  border: 1px solid #4d526f;
+  background: #282b48;
+  color: #d8ceff;
+  white-space: nowrap;
+}
+#bench #ws-intelligence[aria-pressed='true'] {
+  color: #21182e;
+  background: #c5b9ff;
+}
+#bench .wd-panel {
+  font-size: 12px;
+  color: #acc1d4;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+#bench .wd-panel section {
+  border-bottom: 1px solid var(--edge);
+  padding: 12px 14px;
+  display: grid;
+  gap: 9px;
+}
+#bench .wd-panel section[hidden],
+#bench .wd-panel [hidden] {
+  display: none !important;
+}
+#bench .wd-panel :is(.wm-title, .wd-row, .wd-actions, label, .wd-steps > div, .wd-plot > div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#bench .wd-panel :is(.wd-row, .wd-actions) > * {
+  flex: auto;
+  min-width: 0;
+}
+#bench .wd-panel :is(.wd-row, .wd-actions) button {
+  flex: 1 0 auto;
+}
+#bench .wd-panel label {
+  white-space: nowrap;
+}
+#bench .wd-panel :is(select, input, textarea) {
+  min-width: 0;
+  font: inherit;
+  height: 30px;
+  border-radius: 5px;
+  color: #dcecf2;
+  background: #111e2d;
+  border: 1px solid #374c60;
+  padding: 4px 7px;
+}
+#bench .wd-panel label :is(select, input) {
+  width: 68%;
+}
+#bench .wd-panel .wd-row label input {
+  min-width: 0;
+  width: 100%;
+}
+#bench .wd-panel label.wd-reuse {
+  justify-content: flex-start;
+  cursor: pointer;
+}
+#bench .wd-panel input[type='checkbox'] {
+  appearance: auto;
+  height: 14px;
+  width: 14px;
+  accent-color: #82ead1;
+}
+#bench .wd-panel textarea {
+  width: 100%;
+  height: auto;
+  resize: vertical;
+}
+#bench .wd-panel details,
+#bench .wd-plot {
+  background: #101d2b;
+  border: 1px solid #2b3f50;
+  border-radius: 7px;
+  padding: 8px 10px;
+  overflow: auto;
+}
+#bench .wd-panel details[open] > :not(summary),
+#bench .wd-panel [data-ai='custom'] > * {
+  margin-top: 8px;
+}
+#bench .wd-panel summary {
+  cursor: pointer;
+  color: #d0dfeb;
+}
+#bench .wd-panel button {
+  min-height: 29px;
+  line-height: 1.25;
+  font-size: 12px;
+  padding: 5px 8px;
+  color: #d9e6ee;
+  background: #26384e;
+  border: 1px solid #3b5064;
+}
+#bench .wd-panel button:hover {
+  border-color: #82ddce;
+  color: #8debd8;
+}
+#bench .wd-panel button.wd-main {
+  background: #79e5c6;
+  color: #092826;
+  font-weight: 700;
+  height: 34px;
+  border-color: transparent;
+}
+#bench .wd-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#bench .wd-panel .wm-title {
+  font-size: 14px;
+  color: #e9f7ff;
+  font-weight: 650;
+}
+#bench .wd-panel :is(small, .wm-title small) {
+  font-size: 11px;
+  color: #90aabd;
+  font-weight: 400;
+}
+#bench .wd-panel p {
+  margin: 0;
+  color: #96b1c3;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+#bench .wd-panel .wd-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#bench .wd-panel .wd-key i {
+  font-style: normal;
+  margin-right: 7px;
+  color: #77ebcd;
+}
+#bench .wd-key i:nth-child(2) {
+  color: #b49aff;
+}
+#bench .wd-key i:nth-child(3) {
+  color: #ffc573;
+}
+#bench .wd-key i:nth-child(4) {
+  color: #ff839a;
+}
+#bench .wd-panel .wd-state {
+  color: #e7bd8e;
+}
+#bench .wd-panel .wd-out {
+  color: #a5e9d6;
+}
+#bench .wd-panel .wd-steps > div {
+  padding: 3px 0;
+}
+#bench .wd-panel .wd-steps span {
+  flex: 1;
+}
+#bench .wd-panel .wd-steps em {
+  color: #75dbc2;
+}
+#bench .wd-panel .wd-steps button {
+  padding: 1px 5px;
+  min-height: 23px;
+}
+#bench .wd-plot svg {
+  height: auto;
+  width: 100%;
+  display: block;
+}
+#bench .wd-plot > div {
+  font-size: 11px;
+}
+#bench .wd-panel .wd-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#bench .wd-panel .wd-facts div {
+  background: #172f3c;
+  border: 1px solid #254955;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+#bench .wd-panel .wd-facts strong {
+  display: block;
+  color: #83efd3;
+  font-size: 16px;
+}
+#bench .wd-panel table {
+  width: 100%;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+  color: #d6e6f1;
+}
+#bench .wd-panel :is(th, td) {
+  padding: 4px 3px;
+  border-bottom: 1px solid #293746;
+  text-align: right;
+}
+#bench .wd-panel td:last-child {
+  color: #ffce8e;
+}
+@media (max-width: 820px) {
+  #bench #ws-intelligence {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+}

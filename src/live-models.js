@@ -41,7 +41,7 @@ const LiveModels = (() => {
     m: ['P05', 'C02', 'C06'],
     cell: ['P06', 'P07', 'P08', 'P09', 'C03', 'C04', 'C05', 'X01'],
   };
-  const { R, T, NA, kH } = D.gasConstants;
+  const { R, NA, kH } = D.gasConstants;
   const unitRow = (label, v, unit = '') => [label, typeof v === 'number' ? fmt(v, 8) : v, unit];
   const extras = {
     C07: [
@@ -165,7 +165,7 @@ const LiveModels = (() => {
           w.rules.strength === 1 &&
           !o.custom &&
           !w.bodies.some((b) => b.k === 'h' && b.custom)) ||
-        (id === 'C05' && Math.abs(D.gas(o).pressure - 101.325) < 1e-8);
+        (id === 'C05' && !o.custom && D.pneumatics.temperature(o) === D.gasConstants.T && Math.abs(D.gas(o).pressure - 101.325) < 1e-8);
       if (matched) {
         const ref = B.solve(id, c.control.initial);
         if (ref.ref != null)
@@ -266,17 +266,21 @@ const LiveModels = (() => {
       );
     }
     if (!o.feed) throw Error('气室未取样，请先引入 H₂');
-    const g = D.gas(o),
+    const T = D.pneumatics.temperature(o), g = D.gas(o),
       p = g.pressure,
       n = g.gas / 1000;
     const rows = [
+      unitRow('温度', T, 'K'),
       unitRow('气相量', g.gas, 'mmol'),
       unitRow('液相量', g.liquid, 'mmol'),
       unitRow('容积', o.volume, 'L'),
       unitRow('水', o.water, 'kg'),
       unitRow('氢分压', p, 'kPa'),
     ];
-    const note = '按本页气室的实际输入计算。等温 298.15 K，理想气体与瞬时气液平衡近似。';
+    const note = `按本页气室的瞬时状态计算，温度 ${+T.toFixed(5)} K。采用理想气体近似${o.water ? '和瞬时气液平衡' : ''}。` +
+      (id === 'P08' && D.pneumatics.link(w,o.id) ? '此处是等温参照值，活塞的实际功见气缸读数。' : '');
+    if (['C04', 'C05'].includes(id) && T !== D.gasConstants.T)
+      throw Error('亨利系数只支持 298.15 K');
     if (id === 'P06') return result(c.metric, (n * 2.01565) / o.volume, c.unit, rows, note);
     if (id === 'P07') return result('气相氢分压', (n * R * T) / o.volume, 'kPa', rows, note);
     if (id === 'P08') {
@@ -296,13 +300,13 @@ const LiveModels = (() => {
     if (id === 'C03') return result(c.metric, g.liquid, c.unit, rows, note);
     if (id === 'C04' || id === 'C05') {
       if (o.water === 0) throw Error('气室没有水，请先填写用水量');
-      const comparable = id === 'C05' && Math.abs(p - 101.325) < 1e-8;
+      const comparable = id === 'C05' && !o.custom && Math.abs(p - 101.325) < 1e-8;
       return result(
         c.metric,
         kH * p * 1e4,
         c.unit,
         rows,
-        note + (id === 'C05' && !comparable ? '当前分压与文献条件不同，不计算偏差。' : ''),
+        note + (id === 'C05' && !comparable ? '当前气样或分压与文献条件不同，不计算偏差。' : ''),
       );
     }
     const residual = Math.max(

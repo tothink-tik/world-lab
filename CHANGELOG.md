@@ -1,8 +1,34 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.13) · [操作手册](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.17) · [操作手册](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.17 · 2026-12-24 · 从预测偏差继续学习
+
+- **先冻结再验证**　直接从仪表历史训练，留出时间末段，冻结下一批预测。继续运行后，每次读数才参与核对。复验记录支持导出、再导入与手动干预标记。
+- **反弹复验**　[运行落体](https://tothink-tik.github.io/world-lab/?v=0.17&scene=forecast)。对比反弹与放行，再把前一轮速度变化用于新高度，保留两个模型在同一批读数上的误差。[逐步复验和七个高度](docs/verification-0.17.md)
+- **AI 学习**　支持质量与重力、回弹、弹簧、气量、热容与自定义数据。可编辑标准或两轮流程，从空白添加步骤，选取历史样本、单独核对现实参考。浏览器保留最近 24 份学习档案。
+- **接口与交付**　HTTP 与 MCP 共用 1.8 契约，新增 `world_discover`。命令 `npm run check:lab` 复算示例、报告和曲线。[操作指南](docs/lab-0.17.md) · [对接说明](design/integration.md)
+
+## v0.16 · 2026-12-24 · 从样本到气缸
+
+- [氢气推动活塞](https://tothink-tik.github.io/world-lab/?v=0.17&scene=piston)支持从粒子形成 H₂，引用组成作为气样模板。可保存内部粒子、氢气、气室或气液状态，在别页独立放置。气样总量由玩家另行指定。
+- 气压驱动实际负载，负载位移改变容积和气压。加入等温、干气绝热、背压、阻尼、限位与功的累计。含水时使用 298.15 K 的平衡近似。
+- 气室和机械仪表共用采样间隔、阈值、联动和导出格式。[气缸测试](tests/pneumatics.test.js) · [样本复用](tests/sample-motion.test.js)
+
+## v0.15 · 2026-12-24 · 刚体与轮轴
+
+- [四轮驱动与打滑](https://tothink-tik.github.io/world-lab/?v=0.17&scene=drive)采用独立方块车架、圆柱轮和四根转轴。支持转速、限矩、制动、自由滚动和逐轮控制。
+- [偏心撞击与自转](https://tothink-tik.github.io/world-lab/?v=0.17&scene=spin)显示冲量、平动和转动能、总动量与质心系角动量。新增六种可改动的材料示例、密度质量模式和三轴力矩。
+- 自制结构支持本地坐标、方向和连接复用。极端速度或质量比仍应检查接触细分与约束残差。[机械用例](tests/machines.test.js)
+
+## v0.14 · 2026-12-24 · 有限板与装配
+
+- **有限板和定长杆**　在同一页设置板长、宽、厚、方向和接触参数。杆按两球当前间距建立，可拆除或换成弹簧。支持拖动、删球清理、撤销及存档复算。
+- **小车下坡**　[初态文件](examples/World-Lab-v0.14-cart.json)包含一个载荷球、四个滚动球、十根杆、一块有限板和一个地面。可实时改参数、另页起跑、观察接触变化和受力。悬空或打滑时停用纯滚动核对。
+- **样本库**　保存选中球和连通的球、杆、弹簧。放入副本时重建端点编号并清零初速度，完整过程仍使用场景 JSON 保存。
+- **数据与接口**　CSV、报告和场景 JSON 增加杆受力或偏差记录。HTTP 与 MCP 的 `world_macro` 新增 `boards` 和 `rods`。[操作与模型限制](docs/live.md#有限板与自制结构) · [复算用例](tests/structure.test.js)
 
 ## v0.13 · 2026-12-24
 

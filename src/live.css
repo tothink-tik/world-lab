@@ -334,6 +334,9 @@ body:has(#bench:not([hidden])) > header {
   color: transparent;
   margin: 2.5px;
 }
+#bench .g-roller {
+  background: radial-gradient(circle at 30% 20%, #c7efff, #72caff 54%, #22598d 86%);
+}
 #bench .g-beam {
   color: #f6bc65;
 }
@@ -568,10 +571,30 @@ body:has(#bench:not([hidden])) > header {
     display: none;
   }
 }
+#bench #ws-samples button[data-sample] > span:last-child,
+#bench #ws-samples button[data-sample] small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  #bench #ws-samples .ws-shelf { min-width: 14rem; overflow: auto; }
+  #bench #ws-samples button[data-sample] { width: 165px; }
+}
 #ws-samples small {
   display: block;
   margin-top: 4px;
 }
+#ws-samples .ws-shelf { padding-bottom: 6px; border-bottom: 1px solid #354759; }
+#bench #ws-samples .ws-shelf p { font-size: 11px; line-height: 1.6; margin: 3px 0; padding: 4px; }
+#bench #ws-samples #ws-collect input { padding: 6px; width: 100%; min-width: 0; font-size: 12px; }
+#bench #ws-samples #ws-collect button { margin-top: 5px; height: 32px; color: #8aefda; background: #163837; }
+#bench #ws-samples .ws-stored { display: flex; border-top: 1px solid #354759; align-items: center; }
+#bench #ws-samples .ws-stored button { min-width: 0; padding: 4px; }
+#bench #ws-samples .ws-stored span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#bench #ws-samples .ws-stored [data-unlist] { color: #e69c94; justify-content: center; width: 24px; flex: none; }
 #ws-page-actions {
   padding: 7px;
   gap: 5px;

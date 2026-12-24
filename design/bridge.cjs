@@ -79,7 +79,7 @@ function session() {
       return ok({
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'world-lab-design', version: '1.5.0' },
+        serverInfo: { name: 'world-lab-design', version: '1.8.0' },
       });
     }
     if (phase !== 'ready') return fault(-32002, 'Initialize first');

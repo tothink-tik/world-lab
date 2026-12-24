@@ -931,6 +931,16 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+#bench .wm-knobs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#bench .wm-knobs label { display: block; color: #b1cdde; }
+#bench .wm-knobs input { width: 100%; min-width: 0; margin-top: 5px; height: 30px; }
+#bench [data-ms="tune"] button { flex: 1; height: 32px; font-size: 12px; padding: 4px; }
+#bench [data-ms="tune"] button:first-child { color: #052c2b; background: #6ee0c0; }
+#bench :is(.g-rod,.g-cart,.g-board) { color: #72ded1; }
 .wm-panel section {
   padding: 12px 14px;
   border-bottom: 1px solid var(--edge);

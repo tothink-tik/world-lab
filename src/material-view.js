@@ -152,6 +152,7 @@ function createMaterialView({
     <div class="ml-rows">${r.metrics.map((x) => `<div><span>${safe(x.label)}</span><b>${metric(x)}</b></div>`).join('')}</div>
     ${r.parameter ? `<p class="ml-sub">${safe(r.parameter.label)}　${metric(r.parameter)}</p>` : ''}
     <p class="ml-method">${safe(r.method)}</p>
+    ${r.preparation?`<p class="ml-sub">来自第 ${r.preparation.frame} 步 · ${safe(LiveSamples.detail(r))}。保留瞬时速度，参考值按移出后的单颗自由粒子计算，制备位置见导出记录。</p>`:''}
     <div class="ml-checks">${r.checks.map((c) => `<span class="${c.ok ? '' : 'bad'}">${c.ok ? '✓' : '×'} ${safe(c.label)}</span>`).join('')}</div>
     ${r.state.custom ? '<p class="ml-warn">上游使用自定义相互作用。这里沿用现实中的宏观近似，不能推断新世界的全部宏观参数。</p>' : ''}
     ${
@@ -522,7 +523,7 @@ function createMaterialView({
       $('ml-begin').onclick = start;
       return;
     }
-    if (['atom', 'molecule', 'p', 'e'].includes(r.kind)) {
+    if (Object.hasOwn(LiveSamples.kinds,r.kind)) {
       const btn = document.createElement('button');
       btn.className = 'btn primary';
       btn.id = 'ml-place';

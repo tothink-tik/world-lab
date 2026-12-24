@@ -3,6 +3,7 @@
 // before and after an impact. Position corrections and editor movements are not drifts.
 const MacroInstruments = (() => {
   const P = typeof module === 'object' && module.exports ? require('./physics.js') : WorldPhysics;
+  const B = typeof module === 'object' && module.exports ? require('./macro-body.js') : MacroBody;
   const { diff, inner, norm, offset, times, xyz, V } = P;
   const zero = () => V(0, 0, 0);
   const eps = 1e-10;
@@ -11,38 +12,64 @@ const MacroInstruments = (() => {
     const start = (w.frame - 1) * dt;
     const sums = new Map();
     const pending = [];
-    const sensors = w.bodies.filter((o) => o.k === 'timer' || o.k === 'probe').map((o) =>
-      o.k === 'timer'
-        ? { o, n: P.basis(o).n }
-        : { o, inside: new Set(o.inside) },
-    );
+    const sensors = w.bodies
+      .filter((o) => o.k === 'timer' || o.k === 'probe')
+      .map((o) => (o.k === 'timer' ? { o, n: P.basis(o).n } : { o, inside: new Set(o.inside) }));
     for (const b of balls) {
       delete b.stepReading;
       if (!b.pin && !b.held)
-        sums.set(b, { v: V(b.vx, b.vy, b.vz), normal: zero(), tangent: zero() });
+        sums.set(b, { v: V(b.vx, b.vy, b.vz), spin: B.spin(b), normal: zero(), tangent: zero() });
+    }
+    function rod(o, n, j) {
+      const s = sums.get(o);
+      if (s) s.rod = offset(s.rod || zero(), n, j);
     }
     // All impulses, including low-speed support, contribute to the frame average.
-    function contact(a, b, n, impulse, closing, impact, elapsed, before) {
+    function reaction(o, kind, v, t = 1) {
+      const s = sums.get(o);
+      if (s) s[kind] = offset(s[kind] || zero(), v, t);
+    }
+    function contact(a, b, n, impulse, closing, impact, elapsed, before, point, state) {
       const normal = times(n, inner(impulse, n));
       const tangent = diff(impulse, normal);
-      for (const [body, sign] of [[a, 1], [b, -1]]) {
+      for (const [body, sign] of [
+        [a, 1],
+        [b, -1],
+      ]) {
         const s = sums.get(body);
         if (!s) continue;
         s.normal = offset(s.normal, normal, sign);
         s.tangent = offset(s.tangent, tangent, sign);
       }
       if (!impact) return;
-      if (b.k === 'plane') b.impacts = (b.impacts || 0) + 1;
-      const target = b.k === 'plane' ? '平面' : '球';
+      if (b.k === 'plane' || b.k === 'board') b.impacts = (b.impacts || 0) + 1;
+      const target = B.name(b);
       const action = b.solid === 'stick' ? '吸附于' : '接触';
-      const text = `球 ${a.id} ${action}${target} ${b.id} · 法向接近速度 ${+closing.toFixed(3)} m/s`;
+      const text = `${B.name(a)} ${action}${target} · 法向接近速度 ${+closing.toFixed(3)} m/s`;
       metric(w, 'hit', text, a, {
-        target: b.id, closing, seconds: start + elapsed, normalImpulse: normal, tangentImpulse: tangent,
-        ...(before ? {
-          before, after: [a, b].map((o) => o.pin || o.held ? zero() : V(o.vx, o.vy, o.vz)),
-          masses: [a.massKg, b.massKg], supported: !!(a.pin || a.held || b.pin || b.held),
-          point: offset(a, n, -a.radius),
-        } : {}),
+        target: b.id,
+        closing,
+        seconds: start + elapsed,
+        normalImpulse: normal,
+        tangentImpulse: tangent,
+        ...(point ? { point } : {}),
+        ...(before
+          ? {
+              before,
+              after: [a, b].map((o) => (o.pin || o.held ? zero() : V(o.vx, o.vy, o.vz))),
+              masses: [a.massKg, b.massKg],
+              supported: !!(a.pin || a.held || b.pin || b.held),
+              point: point || offset(a, n, -a.radius),
+              ...(state
+                ? {
+                    spinBefore: state.spin,
+                    spinAfter: [B.spin(a), B.spin(b)],
+                    rotationBefore: state.rotation,
+                    rotationAfter: B.rotational(a) + B.rotational(b),
+                  }
+                : {}),
+            }
+          : {}),
       });
     }
     function segment(b, v, duration, elapsed) {
@@ -53,12 +80,19 @@ const MacroInstruments = (() => {
         const note = (type, t, direction) => {
           t = Math.min(duration, Math.max(0, t));
           pending.push({
-            type, b, o, point: offset(b, v, t), speed, direction, seconds: start + elapsed + t,
+            type,
+            b,
+            o,
+            point: offset(b, v, t),
+            speed,
+            direction,
+            seconds: start + elapsed + t,
           });
         };
         if (n) {
           // Half-open time interval (0, duration] prevents duplicate boundary hits.
-          const signed = inner(n, d), vn = inner(n, v);
+          const signed = inner(n, d),
+            vn = inner(n, v);
           if (Math.abs(signed) <= eps || signed * vn >= 0) continue;
           const direction = vn > 0 ? 'positive' : 'negative';
           if (o.direction !== 'both' && direction !== o.direction) continue;
@@ -86,7 +120,8 @@ const MacroInstruments = (() => {
           continue;
         }
         const half = Math.sqrt(delta) / speed;
-        const enter = mid - half, leave = mid + half;
+        const enter = mid - half,
+          leave = mid + half;
         const tol = eps / speed;
         if (leave <= tol || enter > duration + tol) {
           update(false, 0);
@@ -122,7 +157,7 @@ const MacroInstruments = (() => {
           o.lastSpeed = speed;
           o.latest = { ...data, id: b.id };
         }
-        metric(w, type, `球 ${b.id} ${message} · ${+speed.toFixed(4)} m/s`, b, data);
+        metric(w, type, `${B.name(b)} ${message} · ${+speed.toFixed(4)} m/s`, b, data);
       }
       pending.length = 0;
     }
@@ -137,11 +172,25 @@ const MacroInstruments = (() => {
           tangentImpulse: s.tangent,
           meanNormal: times(s.normal, 1 / dt),
           meanTangent: times(s.tangent, 1 / dt),
+          ...(w.rods?.length ? { meanRod: times(s.rod || zero(), 1 / dt) } : {}),
+          ...(w.hinges?.length
+            ? {
+                meanJoint: times(s.joint || zero(), 1 / dt),
+                meanAxleTorque: times(s.tau || zero(), 1 / dt),
+              }
+            : {}),
+          ...(w.pistons?.length
+            ? {
+                meanPiston: times(s.piston || zero(), 1 / dt),
+                meanGuide: times(s.guide || zero(), 1 / dt),
+              }
+            : {}),
+          ...(B.rigid(b) ? { angularAcceleration: times(diff(B.spin(b), s.spin), 1 / dt) } : {}),
           actualAcceleration: times(diff(V(b.vx, b.vy, b.vz), s.v), 1 / dt),
         };
       }
     }
-    return { contact, segment, flush, finish };
+    return { contact, rod, segment, flush, finish, reaction };
   }
   return { begin };
 })();
