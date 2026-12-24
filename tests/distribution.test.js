@@ -89,7 +89,7 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
   try {
     const entry = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const scripts = [...entry.matchAll(/<script src="([^"?]+)\?v=([\d.]+)" defer><\/script>/g)];
-    const version = require('../package.json').version.replace(/\.0$/, '');
+    const version = require('../package.json').version;
     assert.ok(scripts.length > 45 && scripts.every((m) => m[2] === version));
     for (const scene of ['drive', 'forecast', 'default']) {
       const output = spawnSync(

@@ -347,6 +347,7 @@ const LiveMeasure = (() => {
     downloadable,
     retest,
     learn,
+    hasPrediction,
     openLink,
     tune,
     adjust,
@@ -384,9 +385,13 @@ const LiveMeasure = (() => {
           ? `<section>
         <div class="wm-title">换高度复验 <small data-ms="reboundCount"></small></div>
         <p>球心高度 ${fmt(tape.page.rebound.sourceZ)} → ${fmt(tape.page.rebound.z)} m · 只改初始 Z</p>
-        <div data-ms="reboundPlot"></div>
+        <div class="wd-pair">
+          <div>
+            <div data-ms="reboundPlot"></div>
         <span style="color:#ffc083">┄ 自由落体</span>　<span style="color:#c8aeff">━ 反弹</span>　<span style="color:#70e7cd">● 仪表</span>
-        <div data-ms="reboundData"></div>
+          </div>
+          <div data-ms="reboundData"></div>
+        </div>
         <p data-ms="reboundNote"></p>
         <details><summary>推理依据与限制</summary>
         <p>用接触前的速度斜率估计竖直加速度。由初始间隙推算接触时刻，将接触后的速度跃升除以预计入射速率再减 1，得到组合恢复系数。两条预测在新页运行前冻结，只比较首次反弹，未读取求解器的恢复系数。</p></details>
@@ -397,7 +402,7 @@ const LiveMeasure = (() => {
       ${
         tape.page.macroStarter === 'forecast'
           ? `<section><div class="wm-title">落体预测 <small>逐步采样</small></div>
-        <p>第 10 步暂停。只给模型此前的竖直速度，先冻结后 12 次预测，再继续演算。第 22 步再次暂停。</p>
+        <p data-ms="stageInfo">第 10 步暂停。只给模型此前的竖直速度，先冻结后 12 次预测，再继续演算。第 22 步再次暂停。</p>
         <button data-ms="learn">从仪表预测并继续</button>
         <p data-ms="learnNote"></p></section>`
           : ''
@@ -510,7 +515,11 @@ const LiveMeasure = (() => {
       };
     if ($('learn'))
       $('learn').onclick = () =>
-        learn(tape.now.bodies.find((m) => m.k === 'meter' && m.channel === 'vz')?.id);
+        learn(
+          hasPrediction?.()
+            ? null
+            : tape.now.bodies.find((m) => m.k === 'meter' && m.channel === 'vz' && m.subject)?.id,
+        );
     if (change) {
       $('retest').textContent = '另页复验 · ' + change.name;
       $('retest').title = '复制本页初始状态，仅改变所列变量，从零时刻运行。保留原实验。';
@@ -602,11 +611,11 @@ const LiveMeasure = (() => {
         $('reboundCount').textContent = q.rows.length + ' / ' + r.last + ' 次';
         $('reboundPlot').innerHTML = reboundChart(r, q);
         $('reboundData').innerHTML =
+          row('自由落体 MAE', error(q.baseline)) +
+          row('单次反弹 MAE', error(q.revised)) +
           row('估计向下加速度', fmt(p.g, 5) + ' m/s²') +
           row('估计恢复系数', fmt(p.e, 6)) +
-          row('预计触地', fmt(r.time, 5) + ' s') +
-          row('自由落体 MAE', error(q.baseline)) +
-          row('单次反弹 MAE', error(q.revised));
+          row('预计触地', fmt(r.time, 5) + ' s');
         $('reboundNote').textContent = q.missed
           ? '有 ' + q.missed + ' 步缺测。'
           : q.edited
@@ -619,14 +628,17 @@ const LiveMeasure = (() => {
       }
       if ($('learn')) {
         const m = now.bodies.find((o) => o.k === 'meter' && o.channel === 'vz' && o.subject);
-        $('learn').disabled = !m || m.samples < 6;
+        const available = !!hasPrediction?.();
+        $('stageInfo').hidden = available;
+        $('learn').textContent = available ? '查看本页预测与复验' : '从仪表预测并继续';
+        $('learn').disabled = !available && (!m || m.samples < 6);
         $('learnNote').textContent = m
           ? '仪表 ' +
             m.id +
             ' 已采样 ' +
             m.samples +
             ' 次。' +
-            (now.frame >= 22 ? '切到 AI 学习查看档案，或从当前条件再做一轮预测。' : '')
+            (available ? '保留首次预测。可在 AI 学习中从当前数据另做一轮。' : '')
           : '请连接一块测量 Z 速度的仪表。';
       }
       $('warning').hidden = !warned(now);

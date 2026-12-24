@@ -58,6 +58,8 @@ function createDiscoveryView({
     kind = '',
     lastId = null;
   const drafts = new WeakMap();
+  // A successful transfer belongs to one frozen prediction, not to the training form.
+  const trialHeights = new WeakMap();
   const fields = [
     'kind',
     'subject',
@@ -76,8 +78,8 @@ function createDiscoveryView({
     'referenceSource',
     'reference',
   ];
-  function capture() {
-    if (visible !== page() || !$('kind')) return;
+  function capture(event) {
+    if (visible !== page() || !$('kind') || (event && $('result')?.contains(event.target))) return;
     drafts.set(page(), {
       values: Object.fromEntries(fields.map((k) => [k, $(k).value])),
       steps: workflow.slice(),
@@ -243,8 +245,22 @@ function createDiscoveryView({
     );
     $('futureTable').innerHTML = table(rows);
     text('futureNote', values.interrupted || A.seriesNote({ ...s, ...values }, r.def.unitY));
-    if ($('rebound'))
-      $('rebound').hidden = values.checked.length !== s.future.length || !!values.intervened;
+    const done = values.checked.length === s.future.length;
+    $('observing').hidden = done;
+    if ($('floor')) $('floor').hidden = !done;
+    if ($('rebound')) {
+      $('rebound').hidden = true;
+      if (done && !values.intervened && values.hit) {
+        try {
+          const { parameters } = LiveRebound.prepare(currentTape(), r, $('newZ').valueAsNumber);
+          text('inferred', '由速度跃升估计恢复系数 ' + fmt(parameters.e) + '，换一个高度检验。');
+          $('rebound').hidden = false;
+        } catch {
+          // A history-only import can have a valid chart without its source scene.
+          text('inferred', '');
+        }
+      }
+    }
     const projected = rows.map((p) => ({ x: p.x, y: p.predicted })),
       seen = values.checked;
     const series = [...projected, ...seen].map((p) => p.y),
@@ -341,6 +357,39 @@ function createDiscoveryView({
     if (m)
       text('traceStatus', '已采样 ' + m.samples + ' 次 · 用前段拟合，末段留出，再预测后续 12 次。');
   }
+  function seriesMarkup(r) {
+    if (!r.series?.future.length) return '';
+    const sensor = r.series;
+    const isFall = sensor.channel === 'vz' && r.fit?.kind === 'linear' && sensor.every === 1;
+    const startZ = currentTape().states[0]?.bodies.find((o) => o.id === sensor.subject)?.z;
+    const z = trialHeights.get(r) ?? Number((startZ ?? 2) + 1).toFixed(3);
+    return `<div class="wd-observed">
+      <div class="wd-out" data-ai="futureState" role="status"></div>
+      <div class="wd-pair">
+        <div class="wd-plot">
+          <small>紫虚线为预测，绿实线为仪表读数</small>
+          <div data-ai="futurePlot"></div>
+          <div class="wd-ends"><small>${fmt(sensor.future[0].x)} s</small><small>${fmt(sensor.future.at(-1).x)} s</small></div>
+        </div>
+        <div class="wd-next">
+          <div class="wd-actions" data-ai="observing">${button('resumeTrace', '继续测量')}${button('checkTrace', '核对并保存')}</div>
+          ${
+            isFall
+              ? `<div data-ai="rebound" hidden>
+            <p data-ai="inferred"></p>
+            ${input('newZ', '新球心 Z · m', z, 'number', 'step="any"')}
+            ${button('transfer', '学习反弹并换高度复验', 'wd-main')}
+            <p data-ai="transferError" role="status"></p>
+          </div>`
+              : ''
+          }
+          ${page().macroStarter === 'forecast' ? button('floor', '另页复验 · 切换平面作用') : ''}
+          <p data-ai="futureNote"></p>
+        </div>
+      </div>
+      <details><summary>按秒核对后续读数</summary><div data-ai="futureTable"></div></details>
+    </div>`;
+  }
   function showResult() {
     const r = model,
       el = $('result');
@@ -351,6 +400,7 @@ function createDiscoveryView({
     }
     const d = r.def;
     el.innerHTML = `<div class="wm-title">${esc(d.title)}<small>${r.training.length} 组训练 · ${r.validation.length} 组留出</small></div>
+      ${seriesMarkup(r)}
       <p>${esc(d.source)}　${esc(r.page)} · 第 ${fmt(r.frame)} 步</p>
       ${
         r.fit
@@ -359,26 +409,6 @@ function createDiscoveryView({
           .map(([k, v]) => row(A.labels[k][0], fmt(v) + ' ' + A.labels[k][1]))
           .join('')}
         ${chart(r)}
-        ${
-          r.series?.future.length
-            ? `<div class="wd-out" data-ai="futureState"></div>
-          <div class="wd-plot"><small>后续 12 次以内 · 虚线预测　实线读数</small><div data-ai="futurePlot"></div></div>
-          <p data-ai="futureNote"></p>
-          <details><summary>按秒核对后续读数</summary><div data-ai="futureTable"></div></details>
-          <div class="wd-actions">${button('resumeTrace', '继续测量')}${button('checkTrace', '核对并保存')}</div>
-          ${
-            r.series.channel === 'vz' && r.fit?.kind === 'linear' && r.series.every === 1
-              ? `<div data-ai="rebound" hidden>
-            <p>试验一个新假设。用刚才的速度跳变估计恢复系数，再换高度，比较两种预测的误差。</p>
-            ${input('newZ', '新球心 Z · m', Number((currentTape().states[0]?.bodies.find((o) => o.id === r.series.subject)?.z ?? 2) + 1).toFixed(3), 'number', 'step="any"')}
-            ${button('transfer', '学习反弹并换高度复验', 'wd-main')}
-            <p data-ai="transferError" role="status"></p>
-          </div>`
-              : ''
-          }
-          ${page().macroStarter === 'forecast' && !page().compareName ? button('floor', '另页复验 · 切换平面作用') : ''}`
-            : ''
-        }
         <div class="wd-row">${input('query', d.x + ' ' + d.unitX, r.query?.x ?? r.hold[0], 'number', 'step="any"')}${button('ask', '推测')}</div>
         <div class="wd-out" data-ai="answer"></div>
         ${
@@ -403,7 +433,9 @@ function createDiscoveryView({
       if ($('transfer'))
         $('transfer').onclick = () => {
           try {
-            transfer(LiveRebound.trial(currentTape(), r, $('newZ').valueAsNumber));
+            const height = $('newZ').valueAsNumber;
+            transfer(LiveRebound.trial(currentTape(), r, height));
+            trialHeights.set(r, height);
           } catch (e) {
             text('transferError', e.message);
             flash(e.message);
@@ -765,7 +797,10 @@ function createDiscoveryView({
       showWorkflow();
     }
     host.scrollTop = 0;
-    if (model?.series?.future.length && !draft) $('result').scrollIntoView({ block: 'start' });
+    if (!draft) revealPrediction();
+  }
+  function revealPrediction() {
+    if (model?.series?.future.length) $('result')?.scrollIntoView({ block: 'start' });
   }
   function refresh() {
     if (!$('subject') || page() !== visible) return;
@@ -807,5 +842,5 @@ function createDiscoveryView({
     $('meters').open = true;
     $('trainMeter').click();
   }
-  return { mount, refresh, record, attach, observeStep, learnMeter };
+  return { mount, refresh, record, attach, observeStep, learnMeter, revealPrediction };
 }

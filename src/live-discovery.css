@@ -1,3 +1,117 @@
+#bench .wd-panel,
+#bench .wm-panel {
+  container-type: inline-size;
+}
+#bench .wd-pair,
+#bench .wd-observed,
+#bench .wd-next,
+#bench [data-ai='rebound'] {
+  display: grid;
+  gap: 7px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+#bench .wd-pair > * {
+  min-width: 0;
+}
+#bench .wd-panel .wd-plot svg,
+#bench [data-ms='reboundPlot'] svg {
+  display: block;
+  width: 100%;
+  max-width: 425px;
+  margin: auto;
+}
+#bench .wd-panel .wd-ends {
+  display: flex;
+  justify-content: space-between;
+}
+#bench .wd-panel .wd-ends small {
+  font:
+    11px Consolas,
+    monospace;
+}
+#bench .wd-panel [data-ai='futureState'] {
+  font-size: 13px;
+  font-weight: 650;
+}
+#bench .wd-panel [data-ai='transferError'] {
+  color: #ffc589;
+}
+#bench .wd-panel [data-ai='transferError']:empty {
+  display: none;
+}
+#bench .wd-panel [data-ai='inferred'] {
+  line-height: 1.4;
+}
+#bench .wd-panel :is([data-ai='transfer'], [data-ai='floor']),
+#bench .wm-panel :is([data-ms='learn'], [data-ms='reboundFile']) {
+  width: 100%;
+  min-height: 32px;
+}
+#bench .wm-panel [data-ms='learn']:enabled {
+  background: #76e9c4;
+  color: #142b30;
+  font-weight: 600;
+}
+#bench [data-ms='reboundData'] .ws-row:nth-child(1) b {
+  color: #ffbe85;
+}
+#bench [data-ms='reboundData'] .ws-row:nth-child(2) b {
+  color: #cbadff;
+}
+#bench .wd-panel .wd-next .wd-actions {
+  margin-bottom: 0;
+}
+@container (min-width: 610px) {
+  #bench .wd-pair {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr);
+    gap: 16px;
+  }
+  #bench .wd-panel .wd-pair .wd-plot {
+    align-self: center;
+  }
+  #bench .wm-panel [data-ms='reboundData'] {
+    align-self: center;
+  }
+}
+@container (max-width: 460px) {
+  #bench .wd-observed .wd-plot {
+    padding: 5px 8px;
+  }
+  #bench .wd-panel .wd-observed .wd-plot svg {
+    max-height: 86px;
+  }
+  #bench .wd-panel .wd-observed .wd-ends {
+    display: none;
+  }
+  #bench .wd-panel [data-ai='rebound'] {
+    grid-template-columns: minmax(100px, 1fr) minmax(105px, 1.55fr);
+    align-items: center;
+  }
+  #bench .wd-panel [data-ai='rebound'] p {
+    grid-column: 1/-1;
+  }
+  #bench .wd-panel [data-ai='rebound'] label {
+    display: block;
+    font-size: 11px;
+  }
+  #bench .wd-panel [data-ai='rebound'] input {
+    width: 100%;
+  }
+  #bench .wd-panel [data-ai='rebound'] button {
+    height: 45px;
+    white-space: normal;
+  }
+  #bench .wd-panel .wd-observed {
+    gap: 5px;
+  }
+  #bench .wd-pair,
+  #bench .wd-next,
+  #bench [data-ai='rebound'] {
+    gap: 5px;
+  }
+}
+
 #bench #ws-intelligence {
   font-size: 12px;
   border: 1px solid #4d526f;

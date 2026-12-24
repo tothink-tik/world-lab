@@ -1632,10 +1632,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         fmt,
         downloadable,
         retest,
+        hasPrediction: () => !!discovery.record()?.series?.future.length,
         learn: (id) => {
           panel = 'discovery';
           detail();
-          discovery.learnMeter(id);
+          if (id) discovery.learnMeter(id);
+          else discovery.revealPrediction();
         },
         adjust: changed,
         openLink: () => root.querySelector('[data-prop="link"]').click(),
