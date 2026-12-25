@@ -1192,6 +1192,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (['timer', 'probe'].includes(o.k)) Object.assign(clone, { hits: 0, lastSpeed: 0 });
     if (o.k === 'probe') clone.inside = [];
     if (o.k === 'meter') D.meter.reset(clone);
+    if (clone.spectralGas) clone.spectralGas = { ...structuredClone(clone.spectralGas), peer: 0 };
     clone.origin = record(o)?.id || o.origin || null;
     insert(o.k, null, { ...clone, y: o.y + 0.85 });
   }
@@ -2749,16 +2750,24 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       forecast?.type === 'chain' && pg().chain?.external ? cascade.calc()?.external : null;
     const p = pg(),
       w = now();
-    const runClock = w.bodies.findLast((o) => o.spectralGas)?.spectralGas;
+    const selectedClock = D.observationClock(w, cur());
+    const latestCell = w.bodies.findLast((o) => o.spectralGas);
+    const runClock = selectedClock.relative
+      ? selectedClock
+      : latestCell && D.observationClock(w, latestCell);
     set(
       $('time'),
-      (runClock ? '装缸后 ' + D.timeLabel(w, w.frame - runClock.frame) : D.timeLabel(w)) +
+      (runClock ? '装缸后 ' + runClock.label(w.frame) : D.timeLabel(w)) +
         (w.macro && w.bodies.some((o) => D.mobile(o) && !D.macro.isBody(o))
           ? ' · ' + D.timeLabel({}, w.frame)
           : ''),
     );
     set($('log-clock'), runClock ? '页时钟 · 点击回看' : '点击回看');
-    $('time').title = runClock ? '最近一次装缸起算。当前世界宏观时刻 ' + D.timeLabel(w) : '';
+    $('time').title = runClock
+      ? (selectedClock.relative ? '所选气缸' : '最近一次装缸') +
+        '起算。当前世界宏观时刻 ' +
+        D.timeLabel(w)
+      : '';
     const ball = D.macro.isBody(cur()) ? cur() : null;
     if (!ball || (opt.follow === 'loads' && !ball.batch)) opt.follow = false;
     set($('follow'), opt.follow === 'loads' ? '载荷同框' : '跟随物体');

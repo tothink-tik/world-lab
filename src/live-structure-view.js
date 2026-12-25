@@ -83,6 +83,7 @@ function createStructureView(api) {
     return {
       key,
       pair: '',
+      curve: 'temperature',
       test: null,
       measurements: T.toCSV(page.materialStudy?.measured),
       level: 'homo',
@@ -214,6 +215,13 @@ function createStructureView(api) {
       </div>
       <div data-x="device" class="q-block">
         <div class="q-title">气缸实算 <small>独立宏观时钟</small></div>
+        <select data-x="curve" aria-label="双缸曲线" hidden>
+          <option value="temperature">两缸温度</option>
+          <option value="deltaK">温差 · K</option>
+          <option value="deltaMm">行程差 · mm</option>
+          <option value="deltaJ">气体做功差 · J</option>
+          <option value="deltaKPa">压强差 · kPa</option>
+        </select>
         <div data-x="cylinders"></div>
         <div data-x="create">
           <div class="xl-controls"><button data-run="single">单缸 · 原始</button><button data-run="pair" class="q-main">双缸对照</button></div>
@@ -431,40 +439,48 @@ function createStructureView(api) {
       put('mark', m ? m.label + ' · 第 ' + m.frame + ' 步取样' : '');
       const cabinet = cells
         .map(
-          (r) => `<div class="xl-sample">
+          (r) => `<div class="xl-sample" data-gas-source="${r.source}">
     ${row('气室 ' + r.cell + ' · ' + L.sub(r.formula) + ' / ' + (r.source === 'field' ? '原始' : '学习'), fmt(r.seconds, 3) + ' s')}
     ${row(fmt(r.volume, 4) + ' L · ' + fmt(r.pressure, 3) + ' kPa', fmt(r.T, 3) + ' K')}
     ${row('γ ' + fmt(r.gamma, 5) + ' · 行程 ' + fmt(r.x, 5) + ' m', fmt(r.work, 4) + ' J')}
   </div>`,
         )
         .join('');
-      const last = cells.at(-1),
-        other = cells.at(-2);
-      const pair =
-        last?.source === 'learned' &&
-        other?.source === 'field' &&
-        other.seconds === last.seconds &&
-        last.formula === other.formula &&
-        last.cell === other.cell + 2;
+      const pair = G.comparisonPair(w, pg().selected);
       let comparison = '';
+      screen('curve', !!pair);
       if (pair) {
+        el('curve').value = s.curve;
         const frames = api
           .tape()
-          .states.slice(Math.max(0, w.frame - 159), w.frame + 1)
-          .filter(
-            (v) => v && D.byId(v, other.cell)?.spectralGas && D.byId(v, last.cell)?.spectralGas,
-          );
+          .states.slice(Math.max(pair.from, w.frame - 159), w.frame + 1)
+          .filter(Boolean)
+          .map((v) => G.difference(v, pair))
+          .filter(Boolean);
+        const current = G.difference(w, pair);
+        const fields = {
+          deltaK: ['温差', 'K'],
+          deltaMm: ['行程差', 'mm'],
+          deltaJ: ['气体做功差', 'J'],
+          deltaKPa: ['压强差', 'kPa'],
+        };
+        const delta = fields[s.curve];
+        const lines = delta
+          ? [{ label: delta[0] + ' · 学习减原始', values: frames.map((r) => r[s.curve]) }]
+          : [
+              { label: '原始温度 #' + pair.field, values: frames.map((r) => r.fieldK) },
+              { label: '学习温度 #' + pair.learned, values: frames.map((r) => r.learnedK) },
+            ];
         comparison =
           trace(
-            [other, last].map((r) => ({
-              label: r === last ? '学习温度' : '原始温度',
-              values: frames.map((v) => D.byId(v, r.cell).temperature),
-            })),
-            '当前窗口 · ' + fmt(Math.max(0, frames.length - 1) * D.macro.dt, 2) + ' s',
-            'K',
+            lines,
+            '装缸后 ' + fmt(frames[0]?.seconds ?? 0, 2) + ' – ' + fmt(current.seconds, 2) + ' s',
+            delta ? delta[1] : 'K',
           ) +
-          row('温差 · 学习减原始', sign(last.T - other.T, 4) + ' K') +
-          row('做功差', sign(last.work - other.work, 4) + ' J');
+          row('温差 · 学习减原始', sign(current.deltaK, 4) + ' K') +
+          row('行程差', sign(current.deltaMm, 4) + ' mm') +
+          row('气体做功差', sign(current.deltaJ, 4) + ' J') +
+          row('压强差', sign(current.deltaKPa, 4) + ' kPa');
       }
       put('cylinders', comparison + cabinet);
       if (!m) {
@@ -934,6 +950,10 @@ function createStructureView(api) {
         s.level = e.target.value;
         update();
       }
+      if (e.target === el('curve')) {
+        s.curve = e.target.value;
+        update();
+      }
       if (e.target === el('mode')) s.mode = Number(e.target.value);
       if (e.target === el('ends')) {
         s.pair = e.target.value;
@@ -1004,7 +1024,10 @@ function createStructureView(api) {
         if (k === 'fit') fitModel();
         if (k === 'show')
           save(page.materialStudy.sample, r.modes, r.fit, !page.materialStudy.revealed);
-        if (k === 'export') download('world-lab.spectrum.json', r);
+        if (k === 'export') {
+          const pairedTrace = G.pairedTrace(api.tape(), pg().selected);
+          download('world-lab.spectrum.json', { ...r, pairedTrace });
+        }
         if (k === 'excite') {
           const amount = value('pulse');
           pause();

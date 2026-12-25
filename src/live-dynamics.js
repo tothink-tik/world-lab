@@ -18,8 +18,9 @@ const LiveDynamics = (() => {
   function observationClock(w, selected) {
     const target = selected?.k === 'meter' ? byId(w, selected.subject) : selected;
     const piston = target && macro.pneumatics.link(w, target.id);
-    const gas = piston ? byId(w, piston.cell)?.spectralGas : target?.spectralGas;
-    const origin = gas?.frame ?? 0;
+    const cell = piston ? byId(w, piston.cell) : target;
+    const gas = cell?.spectralGas;
+    const origin = gas ? macro.pneumatics.Law.installedAt(cell) : 0;
     const scale = target && !isSI(w, target) ? {} : w;
     return { origin, relative: !!gas, label: (n) => timeLabel(scale, n - origin) };
   }

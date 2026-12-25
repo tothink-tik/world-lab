@@ -70,6 +70,15 @@ const LiveGasLaw = (() => {
     }
     throw Error('绝热温度未收敛，请减小体积变化');
   }
+  // A cloned device starts its own clock, but retains the molecular sample's date.
+  const installedAt = (cell) => Math.max(cell.createdFrame ?? 0, cell.spectralGas.frame);
+  // v0.22.0 installed a control and its fitted copy in consecutive cell/load
+  // slots. Only use that layout for archives with no explicit peer field.
+  function peer(cell) {
+    const g = cell?.spectralGas;
+    if (!g) return 0;
+    return g.peer ?? cell.id + (g.source === 'field' ? 2 : -2);
+  }
   function valid(o, frame) {
     const g = o.spectralGas;
     if (g === undefined) return true;
@@ -89,6 +98,7 @@ const LiveGasLaw = (() => {
       !Number.isSafeInteger(g.frame) ||
       g.frame < 0 ||
       g.frame > frame ||
+      (g.peer !== undefined && (!Number.isSafeInteger(g.peer) || g.peer < 0 || g.peer === o.id)) ||
       typeof g.linear !== 'boolean' ||
       !['learned', 'field'].includes(g.source) ||
       !Array.isArray(g.kinds) ||
@@ -129,6 +139,6 @@ const LiveGasLaw = (() => {
       (g.source !== 'field' || g.spectrum.every((v, i) => v === g.raw[i]))
     );
   }
-  return { R, thetaFactor, state, read, adiabatic, valid };
+  return { R, thetaFactor, state, read, adiabatic, valid, installedAt, peer };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LiveGasLaw;

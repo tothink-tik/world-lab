@@ -126,6 +126,8 @@ const LiveThermalBridge = (() => {
       );
       return { cell: c.id, load: b.id, source: gas.source };
     });
+    for (const [i, p] of installed.entries())
+      D.byId(trial, p.cell).spectralGas.peer = installed[1 - i]?.cell ?? 0;
     Object.assign(w, trial);
     return installed;
   }
@@ -141,7 +143,7 @@ const LiveThermalBridge = (() => {
           formula: r.substance,
           source: r.source,
           at: w.frame,
-          seconds: (w.frame - p.c.spectralGas.frame) * D.macro.dt,
+          seconds: (w.frame - M.Law.installedAt(p.c)) * D.macro.dt,
           T: r.temperature,
           volume: r.volume,
           pressure: r.pressure,
@@ -159,6 +161,78 @@ const LiveThermalBridge = (() => {
           mode: r.mode,
         };
       });
+  }
+  // A comparison belongs to a particular simultaneous sampling, not to two
+  // adjacent cards in the UI. A later single cylinder does not hide the pair.
+  function comparisonPair(w, selected) {
+    const ports = D.pneumatics.pairs(w);
+    const pairs = [];
+    for (const { s, c } of ports) {
+      const gas = c.spectralGas;
+      if (gas?.source !== 'learned') continue;
+      const ref = ports.find((o) => o.c.id === M.Law.peer(c));
+      const a = ref?.c.spectralGas;
+      if (
+        a?.source !== 'field' ||
+        M.Law.peer(ref.c) !== c.id ||
+        M.Law.installedAt(ref.c) !== M.Law.installedAt(c) ||
+        a.frame !== gas.frame ||
+        a.formula !== gas.formula ||
+        a.ids.join() !== gas.ids.join() ||
+        a.raw.join() !== gas.raw.join()
+      )
+        continue;
+      pairs.push({
+        field: ref.c.id,
+        learned: c.id,
+        from: M.Law.installedAt(c),
+        formula: gas.formula,
+        targeted: [ref.c.id, c.id, ref.s.load, s.load].includes(selected),
+      });
+    }
+    pairs.sort((a, b) => b.from - a.from || b.field - a.field);
+    return pairs.find((p) => p.targeted) || pairs[0] || null;
+  }
+  function difference(w, pair) {
+    if (!pair || w.frame < pair.from) return null;
+    const first = D.byId(w, pair.field),
+      second = D.byId(w, pair.learned);
+    const a = D.pneumatics.link(w, pair.field),
+      b = D.pneumatics.link(w, pair.learned);
+    if (
+      !a ||
+      !b ||
+      first?.spectralGas?.source !== 'field' ||
+      second?.spectralGas?.source !== 'learned' ||
+      M.Law.peer(first) !== second.id ||
+      M.Law.peer(second) !== first.id ||
+      M.Law.installedAt(first) !== pair.from ||
+      M.Law.installedAt(second) !== pair.from
+    )
+      return null;
+    const fieldK = D.pneumatics.temperature(first),
+      learnedK = D.pneumatics.temperature(second);
+    return {
+      frame: w.frame,
+      seconds: (w.frame - pair.from) * D.macro.dt,
+      fieldK,
+      learnedK,
+      deltaK: learnedK - fieldK,
+      deltaMm: (b.x - a.x) * 1000,
+      deltaJ: b.gasWork - a.gasWork,
+      deltaKPa: D.gas(second).pressure - D.gas(first).pressure,
+    };
+  }
+  function pairedTrace(tape, selected) {
+    const pair = comparisonPair(tape.now, selected);
+    if (!pair) return null;
+    const { field, learned, from, formula } = pair;
+    const rows = [];
+    for (const state of tape.history(tape.now.frame)) {
+      const row = difference(state, pair);
+      if (row) rows.push(row);
+    }
+    return { field, learned, from, formula, convention: 'learned - field', rows };
   }
   const saved = new WeakMap();
   function restore(study, end) {
@@ -319,6 +393,9 @@ const LiveThermalBridge = (() => {
     sample,
     install,
     readings,
+    comparisonPair,
+    difference,
+    pairedTrace,
     report,
     restore,
     recall,

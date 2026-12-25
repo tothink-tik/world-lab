@@ -912,3 +912,93 @@ test('导出选中原子的电子快照和文字结论，读档重新计算，�
   const copy = new N.Tape(N.restore(data));
   near(N.packet(copy).electrons.system.gap, gap);
 });
+
+test('双缸差值以学习组减原始组，装入单缸、重排和选择对象后保持对应', () => {
+  const w = state(),
+    m = M.calculate(w, 1),
+    fit = T.fit(m);
+  const before = structuredClone(w);
+  const [left, right] = G.install(w, m, {}, fit);
+  const compare = G.comparisonPair(w, left.cell);
+  assert.equal(compare.field, left.cell);
+  assert.equal(compare.learned, right.cell);
+  assert.equal(G.difference(before, compare), null);
+  for (const k of ['seconds', 'deltaK', 'deltaMm', 'deltaJ', 'deltaKPa'])
+    near(G.difference(w, compare)[k], 0);
+  run(w, 20);
+  const a = G.difference(w, compare);
+  near(a.deltaMm, 3.9034, 0.001);
+  near(a.deltaK, 4.509, 0.0001);
+  near(a.deltaJ, 0.542412, 1e-6);
+  near(a.deltaKPa, 0.426159, 1e-6);
+  near(a.seconds, 1);
+  const cur = M.calculate(w, 1);
+  G.install(w, cur);
+  w.pistons.reverse();
+  assert.equal(G.comparisonPair(w).field, left.cell);
+  assert.deepEqual(G.difference(w, G.comparisonPair(w)), a);
+  const [other] = G.install(w, cur, { mass: 50 }, T.fit(cur));
+  assert.equal(G.comparisonPair(w).field, other.cell);
+  assert.equal(G.comparisonPair(w, right.load).field, left.cell);
+  assert.equal(G.comparisonPair(w, other.load).field, other.cell);
+  D.emptyCell(w, D.byId(w, left.cell));
+  assert.equal(G.difference(w, compare), null);
+  assert.equal(G.comparisonPair(w, right.load).field, other.cell);
+});
+
+test('双缸反序复制保留相互引用，复制单缸不会冒认原实验，旧存档仍可配对', () => {
+  const E = require('../src/live-scene-edit.js');
+  const w = state();
+  const m = M.calculate(w, 1);
+  const [a, b] = G.install(w, m, {}, T.fit(m));
+  const original = G.comparisonPair(w);
+  const old = structuredClone(w);
+  for (const cell of [a.cell, b.cell]) delete D.byId(old, cell).spectralGas.peer;
+  assert.deepEqual(G.comparisonPair(old), original);
+  run(w, 20);
+  const table = E.duplicate(w, [b.cell, a.cell, a.load, b.load], { x: 0, y: 12, z: 0 });
+  const copy = G.comparisonPair(w, table.get(b.load));
+  assert.equal(copy.learned, table.get(b.cell));
+  assert.equal(copy.field, table.get(a.cell));
+  assert.equal(copy.from, 170);
+  assert.equal(D.byId(w, copy.learned).spectralGas.frame, 150);
+  assert.equal(G.difference(w, copy).seconds, 0);
+  assert.equal(G.difference(w, original).seconds, 1);
+  assert.equal(G.readings(w).find((r) => r.cell === copy.learned).seconds, 0);
+  assert.equal(D.observationClock(w, D.byId(w, table.get(a.load))).label(w.frame), '0.00 s');
+  run(w, 1);
+  near(G.difference(w, copy).seconds, 0.05);
+  const single = E.duplicate(w, [b.cell, b.load], { x: 0, y: 18, z: 0 });
+  assert.equal(D.byId(w, single.get(b.cell)).spectralGas.peer, 0);
+  assert.equal(G.comparisonPair(w, single.get(b.load)).targeted, false);
+  const cell = D.byId(w, copy.field);
+  for (const peer of [cell.id, -3, 1.5, '10']) {
+    assert.equal(
+      Law.valid({ ...cell, spectralGas: { ...cell.spectralGas, peer } }, w.frame),
+      false,
+    );
+  }
+  cell.spectralGas.peer = b.cell;
+  assert.equal(G.difference(w, copy), null);
+  assert.equal(G.comparisonPair(w).field, a.cell);
+});
+
+test('导出双缸曲线只读取装缸到当前游标的历史，读档、回退和改动互相隔离', () => {
+  const t = advance(new N.Tape(N.page('双缸', L.scene('water'))), 150);
+  const m = M.calculate(t.now, 1),
+    fit = T.fit(m);
+  t.change('同帧装缸', (w) => G.install(w, m, {}, fit));
+  advance(t, 20);
+  const snapshot = G.pairedTrace(t, 1);
+  assert.equal(snapshot.rows.length, 21);
+  assert.equal(snapshot.rows[0].frame, 150);
+  assert.equal(snapshot.rows.at(-1).frame, 170);
+  near(snapshot.rows.at(-1).deltaK, 4.509, 0.0001);
+  const r = new N.Tape(N.restore(plain(N.packet(t))));
+  assert.deepEqual(G.pairedTrace(r, 1), snapshot);
+  r.seek(155);
+  assert.deepEqual(G.pairedTrace(r, 1).rows, snapshot.rows.slice(0, 6));
+  r.seek(149);
+  assert.equal(G.pairedTrace(r, 1), null);
+  assert.equal(snapshot.rows.length, 21);
+});

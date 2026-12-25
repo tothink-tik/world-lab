@@ -1,6 +1,6 @@
 # 电子结构、多体反应与材料推演 · v0.22
 
-[三体碰撞](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1)　·　[氢与电子](https://tothink-tik.github.io/world-lab/?v=0.22&scene=dihydrogen&pauseAt=150&fresh=1)　·　[水与双缸](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1)　·　[轴向试样](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1)　·　[甲醛](https://tothink-tik.github.io/world-lab/?v=0.22&scene=formaldehyde&pauseAt=150&fresh=1)　·　[自建空白页](https://tothink-tik.github.io/world-lab/?v=0.22)
+[三体碰撞](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=exchange&pauseAt=280&fresh=1)　·　[氢与电子](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=dihydrogen&pauseAt=150&fresh=1)　·　[水与双缸](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1)　·　[轴向试样](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=fiber&fresh=1)　·　[甲醛](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=formaldehyde&pauseAt=150&fresh=1)　·　[自建空白页](https://tothink-tik.github.io/world-lab/?v=0.22.1)
 
 这些链接在本机创建可继续修改的实验页。切换「分子」下的标签只改变观察方式。任意时刻都可以暂停、拖动物体、改参数、继续运行。要复查数值，请先保持默认参数。若停在第 0 步，点「继续计算」。当浏览器已经恢复旧场景，可用「分子」面板选择新页实验并指定暂停步数。
 
@@ -8,7 +8,7 @@
 
 ## 先做一组单变量对照
 
-1. 打开[多体换键](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1)。O1 与 H2 初始相距 0.96 Å，N3 入射速度 0.090 Å/fs。这里的数字是物体编号。氢还是原来的那颗，只有连接对象发生变化。
+1. 打开[多体换键](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=exchange&pauseAt=280&fresh=1)。O1 与 H2 初始相距 0.96 Å，N3 入射速度 0.090 Å/fs。这里的数字是物体编号。氢还是原来的那颗，只有连接对象发生变化。
 2. 看橙色竞争线、氢受到的力和两条有效键级曲线。第 8 步确认 O–H，第 199 步记录断开，第 206 步确认 N–H。将时间轴移到这些步骤附近，逐步检查两个原子对。一次成键或断键事件只记录判断结果。
 3. 点 **对照 · 0.065** 另开一页。偏移保持 0.05 Å，其他设置保持一致。第 280 步，O–H 仍连接。可在两页中分别点「导出竞争轨迹」保存数据。
 4. 回到原组，点 **价电子** 选择不同轨道，旋转相机观察两种相位。要单独研究 NH，选择它保存分子，在空白页从样本库再放入。也可回到第 20 步保存尚未换伴的 OH。
@@ -17,7 +17,7 @@
 
 ### 氢的两层表示
 
-[氢实验](https://tothink-tik.github.io/world-lab/?v=0.22&scene=dihydrogen&pauseAt=150&fresh=1)从两对质子和电子开始。第 5 步生成两个保留原粒子身份的氢原子，第 121 步确认 H–H。用「微观」编辑内部粒子，用「原子」分别操作两个原子。旧实验的紧凑 H₂ 可以选中后展开并启用多体规则。展开会保留原子内的粒子编号、位置和速度。新页可独立选择是否采用多体规则。
+[氢实验](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=dihydrogen&pauseAt=150&fresh=1)从两对质子和电子开始。第 5 步生成两个保留原粒子身份的氢原子，第 121 步确认 H–H。用「微观」编辑内部粒子，用「原子」分别操作两个原子。旧实验的紧凑 H₂ 可以选中后展开并启用多体规则。展开会保留原子内的粒子编号、位置和速度。新页可独立选择是否采用多体规则。
 
 ### 电子读数与力从哪里来
 
@@ -29,7 +29,7 @@
 
 ## 从一个分子得到振动、热容与检验
 
-[打开水实验](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1)，在第 150 步选择氧或任一相连的氢。进入「材料推演」。
+[打开水实验](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1)，在第 150 步选择氧或任一相连的氢。进入「材料推演」。
 
 - **计算振动** 只在副本中弛豫。程序取力对位移的中心差分构造势能 Hessian，按质量加权后投影掉整体平动和转动。线形分子保留 3N−5 个内部自由度，非线形为 3N−6。选取分子上限 12 个原子。无连接、无法收敛、扰动引起拓扑变化或存在不稳定内部模式时会说明原因。
 - **沿所选模式注入能量** 会改变原场景的速度。按当前几何再次投影，将指定动能加入所选振型，并保持质心动量和角动量。后续积分允许能量转移和断裂。要复查下面的热容与气缸，请从未注能的第 150 步开始。
@@ -77,9 +77,9 @@ NH3,800,51.0
 
 ## 宏观实验一 · 负载和变热容气缸
 
-[在线实验](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1) · [可导入实验页](../examples/World-Lab-v0.22-pistons.json) · [逐步数据](../examples/World-Lab-v0.22-pistons.csv)
+[在线实验](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1) · [可导入实验页](../examples/World-Lab-v0.22-pistons.json) · [逐步数据](../examples/World-Lab-v0.22-pistons.csv)
 
-在同一取样时刻，点 **双缸对照**。第一次装入时会封存原始频谱和学到的修正频谱。之后移动源分子不会回写已经装入的气体。设置 700 K、20 mmol、0.6 L、外压 101.325 kPa、负载 22 kg。暂停步数为 20，设成 0 则持续计算。两缸的横向排布方便观察，默认在无其他障碍的空场中对照。
+在同一取样时刻，点 **双缸对照**。第一次装入时会封存原始频谱和学到的修正频谱。之后移动源分子不会回写已经装入的气体。设置 700 K、20 mmol、0.6 L、外压 101.325 kPa、负载 22 kg。暂停步数为 20，设成 0 则持续计算。默认在无其他障碍的空场中对照。气室卡片和图例统一采用绿色代表原始频谱、橙色代表学习频谱。用「双缸曲线」切换两缸温度、温差、行程差、气体做功差或压强差。差值始终按学习组减原始组计算。若同时放入多组，请选中相应气室或负载。「导出推演」中的 `pairedTrace` 保存当前对照组从装入到此刻的记录。整组复制时，两个气室在副本内重新配对，工作时钟从复制时刻起算，原分子的取样时间仍然保留。单独复制的气室不会与原组配对。
 
 | 装缸后 1 秒 | 原始频谱 | 学习频谱 |
 | --- | ---: | ---: |
@@ -97,7 +97,7 @@ NH3,800,51.0
 
 ## 宏观实验二 · 定向分子链的受力
 
-[在线试样](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1) · [可导入实验页](../examples/World-Lab-v0.22-fiber.json) · [十种结构的刚度](../examples/World-Lab-v0.22-elastic.csv) · [拉伸和压缩轨迹](../examples/World-Lab-v0.22-stress.csv)
+[在线试样](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=fiber&fresh=1) · [可导入实验页](../examples/World-Lab-v0.22-fiber.json) · [十种结构的刚度](../examples/World-Lab-v0.22-elastic.csv) · [拉伸和压缩轨迹](../examples/World-Lab-v0.22-stress.csv)
 
 1. 在「轴向试样」选 H6 与 H7 两端，点 **测算刚度**。默认连接刚度 80 N/m，连接长度 2 Å，单链截面 16 Å²，排布占比 0.78，标距 10 mm，试样截面 0.1 mm²。
 2. 设轴向应变 +1%，点 **弛豫并装夹**。装夹先恢复平衡结构，保留质心平移，移除内部转动和振动。夹具通过真实参与积分的端点力施加载荷。绿色曲线是即时应力，橙色是小应变估计。
@@ -116,7 +116,7 @@ npm start
 npm test
 npm run check:structure
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.22.html --material
+npm run bundle -- ../World-Lab-v0.22.1.html --material
 ```
 
 `npm start` 会保持服务运行，后续命令可在另一个终端运行。离线打包参数可替换成 `--exchange`、`--dihydrogen` 或 `--formaldehyde`。检查脚本从初态计算，最后才把结果与仓库表格比对。用于验证的 JSON 可导入场景，带 `request` 的 JSON 用于接口。

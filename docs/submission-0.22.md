@@ -14,9 +14,9 @@ World Lab 是世界模拟工具和 AI 实验学习环境。只看成品很难知
 
 ## 演示链接
 
-[水分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=material&fresh=1)
+[水分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1)
 
-[三体换键对照](https://tothink-tik.github.io/world-lab/?v=0.22&scene=exchange&pauseAt=280&fresh=1) · [电子和轨道](https://tothink-tik.github.io/world-lab/?v=0.22&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向试样](https://tothink-tik.github.io/world-lab/?v=0.22&scene=water&pauseAt=150&study=fiber&fresh=1)
+[三体换键对照](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=exchange&pauseAt=280&fresh=1) · [电子和轨道](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向试样](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=fiber&fresh=1)
 
 ## 仓库
 

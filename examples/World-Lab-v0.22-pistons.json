@@ -303,7 +303,8 @@
                   3594.921955535756
                 ],
                 "source": "field",
-                "trainedOn": []
+                "trainedOn": [],
+                "peer": 10
               },
               "id": 8,
               "createdFrame": 150
@@ -389,7 +390,8 @@
                   "CO2",
                   "O2",
                   "N2"
-                ]
+                ],
+                "peer": 8
               },
               "id": 10,
               "createdFrame": 150
@@ -703,7 +705,8 @@
                   3594.921955535756
                 ],
                 "source": "field",
-                "trainedOn": []
+                "trainedOn": [],
+                "peer": 10
               },
               "load": 9,
               "options": {
@@ -755,7 +758,8 @@
                   "CO2",
                   "O2",
                   "N2"
-                ]
+                ],
+                "peer": 8
               },
               "load": 11,
               "options": {

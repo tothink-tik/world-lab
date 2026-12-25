@@ -343,6 +343,7 @@ const LiveSceneEdit = (() => {
         copy.subject = table.get(src.subject) || 0;
         copy.reference = table.get(src.reference) || 0;
       }
+      if (copy.spectralGas) copy.spectralGas.peer = table.get(D.pneumatics.Law.peer(src)) || 0;
       if (copy.k === 'cell' && table.has(src.feed) && D.byId(w, src.feed)?.k === 'm')
         D.fill(next, copy, D.byId(next, table.get(src.feed)));
     }

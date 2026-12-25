@@ -146,7 +146,7 @@
 #bench .q-view .xl-note b {
   color: #9cf3d8;
 }
-#bench .q-view .xl-sample:nth-of-type(even) {
+#bench .q-view .xl-sample[data-gas-source='learned'] {
   border-color: #f5b474;
   background: #34302d;
 }
