@@ -109,6 +109,12 @@ const LiveGasLaw = (() => {
         (!['A', 'B'].includes(g.isotopeArm) ||
           !Array.isArray(g.nuclides) ||
           g.nuclides.includes(0))) ||
+      (g.fittedField !== undefined && (g.fittedField !== true || !g.isotopeArm)) ||
+      (g.calibrationPair !== undefined &&
+        (g.calibrationPair !== true ||
+          !g.isotopeArm ||
+          g.source !== 'field' ||
+          (g.isotopeArm === 'B') !== !!g.fittedField)) ||
       (g.guardWeight !== undefined &&
         (g.source !== 'learned' ||
           !Number.isFinite(g.guardWeight) ||

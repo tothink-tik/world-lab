@@ -1,6 +1,6 @@
 {
   "name": "world-lab",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "description": "三维世界模拟工具与 AI 学习环境",
   "type": "commonjs",
@@ -15,7 +15,8 @@
     "evaluate": "node scripts/evaluate.js",
     "compare": "node scripts/compare.cjs",
     "bundle": "node scripts/bundle.cjs",
-    "check:lab": "node scripts/check-lab.cjs && node scripts/check-contact.cjs && node scripts/check-chain.cjs && node scripts/check-precision.cjs && node scripts/check-chemistry.cjs && node scripts/check-structure.cjs && node scripts/check-isotope.cjs",
+    "check:lab": "node scripts/check-lab.cjs && node scripts/check-contact.cjs && node scripts/check-chain.cjs && node scripts/check-precision.cjs && node scripts/check-chemistry.cjs && node scripts/check-structure.cjs && node scripts/check-isotope.cjs && node scripts/check-calibration.cjs",
+    "check:calibration": "node scripts/check-calibration.cjs",
     "check:isotope": "node scripts/check-isotope.cjs",
     "check:structure": "node scripts/check-structure.cjs",
     "check:chemistry": "node scripts/check-chemistry.cjs",

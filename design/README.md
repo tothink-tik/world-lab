@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.23　｜　接口版本 1.14　｜　本机离线运行**
+**集成 Demo v0.24　｜　接口版本 1.15　｜　本机离线运行**
+
+[光谱校准](../docs/lab-0.24.md)共享[原子势能](../src/live-chemistry.js)与[振型计算](../src/live-modes.js)。[拟合器](../src/live-calibration.js)只接收轻样本或其他物质的训练光谱，迭代调整势阱深度和相对弯曲刚度。[同位素实验](../src/live-isotope.js)在各自势能下重新平衡、匹配相同核质量的振型、同能量激发，按场景时间同步积分原参数 B。逐模式热容、独立留出误差、自填验证和[双缸峰值](../src/live-thermal-bridge.js)都能从初态复验。热容学习单独使用原参数。执行 `npm run check:calibration` 核对接口、存档和 22 组光谱复验。
 
 [同位素实验](../docs/lab-0.23.md)把变更核质量视为一次外部干预。[质量表](../src/live-nuclides.js)为氢、碳、氮、氧提供逐原子标记。[双样本计算](../src/live-isotope.js)保留原始结构和输入，在同一页求平衡、匹配振型并施加等能量激发。实时运动由现有动力学求解器计算，波数由三维位移过零时刻估计。已装入[气缸](../src/live-thermal-bridge.js)的频谱与后续分子编辑分开保存。[同位素接口](isotope.cjs)和浏览器共用计算内核，复算指令为 `npm run check:isotope`。
 

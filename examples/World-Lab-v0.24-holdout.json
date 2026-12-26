@@ -1,0 +1,1128 @@
+{
+  "scores": {
+    "family": {
+      "spectrum": {
+        "count": 33,
+        "maeBefore": 206.5785387,
+        "maeAfter": 167.3149031,
+        "improved": 19,
+        "substances": 10,
+        "improvedSubstances": 5
+      },
+      "cp": {
+        "count": 60,
+        "before": 1.3928878,
+        "after": 0.654895,
+        "learned": 0.4796176,
+        "guarded": 0.2891851,
+        "stacked": 1.3486883,
+        "improved": 28
+      }
+    },
+    "isotope": {
+      "spectrum": {
+        "count": 23,
+        "maeBefore": 174.236109,
+        "maeAfter": 28.6983658,
+        "improved": 22,
+        "substances": 6,
+        "improvedSubstances": 6
+      },
+      "cp": {
+        "count": 24,
+        "before": 0.4725468,
+        "after": 0.2171769,
+        "learned": 0.3020032,
+        "guarded": 0.3029279,
+        "stacked": 0.5253858,
+        "improved": 12
+      }
+    },
+    "unseen-family-isotope": {
+      "spectrum": {
+        "count": 23,
+        "maeBefore": 174.236109,
+        "maeAfter": 103.7129576,
+        "improved": 17,
+        "substances": 6,
+        "improvedSubstances": 4
+      },
+      "cp": {
+        "count": 24,
+        "before": 0.4725468,
+        "after": 0.339041,
+        "learned": 0.3020032,
+        "guarded": 0.3029279,
+        "stacked": 0.6482378,
+        "improved": 12
+      }
+    }
+  },
+  "folds": [
+    {
+      "group": "family",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        1
+      ],
+      "formula": "H2O",
+      "label": "H₂O",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1344727,
+        "bend": 0.5574601
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "spectrum": {
+        "count": 3,
+        "before": 186.432674,
+        "after": 96.3276619
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.8526449,
+        "after": 0.1441435,
+        "learned": 0.259758,
+        "guarded": 0.2378853,
+        "stacked": 1.104559
+      }
+    },
+    {
+      "group": "family",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1,
+        1,
+        1,
+        1
+      ],
+      "formula": "CH4",
+      "label": "CH₄",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1478499,
+        "bend": 0.5771531
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0",
+      "spectrum": {
+        "count": 9,
+        "before": 248.3571779,
+        "after": 160.1662857
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 6.4579573,
+        "after": 2.0326664,
+        "learned": 0.1825798,
+        "guarded": 0.1825798,
+        "stacked": 3.9083858
+      }
+    },
+    {
+      "group": "family",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        1,
+        1,
+        1
+      ],
+      "formula": "NH3",
+      "label": "NH₃",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1168599,
+        "bend": 0.5928207
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0",
+      "spectrum": {
+        "count": 6,
+        "before": 318.7031395,
+        "after": 105.8576337
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 3.5945025,
+        "after": 0.9876042,
+        "learned": 0.4278258,
+        "guarded": 0.4278258,
+        "stacked": 2.125182
+      }
+    },
+    {
+      "group": "family",
+      "scene": "carbon",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        16
+      ],
+      "formula": "CO2",
+      "label": "CO₂",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1089513,
+        "bend": 0.5711915
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0",
+      "spectrum": {
+        "count": 4,
+        "before": 156.0502333,
+        "after": 55.4926659
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.2116146,
+        "after": 0.652242,
+        "learned": 0.1227148,
+        "guarded": 0.1227148,
+        "stacked": 0.4431267
+      }
+    },
+    {
+      "group": "family",
+      "scene": "oxygen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        16
+      ],
+      "formula": "O2",
+      "label": "O₂",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.0839591,
+        "bend": 0.5968143
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0",
+      "spectrum": {
+        "count": 1,
+        "before": 171.5685996,
+        "after": 114.6219888
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782447&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.4559747,
+        "after": 0.2585952,
+        "learned": 0.4310407,
+        "guarded": 0.4559747,
+        "stacked": 0.2256321
+      }
+    },
+    {
+      "group": "family",
+      "scene": "nitrogen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        14
+      ],
+      "formula": "N2",
+      "label": "N₂",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "params": {
+        "depth": 1.159287,
+        "bend": 0.5579307
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0",
+      "spectrum": {
+        "count": 1,
+        "before": 28.9317211,
+        "after": 147.564638
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.00972,
+        "after": 0.3156015,
+        "learned": 0.3614909,
+        "guarded": 0.00972,
+        "stacked": 0.6739315
+      }
+    },
+    {
+      "group": "family",
+      "scene": "formaldehyde",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        1,
+        1
+      ],
+      "formula": "CH2O",
+      "label": "CH₂O",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1251238,
+        "bend": 0.5749193
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0",
+      "spectrum": {
+        "count": 6,
+        "before": 147.7408595,
+        "after": 271.2008974
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C50000&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 1.4544333,
+        "after": 0.9702528,
+        "learned": 2.062035,
+        "guarded": 0.5584389,
+        "stacked": 3.7702741
+      }
+    },
+    {
+      "group": "family",
+      "scene": "exchange",
+      "n": 20,
+      "id": 2,
+      "target": [
+        16,
+        1
+      ],
+      "formula": "HO",
+      "label": "HO",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1251238,
+        "bend": 0.5749193
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0",
+      "spectrum": {
+        "count": 1,
+        "before": 94.6562413,
+        "after": 305.8983259
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C3352576&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.3451169,
+        "after": 0.4462415,
+        "learned": 0.3904137,
+        "guarded": 0.348857,
+        "stacked": 0.4841189
+      }
+    },
+    {
+      "group": "family",
+      "scene": "exchange",
+      "n": 280,
+      "id": 2,
+      "target": [
+        1,
+        14
+      ],
+      "formula": "NH",
+      "label": "NH",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1251238,
+        "bend": 0.5749193
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0",
+      "spectrum": {
+        "count": 1,
+        "before": 107.3035274,
+        "after": 291.2092962
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13774920&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.2446758,
+        "after": 0.3841759,
+        "learned": 0.2665155,
+        "guarded": 0.2464378,
+        "stacked": 0.4028752
+      }
+    },
+    {
+      "group": "family",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        1
+      ],
+      "formula": "H2",
+      "label": "H₂",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1251238,
+        "bend": 0.5749193
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0",
+      "spectrum": {
+        "count": 1,
+        "before": 197.2541375,
+        "after": 447.2961482
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": true,
+        "before": 0.3022382,
+        "after": 0.3574271,
+        "learned": 0.2918014,
+        "guarded": 0.3014168,
+        "stacked": 0.3487976
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        2,
+        2
+      ],
+      "formula": "H2O",
+      "label": "D₂O",
+      "kind": "fundamental",
+      "role": "isotope",
+      "training": [
+        "H2O"
+      ],
+      "trainedForCp": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.0781415,
+        "bend": 0.6664619
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7789200&charge=0",
+      "spectrum": {
+        "count": 3,
+        "before": 149.7209749,
+        "after": 25.2420348
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7789200&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.5081299,
+        "after": 0.0490758,
+        "learned": 0.2646811,
+        "guarded": 0.2509541,
+        "stacked": 0.601038
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        2,
+        2
+      ],
+      "formula": "H2O",
+      "label": "D₂O",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1344727,
+        "bend": 0.5574601
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=7789200&charge=0",
+      "spectrum": {
+        "count": 3,
+        "before": 149.7209749,
+        "after": 55.1009174
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7789200&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.5081299,
+        "after": 0.1608199,
+        "learned": 0.2646811,
+        "guarded": 0.2509541,
+        "stacked": 0.6531107
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        2
+      ],
+      "formula": "H2O",
+      "label": "HDO",
+      "kind": "fundamental",
+      "role": "isotope",
+      "training": [
+        "H2O"
+      ],
+      "trainedForCp": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.0781415,
+        "bend": 0.6664619
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=14940637&charge=0",
+      "spectrum": {
+        "count": 3,
+        "before": 168.486993,
+        "after": 11.7103114
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C14940637&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.6952926,
+        "after": 0.0866464,
+        "learned": 0.2957966,
+        "guarded": 0.2771023,
+        "stacked": 0.8060108
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        2
+      ],
+      "formula": "H2O",
+      "label": "HDO",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1344727,
+        "bend": 0.5574601
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=14940637&charge=0",
+      "spectrum": {
+        "count": 3,
+        "before": 168.486993,
+        "after": 76.3894887
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C14940637&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.6952926,
+        "after": 0.1507701,
+        "learned": 0.2957966,
+        "guarded": 0.2771023,
+        "stacked": 0.9282137
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        2,
+        2,
+        2
+      ],
+      "formula": "NH3",
+      "label": "ND₃",
+      "kind": "fundamental",
+      "role": "isotope",
+      "training": [
+        "NH3"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1867789,
+        "bend": 0.5108508
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=13550497&charge=0",
+      "spectrum": {
+        "count": 6,
+        "before": 232.9397572,
+        "after": 61.7819238
+      },
+      "cp": {
+        "count": 0,
+        "url": null,
+        "naturalProxy": null,
+        "before": null,
+        "after": null,
+        "learned": null,
+        "guarded": null,
+        "stacked": null
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        2,
+        2,
+        2
+      ],
+      "formula": "NH3",
+      "label": "ND₃",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1168599,
+        "bend": 0.5928207
+      },
+      "reference": "https://cccbdb.nist.gov/exp2x.asp?casno=13550497&charge=0",
+      "spectrum": {
+        "count": 6,
+        "before": 232.9397572,
+        "after": 88.7590586
+      },
+      "cp": {
+        "count": 0,
+        "url": null,
+        "naturalProxy": null,
+        "before": null,
+        "after": null,
+        "learned": null,
+        "guarded": null,
+        "stacked": null
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        2,
+        2,
+        2,
+        2
+      ],
+      "formula": "CH4",
+      "label": "CD₄",
+      "kind": "fundamental",
+      "role": "isotope",
+      "training": [
+        "CH4"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 0.9532006,
+        "bend": 0.6412547
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C558203&Mask=800",
+      "spectrum": {
+        "count": 9,
+        "before": 176.0328595,
+        "after": 19.4708796
+      },
+      "cp": {
+        "count": 0,
+        "url": null,
+        "naturalProxy": null,
+        "before": null,
+        "after": null,
+        "learned": null,
+        "guarded": null,
+        "stacked": null
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        2,
+        2,
+        2,
+        2
+      ],
+      "formula": "CH4",
+      "label": "CD₄",
+      "kind": "fundamental",
+      "role": "family",
+      "training": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1478499,
+        "bend": 0.5771531
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C558203&Mask=800",
+      "spectrum": {
+        "count": 9,
+        "before": 176.0328595,
+        "after": 103.8441059
+      },
+      "cp": {
+        "count": 0,
+        "url": null,
+        "naturalProxy": null,
+        "before": null,
+        "after": null,
+        "learned": null,
+        "guarded": null,
+        "stacked": null
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        2
+      ],
+      "formula": "H2",
+      "label": "HD",
+      "kind": "harmonic",
+      "role": "isotope",
+      "training": [
+        "H2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.0210025,
+        "bend": 1
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1000",
+      "spectrum": {
+        "count": 1,
+        "before": 38.307659,
+        "after": 1.0994258
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.3292479,
+        "after": 0.3465961,
+        "learned": 0.3135382,
+        "guarded": 0.328006,
+        "stacked": 0.3312656
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        2
+      ],
+      "formula": "H2",
+      "label": "HD",
+      "kind": "harmonic",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1917978,
+        "bend": 0.6073926
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1000",
+      "spectrum": {
+        "count": 1,
+        "before": 38.307659,
+        "after": 289.0143831
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.3292479,
+        "after": 0.4605966,
+        "learned": 0.3135382,
+        "guarded": 0.328006,
+        "stacked": 0.4480268
+      }
+    },
+    {
+      "group": "isotope",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        2,
+        2
+      ],
+      "formula": "H2",
+      "label": "D₂",
+      "kind": "harmonic",
+      "role": "isotope",
+      "training": [
+        "H2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.0210025,
+        "bend": 1
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1000",
+      "spectrum": {
+        "count": 1,
+        "before": 32.5646663,
+        "after": 2.1764895
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.357517,
+        "after": 0.3863891,
+        "learned": 0.333997,
+        "guarded": 0.355649,
+        "stacked": 0.3632286
+      }
+    },
+    {
+      "group": "unseen-family-isotope",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        2,
+        2
+      ],
+      "formula": "H2",
+      "label": "D₂",
+      "kind": "harmonic",
+      "role": "family",
+      "training": [
+        "H2O",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "trainedForCp": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "params": {
+        "depth": 1.1917978,
+        "bend": 0.6073926
+      },
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1000",
+      "spectrum": {
+        "count": 1,
+        "before": 32.5646663,
+        "after": 234.7611179
+      },
+      "cp": {
+        "count": 6,
+        "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1&Type=JANAFG&Table=on",
+        "naturalProxy": false,
+        "before": 0.357517,
+        "after": 0.5839772,
+        "learned": 0.333997,
+        "guarded": 0.355649,
+        "stacked": 0.5636001
+      }
+    }
+  ]
+}

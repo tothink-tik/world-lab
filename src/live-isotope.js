@@ -8,6 +8,7 @@ const LiveIsotope = (() => {
   const M = node ? require('./live-modes.js') : LiveModes;
   const G = node ? require('./live-thermal-bridge.js') : LiveThermalBridge;
   const Learn = node ? require('./live-transfer.js') : LiveTransfer;
+  const C = node ? require('./live-calibration.js') : LiveCalibration;
   const Q = D.chemistry,
     Nu = Q.Nu,
     F = Q.Fiber;
@@ -153,7 +154,40 @@ const LiveIsotope = (() => {
     if (!Number.isInteger(cfg.stop)) throw Error('采样步数须为整数');
     return cfg;
   }
-  function prepare(raw, options = {}) {
+  // Only save original input + request. The two fitted coefficients, reference
+  // data and time series are derived again when opening an imported notebook.
+  function* prepareTask(raw, options = {}, calibration = null) {
+    if (calibration === null) return pair(raw, options);
+    const { sample } = L.read(raw);
+    const cfg = controls(options);
+    validate(sample.atoms, cfg.target === undefined ? suggest(sample.atoms) : cfg.target);
+    const fit = yield* C.fitTask(sample, calibration);
+    const input = { ...sample, settings: { ...sample.settings, ...fit.params } };
+    const setup = pair(input, cfg);
+    const { study, arms } = setup;
+    study.sample = sample;
+    study.calibration = fit.request;
+    // Identify the same B vibration in the unmodified potential. Do not
+    // assume that frequency order is invariant under changes of stiffness.
+    let base = pair(sample, study.options);
+    const modes = match(arms[1].model.modes, base.arms[1].model.modes);
+    const mapping = modes[arms[1].index];
+    if (mapping.j !== base.arms[1].index) {
+      const mode = base.matched.find((m) => m.j === mapping.j).i;
+      base = pair(sample, { ...study.options, mode });
+    }
+    setup.calibration = { fit, base, mapping, modes };
+    return setup;
+  }
+  function prepare(raw, options = {}, calibration = null) {
+    const it = prepareTask(raw, options, calibration);
+    let result;
+    do {
+      result = it.next();
+    } while (!result.done);
+    return result.value;
+  }
+  function pair(raw, options) {
     const cfg = controls(options);
     const { sample } = L.read(raw);
     const atoms = sample.atoms;
@@ -262,6 +296,23 @@ const LiveIsotope = (() => {
   function samplePoint(w, arms) {
     return { frame: w.frame, fs: w.frame * D.DT, A: point(w, arms[0]), B: point(w, arms[1]) };
   }
+  // A separate copy integrates the original B, one step per observed step.
+  // Cache only its current state and scalar projection. Never run ahead of the
+  // visible world or include a future observation after a rewind or edit.
+  const controlsBySetup = new WeakMap();
+  function baseline(setup, rows) {
+    if (!setup.calibration) return;
+    const base = setup.calibration.base;
+    let track = controlsBySetup.get(setup);
+    if (!track) {
+      track = { w: structuredClone(base.w), values: [point(base.w, base.arms[1])] };
+      controlsBySetup.set(setup, track);
+    }
+    for (const row of rows) {
+      while (track.w.frame < row.frame) track.values.push(point(D.step(track.w), base.arms[1]));
+      row.B0 = track.values[row.frame];
+    }
+  }
   const cache = new WeakMap();
   // Pages keep inputs only. Imported labels and measurements cannot replace
   // either the force calculation or the observed trace.
@@ -275,7 +326,8 @@ const LiveIsotope = (() => {
       !Number.isInteger(study.options.mode)
     )
       throw Error('同位素实验记录格式无效');
-    const result = prepare(study.sample, study.options);
+    const result = prepare(study.sample, study.options, study.calibration);
+    if (Object.hasOwn(study, 'observedB')) setObservation(result, study.observedB);
     result.study.revealed = study.revealed;
     result.study.trained = study.trained;
     return result;
@@ -360,6 +412,7 @@ const LiveIsotope = (() => {
       }
       rows.push(samplePoint(tape.states[i], setup.arms));
     }
+    baseline(setup, rows);
     const data = { rows, edited };
     if (end === setup.study.options.stop) {
       rows.forEach(Object.freeze);
@@ -368,46 +421,12 @@ const LiveIsotope = (() => {
     }
     return data;
   }
-  // Reference rows are accessed only after a request to reveal. They do not
-  // enter preparation, projection, or the transfer fit. The measured bands
-  // of water are fundamentals. Diatomics use the ground-state harmonic term.
-  function reference(model) {
-    if (!model.parentGas) return null;
-    const nu = model.nuclides;
-    if (
-      !nu ||
-      !model.ids.every(
-        (_, i) => nu[i] === Nu.light(model.kinds[i]) || (model.kinds[i] === 'h' && nu[i] === 2),
-      )
-    )
-      return null;
-    const count = nu.filter((n) => n === 2).length;
-    if (model.formula === 'H2O' && model.modes.length === 3 && count !== 1) {
-      const heavy = count === 2;
-      return {
-        kind: 'fundamental',
-        bands: heavy ? [1178, 2671, 2788] : [1595, 3657, 3756],
-        cp298: heavy ? 34.26 : 33.6,
-        source:
-          'https://cccbdb.nist.gov/exp2x.asp?casno=' +
-          (heavy ? '7789200' : '7732185') +
-          '&charge=0',
-      };
-    }
-    if (model.formula === 'H2' && model.modes.length === 1)
-      return {
-        kind: 'harmonic',
-        bands: [[4401.213, 3813.15, 3115.5][count]],
-        cp298: null,
-        source:
-          'https://webbook.nist.gov/cgi/cbook.cgi?ID=C' +
-          ['1333740', '13983205', '7782390'][count] +
-          '&Mask=1000',
-      };
-    return null;
+  // Scoring uses a matching isotopologue and a single type of band.
+  function reference(model, kind = model.formula === 'H2' ? 'harmonic' : 'fundamental') {
+    return C.bands(model, kind);
   }
-  function compare(model) {
-    const row = reference(model);
+  function compare(model, kind) {
+    const row = reference(model, kind);
     if (!row) return null;
     const cp298 = M.Law.state(model, 298.15).cp;
     return {
@@ -481,6 +500,156 @@ const LiveIsotope = (() => {
     }
     return { ...base, reason: '激发已在下限。可重点核对势能曲率和光谱参考的定义。' };
   }
+  // Player observations are scored only after preparation and separately
+  // from built-in references. They never enter the objective, motion or gas.
+  function setObservation(setup, values) {
+    if (!setup?.calibration) throw Error('实测对照需要先进行光谱校准');
+    if (values === null) {
+      delete setup.study.observedB;
+      return;
+    }
+    const clean = C.measured(values);
+    const n = setup.arms[1].model.spectrum.length;
+    if (clean.length !== n)
+      throw Error('B 样本需要 ' + n + ' 条谱线，收到 ' + clean.length + ' 条');
+    setup.study.observedB = clean;
+  }
+  // Compare like with like. Error summaries use sorted bands, not an
+  // assignment of spectroscopic symmetry. An identical B is a repeat.
+  function calibrationSummary(setup, rows, b, show) {
+    const { fit, base, mapping } = setup.calibration;
+    const arm = base.arms[1],
+      m = arm.model,
+      after = setup.arms[1].model;
+    const { T } = setup.study.options;
+    const sameMass = after.nuclides.every((n, i) => n === Nu.light(after.kinds[i]));
+    const ref = b.reference;
+    const err = (spectrum, values = ref.bands) =>
+      spectrum.reduce((s, v, i) => s + Math.abs(v - values[i]), 0) / spectrum.length;
+    const observed = show && setup.study.observedB;
+    const cp = show ? cpReference(after, T) : null;
+    const original = M.Law.state(m, T);
+    const beforeCp = original.cp,
+      afterCp = b.gas.cp;
+    // Translational and rotational terms cancel for identical composition
+    // and geometry class. Compare matched eigenspaces, not sorted ranks.
+    const contributions = setup.calibration.modes.map(({ i, j, overlap, ambiguous }) => {
+      const before = original.vibrational[j],
+        after = b.gas.vibrational[i];
+      return {
+        beforeMode: j,
+        afterMode: i,
+        overlap,
+        ambiguous,
+        before,
+        after,
+        delta: after - before,
+      };
+    });
+    const residual = afterCp - beforeCp - contributions.reduce((s, row) => s + row.delta, 0);
+    const comparison = show ? cpReference(after, 700) : null;
+    const series = comparison
+      ? Learn.grid.map((t) => ({
+          T: t,
+          before: M.Law.state(m, t).cp,
+          after: M.Law.state(after, t).cp,
+          actual: cpReference(after, t).value,
+        }))
+      : [];
+    const mae = (k) =>
+      series.length
+        ? series.reduce((s, r) => s + Math.abs(r[k] - r.actual), 0) / series.length
+        : null;
+    return {
+      ...fit,
+      role:
+        fit.request.source === 'custom'
+          ? 'unverified'
+          : fit.request.source === 'others'
+            ? 'family'
+            : sameMass
+              ? 'repeat'
+              : 'isotope',
+      baselineMode: arm.index,
+      baselineLightMode: base.study.options.mode,
+      overlap: mapping.overlap,
+      ambiguous: mapping.ambiguous,
+      measurement: measure(rows, 'B0'),
+      before: m.spectrum.slice(),
+      after: after.spectrum.slice(),
+      ...(observed
+        ? {
+            external: {
+              source: 'player',
+              bands: observed.slice(),
+              maeBefore: err(m.spectrum, observed),
+              maeAfter: err(after.spectrum, observed),
+            },
+          }
+        : {}),
+      maeBefore: ref ? err(m.spectrum) : null,
+      maeAfter: ref ? err(after.spectrum) : null,
+      cp: {
+        T,
+        before: beforeCp,
+        after: afterCp,
+        contributions,
+        residual,
+        reference: cp?.value ?? null,
+        url: comparison?.url ?? null,
+        naturalProxy: comparison?.naturalProxy ?? null,
+        series,
+        maeBefore: mae('before'),
+        maeAfter: mae('after'),
+      },
+    };
+  }
+  function heatCSV(report, digits = 10) {
+    const c = report.calibration;
+    if (!c) throw Error('请先完成光谱校准');
+    const m = c.cp;
+    const temps = [...new Set([m.T, ...m.series.map((x) => x.T)])].sort((a, b) => a - b);
+    const lines = temps.map((t) => {
+      const row = t === m.T ? { ...m, actual: m.reference } : m.series.find((x) => x.T === t);
+      const b = report.learning?.B;
+      const learn = t === m.T ? b?.current : b?.rows.find((x) => x.T === t);
+      return [t, row.before, row.after, row.actual, learn?.learned, learn?.guarded]
+        .map((x) => (Number.isFinite(x) ? Number(x.toFixed(digits)) : ''))
+        .join(',');
+    });
+    return (
+      ['T_K,Cp_before,Cp_calibrated,Cp_reference,Cp_learned,Cp_guarded', ...lines].join('\n') + '\n'
+    );
+  }
+  function calibrationCSV(row, digits = 10) {
+    const c = row.calibration;
+    if (!c) throw Error('请先完成光谱校准');
+    const headers = [
+      'rank',
+      'before_cm-1',
+      'after_cm-1',
+      'reference_cm-1',
+      'before_error_pct',
+      'after_error_pct',
+      ...(c.external ? ['player_cm-1', 'before_player_error_pct', 'after_player_error_pct'] : []),
+    ];
+    const lines = c.before.map((v, i) => {
+      const ref = row.B.reference?.bands[i],
+        user = c.external?.bands[i];
+      return [
+        i + 1,
+        v,
+        c.after[i],
+        ref,
+        ref ? pct(v, ref) : null,
+        ref ? pct(c.after[i], ref) : null,
+        ...(user ? [user, pct(v, user), pct(c.after[i], user)] : []),
+      ]
+        .map((x) => (Number.isFinite(x) ? Number(x.toFixed(digits)) : ''))
+        .join(',');
+    });
+    return [headers.join(','), ...lines].join('\n') + '\n';
+  }
   function summarize(setup, observation, show = setup.study.revealed) {
     const { study, arms, matched } = setup;
     const { T, pressure, mode } = study.options;
@@ -507,7 +676,7 @@ const LiveIsotope = (() => {
         gas,
         axis,
         solid,
-        reference: show ? compare(m) : null,
+        reference: show ? compare(m, study.calibration?.kind) : null,
       };
     });
     const [a, b] = data;
@@ -515,6 +684,9 @@ const LiveIsotope = (() => {
       version,
       options: study.options,
       sourceFrame: study.sample.frame,
+      ...(setup.calibration
+        ? { calibration: calibrationSummary(setup, observation.rows, b, show) }
+        : {}),
       edited: observation.edited,
       until: observation.rows.at(-1)?.frame ?? 0,
       matched,
@@ -539,13 +711,14 @@ const LiveIsotope = (() => {
   // Reference gas heat capacities are held apart from training. Only compare
   // labels with explicit isotope matches and within the common 500–1000 K grid.
   const gasTables = {
+    HDO: [14940637, 28.02025, 13.79716, 3.742058, -2.416101, 0.123292],
     'D₂O': [7789200, 28.2551, 15.31189, 5.482086, -3.744321, 0.093623],
     'D₂': [7782390, 32.684534, -14.841301, 21.064857, -7.204633, -0.066534],
     HD: [13983205, 31.24992, -7.58919, 9.011375, -1.914415, -0.047793],
   };
   function cpReference(m, T) {
     if (!Number.isFinite(T) || T < 500 || T > 1000 || !m.parentGas || !m.nuclides) return null;
-    const record = gasTables[m.label];
+    const record = gasTables[Nu.sampleName(m)];
     if (!record) {
       // A light-only parent may use an explicitly disclosed natural-abundance
       // proxy. Do not infer a heavy species' heat capacity from its parent.
@@ -564,7 +737,11 @@ const LiveIsotope = (() => {
   }
   function learn(setup, fit = null, show = setup.study.revealed) {
     const { T, pressure } = setup.study.options;
-    const model = setup.arms[0].model;
+    // Parallel estimates. The thermal learner was trained on original
+    // potentials. Stacking that correction on a fitted field would count
+    // part of the frequency shift twice and would break the holdout.
+    const input = setup.calibration?.base || setup;
+    const model = input.arms[0].model;
     // The pair must share the same excluded family and the same coefficients.
     const f = fit || setup.fit || Learn.fit(model);
     if (f.heldOut !== model.formula || f.trainedOn.includes(model.formula))
@@ -602,8 +779,88 @@ const LiveIsotope = (() => {
         naturalProxy: reference?.naturalProxy ?? null,
       };
     };
-    const [A, B] = setup.arms.map(compareArm);
+    const [A, B] = input.arms.map(compareArm);
     return { heldOut: f.heldOut, trainedOn: f.trainedOn, beta: f.beta, training: f.training, A, B };
+  }
+  function describeCalibration(r) {
+    const c = r.calibration;
+    const dominant = c.cp.contributions.reduce((best, x) =>
+      Math.abs(x.delta) > Math.abs(best.delta) ? x : best,
+    );
+    const what = {
+      family: '整组排除 ' + c.formula,
+      isotope: '只拟合轻同位素',
+      repeat: '同质量复验',
+      unverified: '自填数据，来源待核',
+    }[c.role];
+    return [
+      '在 ' +
+        c.cp.T +
+        ' K，B 的振动热容变化合计 ' +
+        (c.cp.after - c.cp.before).toFixed(5) +
+        ' J/(mol·K)。' +
+        (Math.abs(dominant.delta) < 1e-7
+          ? '各模式贡献接近不变。'
+          : dominant.ambiguous
+            ? '最显著的模式存在混合或简并，贡献归属不唯一。'
+            : '其中模式 ' +
+              (dominant.beforeMode + 1) +
+              ' → ' +
+              (dominant.afterMode + 1) +
+              ' 贡献 ' +
+              dominant.delta.toFixed(5) +
+              ' J/(mol·K)。'),
+      ...(c.external
+        ? [
+            '玩家提供的 B 光谱仅作独立展示，来源未验证。平均绝对误差 ' +
+              c.external.maeBefore.toFixed(3) +
+              ' → ' +
+              c.external.maeAfter.toFixed(3) +
+              ' cm⁻¹。',
+          ]
+        : []),
+      ...(c.cp.series.length
+        ? [
+            'B 样本在 500–1000 K 的六点热容平均绝对误差为 ' +
+              c.cp.maeBefore.toFixed(4) +
+              ' → ' +
+              c.cp.maeAfter.toFixed(4) +
+              ' J/(mol·K)。' +
+              (r.learning ? '热容学习以原参数为起点，独立对照。' : ''),
+          ]
+        : []),
+      '光谱校准 · ' +
+        what +
+        '，' +
+        (c.request.kind === 'harmonic' ? '谐振常数' : '基频等效') +
+        '。势阱深度 ' +
+        c.original.depth.toFixed(4) +
+        ' → ' +
+        c.params.depth.toFixed(4) +
+        '，弯曲刚度 ' +
+        c.original.bend.toFixed(4) +
+        ' → ' +
+        c.params.bend.toFixed(4) +
+        '。',
+      'B 样本 ' +
+        r.B.label +
+        '。' +
+        (c.maeBefore === null
+          ? '没有已揭示的同口径参考值。'
+          : '全谱平均绝对误差 ' +
+            c.maeBefore.toFixed(2) +
+            ' → ' +
+            c.maeAfter.toFixed(2) +
+            ' cm⁻¹。') +
+        (c.measurement.nu && r.B.measurement.nu
+          ? '原参数和校准后的轨迹波数分别为 ' +
+            c.measurement.nu.toFixed(2) +
+            ' 和 ' +
+            r.B.measurement.nu.toFixed(2) +
+            ' cm⁻¹。'
+          : '当前周期不足。') +
+        (c.ambiguous ? '振型混合或简并，无法唯一指认。' : ''),
+    ];
   }
   function describe(tape) {
     const reportRow = report(tape, undefined, true);
@@ -633,11 +890,12 @@ const LiveIsotope = (() => {
         shift.soundPct.toFixed(3) +
         '%。' +
         '这是模型推算，未模拟凝结或固体晶格。',
+      ...(reportRow.calibration ? describeCalibration(reportRow) : []),
       ...(reportRow.followup ? [reportRow.followup.finding + reportRow.followup.reason] : []),
       ...reportRow.devices.map((device) => {
         const row = device.rows.at(-1);
         return (
-          '同位素气缸 ' +
+          (device.method === 'calibration' ? '同一 B 样本校准前后双缸 ' : '同位素气缸 ') +
           device.A +
           ' / ' +
           device.B +
@@ -716,8 +974,22 @@ const LiveIsotope = (() => {
           ]),
         ]
       : [
-          ['step', 'fs', 'q_A_Angstrom', 'q_B_Angstrom'],
-          ...record.rows.map((v) => [v.frame, v.fs, v.A, v.B]),
+          [
+            'step',
+            'fs',
+            'q_A_Angstrom',
+            'q_B_Angstrom',
+            ...(record.rows[0] && Object.hasOwn(record.rows[0], 'B0')
+              ? ['q_B_original_Angstrom']
+              : []),
+          ],
+          ...record.rows.map((v) => [
+            v.frame,
+            v.fs,
+            v.A,
+            v.B,
+            ...(Object.hasOwn(v, 'B0') ? [v.B0] : []),
+          ]),
         ];
     return (
       data
@@ -729,12 +1001,22 @@ const LiveIsotope = (() => {
         .join('\n') + '\n'
     );
   }
-  function run(sample, options, show = false, train = false, device = null) {
-    const setup = prepare(sample, options);
+  function run(
+    sample,
+    options,
+    show = false,
+    train = false,
+    device = null,
+    calibration = null,
+    observedB = undefined,
+  ) {
+    const setup = prepare(sample, options, calibration);
+    if (observedB !== undefined) setObservation(setup, observedB);
     const w = setup.w;
     const rows = [samplePoint(w, setup.arms)];
     for (let i = 0; i < setup.study.options.stop; i++)
       rows.push(samplePoint(D.step(w), setup.arms));
+    baseline(setup, rows);
     const learning = train ? learn(setup, null, show) : null;
     const devices = [];
     if (device !== null) {
@@ -755,7 +1037,7 @@ const LiveIsotope = (() => {
       const pair = G.twins(w)[0];
       const data = [G.twinRow(w, pair)];
       for (let i = 0; i < observeSteps; i++) data.push(G.twinRow(D.step(w), pair));
-      devices.push({ ...pair, rows: data, edits: [], convention: 'B - A' });
+      devices.push({ ...pair, rows: data, edits: [], peaks: G.peaks(data), convention: 'B - A' });
     }
     return {
       ...summarize(setup, { rows, edited: null }, show),
@@ -776,7 +1058,11 @@ const LiveIsotope = (() => {
     suggest,
     substitute,
     match,
+    prepareTask,
     prepare,
+    calibrationCSV,
+    heatCSV,
+    setObservation,
     point,
     samplePoint,
     measure,

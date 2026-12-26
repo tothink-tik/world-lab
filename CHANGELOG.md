@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [新版操作手册](docs/lab-0.23.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [新版操作手册](docs/lab-0.24.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.24 · 2026-12-26 · 光谱校准、同位素留出与双缸响应
+
+- 接入实际势能的数值拟合。可使用轻样本、玩家自填波数或排除当前物质后其余物质的光谱。明确区分基频等效校准和谐振常数。
+- 在同一页观察两种核质量的真实积分，并另算原参数下 B 的坐标投影。支持从同一初态重做、回退和导出。手动干预后的片段单独处理。
+- 新增 HDO、ND₃ 和 CD₄ 的参考光谱以及 HDO 气相热容。支持独立录入 B 的验证波数。按振型分解热容变化，给出简并或混合警告。
+- 同一种气体可在两缸中使用校准前后的频谱。追踪行程、温度、压强、做功差的极值、方向和时刻。热容学习独立采用原参数。
+- 接口更新至 1.15，沿用 `world_isotope` 和 `POST /v1/isotope`。执行 `npm run check:calibration` 核对[复验数据](examples/World-Lab-v0.24-holdout.json)。[操作手册](docs/lab-0.24.md) · [参赛说明](docs/submission-0.24.md)
 
 ## v0.23 · 2026-12-26 · 同位素干预与双缸对照
 

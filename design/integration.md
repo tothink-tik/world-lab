@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
-| 同位素双样本 | `POST /v1/isotope` | `world_isotope` | 取出一份已连接的结构，配对振型，测量三维轨迹。可按母体分子式留出训练、揭示参考、比较两缸 |
+| 光谱校准与同位素双样本 | `POST /v1/isotope` | `world_isotope` | 可选光谱校准和自填验证。用原参数及校准后的势能计算振动，按母体分子式留出训练，揭示参考并比较双缸 |
 | 电子结构与材料 | `POST /v1/structure` | `world_structure` | 计算多体竞争、价轨道和振动。可在末态的独立副本上训练与装缸或进行轴向加载 |
 | 分子实验 | `POST /v1/chemistry` | `world_chemistry` | 传入原子或场景初态，返回连接、事件、几何和光谱对照。可加同帧拉伸、局部学习与宏观取样 |
 | 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
@@ -35,6 +35,27 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 势能校准 · 1.15 起
+
+沿用 `world_isotope` 和 `POST /v1/isotope`。省略 `calibration` 保持原来的实验方式。使用[完整输入](../examples/World-Lab-v0.24-request.json)时，建议先关闭 `reveal` 生成预测，第二次只打开 `reveal` 复算并查看误差。
+
+```sh
+node -e "const a=require('./design/interfaces.cjs'),q=require('./examples/World-Lab-v0.24-request.json'); for(const reveal of [false,true]){const r=a.call('world_isotope',{...q,reveal});console.log(r.calibration.params,r.calibration.maeAfter,r.devices[0].peaks)}"
+npm run check:calibration
+```
+
+| 输入 | 约定 |
+| --- | --- |
+| `calibration.source` | `light` 为默认值，仅拟合 A。`others` 排除当前分子式，再用训练表中有同口径数据的物质。`custom` 必须同时提供 `calibration.bands`，表示玩家自填的 A 光谱。 |
+| `calibration.kind` | `fundamental` 拟合基频，得到等效参数。`harmonic` 拟合谐振常数。氢分子默认后者，其他默认前者。没有同口径数据时不替换。 |
+| `calibration.vary` | `depth` 只调势阱深度倍率，`bend` 只调相对弯曲刚度，`joint` 默认同时拟合。仅有双原子训练样本时只估计深度。 |
+| `observedB` | 可选顶层数组，与 `calibration.bands` 分开。只用于预测之后的评分，来源标为 `player`，不能替换内置参考。两个数组均要求升序、完整、简并项重复、1–20000 cm⁻¹。 |
+| `device.source` | 用 `calibration` 为同一个 B 装入校准前后的两份频谱。仅需 `calibration` 参数。`field` 在校准实验中使用校准后的 A/B。`learned` 或 `guarded` 需 `learn=true`，独立采用原参数的 A/B。 |
+
+`calibration.history` 记录接受的迭代，`loss` 是无量纲的对数均方根误差。`training` 保存训练分子、来源、目标和拟合前后的谱线。`role` 区分同位素留出、母体留出、同质量复验及来源未核实。`rows[].B0` 来自原参数的独立积分，`calibration.measurement` 和 `B.measurement` 对应校准前后的过零测量。`cp.contributions` 按振型配对给出热容变化，`cp.residual` 是总变化减去各项之和。热容单位为 J/(mol·K)。`devices[].peaks` 给出四项绝对值最大时的有符号差值、步数和装缸后秒数。
+
+`reveal=false` 时保留校准用的训练信息，隐藏目标参考、评分、验证温度序列和 `calibration.external`。同质量复验中 A 的训练谱线也对应 B，不能视作盲测。用户输入的光谱应自行核实来源。见[参数和局限](../docs/lab-0.24.md)及[复验输出](../examples/World-Lab-v0.24-result.json)。
 
 ### 同位素双样本 · 1.14
 

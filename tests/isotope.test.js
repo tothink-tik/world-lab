@@ -628,7 +628,7 @@ test('仅揭示后建议单变量复验，在新初态激发偏差最大的模�
   assert.deepEqual(c.B.spectrum, b.B.spectrum);
   assert.ok(Math.abs(c.B.errorPct) < Math.abs(b.B.errorPct));
   near(c.B.measurement.nu, 1370.03, 0.002);
-  assert.equal(I.run(specimen, { target: [16, 1, 2], stop: 60 }, true).followup, null);
+  assert.equal(I.run(specimen, { target: [18, 1, 2], stop: 60 }, true).followup, null);
   const short = I.run(specimen, { mode: 0, stop: 20 }, true);
   assert.equal(short.followup.field, 'stop');
   assert.ok(short.followup.value > 400);

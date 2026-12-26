@@ -82,6 +82,17 @@ const LiveTransfer = (() => {
     NH: [[3126], [3283]],
     H2: [[4161], [4401]],
   };
+  function bands(formula, kind) {
+    if (!Object.hasOwn(observed, formula)) return null;
+    const row = observed[formula][kind === 'fundamental' ? 0 : kind === 'harmonic' ? 1 : -1];
+    return row
+      ? {
+          kind,
+          bands: row.slice(),
+          source: 'https://cccbdb.nist.gov/exp2x.asp?casno=' + ids[formula] + '&charge=0',
+        }
+      : null;
+  }
   function spectralCheck(model, fit) {
     if (!model.confirmed || !Object.hasOwn(observed, model.formula)) return null;
     const [fundamentals, harmonics] = observed[model.formula];
@@ -503,6 +514,7 @@ const LiveTransfer = (() => {
     standards,
     reference,
     spectralCheck,
+    bands,
     url,
     measurements,
     parseCSV,

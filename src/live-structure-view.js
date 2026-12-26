@@ -78,6 +78,8 @@ function createStructureView(api) {
         ? document.body.dataset.openStudy
         : null);
     if (page === startPage && requested && Object.hasOwn(names, requested)) key = requested;
+    const calibrationEntry = page === startPage && requested === 'calibrate';
+    if (calibrationEntry) key = 'isotope';
     page.structureTab = key;
     const origin = page.edits[0].state,
       impact = page.macroStarter === 'exchange' ? D.byId(origin, 3) : null;
@@ -85,7 +87,7 @@ function createStructureView(api) {
       key,
       pair: '',
       curve: 'temperature',
-      isotopeDraft: { numbers: {} },
+      isotopeDraft: { numbers: {}, calibrationEntry },
       test: null,
       measurements: T.toCSV(page.materialStudy?.measured),
       level: 'homo',
@@ -468,7 +470,7 @@ function createStructureView(api) {
       const cabinet = cells
         .map(
           (r) => `<div class="xl-sample" data-gas-source="${r.source}">
-    ${row('气室 ' + r.cell + ' · ' + L.sub(Q.Nu.sampleName(D.byId(w, r.cell).spectralGas)) + ' / ' + (r.source === 'field' ? '原始' : D.byId(w, r.cell).spectralGas?.guardWeight != null ? '验证加权' : '学习'), fmt(r.seconds, 3) + ' s')}
+    ${row('气室 ' + r.cell + ' · ' + L.sub(Q.Nu.sampleName(D.byId(w, r.cell).spectralGas)) + ' / ' + LiveThermalBridge.sourceName(D.byId(w, r.cell).spectralGas), fmt(r.seconds, 3) + ' s')}
     ${row(fmt(r.volume, 4) + ' L · ' + fmt(r.pressure, 3) + ' kPa', fmt(r.T, 3) + ' K')}
     ${row('γ ' + fmt(r.gamma, 5) + ' · 行程 ' + fmt(r.x, 5) + ' m', fmt(r.work, 4) + ' J')}
   </div>`,

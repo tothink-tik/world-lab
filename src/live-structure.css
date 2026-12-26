@@ -241,3 +241,40 @@
 
 #bench .q-view .ix-gas{border-top:1px solid var(--edge);margin-top:10px;padding-top:12px;scroll-margin-top:90px}
 #bench .q-view .ix-gas select{flex:1;min-width:0}
+
+/* Force calibration uses the same live observation pane as isotope trials. */
+#bench .q-view .ix-fit {
+  padding: 9px 10px 3px;
+  margin: 8px 0;
+  border: 1px solid #315569;
+  border-radius: 7px;
+  background: #112735;
+}
+#bench .ix-fit .xl-controls select {
+  min-width: 0;
+  flex: 1 1 0;
+  width: 0;
+}
+#bench .ix-fit .xl-controls select:first-child { flex: 1.18 }
+#bench .ix-custom textarea {
+  box-sizing:border-box;
+  width:100%;
+  color:#deeef8;
+  font:inherit;
+  padding:6px;
+  border:1px solid #3b5665;
+  border-radius:4px;
+  background:#0e1a24;
+  resize:vertical;
+}
+#bench .ix-custom {font-size:12px;color:#a5bed0}
+#bench .ix-fit .q-restart {margin-top:5px;width:100%}
+#bench .ix-fit .q-title small { color:#a7cbdf }
+#bench .q-view .ix-switch button[aria-pressed=true] {
+  background:#193c3d;
+  border-color:#4c9d8e;
+  color:#95f2d8;
+}
+#bench .ix-fit-report{border-top:1px solid var(--edge);margin-top:8px;padding-top:4px}
+#bench .ix-fit-report .xl-source {margin-bottom:8px}
+#bench .ix-fit p,#bench .ix-fit-report p{font-size:12px;line-height:1.55}

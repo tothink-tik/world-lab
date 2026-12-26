@@ -910,11 +910,7 @@ function createSpaceCanvas(canvas, api) {
       p = proj(o);
     const showPair = micro && D.scale.composite(o);
     const desc = o.spectralGas
-      ? (o.spectralGas.source === 'field'
-          ? '原始'
-          : o.spectralGas.guardWeight != null
-            ? '验证加权'
-            : '学习') +
+      ? LiveThermalBridge.sourceName(o.spectralGas) +
         ' #' +
         o.id +
         ' · ' +

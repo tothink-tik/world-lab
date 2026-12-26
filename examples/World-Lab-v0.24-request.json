@@ -1,0 +1,30 @@
+{
+  "preset": "water",
+  "steps": 150,
+  "atom": 1,
+  "target": [
+    16,
+    2,
+    2
+  ],
+  "mode": 0,
+  "work": 0.003,
+  "stop": 720,
+  "every": 6,
+  "T": 700,
+  "pressure": 101.325,
+  "calibration": {
+    "source": "light",
+    "kind": "fundamental",
+    "vary": "joint"
+  },
+  "learn": true,
+  "reveal": true,
+  "device": {
+    "source": "calibration",
+    "amount": 20,
+    "volume": 0.6,
+    "mass": 22,
+    "observeSteps": 60
+  }
+}

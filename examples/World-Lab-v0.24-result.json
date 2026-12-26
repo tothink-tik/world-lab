@@ -1,0 +1,451 @@
+{
+  "version": "world-lab/isotope-report-1",
+  "options": {
+    "T": 700,
+    "pressure": 101.325,
+    "work": 0.003,
+    "stop": 720,
+    "mode": 0,
+    "target": [
+      16,
+      2,
+      2
+    ]
+  },
+  "sourceFrame": 150,
+  "calibration": {
+    "request": {
+      "source": "light",
+      "kind": "fundamental",
+      "vary": "joint"
+    },
+    "formula": "H2O",
+    "keys": [
+      "depth",
+      "bend"
+    ],
+    "original": {
+      "depth": 1,
+      "bend": 1
+    },
+    "params": {
+      "depth": 1.0781415,
+      "bend": 0.6664619
+    },
+    "history": [
+      {
+        "depth": 1,
+        "bend": 1,
+        "loss": 0.1001857
+      },
+      {
+        "depth": 1.0782525,
+        "bend": 0.6662555,
+        "loss": 0.0050024
+      },
+      {
+        "depth": 1.0781415,
+        "bend": 0.6664619,
+        "loss": 0.0050019
+      }
+    ],
+    "reason": "stationary",
+    "training": [
+      {
+        "formula": "H2O",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+        "bands": [
+          1595,
+          3657,
+          3756
+        ],
+        "before": [
+          1881.1215516,
+          3544.5787945,
+          3595.2447352
+        ],
+        "after": [
+          1594.9907723,
+          3679.4823494,
+          3733.0717125
+        ]
+      }
+    ],
+    "role": "isotope",
+    "baselineMode": 0,
+    "baselineLightMode": 0,
+    "overlap": 0.9996792,
+    "ambiguous": false,
+    "measurement": {
+      "cycles": 2,
+      "periodFs": 24.3510171,
+      "nu": 1369.8158654,
+      "spreadPct": 0.0093931
+    },
+    "before": [
+      1370.1001914,
+      2567.6456338,
+      2634.2916329
+    ],
+    "after": [
+      1162.5289016,
+      2663.4653952,
+      2735.2795987
+    ],
+    "maeBefore": 149.7209749,
+    "maeAfter": 25.2420348,
+    "cp": {
+      "T": 700,
+      "before": 40.0108729,
+      "after": 40.5438931,
+      "contributions": [
+        {
+          "beforeMode": 0,
+          "afterMode": 0,
+          "overlap": 0.9996792,
+          "ambiguous": false,
+          "before": 4.4638484,
+          "after": 5.2750478,
+          "delta": 0.8111994
+        },
+        {
+          "beforeMode": 1,
+          "afterMode": 1,
+          "overlap": 0.9996792,
+          "ambiguous": false,
+          "before": 1.1943722,
+          "after": 1.0534988,
+          "delta": -0.1408734
+        },
+        {
+          "beforeMode": 2,
+          "afterMode": 2,
+          "overlap": 1,
+          "ambiguous": false,
+          "before": 1.0948018,
+          "after": 0.957496,
+          "delta": -0.1373058
+        }
+      ],
+      "residual": 0,
+      "reference": 40.5664104,
+      "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7789200&Mask=1&Type=JANAFG&Table=on",
+      "naturalProxy": false,
+      "series": [
+        {
+          "T": 500,
+          "before": 36.390163,
+          "after": 37.2080718,
+          "actual": 37.1880184
+        },
+        {
+          "T": 600,
+          "before": 38.1545272,
+          "after": 38.8559473,
+          "actual": 38.8670755
+        },
+        {
+          "T": 700,
+          "before": 40.0108729,
+          "after": 40.5438931,
+          "actual": 40.5664104
+        },
+        {
+          "T": 800,
+          "before": 41.8387895,
+          "after": 42.2096967,
+          "actual": 42.2423406
+        },
+        {
+          "T": 900,
+          "before": 43.5574072,
+          "after": 43.7942869,
+          "actual": 43.8622646
+        },
+        {
+          "T": 1000,
+          "before": 45.1239485,
+          "after": 45.2582438,
+          "actual": 45.398378
+        }
+      ],
+      "maeBefore": 0.5081299,
+      "maeAfter": 0.0490758
+    }
+  },
+  "edited": null,
+  "until": 720,
+  "matched": [
+    {
+      "i": 0,
+      "j": 0,
+      "overlap": 0.9898736,
+      "sign": 1,
+      "light": 1594.9907723,
+      "heavy": 1162.5289016,
+      "shiftPct": -27.1137538,
+      "ambiguous": false
+    },
+    {
+      "i": 1,
+      "j": 1,
+      "overlap": 0.9918565,
+      "sign": 1,
+      "light": 3679.4823494,
+      "heavy": 2663.4653952,
+      "shiftPct": -27.6130406,
+      "ambiguous": false
+    },
+    {
+      "i": 2,
+      "j": 2,
+      "overlap": 0.9892027,
+      "sign": 1,
+      "light": 3733.0717125,
+      "heavy": 2735.2795987,
+      "shiftPct": -26.7284475,
+      "ambiguous": false
+    }
+  ],
+  "selected": {
+    "i": 0,
+    "j": 0,
+    "overlap": 0.9898736,
+    "sign": 1,
+    "light": 1594.9907723,
+    "heavy": 1162.5289016,
+    "shiftPct": -27.1137538,
+    "ambiguous": false
+  },
+  "followup": {
+    "index": 2,
+    "errorPct": -1.8909757,
+    "field": "mode",
+    "value": 2,
+    "finding": "B 组 D₂O 的模式 3 偏差最大。预测 2735.28 cm⁻¹，参考 2788 cm⁻¹，偏差 -1.89%。",
+    "reason": "只把激发切到 A 模式 3 与 B 模式 3。若轨迹接近预测但偏离参考，优先核对势能参数和光谱口径。"
+  },
+  "revealed": true,
+  "A": {
+    "label": "H₂O",
+    "mode": 0,
+    "spectrum": [
+      1594.9907723,
+      3679.4823494,
+      3733.0717125
+    ],
+    "measurement": {
+      "cycles": 2,
+      "periodFs": 20.9260506,
+      "nu": 1594.0136106,
+      "spreadPct": 0.0041122
+    },
+    "reference": {
+      "kind": "fundamental",
+      "bands": [
+        1595,
+        3657,
+        3756
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "cp298": 33.6,
+      "cpField298": 33.481883,
+      "cpError298": -0.118117,
+      "errorPct": [
+        -0.0005785,
+        0.6147758,
+        -0.6104443
+      ]
+    }
+  },
+  "B": {
+    "label": "D₂O",
+    "mode": 0,
+    "spectrum": [
+      1162.5289016,
+      2663.4653952,
+      2735.2795987
+    ],
+    "measurement": {
+      "cycles": 2,
+      "periodFs": 28.7109234,
+      "nu": 1161.8020432,
+      "spreadPct": 0.0071819
+    },
+    "reference": {
+      "kind": "fundamental",
+      "bands": [
+        1178,
+        2671,
+        2788
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7789200&charge=0",
+      "cp298": 34.26,
+      "cpField298": 34.229191,
+      "cpError298": -0.030809,
+      "errorPct": [
+        -1.313336,
+        -0.2820893,
+        -1.8909757
+      ]
+    }
+  },
+  "shift": {
+    "massPct": 11.1742913,
+    "nuPct": -27.1137538,
+    "measuredPct": -27.1146723,
+    "cp": 3.1737753,
+    "soundPct": -6.2033502,
+    "densityPct": 11.1742913,
+    "modulusPct": 0,
+    "solidSpeedPct": -5.1586308
+  },
+  "request": {
+    "preset": "water",
+    "steps": 150,
+    "atom": 1,
+    "target": [
+      16,
+      2,
+      2
+    ],
+    "mode": 0,
+    "work": 0.003,
+    "stop": 720,
+    "every": 6,
+    "T": 700,
+    "pressure": 101.325,
+    "calibration": {
+      "source": "light",
+      "kind": "fundamental",
+      "vary": "joint"
+    },
+    "learn": true,
+    "reveal": true,
+    "device": {
+      "source": "calibration",
+      "amount": 20,
+      "volume": 0.6,
+      "mass": 22,
+      "observeSteps": 60
+    }
+  },
+  "devices": [
+    {
+      "A": 7,
+      "B": 9,
+      "first": "前 · D₂O",
+      "second": "后 · D₂O",
+      "from": 720,
+      "method": "calibration",
+      "edits": [],
+      "peaks": {
+        "start": 720,
+        "end": 780,
+        "deltaMm": {
+          "frame": 768,
+          "seconds": 2.4,
+          "value": 6.4044655
+        },
+        "deltaJ": {
+          "frame": 770,
+          "seconds": 2.5,
+          "value": 0.5725116
+        },
+        "deltaK": {
+          "frame": 747,
+          "seconds": 1.35,
+          "value": 2.146485
+        },
+        "deltaKPa": {
+          "frame": 775,
+          "seconds": 2.75,
+          "value": -0.3734525
+        }
+      },
+      "convention": "B - A",
+      "start": {
+        "frame": 720,
+        "seconds": 0,
+        "A": {
+          "T": 700,
+          "pressure": 194.0041278,
+          "x": 0,
+          "work": 0,
+          "volume": 0.6
+        },
+        "B": {
+          "T": 700,
+          "pressure": 194.0041278,
+          "x": 0,
+          "work": 0,
+          "volume": 0.6
+        },
+        "deltaK": 0,
+        "deltaKPa": 0,
+        "deltaJ": 0,
+        "deltaMm": 0
+      },
+      "end": {
+        "frame": 780,
+        "seconds": 3,
+        "A": {
+          "T": 625.0301412,
+          "pressure": 113.5723334,
+          "x": 0.3939383,
+          "work": 46.4789781,
+          "volume": 0.9151507
+        },
+        "B": {
+          "T": 625.7452235,
+          "pressure": 113.2600906,
+          "x": 0.3984044,
+          "work": 46.931769,
+          "volume": 0.9187235
+        },
+        "deltaK": 0.7150823,
+        "deltaKPa": -0.3122428,
+        "deltaJ": 0.452791,
+        "deltaMm": 4.4660445
+      }
+    }
+  ],
+  "heatLearning": {
+    "trainedOn": [
+      "CH4",
+      "NH3",
+      "CO2",
+      "O2",
+      "N2"
+    ],
+    "beta": [
+      0.0517346,
+      -0.0415057,
+      -0.3137276,
+      0.0694581,
+      -0.0250425
+    ],
+    "A": {
+      "points": 6,
+      "field": 0.8526449,
+      "learned": 0.259758,
+      "wins": 6,
+      "guarded": 0.2378853,
+      "winsOverField": 6,
+      "tiesWithField": 0,
+      "winsOverLearned": 6,
+      "tiesWithLearned": 0
+    },
+    "B": {
+      "points": 6,
+      "field": 0.5081299,
+      "learned": 0.2646811,
+      "wins": 6,
+      "guarded": 0.2509541,
+      "winsOverField": 6,
+      "tiesWithField": 0,
+      "winsOverLearned": 6,
+      "tiesWithLearned": 0
+    }
+  }
+}

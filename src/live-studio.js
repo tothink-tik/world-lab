@@ -2583,7 +2583,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (box.dataset.key !== key) {
         box.dataset.key = key;
         box.innerHTML = o.feed
-          ? `<p>${o.spectralGas ? LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.spectralGas)) + ' · ' + (o.spectralGas.source === 'field' ? '原始频谱' : o.spectralGas.guardWeight != null ? '验证加权' : '学习频谱') : o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
+          ? `<p>${o.spectralGas ? LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.spectralGas)) + ' · ' + LiveThermalBridge.sourceName(o.spectralGas) + '频谱' : o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
           : available
               .map(
                 (m) =>
@@ -2999,9 +2999,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           w.frame +
           ' 步暂停 · ' +
           (pg().isotopeStudy
-            ? '可检验双样本波数和热容'
+            ? w.bodies.some((o) => o.spectralGas?.isotopeArm)
+              ? '可查看双缸差值与峰值'
+              : pg().isotopeStudy.calibration
+                ? pg().isotopeStudy.revealed
+                  ? '可查看热容贡献或装双缸'
+                  : '点「揭示参考值」核对校准效果'
+                : '可检验双样本波数和热容'
             : pg().structureTab === 'isotope'
-              ? '可逐个换质量或运行双样本'
+              ? '可逐个换质量或点「新页校准并运行」'
               : w.chem?.gauge
                 ? '可对比瞬时应力与线性估计'
                 : w.bodies.some((o) => o.spectralGas)

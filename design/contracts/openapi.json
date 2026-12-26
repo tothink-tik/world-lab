@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.14.0"
+    "version": "1.15.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/isotope": {
       "post": {
         "operationId": "world_isotope",
-        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。device 可选 field、learned 或 guarded 频谱接入同条件双缸。",
+        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
         "responses": {
           "200": {
             "description": "成功",
@@ -915,6 +915,16 @@
                             ]
                           },
                           "B": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "B0": {
                             "oneOf": [
                               {
                                 "type": "number"
@@ -1837,6 +1847,106 @@
                             "type": "string",
                             "maxLength": 500
                           },
+                          "peaks": {
+                            "type": "object",
+                            "properties": {
+                              "start": {
+                                "type": "number"
+                              },
+                              "end": {
+                                "type": "number"
+                              },
+                              "deltaK": {
+                                "type": "object",
+                                "properties": {
+                                  "frame": {
+                                    "type": "number"
+                                  },
+                                  "seconds": {
+                                    "type": "number"
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "frame",
+                                  "seconds",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "deltaKPa": {
+                                "type": "object",
+                                "properties": {
+                                  "frame": {
+                                    "type": "number"
+                                  },
+                                  "seconds": {
+                                    "type": "number"
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "frame",
+                                  "seconds",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "deltaMm": {
+                                "type": "object",
+                                "properties": {
+                                  "frame": {
+                                    "type": "number"
+                                  },
+                                  "seconds": {
+                                    "type": "number"
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "frame",
+                                  "seconds",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "deltaJ": {
+                                "type": "object",
+                                "properties": {
+                                  "frame": {
+                                    "type": "number"
+                                  },
+                                  "seconds": {
+                                    "type": "number"
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "frame",
+                                  "seconds",
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "start",
+                              "end",
+                              "deltaK",
+                              "deltaKPa",
+                              "deltaMm",
+                              "deltaJ"
+                            ],
+                            "additionalProperties": false
+                          },
                           "rows": {
                             "type": "array",
                             "items": {
@@ -1942,6 +2052,7 @@
                           "method",
                           "edits",
                           "convention",
+                          "peaks",
                           "rows"
                         ],
                         "additionalProperties": false
@@ -1957,6 +2068,508 @@
                       },
                       "minItems": 0,
                       "maxItems": 6
+                    },
+                    "calibration": {
+                      "type": "object",
+                      "properties": {
+                        "request": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "light",
+                                "others",
+                                "custom"
+                              ]
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "fundamental",
+                                "harmonic"
+                              ]
+                            },
+                            "vary": {
+                              "type": "string",
+                              "enum": [
+                                "joint",
+                                "depth",
+                                "bend"
+                              ]
+                            },
+                            "bands": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 20000
+                              },
+                              "minItems": 1,
+                              "maxItems": 19
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "kind",
+                            "vary"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "formula": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "keys": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "depth",
+                              "bend"
+                            ]
+                          },
+                          "minItems": 1,
+                          "maxItems": 2
+                        },
+                        "original": {
+                          "type": "object",
+                          "properties": {
+                            "depth": {
+                              "type": "number"
+                            },
+                            "bend": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "depth",
+                            "bend"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "params": {
+                          "type": "object",
+                          "properties": {
+                            "depth": {
+                              "type": "number"
+                            },
+                            "bend": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "depth",
+                            "bend"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "depth": {
+                                "type": "number"
+                              },
+                              "bend": {
+                                "type": "number"
+                              },
+                              "loss": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "depth",
+                              "bend",
+                              "loss"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 9
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "limit",
+                            "residual",
+                            "stationary",
+                            "noImprovement"
+                          ]
+                        },
+                        "training": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "formula": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "url": {
+                                "oneOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "bands": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 1,
+                                "maxItems": 19
+                              },
+                              "before": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 1,
+                                "maxItems": 19
+                              },
+                              "after": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 1,
+                                "maxItems": 19
+                              }
+                            },
+                            "required": [
+                              "formula",
+                              "url",
+                              "bands",
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 6
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "isotope",
+                            "family",
+                            "repeat",
+                            "unverified"
+                          ]
+                        },
+                        "baselineMode": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 18
+                        },
+                        "baselineLightMode": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 18
+                        },
+                        "overlap": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "ambiguous": {
+                          "type": "boolean"
+                        },
+                        "measurement": {
+                          "type": "object",
+                          "properties": {
+                            "cycles": {
+                              "type": "number"
+                            },
+                            "periodFs": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "nu": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "spreadPct": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "cycles",
+                            "periodFs",
+                            "nu",
+                            "spreadPct"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "before": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 1,
+                          "maxItems": 19
+                        },
+                        "after": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 1,
+                          "maxItems": 19
+                        },
+                        "maeBefore": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "maeAfter": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cp": {
+                          "type": "object",
+                          "properties": {
+                            "T": {
+                              "type": "number"
+                            },
+                            "before": {
+                              "type": "number"
+                            },
+                            "after": {
+                              "type": "number"
+                            },
+                            "reference": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "url": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "naturalProxy": {
+                              "oneOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "contributions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "beforeMode": {
+                                    "type": "number"
+                                  },
+                                  "afterMode": {
+                                    "type": "number"
+                                  },
+                                  "overlap": {
+                                    "type": "number"
+                                  },
+                                  "ambiguous": {
+                                    "type": "boolean"
+                                  },
+                                  "before": {
+                                    "type": "number"
+                                  },
+                                  "after": {
+                                    "type": "number"
+                                  },
+                                  "delta": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "beforeMode",
+                                  "afterMode",
+                                  "overlap",
+                                  "ambiguous",
+                                  "before",
+                                  "after",
+                                  "delta"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 1,
+                              "maxItems": 19
+                            },
+                            "residual": {
+                              "type": "number"
+                            },
+                            "series": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "T": {
+                                    "type": "number"
+                                  },
+                                  "before": {
+                                    "type": "number"
+                                  },
+                                  "after": {
+                                    "type": "number"
+                                  },
+                                  "actual": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "T",
+                                  "before",
+                                  "after",
+                                  "actual"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 0,
+                              "maxItems": 6
+                            },
+                            "maeBefore": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "maeAfter": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "T",
+                            "before",
+                            "after",
+                            "reference",
+                            "url",
+                            "naturalProxy",
+                            "contributions",
+                            "residual",
+                            "series",
+                            "maeBefore",
+                            "maeAfter"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "external": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "player"
+                              ]
+                            },
+                            "bands": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "maxItems": 19
+                            },
+                            "maeBefore": {
+                              "type": "number"
+                            },
+                            "maeAfter": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "bands",
+                            "maeBefore",
+                            "maeAfter"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "request",
+                        "formula",
+                        "keys",
+                        "original",
+                        "params",
+                        "history",
+                        "reason",
+                        "training",
+                        "role",
+                        "baselineMode",
+                        "baselineLightMode",
+                        "overlap",
+                        "ambiguous",
+                        "measurement",
+                        "before",
+                        "after",
+                        "maeBefore",
+                        "maeAfter",
+                        "cp"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -2225,7 +2838,8 @@
                         "enum": [
                           "field",
                           "learned",
-                          "guarded"
+                          "guarded",
+                          "calibration"
                         ]
                       },
                       "observeSteps": {
@@ -2261,6 +2875,56 @@
                     },
                     "required": [],
                     "additionalProperties": false
+                  },
+                  "calibration": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "light",
+                          "others",
+                          "custom"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "fundamental",
+                          "harmonic"
+                        ]
+                      },
+                      "vary": {
+                        "type": "string",
+                        "enum": [
+                          "joint",
+                          "depth",
+                          "bend"
+                        ]
+                      },
+                      "bands": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 20000
+                        },
+                        "minItems": 1,
+                        "maxItems": 19
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  },
+                  "observedB": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 20000
+                    },
+                    "minItems": 1,
+                    "maxItems": 19
                   }
                 },
                 "required": [

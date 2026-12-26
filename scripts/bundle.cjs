@@ -39,6 +39,7 @@ if (
     'formaldehyde',
     'material',
     'isotope',
+    'calibrate',
     'carbon',
     'ammonia',
     'methane',
@@ -73,7 +74,7 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'material' || scene === 'isotope'
+    : ['material','isotope','calibrate'].includes(scene)
       ? page.replace(
           '<body>',
           '<body data-open-scene="water" data-open-pause="150" data-open-study="' + scene + '">',

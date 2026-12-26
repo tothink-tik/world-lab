@@ -83,6 +83,11 @@ const LiveThermalBridge = (() => {
     if (fit) gases.push(sample(model, fit, guarded));
     return putCells(w, gases, options);
   }
+  function sourceName(g) {
+    if (g.calibrationPair) return g.isotopeArm === 'A' ? '校准前' : '校准后';
+    if (g.source === 'field') return g.fittedField ? '已校准' : '原始';
+    return g.guardWeight != null ? '验证加权' : '学习';
+  }
   function putCells(w, gases, options) {
     const v = { ...defaults, ...options };
     if (
@@ -135,7 +140,7 @@ const LiveThermalBridge = (() => {
         (gas.isotopeArm ? gas.isotopeArm + ' · ' : '') +
           L.sub(D.chemistry.Nu.sampleName(gas)) +
           ' · ' +
-          (gas.source === 'field' ? '原始' : gas.guardWeight != null ? '验证加权' : '学习') +
+          sourceName(gas) +
           '频谱 → 气室 ' +
           c.id,
         c,
@@ -151,16 +156,41 @@ const LiveThermalBridge = (() => {
   // Compare two frozen isotope spectra without changing the pressure law.
   // Every chamber owns its spectrum, including when a user edits the source.
   function installTwins(w, setup, options = {}, method = 'field') {
-    if (!['field', 'learned', 'guarded'].includes(method)) throw Error('请选择频谱来源');
+    if (!['field', 'learned', 'guarded', 'calibration'].includes(method))
+      throw Error('请选择频谱来源');
     const { arms, study } = setup;
     if (arms.length !== 2 || arms[0].model.formula !== arms[1].model.formula)
       throw Error('需要同一组同位素样本');
+    if (method === 'calibration') {
+      if (!setup.calibration) throw Error('请先进行光谱校准');
+      const before = setup.calibration.base.arms[1].model,
+        after = arms[1].model;
+      if (
+        before.formula !== after.formula ||
+        before.kinds.join() !== after.kinds.join() ||
+        before.nuclides.join() !== after.nuclides.join() ||
+        before.ids.join() !== after.ids.join()
+      )
+        throw Error('校准前后必须使用同一 B 样本');
+      return putCells(
+        w,
+        [before, after].map((model, i) => ({
+          ...sample(model),
+          calibrationPair: true,
+          isotopeArm: i ? 'B' : 'A',
+          ...(i ? { fittedField: true } : {}),
+        })),
+        options,
+      );
+    }
     if (method !== 'field' && !study.trained) throw Error('请先运行跨物质学习');
-    const fit = method === 'field' ? null : setup.fit || T.fit(arms[0].model);
+    const input = method !== 'field' && setup.calibration ? setup.calibration.base.arms : arms;
+    const fit = method === 'field' ? null : setup.fit || T.fit(input[0].model);
     if (fit) setup.fit = fit;
-    const gases = arms.map(({ model }, i) => ({
+    const gases = input.map(({ model }, i) => ({
       ...sample(model, fit, method === 'guarded'),
       isotopeArm: i ? 'B' : 'A',
+      ...(setup.calibration && !fit ? { fittedField: true } : {}),
     }));
     return putCells(w, gases, options);
   }
@@ -178,6 +208,13 @@ const LiveThermalBridge = (() => {
         M.Law.installedAt(a.c) !== M.Law.installedAt(b.c) ||
         first.source !== second.source ||
         first.guardWeight !== second.guardWeight ||
+        first.calibrationPair !== second.calibrationPair ||
+        (first.calibrationPair
+          ? first.nuclides.join() !== second.nuclides.join() ||
+            first.ids.join() !== second.ids.join() ||
+            first.fittedField ||
+            !second.fittedField
+          : first.fittedField !== second.fittedField) ||
         first.formula !== second.formula ||
         first.kinds.join() !== second.kinds.join()
       )
@@ -185,10 +222,14 @@ const LiveThermalBridge = (() => {
       results.push({
         A: a.c.id,
         B: b.c.id,
-        first: D.chemistry.Nu.sampleName(first),
-        second: D.chemistry.Nu.sampleName(second),
+        first: (first.calibrationPair ? '前 · ' : '') + D.chemistry.Nu.sampleName(first),
+        second: (first.calibrationPair ? '后 · ' : '') + D.chemistry.Nu.sampleName(second),
         from: M.Law.installedAt(a.c),
-        method: first.guardWeight == null ? first.source : 'guarded',
+        method: first.calibrationPair
+          ? 'calibration'
+          : first.guardWeight == null
+            ? first.source
+            : 'guarded',
       });
     }
     return results.sort((a, b) => b.from - a.from || b.A - a.A);
@@ -231,6 +272,23 @@ const LiveThermalBridge = (() => {
       deltaMm: (B.x - A.x) * 1000,
     };
   }
+  // Peaks retain the sign, the step, and the time. A short preview can
+  // only claim a peak within its own window, never over the full history.
+  function peaks(rows) {
+    if (!rows.length) return null;
+    const peak = (key) => {
+      const max = rows.reduce((best, r) => (Math.abs(r[key]) > Math.abs(best[key]) ? r : best));
+      return { frame: max.frame, seconds: max.seconds, value: max[key] };
+    };
+    return {
+      start: rows[0].frame,
+      end: rows.at(-1).frame,
+      deltaMm: peak('deltaMm'),
+      deltaJ: peak('deltaJ'),
+      deltaK: peak('deltaK'),
+      deltaKPa: peak('deltaKPa'),
+    };
+  }
   function twinTrace(tape, pair = twins(tape.now)[0], limit = null) {
     if (!pair) return null;
     const end = tape.now.frame;
@@ -252,7 +310,7 @@ const LiveThermalBridge = (() => {
     const edits = tape.page.edits
       .filter((e) => e.state.frame > pair.from && e.state.frame <= end)
       .map((e) => e.state.frame);
-    return { ...pair, rows, edits, convention: 'B - A' };
+    return { ...pair, rows, edits, peaks: peaks(rows), convention: 'B - A' };
   }
   function readings(w) {
     return D.pneumatics
@@ -520,6 +578,8 @@ const LiveThermalBridge = (() => {
     installTwins,
     twins,
     twinRow,
+    peaks,
+    sourceName,
     twinTrace,
     readings,
     comparisonPair,

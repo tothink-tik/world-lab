@@ -1,14 +1,26 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.23.0) · [操作手册](docs/lab-0.23.md) · [本周进度](docs/progress.md)
+**世界模拟工具与 AI 学习环境**　[光谱校准实验](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.24.0) · [操作手册](docs/lab-0.24.md) · [本周进度](docs/progress.md)
 
 ## 项目说明
 
-World Lab 是给玩家搭建三维世界、给 AI 学习物理干预结果的实验工具。一个分子形成后，怎样知道是哪次碰撞改变了连接？微观模型算错一点，会让带负载的活塞走多远？玩家可以移动原子、修改作用规则和边界、保存分子，在同一时刻分出一页，只改变一个条件。程序用 JavaScript 和 Canvas 实时计算与绘制三维运动，记录每步受力、连接、测量和干预。模型从其他物质学习后先冻结输出，再揭示参考数据，保留改善和退步的结果。HTTP 和 MCP 可复算相同实验。目前支持氢、碳、氮、氧的价电子近似、三体换键和九种稳定同位素。v0.23 将逐原子换质量、三维振动、跨物质热容学习与双缸运动接在同一张实验台上。气缸和轴向试样使用简化模型，真实物性需另行验证。
+World Lab 是一套三维世界模拟工具和 AI 学习环境。只看合成出的物质，很难知道哪条规则决定了结果，也很难判断从已知物质学到的规律能否用于新样本。玩家可以移动粒子、编辑受力规则、保存分子，在同一时刻分出新页，只改一个条件再运行。程序用 JavaScript、Canvas 和数值积分实时计算三维运动，记录每一步的状态与干预。当前可以用普通水的光谱校准势能，预测重水的振动，从坐标测量周期，再用两份频谱驱动相同的气缸。跨物质热容模型独立训练，先预测再揭示参考，保留误差增大的样本。实验可通过 HTTP 或 MCP 复算。
 
-## 一分钟上手 · 只换两个氢，活塞会怎样动？
+## 一分钟上手 · 普通水的光谱，能预测重水吗？
 
-1. [进入同位素实验](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=isotope&fresh=1)，让氧原子、质子和电子在场景中运动。第 150 步自动暂停后，在右侧 **分子 → 同位素** 点 **新页运行双样本**。原页保留，A 用轻水，B 把两个氢换成氘。两份分子各接受一次 0.003 eV 激发。
+1. [打开校准实验](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=calibrate&fresh=1)，等第 **150 步** 暂停。右侧 **分子 → 同位素** 默认 A 为普通水，B 为重水。保持「仅用轻样本 A」「基频 · 等效校准」「深度与弯曲」，点 **新页校准并运行**。
+2. 看原子位移和右侧曲线。**B 校准前后** 比较同一份重水在两套参数下的轨迹。切到 **A / B 质量**，看同一套受力规则下换核质量的影响。这两个视图共享一条实时运行的时间轴。
+3. 第 **720 步** 暂停后点 **揭示参考值**。重水最低模式从坐标测得的波数为 1369.82 → 1161.80 cm⁻¹。[NIST 重水基频](https://cccbdb.nist.gov/exp2x.asp?casno=7789200&charge=0)中的最低一条为 1178 cm⁻¹。**哪些振动改变了热容** 可展开看逐项贡献。
+4. 保持「校准前后 · 同一 B」，点 **本页装双缸**。两缸用同一种气体、相同的初温、气量和负载。行程差在 2.40 s 达到 6.404 mm，3 s 时为 4.466 mm。这里的读数来自理想气体装置模拟。
+5. 点 **排除本物质再测**，同一初态只用其他分子的谱线拟合。也可点 **跨物质学习**，独立训练热容模型，用 **导出报告** 保存观测、误差和训练来源。顶栏 **导出** 可保存整页并重新打开。
+
+**复验范围**　用轻样本拟合时，六种重样本中有 22/23 条谱线更接近参考。把整个母体分子式也排除后，同一批谱线只有 17/23 条改善。计数含简并模式，两组使用同一批目标。另有十种轻样本的跨物质实验，其中五种的全谱平均绝对误差下降。原有案例参与过开发，指标只反映本次复算。
+
+[实验手册与局限](docs/lab-0.24.md) · [请求](examples/World-Lab-v0.24-request.json) · [计算报告](examples/World-Lab-v0.24-result.json) · [三路轨迹](examples/World-Lab-v0.24-motion.csv) · [气缸曲线](examples/World-Lab-v0.24-cylinders.csv) · [逐组复验](examples/World-Lab-v0.24-holdout.json) · [参赛说明](docs/submission-0.24.md) · [在本机运行](#在本机运行)
+
+## v0.23 对照 · 只换两个氢，活塞会怎样动？
+
+1. [进入同位素实验](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=isotope&fresh=1)，让氧原子、质子和电子在场景中运动。第 150 步自动暂停后，在右侧 **分子 → 同位素** 点 **新页运行双样本**。原页保留，A 用轻水，B 把两个氢换成氘。两份分子各接受一次 0.003 eV 激发。
 2. 看原子的位移箭头和两条实时曲线。点 **跨物质学习**，再点 **揭示参考值**。第 720 步，程序从坐标测得两组波数约为 3594.73 和 2633.91 cm⁻¹。模型预期降幅为 26.728%，由运动轨迹测得的降幅为 26.729%。两者共用势能参数，吻合程度只能检查模型内部的一致性。
 3. 保持 **原始频谱**，点 **本页装双缸**。两缸初压相同，膨胀时的降温幅度不同。装缸后 3 秒，切到 **行程差 · mm**，B 比 A 多走 22.50 mm，气体多做功 2.35 J。用 **导出双缸 CSV** 核对每一步。选 **全部轻核** 再开双样本，可检验两组是否回到零差。
 4. 也可以从当前分子逐个选择核素，点 **本页替换为 B → 保存分子**，在新页从样本库重新放入。导出整个实验请使用顶栏 **导出**。用 **导出报告** 保留目标、预测、已揭示的参考和观测数据。
@@ -19,14 +31,14 @@ World Lab 是给玩家搭建三维世界、给 AI 学习物理干预结果的实
 
 ## v0.22 对照 · 分子振动会改变气缸行程吗？
 
-1. [打开水实验](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=material&fresh=1)。等第 150 步自动暂停，在 **分子 → 材料推演** 点 **跨物质学习**。程序会弛豫这颗分子的副本，计算三个振动模式，用另外五种物质的 30 个热容点训练。
+1. [打开水实验](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=material&fresh=1)。等第 150 步自动暂停，在 **分子 → 材料推演** 点 **跨物质学习**。程序会弛豫这颗分子的副本，计算三个振动模式，用另外五种物质的 30 个热容点训练。
 2. 点 **揭示参考值**。700 K 下，定压摩尔热容原始值为 36.55657，学习值为 37.80273，[NIST 参考值](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1&Type=JANAFG&Table=on)为 37.50185，单位均为 J/(mol·K)。
 3. 点 **双缸对照**。保留默认气量、体积和负载，仅改变振动频谱。装入后 1 秒，两缸温差为 4.509 K，学习组多走约 3.90 mm。将「双缸曲线」切换为「行程差 · mm」即可放大查看。改负载再试，观察温度、压力和气体做功如何变化。两缸都是模型计算结果。
-4. 另开[三体换键](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=exchange&pauseAt=280&fresh=1)，等到第 280 步，点 **对照 · 0.065**。只降低氮原子入射速度，观察氢原子在两页分别与谁连接。还可用[轴向试样](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=fiber&fresh=1)直接给分子施加应变。
+4. 另开[三体换键](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=exchange&pauseAt=280&fresh=1)，等到第 280 步，点 **对照 · 0.065**。只降低氮原子入射速度，观察氢原子在两页分别与谁连接。还可用[轴向试样](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=fiber&fresh=1)直接给分子施加应变。
 
 [![逐步记录换键、热容误差、双缸温差和轴向应力](docs/structure-0.22.svg)](docs/lab-0.22.md)
 
-**泛化边界**　逐种排除六种训练物质，36 点中有 29 点改善，平均绝对误差从 1.92952 降至 0.29764 J/(mol·K)。另测四种训练表外的物质，仅 8/24 点改善，平均误差从 0.58543 升至 0.75346。可[直接试甲醛](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=formaldehyde&pauseAt=150&fresh=1)或查看[全部 60 点](examples/World-Lab-v0.22-cp.csv)。
+**泛化边界**　逐种排除六种训练物质，36 点中有 29 点改善，平均绝对误差从 1.92952 降至 0.29764 J/(mol·K)。另测四种训练表外的物质，仅 8/24 点改善，平均误差从 0.58543 升至 0.75346。可[直接试甲醛](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=formaldehyde&pauseAt=150&fresh=1)或查看[全部 60 点](examples/World-Lab-v0.22-cp.csv)。
 
 [逐步碰撞](examples/World-Lab-v0.22-exchange.csv) · [双缸实算](examples/World-Lab-v0.22-pistons.csv) · [试样刚度](examples/World-Lab-v0.22-elastic.csv) · [接口](design/integration.md) · [参赛说明](docs/submission-0.22.md) · [更新记录](CHANGELOG.md)
 
@@ -51,15 +63,16 @@ World Lab 是给玩家搭建三维世界、给 AI 学习物理干预结果的实
 npm start
 ```
 
-在另一个终端按需执行以下命令，分别运行测试、复算本版和上一版实验、核对完整实验集、生成离线单页。
+在另一个终端按需执行以下命令，分别运行测试、复算单项实验、核对完整实验集、生成离线单页。
 
 ```sh
 npm test
+npm run check:calibration
 npm run check:isotope
 npm run check:structure
 npm run check:chemistry
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.23.html --isotope
+npm run bundle -- ../World-Lab-v0.24.html --calibrate
 ```
 
 ## 一分钟上手 · 用一半数据学到的重力可靠吗？
@@ -111,7 +124,7 @@ npm run bundle -- ../World-Lab-v0.23.html --isotope
 
 [![两米学习和三米独立模拟对照](docs/rebound.svg)](docs/verification-0.17.md)
 
-**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.23.html --isotope` 生成离线单文件。
+**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.24.html --calibrate` 生成离线单文件。
 
 **结果范围**　这里的 AI 是在本机拟合观测数据的数值模型。新高度验证使用独立运行的同一模拟器。接触假设由程序提供，重力加速度和恢复系数由读数估计。另有氢气热容的参考表留出验证。两者均不能代替实物测量。
 
@@ -193,6 +206,8 @@ npm run bundle -- ../World-Lab-v0.23.html --isotope
 **三维实验**　已能从一颗电子和一颗质子出发，保存氢原子及其制备状态，验证两个氢原子的束缚情况。收录氢分子后，可以按可调数量生成气样，构建宏观气室，推演等温变容、气液平衡和理想膜扩散。「物质与数据」能按来源回看样本、物性检查、推理记录、训练批次和留出误差。当前只打通氢体系的示范路线，尚未实现任意物质生成。
 
 ## 本周进度
+
+**2026 年 12 月 26 日 · v0.24**　校准势能后从原初态再次积分。新增整组排除母体的光谱复验、按振型拆分热容和双缸峰值记录。[本周记录](docs/progress.md) · [复验脚本](scripts/check-calibration.cjs)
 
 **2026 年 12 月 24 日 · v0.20**　接入外部时间序列和钢球落体对照，新增三路推演、连续碰撞核对、双氢计时和可复训的 RBF-72-X 模型。[复验方法](docs/lab-0.20.md) · [自动核对](scripts/check-precision.cjs)
 
@@ -375,9 +390,9 @@ node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.23.html --isotope
+npm run bundle -- ../World-Lab-v0.24.html --calibrate
 ```
 
-执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入斜坡与连锁装置。打包时也可选 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。
+执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入水分子的光谱校准页。打包时也可选 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。
 
 如需从头拟合，执行 `npm run train`（即 `node scripts/train.js`）将重新生成 `src/weights.js`。网页已包含训练权重。测试覆盖碰撞、光路、双氢对照、能量漂移、训练复现、留出目标隔离、受限公式、提议检查、粒子档案、现实对应、组合扫描、HTTP 和 MCP。

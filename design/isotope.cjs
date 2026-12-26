@@ -24,9 +24,19 @@ const controls = {
   pressure: bound(0.01, 10000),
   stop: int(10, 2400),
 };
+const calibrationProps = {
+  source: pick('light', 'others', 'custom'),
+  kind: pick('fundamental', 'harmonic'),
+  vary: pick('joint', 'depth', 'bend'),
+};
+const customBands = list(bound(1, 20000), 19, 1);
+const calibration = object({});
+Object.assign(calibration.properties, calibrationProps, { bands: customBands });
+const request = object(calibrationProps);
+request.properties.bands = customBands;
 const device = object({});
 Object.assign(device.properties, {
-  source: pick('field', 'learned', 'guarded'),
+  source: pick('field', 'learned', 'guarded', 'calibration'),
   observeSteps: int(1, 120),
   T: bound(200, 1000),
   outside: bound(0, 1000),
@@ -40,7 +50,7 @@ Object.assign(
     ['preset', 'atoms', 'settings', 'reaction', 'atom', 'speed', 'offset'].map((k) => [k, from[k]]),
   ),
   controls,
-  { learn: bool, reveal: bool, every: int(1, 2400), device },
+  { learn: bool, reveal: bool, every: int(1, 2400), device, calibration, observedB: customBands },
 );
 const wave = list(num, 19, 1);
 const arm = object({
@@ -93,6 +103,65 @@ const learned = object({
   naturalProxy: nullable(bool),
 });
 const cylinder = object({ T: num, pressure: num, x: num, work: num, volume: num });
+const controlsFit = object({ depth: num, bend: num });
+const fitResult = object({
+  request,
+  formula: str,
+  keys: list(pick('depth', 'bend'), 2, 1),
+  original: controlsFit,
+  params: controlsFit,
+  history: list(object({ depth: num, bend: num, loss: num }), 9, 1),
+  reason: pick('limit', 'residual', 'stationary', 'noImprovement'),
+  training: list(
+    object({ formula: str, url: nullable(str), bands: wave, before: wave, after: wave }),
+    6,
+    1,
+  ),
+  role: pick('isotope', 'family', 'repeat', 'unverified'),
+  baselineMode: int(0, 18),
+  baselineLightMode: int(0, 18),
+  overlap: bound(0, 1),
+  ambiguous: bool,
+  measurement: arm.properties.measurement,
+  before: wave,
+  after: wave,
+  maeBefore: maybe,
+  maeAfter: maybe,
+  cp: object({
+    T: num,
+    before: num,
+    after: num,
+    reference: maybe,
+    url: nullable(str),
+    naturalProxy: nullable(bool),
+    contributions: list(
+      object({
+        beforeMode: num,
+        afterMode: num,
+        overlap: num,
+        ambiguous: bool,
+        before: num,
+        after: num,
+        delta: num,
+      }),
+      19,
+      1,
+    ),
+    residual: num,
+    series: list(object({ T: num, before: num, after: num, actual: num }), 6),
+    maeBefore: maybe,
+    maeAfter: maybe,
+  }),
+});
+fitResult.properties.external = object({
+  source: pick('player'),
+  bands: wave,
+  maeBefore: num,
+  maeAfter: num,
+});
+const motion = object({ frame: num, fs: num, A: maybe, B: maybe });
+motion.properties.B0 = maybe;
+const peak = object({ frame: num, seconds: num, value: num });
 const twin = object({
   A: num,
   B: num,
@@ -102,6 +171,14 @@ const twin = object({
   method: str,
   edits: list(num, 0),
   convention: str,
+  peaks: object({
+    start: num,
+    end: num,
+    deltaK: peak,
+    deltaKPa: peak,
+    deltaMm: peak,
+    deltaJ: peak,
+  }),
   rows: list(
     object({
       frame: num,
@@ -149,7 +226,7 @@ const output = object({
     modulusPct: num,
     solidSpeedPct: num,
   }),
-  rows: list(object({ frame: num, fs: num, A: maybe, B: maybe }), 161, 2),
+  rows: list(motion, 161, 2),
   learning: nullable(
     object({
       heldOut: str,
@@ -162,6 +239,7 @@ const output = object({
   devices: list(twin, 1),
   notes: list(str, 6),
 });
+output.properties.calibration = fitResult;
 function compact({ axis, solid: { modulus, density, sound, period, unit }, ...other }) {
   return { ...other, solid: { modulus, density, sound, period, unit } };
 }
@@ -196,9 +274,11 @@ function run(args) {
       .map((k) => [k, args[k]]),
   );
   const sample = L.specimen(w, group.ids[0]);
-  if (args.device?.source && args.device.source !== 'field' && !learn)
+  if (args.device?.source === 'calibration' && !args.calibration)
+    throw Error('校准双缸需要 calibration');
+  if (['learned', 'guarded'].includes(args.device?.source) && !learn)
     throw Error('修正频谱装缸需要 learn=true');
-  const result = I.run(sample, opts, reveal, learn, args.device);
+  const result = I.run(sample, opts, reveal, learn, args.device, args.calibration, args.observedB);
   const { version, sourceFrame, until, options, matched, revealed, A, B, shift, rows, learning } =
     result;
   const reduce = ({ training, ...rest }) => rest;
@@ -216,6 +296,7 @@ function run(args) {
     B: compact(B),
     shift,
     followup: result.followup,
+    ...(result.calibration ? { calibration: result.calibration } : {}),
     rows: rows.filter((r) => r.frame % every === 0 || r.frame === until),
     devices: result.devices,
     learning: learning ? reduce(learning) : null,
@@ -224,7 +305,12 @@ function run(args) {
       '位置投影 Å，时间 fs，质量 g/mol，波数 cm⁻¹。模式下标从 0 开始。周期使用全部积分步，every 只改变输出点数。',
       '气体为干燥理想气体，Cₚ 单位 J/(mol·K)。假想链采用默认连接件。密度 kg/m³，声速 m/s，轴向模量 GPa。',
       '双缸取样使用两份冻结频谱，宏观时钟 s，行程 m，气体做功 J。差值按 B 减 A，deltaMm 为 mm。',
-      '热容学习整组排除目标分子式，验证加权只使用其余训练物质。参考基频与模型谐频口径不同。',
+      '热容学习独立使用原参数，整组排除目标分子式，验证加权只使用其余训练物质。参考基频与模型谐频口径不同。',
+      ...(result.calibration
+        ? [
+            'B0 是原参数下独立积分的 B 投影。光谱误差按升序统计。校准双缸用同一 B 的两份频谱，A 缸为原参数，B 缸为校准后。峰值保留方向。',
+          ]
+        : []),
     ],
   };
 }

@@ -27,16 +27,27 @@ function createIsotopeView(api, ui) {
   // This draft lives with the current page's other control values. Remounting
   // a panel after an edit must not change the next intervention.
   const draft = ui.draft;
+  const calibration = createCalibrationView(api, ui);
   function mount() {
     for (const input of surface.querySelectorAll('[data-num]')) {
       const saved = draft.numbers[input.dataset.num];
       if (Number.isFinite(saved)) input.value = String(saved);
     }
+    calibration.mount();
+    if (page.isotopeStudy?.calibration) {
+      el('source').value = 'calibration';
+      el('twinMetric').value = 'deltaMm';
+    }
     if (draft.metric) el('twinMetric').value = draft.metric;
-    if (draft.source && page.isotopeStudy?.trained) el('source').value = draft.source;
+    if (
+      draft.source &&
+      (['field', 'calibration'].includes(draft.source) || page.isotopeStudy?.trained)
+    )
+      el('source').value = draft.source;
     if (draft.arrows !== undefined) button('arrows').setAttribute('aria-pressed', draft.arrows);
   }
   function remember(target) {
+    calibration.remember(target);
     if (target.hasAttribute('data-nuclide') || target === el('pairMode')) selection();
     if (target.dataset.num && target.validity.valid && Number.isFinite(target.valueAsNumber))
       draft.numbers[target.dataset.num] = target.valueAsNumber;
@@ -57,11 +68,13 @@ function createIsotopeView(api, ui) {
     lastReport = null;
   const html = () => `<div class="q-block ix-live" data-x="twin" hidden>
     <div class="q-title">双样本测振 <small data-x="step"></small><button data-run="exportTwins">导出报告</button></div>
+    ${calibration.panel()}
     <div data-x="timeline"></div>
     <button class="q-restart" data-run="csvMotion">导出位移 CSV</button>
     <div class="xl-controls"><button data-run="repeatTwins">原条件再跑</button><button data-run="arrows" aria-pressed="true">位移放大 ×30</button></div>
     <div data-x="expectation"></div>
     <div class="xl-controls"><button data-run="learnTwin" class="q-main">跨物质学习</button><button data-run="reveal">揭示参考值</button></div>
+    ${calibration.report()}
     <div class="ix-gas" data-x="piston">
       <div class="q-title">同位素双缸 <small>独立宏观时钟</small></div>
       <div data-x="twinTools" hidden>
@@ -76,7 +89,8 @@ function createIsotopeView(api, ui) {
       </div>
       <div data-x="pistonResult"></div>
       <div class="xl-controls"><select aria-label="双缸频谱" data-x="source">
-        <option value="field">原始频谱</option>
+        ${page.isotopeStudy?.calibration ? '<option value="calibration">校准前后 · 同一 B</option>' : ''}
+        <option value="field">${page.isotopeStudy?.calibration ? '已校准 · A / B' : '原始频谱'}</option>
         <option value="learned">学习频谱</option>
         <option value="guarded">验证加权</option>
       </select><button data-run="pistons" class="q-main">本页装双缸</button></div>
@@ -89,7 +103,7 @@ function createIsotopeView(api, ui) {
         ${label('装缸后暂停', 'until', 60, 1, 10000, '步', 1)}
         <p>气缸初温和外压独立可调，默认继承本次实验设定并限制在装置范围。初压由气量、温度、容积决定。</p>
       </details>
-      <p>用本次 A 和 B 的冻结频谱，等物质的量、等初温、等负载。选择修正频谱前先运行学习。</p>
+      <p>${page.isotopeStudy?.calibration ? '校准前后模式下，A 缸取原参数的 B 样本，B 缸取校准后的同种样本。其他模式比较两种质量。' : '用本次 A 和 B 的冻结频谱。'}等物质的量、等初温、等负载。学习与加权需先训练。</p>
     </div>
     <div data-x="learnedTwin"></div><div data-x="refTwin"></div>
     <div data-x="investigate"></div>
@@ -101,6 +115,7 @@ function createIsotopeView(api, ui) {
     <div class="q-title">同位素替换 <small data-x="sourceAtom"></small></div>
     <div data-x="selection"></div>
     <div data-x="prepare">
+      ${calibration.markup()}
       <button data-run="twins" class="q-main q-restart">新页运行双样本</button>
       <p>用当前结构生成 A 和 B。A 用轻同位素，B 由你逐个指定。两份分子共享平衡几何和势能参数，同步施加一次等能量激发。</p>
       <div data-x="masses" class="ix-masses"></div>
@@ -148,6 +163,7 @@ function createIsotopeView(api, ui) {
     put('sourceAtom', hasGroup ? '取自 ' + group.label : batch.length ? '单原子' : '待成键');
     el('prepare').hidden = !batch.length;
     button('twins').disabled = !hasGroup || batch.length > 12;
+    calibration.form(group, batch.length);
     if (!batch.length) {
       put('selection', '<p>选择一个中性原子以改质量，或等待分子成键后对照振动。</p>');
       return;
@@ -175,7 +191,7 @@ function createIsotopeView(api, ui) {
           '',
         ),
     );
-    el('pairMode').value = 'auto';
+    el('pairMode').value = draft.calibrationEntry && count ? '0' : 'auto';
     if (page.isotopeStudy && config.mode < count) el('pairMode').value = String(config.mode);
     if (saved?.mode === 'auto' || (saved?.mode && Number(saved.mode) < count))
       el('pairMode').value = saved.mode;
@@ -188,6 +204,12 @@ function createIsotopeView(api, ui) {
     put('step', r.until + ' / ' + r.options.stop + ' 步');
     const end = rows.at(-1)?.fs ?? 0;
     const gap = Math.max(1, Math.ceil(rows.length / 500));
+    if (calibration.chart() && r.calibration)
+      return calibration.timeline(
+        r,
+        rows.filter((x, j) => j % gap === 0 || j === rows.length - 1),
+        end,
+      );
     const lines = [a, b].map((arm, i) => ({
       label: (i ? 'B · ' : 'A · ') + arm.label,
       values: rows
@@ -215,12 +237,15 @@ function createIsotopeView(api, ui) {
     );
   }
   function details(r) {
+    calibration.details(r);
     const { A: a, B: b, selected: m, shift: d, options: o } = r;
     put(
       'expectation',
-      row('模式 ' + (m.i + 1) + ' → ' + (m.j + 1) + ' · 重叠', fmt(100 * m.overlap, 1) + '%') +
-        (m.ambiguous ? '<p class="q-warning">模式混合或简并，单独编号的对应不唯一。</p>' : '') +
-        row('理想气体声速变化 · ' + o.T + ' K', sign(d.soundPct, 3) + '%'),
+      calibration.chart()
+        ? ''
+        : row('模式 ' + (m.i + 1) + ' → ' + (m.j + 1) + ' · 重叠', fmt(100 * m.overlap, 1) + '%') +
+            (m.ambiguous ? '<p class="q-warning">模式混合或简并，单独编号的对应不唯一。</p>' : '') +
+            row('理想气体声速变化 · ' + o.T + ' K', sign(d.soundPct, 3) + '%'),
     );
     put(
       'matches',
@@ -263,7 +288,7 @@ function createIsotopeView(api, ui) {
           ['加权 Cₚ', fmt(A.current.guarded, 4), fmt(B.current.guarded, 4)],
           ...(r.revealed ? [['参考 Cₚ', fmt(A.current.actual, 4), fmt(B.current.actual, 4)]] : []),
         ]) +
-        `<p>${o.T} K · J/(mol·K)。两组共用同一模型，训练时排除同分子式的所有样本。${o.T < 500 || o.T > 1000 ? '温度在训练区间之外。' : ''}</p>`;
+        `<p>${o.T} K · J/(mol·K)。热容学习基于原参数，独立于光谱校准。训练时排除同分子式的所有样本。${o.T < 500 || o.T > 1000 ? '温度在训练区间之外。' : ''}</p>`;
       if (r.revealed) {
         const scores = [A, B]
           .map((arm, i) =>
@@ -284,7 +309,7 @@ function createIsotopeView(api, ui) {
               : '<p>' + (i ? 'B' : 'A') + ' 缺少对应的热容参考，不参与评分。</p>',
           )
           .join('');
-        prediction += '<p>500–1000 K 六点平均绝对误差，依次为原始、学习、加权。</p>' + scores;
+        prediction += '<p>500–1000 K 六点平均绝对误差，依次为力场、学习、加权。</p>' + scores;
       }
     }
     put('learnedTwin', prediction);
@@ -334,7 +359,12 @@ function createIsotopeView(api, ui) {
   }
   let picked = draft.picked || 0,
     choices = '';
-  const devices = { field: '原始', learned: '学习', guarded: '验证加权' };
+  const devices = {
+    calibration: '校准前后',
+    field: page.isotopeStudy?.calibration ? '已校准' : '原始',
+    learned: '学习',
+    guarded: '验证加权',
+  };
   const deviceMetrics = {
     deltaMm: ['行程差', 'mm'],
     deltaK: ['温差', 'K'],
@@ -368,7 +398,8 @@ function createIsotopeView(api, ui) {
     el('twinChoice').hidden = r.devices.length < 2;
     el('twinChoice').value = String(picked);
     const lock = !page.isotopeStudy.trained;
-    for (const o of el('source').options) o.disabled = lock && o.value !== 'field';
+    for (const o of el('source').options)
+      o.disabled = lock && ['learned', 'guarded'].includes(o.value);
     button('pistons').disabled = now().frame === 0;
     if (!record) {
       put('pistonResult', '');
@@ -409,6 +440,19 @@ function createIsotopeView(api, ui) {
           ? row('B − A · 行程', sign(point.deltaMm, 4) + ' mm') +
             row('B − A · 做功', sign(point.deltaJ, 4) + ' J')
           : row('B − A · ' + caption, sign(point[metric], 5) + ' ' + unit)) +
+        (record.peaks
+          ? row(
+              (record.peaks.start === record.from ? '' : '窗口内') +
+                (isPair ? '行程差' : caption) +
+                '绝对峰值',
+              fmt(Math.abs(record.peaks[isPair ? 'deltaMm' : metric].value), 5) +
+                ' ' +
+                unit +
+                ' · ' +
+                fmt(record.peaks[isPair ? 'deltaMm' : metric].seconds, 3) +
+                ' s',
+            )
+          : '') +
         (record.edits.length
           ? '<p class="q-warning">装缸后修改过场景，差异可能包含其他因素。</p>'
           : ''),
@@ -474,9 +518,12 @@ function createIsotopeView(api, ui) {
       frozen = key;
     }
   }
-  function start(sample, options, title) {
+  function start(sample, options, title, profile = null) {
+    if (profile) return calibration.start(sample, options, launch, profile, title);
     pause();
-    const setup = I.prepare(sample, options);
+    launch(I.prepare(sample, options), title);
+  }
+  function launch(setup, title) {
     const [a, b] = setup.arms.map((x) => x.model);
     api.begin(
       page.macroStarter && Object.hasOwn(L.starts, page.macroStarter) ? page.macroStarter : 'water',
@@ -498,7 +545,7 @@ function createIsotopeView(api, ui) {
       return;
     }
     const setup = I.readPage(page);
-    const task = Learn.fitTask(setup.arms[0].model);
+    const task = Learn.fitTask((setup.calibration?.base || setup).arms[0].model);
     running = task;
     button('learnTwin').textContent = '取消训练';
     function step() {
@@ -539,12 +586,23 @@ function createIsotopeView(api, ui) {
     requestAnimationFrame(step);
   }
   function click(k) {
+    if (
+      calibration.click(
+        k,
+        () => {
+          lastReport = frozen = null;
+          update();
+        },
+        start,
+      )
+    )
+      return;
     if (k === 'light' || k === 'heavy') {
       selectAtoms().forEach((v, i) => (v.value = String(Nu[k](batch[i].k))));
       selection();
     }
     if (k === 'pistons') install();
-    if (k === 'twins') {
+    if (k === 'twins' || k === 'fitRun') {
       const mode = el('pairMode').value;
       const options = {
         target: masses(),
@@ -554,9 +612,17 @@ function createIsotopeView(api, ui) {
         pressure: value('gasP'),
         ...(mode === 'auto' ? {} : { mode: Number(mode) }),
       };
-      start(L.specimen(now(), current.group.ids[0]), options);
+      const sample = L.specimen(now(), current.group.ids[0]);
+      if (k === 'fitRun') calibration.start(sample, options, launch);
+      else start(sample, options);
     }
-    if (k === 'repeatTwins') start(page.isotopeStudy.sample, page.isotopeStudy.options);
+    if (k === 'repeatTwins')
+      start(
+        page.isotopeStudy.sample,
+        page.isotopeStudy.options,
+        '原条件复验',
+        page.isotopeStudy.calibration,
+      );
     if (k === 'investigate') {
       const { followup: x, options, sample } = I.report(api.tape(), undefined, true);
       if (!x?.field) throw Error('请先揭示有对应数据的参考值');
@@ -565,7 +631,12 @@ function createIsotopeView(api, ui) {
         work: '复验 ' + x.value + ' eV',
         stop: '复验 ' + x.value + ' 步',
       };
-      start(sample, { ...options, [x.field]: x.value }, name[x.field]);
+      start(
+        sample,
+        { ...options, [x.field]: x.value },
+        name[x.field],
+        page.isotopeStudy.calibration,
+      );
     }
     if (k === 'applyIso' || k === 'means') {
       const ids = batch.map((o) => o.id);
