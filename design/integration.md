@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
-| 光谱校准与同位素双样本 | `POST /v1/isotope` | `world_isotope` | 可选光谱校准和自填验证。用原参数及校准后的势能计算振动，按母体分子式留出训练，揭示参考并比较双缸 |
+| 跨物质学习、光谱校准与同位素 | `POST /v1/isotope` | `world_isotope` | 留出整个分子式，迁移受力参数，比较振动、气体热力学、三轴电场响应和双缸行程 |
 | 电子结构与材料 | `POST /v1/structure` | `world_structure` | 计算多体竞争、价轨道和振动。可在末态的独立副本上训练与装缸或进行轴向加载 |
 | 分子实验 | `POST /v1/chemistry` | `world_chemistry` | 传入原子或场景初态，返回连接、事件、几何和光谱对照。可加同帧拉伸、局部学习与宏观取样 |
 | 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
@@ -35,6 +35,42 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 跨物质学习与性质推演 · 1.16 起
+
+在 [NH₂ 请求](../examples/World-Lab-v0.25-request.json)中设置 `calibration.source="transfer"`。复用 `POST /v1/isotope` 或 `world_isotope`。前者沿用本机服务的鉴权方式，后者把相同 JSON 放进 `arguments`。下例直接在进程内调用同一实现，先存预测，再揭示参考。
+
+```js
+const api = require('./design/interfaces.cjs');
+const q = require('./examples/World-Lab-v0.25-request.json');
+const run = (reveal, patch = {}) => api.call('world_isotope', { ...q, reveal, ...patch });
+const blind = run(false);
+const route = blind.heating.meta.recommended;
+console.log(route, blind.heating.end[route].endT, blind.electric.gas.alpha);
+console.log(blind.heating.end.reference); // null
+const scored = run(true);
+console.log(scored.calibration.maeAfter, scored.heating.end.reference?.endT);
+const ablated = run(false, { calibration: { ...q.calibration, omit: ['H2O'] } });
+console.log(ablated.heating.end[ablated.heating.meta.recommended].endT);
+const reverse = run(false, { heating: { initial: 700, mmol: 20, endT: 900 } });
+console.log(reverse.heating.end.field.heat);
+```
+
+| 字段 | 本机接口约定 |
+| --- | --- |
+| `calibration` | `kind` 取 `fundamental` 或 `harmonic`，`vary` 取 `joint`、`depth` 或 `bend`。可选 `pool` 为 `core` 或 `extended`。按母体分子式排除目标。`omit` 额外移除库内物质，例 `["H2O"]` |
+| `calibration.data` | 替换某项训练谱线，例 `[{"formula":"H2O","bands":[1595,3657,3756]}]`。与所选口径相同，单位 cm⁻¹，升序、保留简并、条数匹配。不接收目标、重复或已移除物质 |
+| `heating` | `initial` 100–3000 K，`pressure` 0.01–10000 kPa，`mmol` 1–100。前两项省略时使用实验温度和压力，气量默认 20 mmol。给定 `heat` −5000 至 5000 J 或 `endT` 100–3000 K，严格二选一。无可行解时报错 |
+| `probe` | `field` 按 x、y、z 给出电场，分量在 ±0.02 V/Å 以内。`data` 可替换其他训练物质的极化率体积，例 `[{"formula":"NH3","alpha":2.42}]`，单位 Å³，属于自填数据 |
+| `device` | `source="calibration"` 对比同一 B 样本的原始和迁移频谱。`observeSteps` 取 1–120，活塞行程 m，差值 `deltaMm` 用 mm。该装置与定压计算分开计时 |
+
+`heating` 和 `probe` 只用于结构迁移。省略时使用默认设置。`learn` 控制旧版热容学习的详细输出。此开关不关闭迁移实验内部计算的热容模型。`reveal=false` 隐藏目标的参照、几何偏差和评分，保留训练记录。它是实验流程控制，数据随离线软件分发，不能作为保密机制。
+
+- `calibration.transfer` 保存伸缩与弯曲权重、各训练物质的贡献和内层复验，`calibration.geometry.rows` 给出平衡几何。质量相同时，A 用原受力，B 用迁移受力。质量不同时，A、B 同用迁移参数，另算原参数 B0。
+- `heating.rows` 的 ΔH 和 ΔS 相对 500 K。`heating.end` 从给定初温起算，`raw`、`field`、`learned` 分别对应原参数、结构迁移和联合估计。`meta.recommended` 选择其中一条。焓变用 J/mol，热容和熵变用 J/(mol·K)，热量、做功、内能变化用 J。表值不覆盖时对应位置为 `null`。
+- `electric.field`、`electric.measurement`、`electric.learning` 分别描述平衡结构的电场读数、三轴微扰与跨物质回归。未满足训练条件时 `learning.trained` 为 `null`。`gas.source` 标明诱导介电估计所用的极化率来源。探针不修改运动方程。
+
+执行 `npm run check:transfer` 对照[实验报告](../examples/World-Lab-v0.25-result.json)与[逐种留出得分](../examples/World-Lab-v0.25-holdout.json)。报告为便于阅读的摘录。完整字段以 [OpenAPI](contracts/openapi.json) 和 [MCP](contracts/mcp-tools.json) 为准。[实验手册](../docs/lab-0.25.md)列出外推与误差限制。
 
 ### 势能校准 · 1.15 起
 

@@ -1,8 +1,17 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.24.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [新版操作手册](docs/lab-0.24.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=amino&pauseAt=150&study=transfer&fresh=1) · [新版操作手册](docs/lab-0.25.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.25 · 2026-12-26 · 跨物质学习、定压推演与弱场探针
+
+- 新增 NH₂、HCO、CO、CH、CH₂、CH₃ 六种可运行初态。学习时整组排除目标分子式和同位素。支持更换训练库、自填谱线、逐种移除和查看键长键角偏差。
+- 同质量对照保留两套独立受力，记录两条坐标轨迹。修复时间轴复制丢失 A 组参数的问题。可手动统一后续受力。
+- 新增热量与终温双向求解，报告热容、焓变、熵变、做功、内能、能量闭合差与删样本敏感度。热容模型和结构迁移都保留原始预测。
+- 逐帧读取 B 组电荷变化。平衡样本用三轴有限电场求极化率体积，从其他分子学习修正，估计稀薄气体的电子介电响应。支持替换训练值、恢复、导出及重算。
+- 接口升级到 1.16，沿用 `world_isotope` 和 `POST /v1/isotope`。`npm run check:transfer` 重演 32 组对照，含[固定预测](examples/World-Lab-v0.25-forecast.json)的两种新样本。[逐项复验与反例](docs/lab-0.25.md)
+- 已知限制包括碳键角近似、未分辨自旋和电子态、部分电偶极偏差较大、热力学路径共享同一气相参考。仅用于模拟研究。
 
 ## v0.24 · 2026-12-26 · 光谱校准、同位素留出与双缸响应
 

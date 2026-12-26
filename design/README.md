@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.24　｜　接口版本 1.15　｜　本机离线运行**
+**集成 Demo v0.25　｜　接口版本 1.16　｜　本机离线运行**
+
+[结构迁移](../src/live-field-transfer.js)分别估计径向和弯曲受力。目标分子及其同位素整组留出。相同质量的 A、B 在同一场景中以两套参数积分。[定压量热](../src/live-calorimetry.js)从振动与独立热容学习推演升降温，[电学探针](../src/live-electric.js)计算三轴电子响应。浏览器与 [HTTP、MCP](integration.md) 使用同一内核。用 `npm run check:transfer` 重做 32 组对照，含保存预测后才接入参考的两种新物质。见[复验手册](../docs/lab-0.25.md)与[已知反例](../examples/World-Lab-v0.25-holdout.json)。
 
 [光谱校准](../docs/lab-0.24.md)共享[原子势能](../src/live-chemistry.js)与[振型计算](../src/live-modes.js)。[拟合器](../src/live-calibration.js)只接收轻样本或其他物质的训练光谱，迭代调整势阱深度和相对弯曲刚度。[同位素实验](../src/live-isotope.js)在各自势能下重新平衡、匹配相同核质量的振型、同能量激发，按场景时间同步积分原参数 B。逐模式热容、独立留出误差、自填验证和[双缸峰值](../src/live-thermal-bridge.js)都能从初态复验。热容学习单独使用原参数。执行 `npm run check:calibration` 核对接口、存档和 22 组光谱复验。
 

@@ -161,6 +161,7 @@ const LiveThermalBridge = (() => {
     const { arms, study } = setup;
     if (arms.length !== 2 || arms[0].model.formula !== arms[1].model.formula)
       throw Error('需要同一组同位素样本');
+    if (method === 'field' && setup.calibration?.fit?.transfer?.liveControl) method = 'calibration';
     if (method === 'calibration') {
       if (!setup.calibration) throw Error('请先进行光谱校准');
       const before = setup.calibration.base.arms[1].model,

@@ -51,6 +51,23 @@ const LiveChemistry = (() => {
     Object.keys(x).length === names.length &&
     names.every((k) => Object.hasOwn(x, k));
   const params = (w) => w.chem?.settings || defaults;
+  // In a same-mass transfer comparison the original specimen retains its
+  // own stiffness. A term crossing the group boundary uses the page law.
+  function settingsFor(w, ids, uniform = false) {
+    const c = w.chem?.control,
+      s = params(w);
+    if (!c) return s;
+    const inside = ids.filter((id) => c.ids.includes(id)).length;
+    if (!inside) return s;
+    if (inside === ids.length) return { ...s, depth: c.depth, bend: c.bend };
+    if (uniform) throw Error('该分子跨越两种受力参数，请先在测振面板统一参数');
+    return s;
+  }
+  function clearControl(w) {
+    if (!w.chem?.control) return;
+    if (w.chem.gauge?.ids.some((id) => w.chem.control.ids.includes(id))) delete w.chem.gauge;
+    delete w.chem.control;
+  }
   function validSettings(v) {
     return (
       schema(v, Object.keys(fields)) &&
@@ -69,6 +86,7 @@ const LiveChemistry = (() => {
       )
     )
       delete w.chem.gauge;
+    if (settings.depth !== params(w).depth || settings.bend !== params(w).bend) clearControl(w);
     w.chem = { ...w.chem, settings, edges: w.chem?.edges || [], pending: w.chem?.pending || [] };
   }
   const key = (a, b) => (a.id < b.id ? a.id + '/' + b.id : b.id + '/' + a.id);
@@ -92,6 +110,7 @@ const LiveChemistry = (() => {
         'pending',
         ...(g.reaction !== undefined ? ['reaction'] : []),
         ...(g.gauge !== undefined ? ['gauge'] : []),
+        ...(g.control !== undefined ? ['control'] : []),
       ]) ||
       (g.reaction !== undefined && !validReaction(g.reaction)) ||
       !validSettings(g.settings) ||
@@ -101,6 +120,22 @@ const LiveChemistry = (() => {
     const ids = new Map(w.bodies.map((o) => [o.id, o])),
       used = new Map(),
       seen = new Set();
+    if (g.control !== undefined) {
+      const c = g.control;
+      if (
+        !schema(c, ['ids', 'depth', 'bend']) ||
+        !Array.isArray(c.ids) ||
+        c.ids.length < 2 ||
+        c.ids.length > 12 ||
+        new Set(c.ids).size !== c.ids.length ||
+        !Array.from(c.ids).every(
+          (id) => Number.isSafeInteger(id) && id > 0 && isAtom(ids.get(id)),
+        ) ||
+        !(c.depth > 0) ||
+        !validSettings({ ...g.settings, depth: c.depth, bend: c.bend })
+      )
+        return false;
+    }
     for (const list of [g.edges, g.pending])
       for (const e of list) {
         if (
@@ -219,7 +254,7 @@ const LiveChemistry = (() => {
   }
   // A four-body out-of-plane term for a trigonal carbon with one double
   // bond. A signed unit-vector triple product vanishes in either orientation.
-  function planar(center, arms, s, apply) {
+  function planar(center, arms, s, apply, local) {
     if (center.k !== 'c' || arms.length < 3 || !s.bend) return 0;
     let energy = 0;
     for (let i = 0; i < arms.length; i++)
@@ -233,7 +268,8 @@ const LiveChemistry = (() => {
           const u = r.map((v) => times(v, 1 / norm(v)));
           const d = inner(u[0], P.cross(u[1], u[2]));
           const weight = group.reduce((v, p) => v * (p.weight ?? 1), 1);
-          const fixed = 4 * s.depth * s.bend;
+          const law = local ? local(center, ...atoms) : s;
+          const fixed = 4 * law.depth * law.bend;
           energy += 0.5 * fixed * d * d * weight;
           for (let m = 0; m < 3; m++) {
             const v = P.cross(u[(m + 1) % 3], u[(m + 2) % 3]);
@@ -270,7 +306,7 @@ const LiveChemistry = (() => {
   }
   // The attractive part is shared as competing neighbours enter a coordination
   // shell. Occupancy of an edge is a readout only; it does not gate these forces.
-  function many(atoms, candidates, excluded, s, mode) {
+  function many(atoms, candidates, excluded, s, mode, local) {
     const forces = new Map(atoms.map((a) => [a, V(0, 0, 0)]));
     const apply = (o, f, n) => forces.set(o, offset(forces.get(o), f, n));
     const engaged = new Set(atoms.filter((a) => a.k === 'h').map((a) => a.id)),
@@ -304,7 +340,7 @@ const LiveChemistry = (() => {
       const c = channels[p.type],
         low = 0.68 * p.r0;
       const z = Math.exp(-c.alpha * (Math.max(low, p.r) - p.r0));
-      const base = -2 * c.depth * s.depth * z;
+      const base = -2 * c.depth * (local ? local(p.a, p.b) : s).depth * z;
       const a = base * (1 - c.alpha * Math.min(0, p.r - low));
       const t = Math.max(0, Math.min(1, (p.r / p.r0 - 1.5) / 0.62));
       const radial = -base * c.alpha * p.smooth - (a * 6 * t * (1 - t)) / (0.62 * p.r0);
@@ -325,7 +361,7 @@ const LiveChemistry = (() => {
     const other = (p, o) => (p.a === o ? p.b : p.a);
     for (const [center, list] of neighbors) {
       const active = list.filter((p) => p.weight > 0);
-      energy.angles += planar(center, active, s, apply);
+      energy.angles += planar(center, active, s, apply, local);
       if (
         active.length >= 2 &&
         active.reduce((v, p) => v + p.order, 0) > elements[center.k].capacity
@@ -349,7 +385,10 @@ const LiveChemistry = (() => {
           const p = active[i],
             q = active[j];
           if (p.order + q.order > elements[center.k].capacity) continue;
-          const t = angle(other(p, center), center, other(q, center), s);
+          const a = other(p, center),
+            b = other(q, center),
+            law = local ? local(a, center, b) : s;
+          const t = angle(a, center, b, law);
           if (!t) continue;
           const weight = p.weight * q.weight;
           p.response += t.V * q.weight;
@@ -364,7 +403,7 @@ const LiveChemistry = (() => {
             rate += inner(g, vel(a));
             inertia += inner(g, g) / atomMass(a);
           }
-          const drag = s.bend && inertia > 1e-10 ? (weight * s.drag * rate) / inertia : 0;
+          const drag = law.bend && inertia > 1e-10 ? (weight * s.drag * rate) / inertia : 0;
           for (const [a, g] of t.vectors) apply(a, g, -t.slope - drag);
         }
     }
@@ -433,6 +472,12 @@ const LiveChemistry = (() => {
   function evaluate(w, blocked, parts = w.bodies) {
     const s = params(w),
       atoms = parts.filter(isAtom).sort((a, b) => a.id - b.id);
+    const control = w.chem?.control,
+      group = control && new Set(control.ids);
+    const original = control && settingsFor(w, control.ids);
+    const local = control
+      ? (...members) => (members.every((o) => group.has(o.id)) ? original : s)
+      : null;
     const stored = new Map((w.chem?.edges || []).map((e) => [e.a + '/' + e.b, e]));
     const remaining = new Map(atoms.map((o) => [o, elements[o.k].capacity]));
     const candidates = [],
@@ -448,16 +493,17 @@ const LiveChemistry = (() => {
           b = atoms[j],
           c = !w.chem?.reaction && compactPair(a, b) ? null : channels[kind(a, b)];
         if (blocked(a, b)) continue;
-        if (!c || !s.depth || norm(diff(a, b)) >= 2.12 * c.r0 * s.scale) {
+        const law = local ? local(a, b) : s;
+        if (!c || !law.depth || norm(diff(a, b)) >= 2.12 * c.r0 * s.scale) {
           excluded.push([a, b]);
           continue;
         }
-        const p = pair(a, b, s);
+        const p = pair(a, b, law);
         p.edge = stored.get(p.id);
         candidates.push(p);
       }
     if (w.chem?.reaction)
-      return Fiber.apply(w, many(atoms, candidates, excluded, s, w.chem.reaction));
+      return Fiber.apply(w, many(atoms, candidates, excluded, s, w.chem.reaction, local));
     candidates.sort(
       (p, q) =>
         Number(!!q.edge) - Number(!!p.edge) ||
@@ -501,7 +547,8 @@ const LiveChemistry = (() => {
     for (const [center, ns] of neighbours)
       for (let i = 0; i < ns.length; i++)
         for (let j = i + 1; j < ns.length; j++) {
-          const t = angle(ns[i], center, ns[j], s);
+          const law = local ? local(ns[i], center, ns[j]) : s;
+          const t = angle(ns[i], center, ns[j], law);
           if (!t) continue;
           angles.push(t);
           // Damping along grad(cos θ) conserves total linear and angular momentum.
@@ -511,7 +558,7 @@ const LiveChemistry = (() => {
             rate += inner(g, vel(o));
             inertia += inner(g, g) / atomMass(o);
           }
-          const damping = s.bend > 0 && inertia > 1e-10 ? (s.drag * rate) / inertia : 0;
+          const damping = law.bend > 0 && inertia > 1e-10 ? (s.drag * rate) / inertia : 0;
           for (const [o, g] of t.vectors) apply(o, g, -t.slope - damping);
         }
     let improper = 0;
@@ -522,6 +569,7 @@ const LiveChemistry = (() => {
           links.filter((p) => p.edge && (p.a === center || p.b === center)),
           s,
           apply,
+          local,
         );
     return Fiber.apply(w, {
       atoms,
@@ -586,7 +634,7 @@ const LiveChemistry = (() => {
     const a = w.bodies.find((x) => x.id === e.a),
       b = w.bodies.find((x) => x.id === e.b);
     if (!a || !b) return;
-    const p = pair(a, b, params(w));
+    const p = pair(a, b, settingsFor(w, [a.id, b.id]));
     metric(w, 'cleave', '断键 · ' + linkName(a, b) + ' · ' + why, a, {
       a: e.a,
       b: e.b,
@@ -602,6 +650,7 @@ const LiveChemistry = (() => {
     if (w.chem.gauge?.ids.includes(id)) release(w, metric, '夹持对象已移除');
     const keep = (e) => e.a !== id && e.b !== id;
     for (const e of w.chem.edges) if (!keep(e)) detached(w, e, '原子移除或展开', metric);
+    if (w.chem.control?.ids.includes(id)) clearControl(w);
     w.chem = { ...w.chem, edges: w.chem.edges.filter(keep), pending: w.chem.pending.filter(keep) };
   }
   function release(w, metric, reason = '用户卸载') {
@@ -719,6 +768,8 @@ const LiveChemistry = (() => {
     isAtom,
     active,
     params,
+    settingsFor,
+    clearControl,
     validSettings,
     configure,
     valid,

@@ -179,7 +179,7 @@ const table = [
     'world_isotope',
     'POST',
     '/v1/isotope',
-    '从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。',
+    '从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。',
     isotope.input,
     isotope.run,
   ],
@@ -660,7 +660,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.15.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.16.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

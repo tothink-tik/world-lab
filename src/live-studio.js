@@ -300,6 +300,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
+    amino: '选「同位素」中的结构迁移。排除目标分子，推演 NH₂ 的弯曲、热容与定压吸热。自由基按固定组成近似。',
+    formyl: '甲酰自由基含两种键。比较它从其他分子借用受力参数前后的每条谱线，化学式按元素顺序记作 CHO。',
+    monoxide: '当前模型用通用的 C–O 通道近似 CO。观察价态简化时的谱线偏差和热容误差。',
+    methylene: '从两个 C–H 键推演亚甲基。请检查碳的默认角度与真实分子几何的差异。',
+    methyl: '把氢原子增至三个，检验同一模型对甲基自由基的平面外振动和热容推演。',
+    methylidyne: '选择 CH 的振动，观察从其他含氢分子学到的修正。模型没有区分自由基的电子态。',
     formaldehyde: '重新计算振动，再让模型只用六种其他气体学习。对照该分子在 500 到 1000 K 的热容。',
     dihydrogen: '先让两对质子与电子俘获成 H，再观察两个 H 的连续配位和三维分子轨道。',
     exchange: '让 N 撞向 O–H。调整初速度或偏移，查看两个竞争伙伴的有效键级和电子占据。',
@@ -3007,7 +3013,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                   : '点「揭示参考值」核对校准效果'
                 : '可检验双样本波数和热容'
             : pg().structureTab === 'isotope'
-              ? '可逐个换质量或点「新页校准并运行」'
+              ? document.querySelector('[data-x="fitSource"]')?.value === 'transfer'
+                ? '点「新页学习并推演」比较原参数与跨物质预测'
+                : '可逐个换质量或点「新页校准并运行」'
               : w.chem?.gauge
                 ? '可对比瞬时应力与线性估计'
                 : w.bodies.some((o) => o.spectralGas)

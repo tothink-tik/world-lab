@@ -27,6 +27,14 @@ const LiveTransfer = (() => {
     CH2O: 50000,
     HO: 3352576,
     NH: 13774920,
+    // Challenge set. References only, excluded from both built-in training pools.
+    NH2: 13770406,
+    CHO: 2597446,
+    CO: 630080,
+    CH: 3315375,
+    // The forecast file for these two cases predates the inclusion of these labels.
+    CH2: 2465567,
+    CH3: 2229074,
   };
   // A..E in the common 500..1000 K interval, NIST Chemistry WebBook SRD 69.
   // Oxygen has a break at 700 K. Nitrogen uses the 500..2000 K branch.
@@ -40,6 +48,12 @@ const LiveTransfer = (() => {
     N2: [19.50583, 19.88705, -8.598535, 1.369784, 0.527601],
     CH2O: [5.193767, 93.23249, -44.85457, 7.882279, 0.551175],
     HO: [32.27768, -11.36291, 13.60545, -3.846486, -0.001335],
+    NH2: [29.85928, 6.117803, 11.54976, -5.02444, 0.08873],
+    CHO: [21.13803, 40.4361, -14.71337, 0.96901, 0.239639],
+    CO: [25.56759, 6.09613, 4.054656, -2.671301, 0.131021],
+    CH: [32.9421, -16.71056, 24.18595, -7.784709, -0.065198],
+    CH2: [31.96823, 6.783603, 12.5189, -5.696265, -0.031115],
+    CH3: [28.13786, 36.74736, -4.347218, -1.595673, 0.00186],
     NH: [31.31766, -8.931544, 11.58629, -2.544099, -0.041861],
   };
   const url = (formula) =>
@@ -48,15 +62,21 @@ const LiveTransfer = (() => {
         ids[formula] +
         '&Mask=1&Type=JANAFG&Table=on'
       : null;
-  function reference(formula, T) {
+  function shomate(formula, T) {
     if (!Number.isFinite(T) || T < 500 || T > 1000 || !Object.hasOwn(coefficients, formula))
       return null;
-    const [a, b, c, d, e] =
+    return (
       formula === 'NH' && T >= 800
         ? [28.0592, 5.10084, -0.767827, 0.056843, -1.05472]
         : formula === 'O2' && T >= 700
           ? [30.03235, 8.772972, -3.988133, 0.788313, -0.741599]
-          : coefficients[formula];
+          : coefficients[formula]
+    ).slice();
+  }
+  function reference(formula, T) {
+    const terms = shomate(formula, T);
+    if (!terms) return null;
+    const [a, b, c, d, e] = terms;
     const t = T / 1000;
     return a + b * t + c * t * t + d * t ** 3 + e / (t * t);
   }
@@ -80,6 +100,12 @@ const LiveTransfer = (() => {
     CH2O: [[1167, 1249, 1500, 1746, 2782, 2843]],
     HO: [[3570], [3738]],
     NH: [[3126], [3283]],
+    NH2: [[1497, 3219, 3301]],
+    CHO: [[1081, 1868, 2434]],
+    CO: [[2143], [2170]],
+    CH: [[2733], [2861]],
+    CH2: [[963, 2806, 3190]],
+    CH3: [[606, 1396, 1396, 3004, 3161, 3161]],
     H2: [[4161], [4401]],
   };
   function bands(formula, kind) {
@@ -307,16 +333,21 @@ const LiveTransfer = (() => {
     );
   }
   const toCSV = (rows) => (rows || []).map((r) => [r.formula, r.T, r.cp].join(',')).join('\n');
-  function* fitTask(model, overrides = []) {
+  function* fitTask(model, overrides = [], omit = []) {
+    if (!Array.isArray(omit) || omit.some((f) => typeof f !== 'string'))
+      throw Error('移除名单无效');
     const measured = measurements(overrides, model.formula);
+    if (measured.some((row) => omit.includes(row.formula)))
+      throw Error('已移除的物质不能再提供训练数据');
     const replace = (formula, T) => measured.find((r) => r.formula === formula && T === r.T);
     const read = (formula, T) => replace(formula, T)?.cp ?? reference(formula, T);
     const sets = [];
     for (const f of Object.keys(standards))
-      if (f !== model.formula) {
+      if (f !== model.formula && !omit.includes(f)) {
         sets.push(yield* build(f));
         yield { formula: f, step: 180 };
       }
+    if (sets.length < 2) throw Error('热容交叉检验至少需要两种训练物质');
     const fit = train(sets, model.formula, read);
     for (const row of fit.training)
       for (const point of row.observations) point.custom = !!replace(row.formula, point.T);
@@ -347,7 +378,7 @@ const LiveTransfer = (() => {
         ),
     };
   }
-  const fit = (model, rows) => complete(fitTask(model, rows));
+  const fit = (model, rows, omit) => complete(fitTask(model, rows, omit));
   function predict(model, fit, T, pressure = 101.325) {
     if (fit.heldOut !== model.formula || fit.trainedOn.includes(model.formula))
       throw Error('目标物质与训练集不独立');
@@ -512,6 +543,7 @@ const LiveTransfer = (() => {
   return {
     grid,
     standards,
+    shomate,
     reference,
     spectralCheck,
     bands,

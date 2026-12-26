@@ -69,7 +69,7 @@ const LiveModes = (() => {
         vz: 0,
       };
     });
-    Q.configure(copy, { ...Q.params(w), drag: 0 });
+    Q.configure(copy, { ...Q.settingsFor(w, g.ids, true), drag: 0 });
     if (w.chem?.reaction) Q.react(copy, w.chem.reaction);
     copy.chem.edges = w.chem.edges.filter((e) => g.ids.includes(e.a)).map((e) => ({ ...e }));
     return copy;
@@ -231,7 +231,7 @@ const LiveModes = (() => {
       label: g.label,
       molar: g.molar,
       confirmed: L.gasMatch(g),
-      settings: { ...Q.params(w) },
+      settings: { ...Q.settingsFor(w, g.ids, true) },
       reaction: w.chem?.reaction ? { ...w.chem.reaction } : null,
       original,
       minimum,
@@ -283,7 +283,9 @@ const LiveModes = (() => {
       model.frame === w.frame &&
       model.ids.join() === group.ids.join() &&
       JSON.stringify(w.chem?.reaction || null) === JSON.stringify(model.reaction) &&
-      Object.entries(model.settings).every(([k, v]) => Q.params(w)[k] === v) &&
+      Object.entries(model.settings).every(
+        ([k, v]) => Q.settingsFor(w, group.ids, true)[k] === v,
+      ) &&
       model.original.every(
         (x, i) =>
           Math.abs(

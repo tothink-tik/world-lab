@@ -9,11 +9,14 @@ function createCalibrationView(api, ui) {
     L = LiveChemistryLab;
   const page = pg(),
     saved = page.isotopeStudy?.calibration;
+  const split =
+    saved?.source === 'transfer' && I.readPage(page).calibration.fit.transfer.liveControl;
   let pending = null;
   const kinds = { fundamental: '基频 · 等效校准', harmonic: '谐振常数' };
   const sources = {
     light: '仅用轻样本 A',
-    others: '排除本物质，用其他分子',
+    transfer: '结构迁移 · 整种留出',
+    others: '全局拟合 · 整种留出',
     custom: '自填轻样本 A 的谱线',
   };
   const roles = {
@@ -29,15 +32,25 @@ function createCalibrationView(api, ui) {
       .join('');
   const markup = () => `<div class="ix-fit" data-x="fitControls" hidden>
     <div class="q-title">光谱校准 <small>拟合受力 → 复测 B</small></div>
+    <button class="q-main q-restart" data-run="fitRun">新页校准并运行</button>
     <label class="ix-mode">训练数据<select data-x="fitSource" aria-label="光谱训练数据">${opts(sources)}</select></label>
     <div class="xl-controls">
       <select data-x="fitKind" aria-label="光谱口径">${opts(kinds)}</select>
       <select data-x="fitVary" aria-label="拟合参数">${opts(knobs)}</select>
     </div>
+    <div data-x="txControls" hidden>
+      <label class="ix-mode">训练库<select data-x="txPool" aria-label="结构训练库">
+        <option value="extended">扩展 · 10 种</option><option value="core">基础 · 6 种</option></select></label>
+      <details class="ix-custom xl-source"><summary>自定训练样本</summary>
+        <p>H2O、CH4、NH3、CO2、O2、N2。扩展库另有 CH2O、HO、NH、H2。目标分子和同位素自动排除。</p>
+        <label>额外移除 · 逗号分隔<textarea rows="1" data-x="txExclude" aria-label="额外移除物质" maxlength="120" placeholder="CH4,CO2"></textarea></label>
+        <label>替换训练谱线 · 每行一种<textarea rows="2" data-x="txInput" aria-label="自填训练谱线" maxlength="3600" placeholder="H2O,1595,3657,3756"></textarea></label>
+        <p>分子式后填当前口径的升序波数 cm⁻¹，简并项重复。输入会保存在场景和报告中。</p>
+      </details>
+    </div>
     <label class="ix-custom" data-x="fitPaste" hidden>轻样本波数 · cm⁻¹
       <textarea rows="2" aria-label="自填轻样本波数" maxlength="1024" data-x="fitBands" placeholder="升序输入，简并项重复，逗号分隔"></textarea>
     </label>
-    <button class="q-main q-restart" data-run="fitRun">新页校准并运行</button>
     <p data-x="fitHint" role="status"></p>
   </div>`;
   const panel = () =>
@@ -45,10 +58,11 @@ function createCalibrationView(api, ui) {
       ? ''
       : `<div class="ix-fit-top">
     <div class="xl-controls ix-switch" role="group" aria-label="测振对照">
-      <button data-run="showFit">B 校准前后</button>
-      <button data-run="showMass">A / B 质量</button>
+      <button data-run="showFit">${split ? '原参数 / 迁移' : 'B 校准前后'}</button>
+      <button data-run="showMass">${split ? '振型对照' : 'A / B 质量'}</button>
     </div>
     <div data-x="fitBadge"></div>
+    ${split ? '<button class="q-restart" data-run="unify">统一两组后续受力</button>' : ''}
   </div>`;
   const report = () =>
     !saved
@@ -73,7 +87,7 @@ function createCalibrationView(api, ui) {
       <button data-run="fitOriginal">原参数新页复验</button>
       <button data-run="fitCSV">导出光谱 CSV</button>
     </div>
-    <button class="q-restart" data-run="fitOther">${saved.source === 'others' ? '改用轻样本复验' : '排除本物质再测'}</button>
+    <button class="q-restart" data-run="fitOther">${['transfer', 'others'].includes(saved.source) ? '改用轻样本复验' : '排除本物质再测'}</button>
     <small data-x="refitStatus" role="status"></small>
   </div>`;
   const chart = () => !!saved && !draft.compareMass;
@@ -81,8 +95,11 @@ function createCalibrationView(api, ui) {
     if (pending) return;
     const source = el('fitSource').value;
     el('fitPaste').hidden = source !== 'custom';
+    el('txControls').hidden = source !== 'transfer';
+    button('fitRun').textContent = source === 'transfer' ? '新页学习并推演' : '新页校准并运行';
     const about = {
       light: '只拟合 A。B 的参考值等你揭示。',
+      transfer: '模型只用其他分子训练。相同质量比较受力，替换同位素比较质量。',
       others: '训练排除当前分子式及其全部同位素。',
       custom: '填写 A 的完整光谱。自填数据无法核实是否独立。',
     };
@@ -95,6 +112,10 @@ function createCalibrationView(api, ui) {
   function mount() {
     const start = saved || C.defaults('');
     el('fitSource').value = draft.fitSource ?? start.source;
+    el('txPool').value = draft.txPool ?? start.pool ?? 'extended';
+    el('txExclude').value = draft.txExclude ?? start.omit?.join(', ') ?? '';
+    el('txInput').value =
+      draft.txInput ?? start.data?.map((r) => [r.formula, ...r.bands].join(',')).join('\n') ?? '';
     el('fitKind').value = draft.fitKind ?? start.kind;
     el('fitVary').value = draft.fitVary ?? start.vary;
     el('fitBands').value = draft.fitBands ?? start.bands?.join(', ') ?? '';
@@ -103,7 +124,12 @@ function createCalibrationView(api, ui) {
   }
   function remember(o) {
     const key = o.dataset.x;
-    if (!['fitSource', 'fitKind', 'fitVary', 'fitBands'].includes(key)) return;
+    if (
+      !['fitSource', 'fitKind', 'fitVary', 'fitBands', 'txPool', 'txExclude', 'txInput'].includes(
+        key,
+      )
+    )
+      return;
     draft[key] = o.value;
     hint();
   }
@@ -123,6 +149,15 @@ function createCalibrationView(api, ui) {
       source,
       kind: el('fitKind').value,
       vary: el('fitVary').value,
+      ...(source === 'transfer'
+        ? {
+            pool: el('txPool').value,
+            omit: el('txExclude')
+              .value.split(/[,，\s]+/)
+              .filter(Boolean),
+            data: LiveFieldTransfer.parse(el('txInput').value, C.parse),
+          }
+        : {}),
       ...(source === 'custom' ? { bands: C.parse(el('fitBands').value) } : {}),
     };
     pause();
@@ -135,6 +170,7 @@ function createCalibrationView(api, ui) {
     const progress = (text) => {
       put('fitHint', text);
       put('refitStatus', text);
+      put('txNotice', text);
     };
     progress('正在准备独立的训练样本…');
     function step() {
@@ -151,12 +187,19 @@ function createCalibrationView(api, ui) {
             return;
           }
           const p = state.value;
+          if (p.stage === 'electric') progress('复算三轴电响应 · ' + L.sub(p.formula));
+          if (p.stage === 'thermal') progress('热容留出训练 · ' + L.sub(p.formula || p.omit));
+          if (p.stage === 'sensitivity')
+            progress('逐一移除 ' + L.sub(p.formula) + '，换算热容变化');
+          if (p.stage === 'donor') progress('反演 ' + L.sub(p.formula) + ' 的受力参数');
           if (p.stage === 'iteration') {
             progress('第 ' + p.step + ' 轮 · 对数均方根误差 ' + fmt(p.loss, 6));
             break;
           }
           if (p.stage === 'build')
-            progress('生成 ' + L.sub(p.formula) + ' · 第 ' + p.step + ' / 180 步');
+            progress(
+              '生成 ' + L.sub(p.formula) + ' · 第 ' + p.step + ' / ' + (p.total ?? 180) + ' 步',
+            );
         } while (performance.now() < until);
         requestAnimationFrame(step);
       } catch (e) {
@@ -172,9 +215,11 @@ function createCalibrationView(api, ui) {
     if (!token) return;
     token.textContent = '新页校准并运行';
     put('refitStatus', '');
+    put('txNotice', '');
     if (button('fitOther'))
-      button('fitOther').textContent =
-        saved.source === 'others' ? '改用轻样本复验' : '排除本物质再测';
+      button('fitOther').textContent = ['transfer', 'others'].includes(saved.source)
+        ? '改用轻样本复验'
+        : '排除本物质再测';
     for (const e of el('fitControls').querySelectorAll('select,textarea')) e.disabled = false;
     hint();
   }
@@ -205,7 +250,9 @@ function createCalibrationView(api, ui) {
           ? r.until >= r.options.stop
             ? '周期不足，请延长采样。'
             : '正在积分，等待两次同向过零…'
-          : '两套受力独立积分。三维区显示校准后的 A、B。';
+          : split
+            ? '同质量，同能量。左侧 A 使用原参数，右侧 B 使用迁移参数。'
+            : '两套受力独立积分。三维区显示校准后的 A、B。';
     if (c.ambiguous) note += ' 振型混合或简并，模式配对不唯一。';
     return line + grid('原参数', '校准后', data) + '<p>' + note + '</p>';
   }
@@ -338,16 +385,19 @@ function createCalibrationView(api, ui) {
         ['弯曲刚度 ×', fmt(c.original.bend, 6), fmt(c.params.bend, 6)],
       ]) +
         row('振型平方重叠', fmt(c.overlap * 100, 2) + '%') +
-        '<p>训练物质等权，物质内部各模式等权。对数均方根误差仅衡量拟合程度。</p>' +
-        trace(
-          [{ label: '训练误差', values: h.map((x) => x.loss) }],
-          '0 – ' + (h.length - 1) + ' 轮',
-          '',
-        ) +
-        h.map((p, i) => row('第 ' + i + ' 轮', fmt(p.loss, 7))).join('') +
-        '<p>' +
-        end +
-        '。两项分别控制势能整体倍率和相对弯曲刚度。简并项按重数计入。</p>' +
+        (c.transfer
+          ? '<p>各训练物质分别拟合。这里只显示训练集反演前后的平均对数均方根误差，目标物质单独核对。</p>' +
+            row('独立拟合前 / 后', fmt(h[0].loss, 6) + ' / ' + fmt(h.at(-1).loss, 6))
+          : '<p>训练物质等权，物质内部各模式等权。对数均方根误差仅衡量拟合程度。</p>' +
+            trace(
+              [{ label: '训练误差', values: h.map((x) => x.loss) }],
+              '0 – ' + (h.length - 1) + ' 轮',
+              '',
+            ) +
+            h.map((p, i) => row('第 ' + i + ' 轮', fmt(p.loss, 7))).join('') +
+            '<p>' +
+            end +
+            '。两项分别控制势能整体倍率和相对弯曲刚度。简并项按重数计入。</p>') +
         (m.series.length
           ? grid(
               '原参数',
@@ -400,7 +450,7 @@ function createCalibrationView(api, ui) {
         return true;
       }
       const { study } = I.readPage(page);
-      const source = saved.source === 'others' ? 'light' : 'others';
+      const source = ['transfer', 'others'].includes(saved.source) ? 'light' : 'others';
       original(study.sample, study.options, source === 'light' ? '轻样本复验' : '整组留出复验', {
         source,
         kind: saved.kind,

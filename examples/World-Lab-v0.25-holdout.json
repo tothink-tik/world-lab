@@ -1,0 +1,4373 @@
+{
+  "conditions": {
+    "initial": 700,
+    "pressure": 101.325,
+    "mmol": 20,
+    "heat": 150
+  },
+  "scores": {
+    "core": {
+      "polarizability": {
+        "count": 8,
+        "raw": 0.523476,
+        "perAtom": 0.5249547,
+        "learned": 0.1507097,
+        "improved": 6
+      },
+      "dipole": {
+        "count": 9,
+        "mae": 0.3374598
+      },
+      "cases": 10,
+      "spectrum": {
+        "count": 33,
+        "raw": 206.5785387,
+        "global6": 167.3149031,
+        "field": 128.5055337,
+        "byMaterial": {
+          "better": 5,
+          "tie": 5,
+          "worse": 0
+        }
+      },
+      "cp": {
+        "count": 60,
+        "raw": 1.3928878,
+        "field": 0.6223346,
+        "learned": 0.2676421,
+        "recommended": 0.2510797,
+        "guarded": 0.2891851,
+        "byMaterial": {
+          "better": 7,
+          "tie": 1,
+          "worse": 2
+        },
+        "vsField": {
+          "better": 5,
+          "tie": 3,
+          "worse": 2
+        }
+      },
+      "cpOffGrid": {
+        "count": 50,
+        "raw": 1.4124982,
+        "field": 0.6341073,
+        "learned": 0.2518241,
+        "recommended": 0.2349577
+      },
+      "deltaH": {
+        "count": 50,
+        "raw": 426.9876249,
+        "field": 187.3869347,
+        "learned": 73.6155708,
+        "recommended": 68.5916108
+      },
+      "deltaS": {
+        "count": 50,
+        "raw": 0.6464307,
+        "field": 0.2821471,
+        "learned": 0.1183524,
+        "recommended": 0.110783
+      },
+      "endT": {
+        "count": 10,
+        "raw": 4.5197806,
+        "field": 2.1898912,
+        "learned": 1.1722873,
+        "recommended": 1.0897108
+      }
+    },
+    "extended": {
+      "polarizability": {
+        "count": 8,
+        "raw": 0.5236303,
+        "perAtom": 0.5109037,
+        "learned": 0.1396503,
+        "improved": 6
+      },
+      "dipole": {
+        "count": 9,
+        "mae": 0.3377291
+      },
+      "cases": 10,
+      "spectrum": {
+        "count": 33,
+        "raw": 206.5785387,
+        "global6": 167.3149031,
+        "field": 119.753182,
+        "byMaterial": {
+          "better": 8,
+          "tie": 2,
+          "worse": 0
+        }
+      },
+      "cp": {
+        "count": 60,
+        "raw": 1.3928878,
+        "field": 0.6057595,
+        "learned": 0.2197763,
+        "recommended": 0.2032138,
+        "guarded": 0.2891851,
+        "byMaterial": {
+          "better": 9,
+          "tie": 1,
+          "worse": 0
+        },
+        "vsField": {
+          "better": 7,
+          "tie": 3,
+          "worse": 0
+        }
+      },
+      "cpOffGrid": {
+        "count": 50,
+        "raw": 1.4124982,
+        "field": 0.6156205,
+        "learned": 0.1947701,
+        "recommended": 0.1779037
+      },
+      "deltaH": {
+        "count": 50,
+        "raw": 426.9876249,
+        "field": 183.6287582,
+        "learned": 61.0203757,
+        "recommended": 55.9964157
+      },
+      "deltaS": {
+        "count": 50,
+        "raw": 0.6464307,
+        "field": 0.2771108,
+        "learned": 0.1008227,
+        "recommended": 0.0932533
+      },
+      "endT": {
+        "count": 10,
+        "raw": 4.5197806,
+        "field": 2.0081059,
+        "learned": 0.6742034,
+        "recommended": 0.5916268
+      }
+    },
+    "challenge": {
+      "polarizability": {
+        "count": 1,
+        "raw": 0.4032066,
+        "perAtom": 0.72196,
+        "learned": 0.3622092,
+        "improved": 1
+      },
+      "dipole": {
+        "count": 2,
+        "mae": 2.2432453
+      },
+      "cases": 4,
+      "spectrum": {
+        "count": 8,
+        "raw": 256.9828665,
+        "global6": 250.6364936,
+        "field": 153.7616144,
+        "byMaterial": {
+          "better": 4,
+          "tie": 0,
+          "worse": 0
+        }
+      },
+      "cp": {
+        "count": 24,
+        "raw": 0.7919238,
+        "field": 0.3410173,
+        "learned": 0.4198361,
+        "recommended": 0.2997229,
+        "guarded": 0.6188658,
+        "byMaterial": {
+          "better": 4,
+          "tie": 0,
+          "worse": 0
+        },
+        "vsField": {
+          "better": 1,
+          "tie": 2,
+          "worse": 1
+        }
+      },
+      "cpOffGrid": {
+        "count": 20,
+        "raw": 0.829495,
+        "field": 0.3508151,
+        "learned": 0.4234376,
+        "recommended": 0.3090616
+      },
+      "deltaH": {
+        "count": 20,
+        "raw": 221.0079758,
+        "field": 82.3701788,
+        "learned": 113.7267288,
+        "recommended": 71.5249558
+      },
+      "deltaS": {
+        "count": 20,
+        "raw": 0.3229271,
+        "field": 0.1207752,
+        "learned": 0.171472,
+        "recommended": 0.1047736
+      },
+      "endT": {
+        "count": 4,
+        "raw": 5.2482797,
+        "field": 2.5051432,
+        "learned": 2.6315268,
+        "recommended": 2.1809747
+      }
+    },
+    "isotope": {
+      "polarizability": {
+        "count": 0,
+        "raw": null,
+        "perAtom": null,
+        "learned": null,
+        "improved": 0
+      },
+      "dipole": {
+        "count": 0,
+        "mae": null
+      },
+      "cases": 6,
+      "spectrum": {
+        "count": 23,
+        "raw": 174.236109,
+        "global6": 103.7129576,
+        "field": 93.4111978,
+        "byMaterial": {
+          "better": 6,
+          "tie": 0,
+          "worse": 0
+        }
+      },
+      "cp": {
+        "count": 24,
+        "raw": 0.4725468,
+        "field": 0.2869766,
+        "learned": 0.2142846,
+        "recommended": 0.1732375,
+        "guarded": 0.3029279,
+        "byMaterial": {
+          "better": 4,
+          "tie": 0,
+          "worse": 0
+        },
+        "vsField": {
+          "better": 2,
+          "tie": 2,
+          "worse": 0
+        }
+      },
+      "cpOffGrid": {
+        "count": 20,
+        "raw": 0.4708355,
+        "field": 0.2968515,
+        "learned": 0.219322,
+        "recommended": 0.1806644
+      },
+      "deltaH": {
+        "count": 20,
+        "raw": 144.7618169,
+        "field": 80.2644721,
+        "learned": 66.7362971,
+        "recommended": 52.5999376
+      },
+      "deltaS": {
+        "count": 20,
+        "raw": 0.2206045,
+        "field": 0.1178949,
+        "learned": 0.1002528,
+        "recommended": 0.0778701
+      },
+      "endT": {
+        "count": 4,
+        "raw": 2.804658,
+        "field": 2.2173991,
+        "learned": 1.429188,
+        "recommended": 1.2729267
+      }
+    },
+    "prospective": {
+      "polarizability": {
+        "count": 0,
+        "raw": null,
+        "perAtom": null,
+        "learned": null,
+        "improved": 0
+      },
+      "dipole": {
+        "count": 1,
+        "mae": 0.1070445
+      },
+      "cases": 2,
+      "spectrum": {
+        "count": 9,
+        "raw": 281.6950121,
+        "global6": 196.0577712,
+        "field": 146.9914784,
+        "byMaterial": {
+          "better": 2,
+          "tie": 0,
+          "worse": 0
+        }
+      },
+      "cp": {
+        "count": 12,
+        "raw": 3.7839197,
+        "field": 1.7576482,
+        "learned": 1.3617686,
+        "recommended": 1.4794024,
+        "guarded": 1.3617686,
+        "byMaterial": {
+          "better": 2,
+          "tie": 0,
+          "worse": 0
+        },
+        "vsField": {
+          "better": 1,
+          "tie": 1,
+          "worse": 0
+        }
+      },
+      "cpOffGrid": {
+        "count": 10,
+        "raw": 3.7595844,
+        "field": 1.7218027,
+        "learned": 1.3289087,
+        "recommended": 1.4446503
+      },
+      "deltaH": {
+        "count": 10,
+        "raw": 1191.9637965,
+        "field": 550.0148597,
+        "learned": 423.6829516,
+        "recommended": 462.1228324
+      },
+      "deltaS": {
+        "count": 10,
+        "raw": 1.8254043,
+        "field": 0.8454014,
+        "learned": 0.6513539,
+        "recommended": 0.7108368
+      },
+      "endT": {
+        "count": 2,
+        "raw": 12.8101501,
+        "field": 6.0400643,
+        "learned": 4.788074,
+        "recommended": 5.2895452
+      }
+    }
+  },
+  "folds": [
+    {
+      "group": "core",
+      "formula": "H2O",
+      "label": "H₂O",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.98,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0518921,
+        "bend": 0.62991
+      },
+      "electric": {
+        "group": "core",
+        "formula": "H2O",
+        "label": "H₂O",
+        "raw": 0.7614277,
+        "perAtom": 1.936875,
+        "learned": 1.605219,
+        "reference": 1.501,
+        "dipole": 2.0351816,
+        "dipoleReference": 1.857,
+        "source": "CH4+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 2,
+            "unit": "Å",
+            "value": 0.96,
+            "reference": 0.958,
+            "delta": 0.002
+          },
+          {
+            "key": "HOH",
+            "count": 1,
+            "unit": "°",
+            "value": 104.5000011,
+            "reference": 104.4776,
+            "delta": 0.0224011
+          }
+        ],
+        "note": "H–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0"
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 186.432674,
+        "global6": 96.3276619,
+        "field": 51.5496896
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.8526449,
+        "field": 0.0945564,
+        "learned": 0.2601812,
+        "recommended": 0.0945564,
+        "guarded": 0.2378853
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.870863,
+        "field": 0.0979787,
+        "learned": 0.2666429,
+        "recommended": 0.0979787
+      },
+      "endT": {
+        "count": 1,
+        "raw": 4.4290423,
+        "field": 0.4849351,
+        "learned": 1.3107007,
+        "recommended": 0.4849351
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "CH4",
+      "label": "CH₄",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1,
+        1,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 9,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1212209,
+        "bend": 0.6064743
+      },
+      "electric": {
+        "group": "core",
+        "formula": "CH4",
+        "label": "CH₄",
+        "raw": 2.4120468,
+        "perAtom": 3.3510714,
+        "learned": 2.693677,
+        "reference": 2.448,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 4,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.087,
+            "delta": 0.003
+          },
+          {
+            "key": "HCH",
+            "count": 6,
+            "unit": "°",
+            "value": 109.4712206,
+            "reference": 109.471,
+            "delta": 0.0002206
+          }
+        ],
+        "note": "C–H 与表值相差 0.0030Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0"
+      },
+      "spectrum": {
+        "count": 9,
+        "raw": 248.3571779,
+        "global6": 160.1662857,
+        "field": 153.8035815
+      },
+      "cp": {
+        "count": 6,
+        "raw": 6.4579573,
+        "field": 2.231203,
+        "learned": 0.1825798,
+        "recommended": 0.1825798,
+        "guarded": 0.1825798
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 6.5801389,
+        "field": 2.3053321,
+        "learned": 0.1605703,
+        "recommended": 0.1605703
+      },
+      "endT": {
+        "count": 1,
+        "raw": 14.5651046,
+        "field": 4.6601058,
+        "learned": 0.1522438,
+        "recommended": 0.1522438
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "NH3",
+      "label": "NH₃",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        1,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0042966,
+        "bend": 0.6841323
+      },
+      "electric": {
+        "group": "core",
+        "formula": "NH3",
+        "label": "NH₃",
+        "raw": 1.5011321,
+        "perAtom": 2.5941333,
+        "learned": 2.0094906,
+        "reference": 2.103,
+        "dipole": 0.9639088,
+        "dipoleReference": 1.476,
+        "source": "H2O+CH4+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 3,
+            "unit": "Å",
+            "value": 1.01,
+            "reference": 1.012,
+            "delta": -0.002
+          },
+          {
+            "key": "HNH",
+            "count": 3,
+            "unit": "°",
+            "value": 106.7,
+            "reference": 106.67,
+            "delta": 0.03
+          }
+        ],
+        "note": "H–N 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0"
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 318.7031395,
+        "global6": 105.8576337,
+        "field": 185.1170653
+      },
+      "cp": {
+        "count": 6,
+        "raw": 3.5945025,
+        "field": 0.8233889,
+        "learned": 0.4278258,
+        "recommended": 0.4278258,
+        "guarded": 0.4278258
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 3.5815934,
+        "field": 0.7585429,
+        "learned": 0.3590103,
+        "recommended": 0.3590103
+      },
+      "endT": {
+        "count": 1,
+        "raw": 11.0598381,
+        "field": 2.1673029,
+        "learned": 0.2807046,
+        "recommended": 0.2807046
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "CO2",
+      "label": "CO₂",
+      "scene": "carbon",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        16
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 4,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1094313,
+        "bend": 0.6127282
+      },
+      "electric": {
+        "group": "core",
+        "formula": "CO2",
+        "label": "CO₂",
+        "raw": 3.231759,
+        "perAtom": 1.74825,
+        "learned": 2.2039332,
+        "reference": 2.507,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CO",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.162,
+            "delta": -0.002
+          },
+          {
+            "key": "OCO",
+            "count": 1,
+            "unit": "°",
+            "value": 179.9999991,
+            "reference": 180,
+            "delta": -9e-7
+          }
+        ],
+        "note": "C–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0"
+      },
+      "spectrum": {
+        "count": 4,
+        "raw": 156.0502333,
+        "global6": 55.4926659,
+        "field": 43.7802263
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.2116146,
+        "field": 0.5046718,
+        "learned": 0.1227148,
+        "recommended": 0.1227148,
+        "guarded": 0.1227148
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.1642691,
+        "field": 0.4937982,
+        "learned": 0.1129721,
+        "recommended": 0.1129721
+      },
+      "endT": {
+        "count": 1,
+        "raw": 0.4504197,
+        "field": 1.4045146,
+        "learned": 0.2485066,
+        "recommended": 0.2485066
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "O2",
+      "label": "O₂",
+      "scene": "oxygen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        16
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "inner": [
+        "N2"
+      ],
+      "thermalWeight": 0,
+      "recommended": "field",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1039564,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "O2",
+        "label": "O₂",
+        "raw": 2.0004068,
+        "perAtom": 1.2081176,
+        "learned": 1.6443118,
+        "reference": 1.562,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "OO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.21,
+            "reference": 1.208,
+            "delta": 0.002
+          }
+        ],
+        "note": "O–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 171.5685996,
+        "global6": 114.6219888,
+        "field": 101.3872271
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.4559747,
+        "field": 0.2133413,
+        "learned": 0.2133413,
+        "recommended": 0.2133413,
+        "guarded": 0.4559747
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.4471803,
+        "field": 0.2044835,
+        "learned": 0.2044835,
+        "recommended": 0.2044835
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.7561974,
+        "field": 1.2448495,
+        "learned": 1.2448495,
+        "recommended": 1.2448495
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782447&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "N2",
+      "label": "N₂",
+      "scene": "nitrogen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        14
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "inner": [
+        "O2"
+      ],
+      "thermalWeight": 0,
+      "recommended": "field",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "N2",
+        "label": "N₂",
+        "raw": 2.8300408,
+        "perAtom": 1.1907059,
+        "learned": 1.7040242,
+        "reference": 1.71,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+O2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "NN",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.1,
+            "reference": 1.098,
+            "delta": 0.002
+          }
+        ],
+        "note": "N–N 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 28.9317211,
+        "global6": 147.564638,
+        "field": 28.9317211
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.00972,
+        "field": 0.00972,
+        "learned": 0.00972,
+        "recommended": 0.00972,
+        "guarded": 0.00972
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.0109593,
+        "field": 0.0109593,
+        "learned": 0.0109593,
+        "recommended": 0.0109593
+      },
+      "endT": {
+        "count": 1,
+        "raw": 0.0476418,
+        "field": 0.0476418,
+        "learned": 0.0476418,
+        "recommended": 0.0476418
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "CH2O",
+      "label": "CH₂O",
+      "scene": "formaldehyde",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.5,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "CH2O",
+        "label": "CH₂O",
+        "raw": 2.6659559,
+        "perAtom": 2.4907368,
+        "learned": 2.4432675,
+        "reference": 2.77,
+        "dipole": 4.615285,
+        "dipoleReference": 2.332,
+        "source": "H2O+CH4+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.111,
+            "delta": -0.021
+          },
+          {
+            "key": "CO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.205,
+            "delta": -0.045
+          },
+          {
+            "key": "HCH",
+            "count": 1,
+            "unit": "°",
+            "value": 112.5291646,
+            "reference": 116.133,
+            "delta": -3.6038354
+          },
+          {
+            "key": "HCO",
+            "count": 2,
+            "unit": "°",
+            "value": 123.7354177,
+            "reference": 121.9,
+            "delta": 1.8354177
+          }
+        ],
+        "note": "C–O 与表值相差 0.0450Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0"
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 147.7408595,
+        "global6": 271.2008974,
+        "field": 147.7408595
+      },
+      "cp": {
+        "count": 6,
+        "raw": 1.4544333,
+        "field": 1.4544333,
+        "learned": 0.5634915,
+        "recommended": 0.5634915,
+        "guarded": 0.5584389
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 1.5355609,
+        "field": 1.5355609,
+        "learned": 0.4642718,
+        "recommended": 0.4642718
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.9233607,
+        "field": 3.9233607,
+        "learned": 0.4237307,
+        "recommended": 0.4237307
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C50000&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "HO",
+      "label": "HO",
+      "scene": "exchange",
+      "n": 20,
+      "id": 2,
+      "target": [
+        16,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "HO",
+        "label": "HO",
+        "raw": 0.3710071,
+        "perAtom": 1.2453684,
+        "learned": 1.120122,
+        "reference": null,
+        "dipole": 1.6044193,
+        "dipoleReference": 1.668,
+        "source": "H2O+CH4+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.9500016,
+            "reference": 0.97,
+            "delta": -0.0199984
+          }
+        ],
+        "note": "H–O 与表值相差 0.0200Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 94.6562413,
+        "global6": 305.8983259,
+        "field": 94.6562413
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.3451169,
+        "field": 0.3451169,
+        "learned": 0.3487407,
+        "recommended": 0.3487407,
+        "guarded": 0.348857
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.335093,
+        "field": 0.335093,
+        "learned": 0.3389983,
+        "recommended": 0.3389983
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.7542136,
+        "field": 2.7542136,
+        "learned": 2.793421,
+        "recommended": 2.793421
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C3352576&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "NH",
+      "label": "NH",
+      "scene": "exchange",
+      "n": 280,
+      "id": 2,
+      "target": [
+        1,
+        14
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "NH",
+        "label": "NH",
+        "raw": 0.4842277,
+        "perAtom": 1.2453684,
+        "learned": 1.1359263,
+        "reference": null,
+        "dipole": 0.7323047,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.9970186,
+            "reference": 1.036,
+            "delta": -0.0389814
+          }
+        ],
+        "note": "H–N 与表值相差 0.0390Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 107.3035274,
+        "global6": 291.2092962,
+        "field": 107.3035274
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.2446758,
+        "field": 0.2446758,
+        "learned": 0.2464229,
+        "recommended": 0.2464229,
+        "guarded": 0.2464378
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.2850886,
+        "field": 0.2850886,
+        "learned": 0.2869832,
+        "recommended": 0.2869832
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.2741565,
+        "field": 2.2741565,
+        "learned": 2.2923965,
+        "recommended": 2.2923965
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13774920&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "core",
+      "formula": "H2",
+      "label": "H₂",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "core",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "core",
+        "formula": "H2",
+        "label": "H₂",
+        "raw": 0.3638363,
+        "perAtom": 1.2453684,
+        "learned": 0.8311855,
+        "reference": 0.787,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+O2+N2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HH",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.7290108,
+            "reference": 0.741,
+            "delta": -0.0119892
+          }
+        ],
+        "note": "H–H 与表值相差 0.0120Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 197.2541375,
+        "global6": 447.2961482,
+        "field": 197.2541375
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.3022382,
+        "field": 0.3022382,
+        "learned": 0.3014033,
+        "recommended": 0.3014033,
+        "guarded": 0.3014168
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.3142359,
+        "field": 0.3142359,
+        "learned": 0.3133494,
+        "recommended": 0.3133494
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.9378311,
+        "field": 2.9378311,
+        "learned": 2.9286779,
+        "recommended": 2.9286779
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "H2O",
+      "label": "H₂O",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.98,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0518921,
+        "bend": 0.62991
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "H2O",
+        "label": "H₂O",
+        "raw": 0.7614277,
+        "perAtom": 1.8936818,
+        "learned": 1.6029819,
+        "reference": 1.501,
+        "dipole": 2.0351816,
+        "dipoleReference": 1.857,
+        "source": "CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 2,
+            "unit": "Å",
+            "value": 0.96,
+            "reference": 0.958,
+            "delta": 0.002
+          },
+          {
+            "key": "HOH",
+            "count": 1,
+            "unit": "°",
+            "value": 104.5000011,
+            "reference": 104.4776,
+            "delta": 0.0224011
+          }
+        ],
+        "note": "H–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0"
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 186.432674,
+        "global6": 96.3276619,
+        "field": 51.5496896
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.8526449,
+        "field": 0.0945564,
+        "learned": 0.2601812,
+        "recommended": 0.0945564,
+        "guarded": 0.2378853
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.870863,
+        "field": 0.0979787,
+        "learned": 0.2666429,
+        "recommended": 0.0979787
+      },
+      "endT": {
+        "count": 1,
+        "raw": 4.4290423,
+        "field": 0.4849351,
+        "learned": 1.3107007,
+        "recommended": 0.4849351
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "CH4",
+      "label": "CH₄",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1,
+        1,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 9,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1212209,
+        "bend": 0.6064743
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "CH4",
+        "label": "CH₄",
+        "raw": 2.4120468,
+        "perAtom": 3.235,
+        "learned": 2.8113596,
+        "reference": 2.448,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 4,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.087,
+            "delta": 0.003
+          },
+          {
+            "key": "HCH",
+            "count": 6,
+            "unit": "°",
+            "value": 109.4712206,
+            "reference": 109.471,
+            "delta": 0.0002206
+          }
+        ],
+        "note": "C–H 与表值相差 0.0030Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0"
+      },
+      "spectrum": {
+        "count": 9,
+        "raw": 248.3571779,
+        "global6": 160.1662857,
+        "field": 153.8035815
+      },
+      "cp": {
+        "count": 6,
+        "raw": 6.4579573,
+        "field": 2.231203,
+        "learned": 0.1825798,
+        "recommended": 0.1825798,
+        "guarded": 0.1825798
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 6.5801389,
+        "field": 2.3053321,
+        "learned": 0.1605703,
+        "recommended": 0.1605703
+      },
+      "endT": {
+        "count": 1,
+        "raw": 14.5651046,
+        "field": 4.6601058,
+        "learned": 0.1522438,
+        "recommended": 0.1522438
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "NH3",
+      "label": "NH₃",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        1,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0042966,
+        "bend": 0.6841323
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "NH3",
+        "label": "NH₃",
+        "raw": 1.5011321,
+        "perAtom": 2.5304762,
+        "learned": 2.0156849,
+        "reference": 2.103,
+        "dipole": 0.9639088,
+        "dipoleReference": 1.476,
+        "source": "H2O+CH4+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 3,
+            "unit": "Å",
+            "value": 1.01,
+            "reference": 1.012,
+            "delta": -0.002
+          },
+          {
+            "key": "HNH",
+            "count": 3,
+            "unit": "°",
+            "value": 106.7,
+            "reference": 106.67,
+            "delta": 0.03
+          }
+        ],
+        "note": "H–N 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0"
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 318.7031395,
+        "global6": 105.8576337,
+        "field": 185.1170653
+      },
+      "cp": {
+        "count": 6,
+        "raw": 3.5945025,
+        "field": 0.8233889,
+        "learned": 0.4278258,
+        "recommended": 0.4278258,
+        "guarded": 0.4278258
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 3.5815934,
+        "field": 0.7585429,
+        "learned": 0.3590103,
+        "recommended": 0.3590103
+      },
+      "endT": {
+        "count": 1,
+        "raw": 11.0598381,
+        "field": 2.1673029,
+        "learned": 0.2807046,
+        "recommended": 0.2807046
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "CO2",
+      "label": "CO₂",
+      "scene": "carbon",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        16
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 4,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1094313,
+        "bend": 0.6127282
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "CO2",
+        "label": "CO₂",
+        "raw": 3.231759,
+        "perAtom": 1.7565,
+        "learned": 2.4851656,
+        "reference": 2.507,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CO",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.162,
+            "delta": -0.002
+          },
+          {
+            "key": "OCO",
+            "count": 1,
+            "unit": "°",
+            "value": 179.9999991,
+            "reference": 180,
+            "delta": -9e-7
+          }
+        ],
+        "note": "C–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0"
+      },
+      "spectrum": {
+        "count": 4,
+        "raw": 156.0502333,
+        "global6": 55.4926659,
+        "field": 43.7802263
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.2116146,
+        "field": 0.5046718,
+        "learned": 0.1227148,
+        "recommended": 0.1227148,
+        "guarded": 0.1227148
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.1642691,
+        "field": 0.4937982,
+        "learned": 0.1129721,
+        "recommended": 0.1129721
+      },
+      "endT": {
+        "count": 1,
+        "raw": 0.4504197,
+        "field": 1.4045146,
+        "learned": 0.2485066,
+        "recommended": 0.2485066
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "O2",
+      "label": "O₂",
+      "scene": "oxygen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        16
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "inner": [
+        "N2"
+      ],
+      "thermalWeight": 0,
+      "recommended": "field",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1039564,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "O2",
+        "label": "O₂",
+        "raw": 2.0004068,
+        "perAtom": 1.2022609,
+        "learned": 1.6863173,
+        "reference": 1.562,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "OO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.21,
+            "reference": 1.208,
+            "delta": 0.002
+          }
+        ],
+        "note": "O–O 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 171.5685996,
+        "global6": 114.6219888,
+        "field": 101.3872271
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.4559747,
+        "field": 0.2133413,
+        "learned": 0.2133413,
+        "recommended": 0.2133413,
+        "guarded": 0.4559747
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.4471803,
+        "field": 0.2044835,
+        "learned": 0.2044835,
+        "recommended": 0.2044835
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.7561974,
+        "field": 1.2448495,
+        "learned": 1.2448495,
+        "recommended": 1.2448495
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782447&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "N2",
+      "label": "N₂",
+      "scene": "nitrogen",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        14
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "inner": [
+        "O2"
+      ],
+      "thermalWeight": 0,
+      "recommended": "field",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "N2",
+        "label": "N₂",
+        "raw": 2.8300408,
+        "perAtom": 1.1893913,
+        "learned": 1.7404209,
+        "reference": 1.71,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+O2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 1e-7,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "NN",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.1,
+            "reference": 1.098,
+            "delta": 0.002
+          }
+        ],
+        "note": "N–N 与表值相差 0.0020Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": true,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 28.9317211,
+        "global6": 147.564638,
+        "field": 28.9317211
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.00972,
+        "field": 0.00972,
+        "learned": 0.00972,
+        "recommended": 0.00972,
+        "guarded": 0.00972
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.0109593,
+        "field": 0.0109593,
+        "learned": 0.0109593,
+        "recommended": 0.0109593
+      },
+      "endT": {
+        "count": 1,
+        "raw": 0.0476418,
+        "field": 0.0476418,
+        "learned": 0.0476418,
+        "recommended": 0.0476418
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "CH2O",
+      "label": "CH₂O",
+      "scene": "formaldehyde",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.5,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "CH2O",
+        "label": "CH₂O",
+        "raw": 2.6659559,
+        "perAtom": 2.4034286,
+        "learned": 2.4386033,
+        "reference": 2.77,
+        "dipole": 4.615285,
+        "dipoleReference": 2.332,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.111,
+            "delta": -0.021
+          },
+          {
+            "key": "CO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.205,
+            "delta": -0.045
+          },
+          {
+            "key": "HCH",
+            "count": 1,
+            "unit": "°",
+            "value": 112.5291646,
+            "reference": 116.133,
+            "delta": -3.6038354
+          },
+          {
+            "key": "HCO",
+            "count": 2,
+            "unit": "°",
+            "value": 123.7354177,
+            "reference": 121.9,
+            "delta": 1.8354177
+          }
+        ],
+        "note": "C–O 与表值相差 0.0450Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0"
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 147.7408595,
+        "global6": 271.2008974,
+        "field": 147.7408595
+      },
+      "cp": {
+        "count": 6,
+        "raw": 1.4544333,
+        "field": 1.4544333,
+        "learned": 0.5634915,
+        "recommended": 0.5634915,
+        "guarded": 0.5584389
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 1.5355609,
+        "field": 1.5355609,
+        "learned": 0.4642718,
+        "recommended": 0.4642718
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.9233607,
+        "field": 3.9233607,
+        "learned": 0.4237307,
+        "recommended": 0.4237307
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C50000&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "HO",
+      "label": "HO",
+      "scene": "exchange",
+      "n": 20,
+      "id": 2,
+      "target": [
+        16,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9411613,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "HO",
+        "label": "HO",
+        "raw": 0.370208,
+        "perAtom": 1.23104,
+        "learned": 1.1175297,
+        "reference": null,
+        "dipole": 1.6019962,
+        "dipoleReference": 1.668,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.9493902,
+            "reference": 0.97,
+            "delta": -0.0206098
+          }
+        ],
+        "note": "H–O 与表值相差 0.0206Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 94.6562413,
+        "global6": 305.8983259,
+        "field": 8.9983302
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.3451169,
+        "field": 0.2866551,
+        "learned": 0.1695043,
+        "recommended": 0.1695043,
+        "guarded": 0.348857
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.335093,
+        "field": 0.271981,
+        "learned": 0.1538244,
+        "recommended": 0.1538244
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.7542136,
+        "field": 2.1234664,
+        "learned": 1.2397189,
+        "recommended": 1.2397189
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C3352576&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "NH",
+      "label": "NH",
+      "scene": "exchange",
+      "n": 280,
+      "id": 2,
+      "target": [
+        1,
+        14
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9370615,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "NH",
+        "label": "NH",
+        "raw": 0.482639,
+        "perAtom": 1.23104,
+        "learned": 1.1195098,
+        "reference": null,
+        "dipole": 0.7310851,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.9961715,
+            "reference": 1.036,
+            "delta": -0.0398285
+          }
+        ],
+        "note": "H–N 与表值相差 0.0398Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 107.3035274,
+        "global6": 291.2092962,
+        "field": 10.7350162
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.2446758,
+        "field": 0.1659816,
+        "learned": 0.1093223,
+        "recommended": 0.1093223,
+        "guarded": 0.2464378
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.2850886,
+        "field": 0.1937198,
+        "learned": 0.0628509,
+        "recommended": 0.0628509
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.2741565,
+        "field": 1.4004323,
+        "learned": 0.1438415,
+        "recommended": 0.1438415
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13774920&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "extended",
+      "formula": "H2",
+      "label": "H₂",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9487688,
+        "bend": 1
+      },
+      "electric": {
+        "group": "extended",
+        "formula": "H2",
+        "label": "H₂",
+        "raw": 0.3626016,
+        "perAtom": 1.2696522,
+        "learned": 0.8435764,
+        "reference": 0.787,
+        "dipole": 0,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HH",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.728355,
+            "reference": 0.741,
+            "delta": -0.012645
+          }
+        ],
+        "note": "H–H 与表值相差 0.0126Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 197.2541375,
+        "global6": 447.2961482,
+        "field": 90.6529544
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.3022382,
+        "field": 0.2736436,
+        "learned": 0.1390815,
+        "recommended": 0.1390815,
+        "guarded": 0.3014168
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.3142359,
+        "field": 0.2838489,
+        "learned": 0.1521155,
+        "recommended": 0.1521155
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.9378311,
+        "field": 2.6244495,
+        "learned": 1.6500959,
+        "recommended": 1.6500959
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C1333740&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "challenge",
+      "formula": "NH2",
+      "label": "NH₂",
+      "scene": "amino",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1197713,
+        "bend": 0.596085
+      },
+      "electric": {
+        "group": "challenge",
+        "formula": "NH2",
+        "label": "NH₂",
+        "raw": 1.0120105,
+        "perAtom": 1.84656,
+        "learned": 1.586193,
+        "reference": null,
+        "dipole": 0.9469313,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.01,
+            "reference": 1.024,
+            "delta": -0.014
+          },
+          {
+            "key": "HNH",
+            "count": 1,
+            "unit": "°",
+            "value": 106.7,
+            "reference": 103.4,
+            "delta": 3.3
+          }
+        ],
+        "note": "H–N–H 与表值相差 3.30°。弯曲刚度决定偏离平衡角后的回复力。若要解释弯曲频率偏差，还要检查平衡角和电子态。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=13770406&charge=0"
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 181.3967013,
+        "global6": 60.4669358,
+        "field": 47.6877474
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.7556383,
+        "field": 0.1034354,
+        "learned": 0.4092915,
+        "recommended": 0.1034354,
+        "guarded": 0.4092915
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.7649264,
+        "field": 0.0961002,
+        "learned": 0.4149593,
+        "recommended": 0.0961002
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.6271873,
+        "field": 0.3080466,
+        "learned": 1.9307028,
+        "recommended": 0.3080466
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13770406&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13770406&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "challenge",
+      "formula": "CHO",
+      "label": "CHO",
+      "scene": "formyl",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.5,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.8542142,
+        "bend": 1.1172397
+      },
+      "electric": {
+        "group": "challenge",
+        "formula": "CHO",
+        "label": "CHO",
+        "raw": 2.3096083,
+        "perAtom": 1.84656,
+        "learned": 2.0898156,
+        "reference": null,
+        "dipole": 3.7013375,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.08,
+            "delta": 0.01
+          },
+          {
+            "key": "CO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.198,
+            "delta": -0.038
+          },
+          {
+            "key": "HCO",
+            "count": 1,
+            "unit": "°",
+            "value": 120,
+            "reference": 119.5,
+            "delta": 0.5
+          }
+        ],
+        "note": "C–O 与表值相差 0.0380Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=2597446&charge=0"
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 262.4240144,
+        "global6": 339.8272876,
+        "field": 218.3732834
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.6957066,
+        "field": 0.1639785,
+        "learned": 0.3385754,
+        "recommended": 0.1639785,
+        "guarded": 0.388472
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.7421628,
+        "field": 0.1461362,
+        "learned": 0.284781,
+        "recommended": 0.1461362
+      },
+      "endT": {
+        "count": 1,
+        "raw": 2.8876108,
+        "field": 0.1292972,
+        "learned": 0.3088496,
+        "recommended": 0.1292972
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=2597446&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C2597446&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "challenge",
+      "formula": "CO",
+      "label": "CO",
+      "scene": "monoxide",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        16
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.2195374,
+        "bend": 1
+      },
+      "electric": {
+        "group": "challenge",
+        "formula": "CO",
+        "label": "CO",
+        "raw": 1.5497934,
+        "perAtom": 1.23104,
+        "learned": 1.5907908,
+        "reference": 1.953,
+        "dipole": 3.5441929,
+        "dipoleReference": 0.112,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CO",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.16,
+            "reference": 1.128,
+            "delta": 0.032
+          }
+        ],
+        "note": "C–O 与表值相差 0.0320Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=630080&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 395.4011174,
+        "global6": 289.2894609,
+        "field": 213.0799328
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.9569401,
+        "field": 0.4516978,
+        "learned": 0.4530994,
+        "recommended": 0.4530994,
+        "guarded": 0.9176637
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 1.0060154,
+        "field": 0.480334,
+        "learned": 0.4818022,
+        "recommended": 0.4818022
+      },
+      "endT": {
+        "count": 1,
+        "raw": 7.4614038,
+        "field": 3.7243773,
+        "learned": 3.7351038,
+        "recommended": 3.7351038
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=630080&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C630080&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "challenge",
+      "formula": "CH",
+      "label": "CH",
+      "scene": "methylidyne",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9293352,
+        "bend": 1
+      },
+      "electric": {
+        "group": "challenge",
+        "formula": "CH",
+        "label": "CH",
+        "raw": 0.6120525,
+        "perAtom": 1.23104,
+        "learned": 1.1783871,
+        "reference": null,
+        "dipole": 0.4057023,
+        "dipoleReference": 1.46,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 1,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.12,
+            "delta": -0.03
+          }
+        ],
+        "note": "C–H 与表值相差 0.0300Å。相同的平衡键长也可能有不同的势能曲率。请同时核对键型、振动幅度和光谱口径。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=3315375&charge=0"
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 328.9996677,
+        "global6": 514.919818,
+        "field": 218.8298901
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.7594101,
+        "field": 0.6449575,
+        "learned": 0.4783782,
+        "recommended": 0.4783782,
+        "guarded": 0.7600359
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.8048752,
+        "field": 0.6806901,
+        "learned": 0.5122078,
+        "recommended": 0.5122078
+      },
+      "endT": {
+        "count": 1,
+        "raw": 7.0169171,
+        "field": 5.8588516,
+        "learned": 4.551451,
+        "recommended": 4.551451
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=3315375&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C3315375&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "isotope",
+      "formula": "H2O",
+      "label": "D₂O",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        2,
+        2
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.98,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0518921,
+        "bend": 0.62991
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "H2O",
+        "label": "D₂O",
+        "raw": 0.7614277,
+        "perAtom": 1.8936818,
+        "learned": 1.6029819,
+        "reference": null,
+        "dipole": 2.0351816,
+        "dipoleReference": null,
+        "source": "CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 2,
+            "unit": "Å",
+            "value": 0.96,
+            "reference": null,
+            "delta": null
+          },
+          {
+            "key": "HOH",
+            "count": 1,
+            "unit": "°",
+            "value": 104.5000011,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 149.7209749,
+        "global6": 55.1009174,
+        "field": 62.722104
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.5081299,
+        "field": 0.2217201,
+        "learned": 0.2675492,
+        "recommended": 0.2217201,
+        "guarded": 0.2509541
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.4755594,
+        "field": 0.2204728,
+        "learned": 0.2587232,
+        "recommended": 0.2204728
+      },
+      "endT": {
+        "count": 1,
+        "raw": 1.7531499,
+        "field": 0.9644283,
+        "learned": 1.0869691,
+        "recommended": 0.9644283
+      },
+      "naturalProxy": false,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=7789200&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7789200&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "isotope",
+      "formula": "H2O",
+      "label": "HDO",
+      "scene": "water",
+      "n": 150,
+      "id": 1,
+      "target": [
+        16,
+        1,
+        2
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 0.98,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0518921,
+        "bend": 0.62991
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "H2O",
+        "label": "HDO",
+        "raw": 0.7614277,
+        "perAtom": 1.8936818,
+        "learned": 1.6029819,
+        "reference": null,
+        "dipole": 2.0351816,
+        "dipoleReference": null,
+        "source": "CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HO",
+            "count": 2,
+            "unit": "Å",
+            "value": 0.96,
+            "reference": null,
+            "delta": null
+          },
+          {
+            "key": "HOH",
+            "count": 1,
+            "unit": "°",
+            "value": 104.5000011,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 168.486993,
+        "global6": 76.3894887,
+        "field": 56.2681682
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.6952926,
+        "field": 0.1788252,
+        "learned": 0.2971845,
+        "recommended": 0.1788252,
+        "guarded": 0.2771023
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.6882255,
+        "field": 0.1818365,
+        "learned": 0.2982166,
+        "recommended": 0.1818365
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.050417,
+        "field": 0.8539169,
+        "learned": 1.3564213,
+        "recommended": 0.8539169
+      },
+      "naturalProxy": false,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=14940637&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C14940637&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "isotope",
+      "formula": "NH3",
+      "label": "ND₃",
+      "scene": "ammonia",
+      "n": 150,
+      "id": 1,
+      "target": [
+        14,
+        2,
+        2,
+        2
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0042966,
+        "bend": 0.6841323
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "NH3",
+        "label": "ND₃",
+        "raw": 1.5011321,
+        "perAtom": 2.5304762,
+        "learned": 2.0156849,
+        "reference": null,
+        "dipole": 0.9639088,
+        "dipoleReference": null,
+        "source": "H2O+CH4+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HN",
+            "count": 3,
+            "unit": "Å",
+            "value": 1.01,
+            "reference": null,
+            "delta": null
+          },
+          {
+            "key": "HNH",
+            "count": 3,
+            "unit": "°",
+            "value": 106.7,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 232.9397572,
+        "global6": 88.7590586,
+        "field": 146.6739272
+      },
+      "cp": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null,
+        "guarded": null
+      },
+      "cpOffGrid": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null
+      },
+      "endT": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null
+      },
+      "naturalProxy": null,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13550497&charge=0",
+      "thermalSource": null
+    },
+    {
+      "group": "isotope",
+      "formula": "CH4",
+      "label": "CD₄",
+      "scene": "methane",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        2,
+        2,
+        2,
+        2
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 9,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.1212209,
+        "bend": 0.6064743
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "CH4",
+        "label": "CD₄",
+        "raw": 2.4120468,
+        "perAtom": 3.235,
+        "learned": 2.8113596,
+        "reference": null,
+        "dipole": 0,
+        "dipoleReference": null,
+        "source": "H2O+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 4,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": null,
+            "delta": null
+          },
+          {
+            "key": "HCH",
+            "count": 6,
+            "unit": "°",
+            "value": 109.4712206,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 9,
+        "raw": 176.0328595,
+        "global6": 103.8441059,
+        "field": 99.2472223
+      },
+      "cp": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null,
+        "guarded": null
+      },
+      "cpOffGrid": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null
+      },
+      "endT": {
+        "count": 0,
+        "raw": null,
+        "field": null,
+        "learned": null,
+        "recommended": null
+      },
+      "naturalProxy": null,
+      "source": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C558203&Mask=800",
+      "thermalSource": null
+    },
+    {
+      "group": "isotope",
+      "formula": "H2",
+      "label": "HD",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        1,
+        2
+      ],
+      "kind": "harmonic",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CO2",
+        "O2",
+        "N2",
+        "HO",
+        "NH"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0277239,
+        "bend": 1
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "H2",
+        "label": "HD",
+        "raw": 0.3644558,
+        "perAtom": 1.2696522,
+        "learned": 0.8438137,
+        "reference": null,
+        "dipole": 0,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HH",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.729339,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 38.307659,
+        "global6": 289.0143831,
+        "field": 10.731926
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.3292479,
+        "field": 0.3519704,
+        "learned": 0.1254107,
+        "recommended": 0.1254107,
+        "guarded": 0.328006
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.3439472,
+        "field": 0.3683914,
+        "learned": 0.1370276,
+        "recommended": 0.1370276
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.1497385,
+        "field": 3.3972143,
+        "learned": 1.4637808,
+        "recommended": 1.4637808
+      },
+      "naturalProxy": false,
+      "source": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1000",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13983205&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "isotope",
+      "formula": "H2",
+      "label": "D₂",
+      "scene": "dihydrogen",
+      "n": 150,
+      "id": 5,
+      "target": [
+        2,
+        2
+      ],
+      "kind": "harmonic",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CO2",
+        "O2",
+        "N2",
+        "HO",
+        "NH"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "thermalWeight": 0.08,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 1,
+        "coverage": [
+          {
+            "formula": "O2",
+            "modes": 1
+          },
+          {
+            "formula": "N2",
+            "modes": 1
+          }
+        ]
+      },
+      "field": {
+        "depth": 1.0277239,
+        "bend": 1
+      },
+      "electric": {
+        "group": "isotope",
+        "formula": "H2",
+        "label": "D₂",
+        "raw": 0.3644558,
+        "perAtom": 1.2696522,
+        "learned": 0.8438137,
+        "reference": null,
+        "dipole": 0,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "HH",
+            "count": 1,
+            "unit": "Å",
+            "value": 0.729339,
+            "reference": null,
+            "delta": null
+          }
+        ],
+        "note": null,
+        "shared": false,
+        "url": null
+      },
+      "spectrum": {
+        "count": 1,
+        "raw": 32.5646663,
+        "global6": 234.7611179,
+        "field": 7.4862433
+      },
+      "cp": {
+        "count": 6,
+        "raw": 0.357517,
+        "field": 0.3953905,
+        "learned": 0.166994,
+        "recommended": 0.166994,
+        "guarded": 0.355649
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 0.3756101,
+        "field": 0.4167051,
+        "learned": 0.1833206,
+        "recommended": 0.1833206
+      },
+      "endT": {
+        "count": 1,
+        "raw": 3.2653267,
+        "field": 3.654037,
+        "learned": 1.8095808,
+        "recommended": 1.8095808
+      },
+      "naturalProxy": false,
+      "source": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1000",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7782390&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "prospective",
+      "formula": "CH2",
+      "label": "CH₂",
+      "scene": "methylene",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "field",
+      "coverage": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9995427,
+        "bend": 0.6728106
+      },
+      "electric": {
+        "group": "prospective",
+        "formula": "CH2",
+        "label": "CH₂",
+        "raw": 1.2305166,
+        "perAtom": 1.84656,
+        "learned": 1.657574,
+        "reference": null,
+        "dipole": 0.3989915,
+        "dipoleReference": null,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 2,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.085,
+            "delta": 0.005
+          },
+          {
+            "key": "HCH",
+            "count": 1,
+            "unit": "°",
+            "value": 109.47,
+            "reference": 135.5,
+            "delta": -26.03
+          }
+        ],
+        "note": "H–C–H 与表值相差 26.03°。弯曲刚度决定偏离平衡角后的回复力。若要解释弯曲频率偏差，还要检查平衡角和电子态。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=2465567&charge=0"
+      },
+      "spectrum": {
+        "count": 3,
+        "raw": 326.9654569,
+        "global6": 284.757006,
+        "field": 228.6145998
+      },
+      "cp": {
+        "count": 6,
+        "raw": 2.8022761,
+        "field": 1.8143473,
+        "learned": 1.5790797,
+        "recommended": 1.8143473,
+        "guarded": 1.5790797
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 2.8470696,
+        "field": 1.8517962,
+        "learned": 1.6203131,
+        "recommended": 1.8517962
+      },
+      "endT": {
+        "count": 1,
+        "raw": 12.5269895,
+        "field": 7.9781835,
+        "learned": 6.9752411,
+        "recommended": 7.9781835
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=2465567&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C2465567&Mask=1&Type=JANAFG&Table=on"
+    },
+    {
+      "group": "prospective",
+      "formula": "CH3",
+      "label": "CH₃",
+      "scene": "methyl",
+      "n": 150,
+      "id": 1,
+      "target": [
+        12,
+        1,
+        1,
+        1
+      ],
+      "kind": "fundamental",
+      "pool": "extended",
+      "spectralSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2",
+        "CH2O",
+        "HO",
+        "NH",
+        "H2"
+      ],
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "thermalWeight": 1,
+      "recommended": "learned",
+      "coverage": {
+        "modes": 6,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "field": {
+        "depth": 0.9982754,
+        "bend": 0.651241
+      },
+      "electric": {
+        "group": "prospective",
+        "formula": "CH3",
+        "label": "CH₃",
+        "raw": 1.9325742,
+        "perAtom": 2.46208,
+        "learned": 2.1484929,
+        "reference": null,
+        "dipole": 0.1070445,
+        "dipoleReference": 0,
+        "source": "H2O+CH4+NH3+CO2+O2+N2+CH2O+H2",
+        "matrixStep": 0.0005,
+        "stepChange": 0,
+        "asymmetry": 0
+      },
+      "geometry": {
+        "rows": [
+          {
+            "key": "CH",
+            "count": 3,
+            "unit": "Å",
+            "value": 1.09,
+            "reference": 1.079,
+            "delta": 0.011
+          },
+          {
+            "key": "HCH",
+            "count": 3,
+            "unit": "°",
+            "value": 109.47,
+            "reference": 120,
+            "delta": -10.53
+          }
+        ],
+        "note": "H–C–H 与表值相差 10.53°。弯曲刚度决定偏离平衡角后的回复力。若要解释弯曲频率偏差，还要检查平衡角和电子态。",
+        "shared": false,
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=2229074&charge=0"
+      },
+      "spectrum": {
+        "count": 6,
+        "raw": 259.0597897,
+        "global6": 151.7081538,
+        "field": 106.1799178
+      },
+      "cp": {
+        "count": 6,
+        "raw": 4.7655632,
+        "field": 1.7009491,
+        "learned": 1.1444575,
+        "recommended": 1.1444575,
+        "guarded": 1.1444575
+      },
+      "cpOffGrid": {
+        "count": 5,
+        "raw": 4.6720993,
+        "field": 1.5918091,
+        "learned": 1.0375044,
+        "recommended": 1.0375044
+      },
+      "endT": {
+        "count": 1,
+        "raw": 13.0933107,
+        "field": 4.1019451,
+        "learned": 2.6009069,
+        "recommended": 2.6009069
+      },
+      "naturalProxy": true,
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=2229074&charge=0",
+      "thermalSource": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C2229074&Mask=1&Type=JANAFG&Table=on"
+    }
+  ]
+}

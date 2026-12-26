@@ -7,6 +7,7 @@ const LiveCalibration = (() => {
   const L = node ? require('./live-chemistry-lab.js') : LiveChemistryLab;
   const M = node ? require('./live-modes.js') : LiveModes;
   const T = node ? require('./live-transfer.js') : LiveTransfer;
+  const Field = node ? require('./live-field-transfer.js') : LiveFieldTransfer;
   const Q = D.chemistry,
     Nu = Q.Nu;
   const cccb = (id) => 'https://cccbdb.nist.gov/exp2x.asp?casno=' + id + '&charge=0';
@@ -68,12 +69,21 @@ const LiveCalibration = (() => {
       !opts ||
       typeof opts !== 'object' ||
       Array.isArray(opts) ||
-      Object.keys(opts).some((k) => !['source', 'kind', 'vary', 'bands'].includes(k))
+      Object.keys(opts).some(
+        (k) =>
+          ![
+            'source',
+            'kind',
+            'vary',
+            'bands',
+            ...(opts.source === 'transfer' ? ['pool', 'omit', 'data'] : []),
+          ].includes(k),
+      )
     )
       throw Error('未知光谱校准参数');
     const cfg = { ...defaults(formula), ...opts };
     if (
-      !['light', 'others', 'custom'].includes(cfg.source) ||
+      !['light', 'others', 'custom', 'transfer'].includes(cfg.source) ||
       !['fundamental', 'harmonic'].includes(cfg.kind) ||
       !['depth', 'bend', 'joint'].includes(cfg.vary)
     )
@@ -81,6 +91,7 @@ const LiveCalibration = (() => {
     if (cfg.source === 'custom') {
       cfg.bands = measured(cfg.bands);
     } else if (Object.hasOwn(cfg, 'bands')) throw Error('只有自填光谱可以传入波数');
+    if (cfg.source === 'transfer') Object.assign(cfg, Field.controls(cfg, formula, measured));
     return cfg;
   }
   function measured(b) {
@@ -190,6 +201,8 @@ const LiveCalibration = (() => {
     const { depth, bend } = sample.settings;
     const original = { depth, bend };
     if (!(depth > 0)) throw Error('需要正的势阱深度');
+    if (cfg.source === 'transfer')
+      return yield* Field.fitTask(group, cfg, original, fitTask, sample);
     const pool = yield* fixtures(sample, group, cfg);
     const angular = pool.some((f) => f.w.bodies.length > 2);
     if (cfg.vary === 'bend' && !angular) throw Error('双原子没有弯曲自由度，请改为拟合势阱深度');
@@ -275,6 +288,6 @@ const LiveCalibration = (() => {
     } while (!r.done);
     return r.value;
   }
-  return { defaults, bands, parse, measured, controls, fitTask, fit };
+  return { defaults, bands, parse, measured, controls, fitTask, fit, geometry: Field.geometry };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LiveCalibration;

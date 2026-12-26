@@ -629,7 +629,7 @@ test('改变端点、排布比例和截面时，分子刚度与整体拉力按�
   for (const bad of [{ strain: 2.1 }, { fill: 0 }, { gap: 0 }, { joint: -1 }, { bad: 1 }])
     assert.throws(() => F.make(m, null, bad));
 });
-test('九组分子用独立两端微扰和弛豫复算轴向模量，保留实时场景原样', () => {
+test('全部预设分子用独立两端微扰和弛豫复算轴向模量，保留实时场景原样', () => {
   for (const k of Object.keys(L.starts)) {
     const w = state(k, k === 'exchange' ? 280 : 150),
       before = structuredClone(w);

@@ -25,15 +25,34 @@ const controls = {
   stop: int(10, 2400),
 };
 const calibrationProps = {
-  source: pick('light', 'others', 'custom'),
+  source: pick('light', 'others', 'custom', 'transfer'),
   kind: pick('fundamental', 'harmonic'),
   vary: pick('joint', 'depth', 'bend'),
 };
 const customBands = list(bound(1, 20000), 19, 1);
+const trainingFormula = pick(...require('../src/live-field-transfer.js').library);
+const probeData = list(object({ formula: trainingFormula, alpha: bound(0, 100) }), 10);
+const probeAxes = list(bound(-0.02, 0.02), 3, 3);
+const probeQuery = object({});
+Object.assign(probeQuery.properties, { field: probeAxes, data: probeData });
+const poolOptions = {
+  pool: pick('core', 'extended'),
+  omit: list(trainingFormula, 10),
+  data: list(object({ formula: trainingFormula, bands: customBands }), 10),
+};
+const heatCommon = { initial: bound(100, 3000), pressure: bound(0.01, 10000), mmol: bound(1, 100) };
+const heatModes = [{ heat: bound(-5000, 5000) }, { endT: bound(100, 3000) }];
+const heatQuery = {
+  oneOf: heatModes.map((mode) => {
+    const q = object({ ...mode });
+    Object.assign(q.properties, heatCommon);
+    return q;
+  }),
+};
 const calibration = object({});
-Object.assign(calibration.properties, calibrationProps, { bands: customBands });
+Object.assign(calibration.properties, calibrationProps, poolOptions, { bands: customBands });
 const request = object(calibrationProps);
-request.properties.bands = customBands;
+Object.assign(request.properties, poolOptions, { bands: customBands });
 const device = object({});
 Object.assign(device.properties, {
   source: pick('field', 'learned', 'guarded', 'calibration'),
@@ -50,7 +69,16 @@ Object.assign(
     ['preset', 'atoms', 'settings', 'reaction', 'atom', 'speed', 'offset'].map((k) => [k, from[k]]),
   ),
   controls,
-  { learn: bool, reveal: bool, every: int(1, 2400), device, calibration, observedB: customBands },
+  {
+    learn: bool,
+    reveal: bool,
+    every: int(1, 2400),
+    device,
+    calibration,
+    observedB: customBands,
+    heating: heatQuery,
+    probe: probeQuery,
+  },
 );
 const wave = list(num, 19, 1);
 const arm = object({
@@ -111,10 +139,10 @@ const fitResult = object({
   original: controlsFit,
   params: controlsFit,
   history: list(object({ depth: num, bend: num, loss: num }), 9, 1),
-  reason: pick('limit', 'residual', 'stationary', 'noImprovement'),
+  reason: pick('limit', 'residual', 'stationary', 'noImprovement', 'transfer'),
   training: list(
     object({ formula: str, url: nullable(str), bands: wave, before: wave, after: wave }),
-    6,
+    10,
     1,
   ),
   role: pick('isotope', 'family', 'repeat', 'unverified'),
@@ -158,6 +186,173 @@ fitResult.properties.external = object({
   bands: wave,
   maeBefore: num,
   maeAfter: num,
+});
+const feature = object({
+  families: list(str, 8, 1),
+  atoms: int(2, 12),
+  hydrogen: bound(0, 1),
+  orders: list(bound(0, 1), 3, 3),
+  chargeH: maybe,
+});
+const axisFit = object({
+  slope: bound(0, 1),
+  shift: num,
+  folds: list(object({ formula: trainingFormula, estimated: num, actual: num }), 10),
+});
+fitResult.properties.geometry = object({
+  rows: list(
+    object({
+      key: str,
+      unit: pick('Å', '°'),
+      count: int(1, 240),
+      value: num,
+      reference: maybe,
+      delta: maybe,
+    }),
+    52,
+  ),
+  url: nullable(str),
+  note: nullable(str),
+  shared: bool,
+});
+fitResult.properties.transfer = object({
+  method: pick('local-stiffness-1'),
+  shape: feature,
+  liveControl: bool,
+  stretch: axisFit,
+  angular: axisFit,
+  donors: list(
+    object({
+      formula: trainingFormula,
+      shape: feature,
+      custom: bool,
+      stretchWeight: bound(0, 1),
+      angleWeight: bound(0, 1),
+      fit: controlsFit,
+      history: fitResult.properties.history,
+      omitted: controlsFit,
+      cpWithout: num,
+      deltaCp: num,
+    }),
+    10,
+    1,
+  ),
+});
+const vec = list(num, 3, 3),
+  counts = list(int(0, 12), 4, 4);
+const electric = object({
+  request: object({ field: probeAxes, data: probeData }),
+  measurement: nullable(
+    object({
+      step: num,
+      diff: num,
+      skew: num,
+      stable: bool,
+      tensor: nullable(list(vec, 3, 3)),
+      alpha: maybe,
+    }),
+  ),
+  field: nullable(
+    object({
+      permanent: vec,
+      dipole: num,
+      induced: vec,
+      magnitude: num,
+      open: bool,
+      net: num,
+      charges: list(
+        object({ id: int(1, 1000000), k: pick('h', 'c', 'n', 'o'), charge: num, delta: num }),
+        12,
+        2,
+      ),
+    }),
+  ),
+  learning: object({
+    target: object({ formula: str, counts, raw: maybe }),
+    method: pick('positive-atom-ridge-1'),
+    trained: nullable(
+      object({ beta: list(num, 5, 5), iterations: int(1, 2000), perAtom: num, predicted: num }),
+    ),
+    rows: list(
+      object({
+        formula: trainingFormula,
+        counts,
+        raw: num,
+        alpha: num,
+        custom: bool,
+        without: maybe,
+        inner: maybe,
+      }),
+      10,
+    ),
+    source: str,
+    inner: object({ count: int(0, 10), mae: maybe }),
+  }),
+  gas: object({
+    alpha: maybe,
+    source: pick('learned', 'raw', 'none'),
+    route: pick('field', 'learned'),
+    pressure: num,
+    start: num,
+    end: num,
+    initial: maybe,
+    final: maybe,
+  }),
+  reference: nullable(
+    object({ alpha: maybe, dipole: maybe, alphaUrl: nullable(str), dipoleUrl: nullable(str) }),
+  ),
+});
+const inc = object({ cp: num, h: num, s: num });
+const accuracy = object({ count: int(1, 6), raw: num, field: num, learned: num });
+const end = object({
+  endT: num,
+  initialL: num,
+  finalL: num,
+  deltaL: num,
+  cp: num,
+  cv: num,
+  gamma: num,
+  deltaH: num,
+  deltaS: num,
+  heat: num,
+  work: num,
+  deltaU: num,
+  closure: num,
+});
+const heating = object({
+  meta: object({
+    method: pick('isobaric-transfer-1'),
+    formula: str,
+    label: str,
+    thermalWeight: bound(0, 1),
+    recommended: pick('field', 'learned'),
+    support: object({
+      modes: int(1, 31),
+      coverage: list(object({ formula: trainingFormula, modes: int(1, 31) }), 6),
+    }),
+    thermalSources: list(trainingFormula, 6),
+    inner: list(trainingFormula, 6),
+    correction: object({
+      sources: list(
+        object({ formula: trainingFormula, weight: bound(0, 1), values: list(num, 6, 6) }),
+        10,
+      ),
+      values: list(num, 6, 6),
+    }),
+    outside: bool,
+  }),
+  request: { oneOf: heatModes.map((mode) => object({ ...heatCommon, ...mode })) },
+  end: object({ raw: end, field: end, learned: end, reference: nullable(end) }),
+  sensitivity: list(object({ formula: trainingFormula, endT: maybe, heat: maybe, cp: maybe }), 10),
+  outside: bool,
+  url: nullable(str),
+  naturalProxy: nullable(bool),
+  rows: list(
+    object({ T: num, raw: inc, field: inc, learned: inc, reference: nullable(inc) }),
+    6,
+    6,
+  ),
+  summary: nullable(object({ cp: accuracy, h: accuracy, s: accuracy })),
 });
 const motion = object({ frame: num, fs: num, A: maybe, B: maybe });
 motion.properties.B0 = maybe;
@@ -237,9 +432,11 @@ const output = object({
     }),
   ),
   devices: list(twin, 1),
-  notes: list(str, 6),
+  notes: list(str, 9),
 });
 output.properties.calibration = fitResult;
+output.properties.heating = heating;
+output.properties.electric = electric;
 function compact({ axis, solid: { modulus, density, sound, period, unit }, ...other }) {
   return { ...other, solid: { modulus, density, sound, period, unit } };
 }
@@ -278,7 +475,29 @@ function run(args) {
     throw Error('校准双缸需要 calibration');
   if (['learned', 'guarded'].includes(args.device?.source) && !learn)
     throw Error('修正频谱装缸需要 learn=true');
-  const result = I.run(sample, opts, reveal, learn, args.device, args.calibration, args.observedB);
+  if (args.probe && args.calibration?.source !== 'transfer')
+    throw Error('电场探针需要 calibration.source=transfer');
+  if (args.heating && args.calibration?.source !== 'transfer')
+    throw Error('定压推演需要 calibration.source=transfer');
+  const heat = args.heating
+    ? {
+        initial: opts.T ?? I.defaults.T,
+        pressure: opts.pressure ?? I.defaults.pressure,
+        mmol: 20,
+        ...args.heating,
+      }
+    : undefined;
+  const result = I.run(
+    sample,
+    opts,
+    reveal,
+    learn,
+    args.device,
+    args.calibration,
+    args.observedB,
+    heat,
+    args.probe,
+  );
   const { version, sourceFrame, until, options, matched, revealed, A, B, shift, rows, learning } =
     result;
   const reduce = ({ training, ...rest }) => rest;
@@ -297,10 +516,21 @@ function run(args) {
     shift,
     followup: result.followup,
     ...(result.calibration ? { calibration: result.calibration } : {}),
+    ...(result.heating ? { heating: result.heating } : {}),
+    ...(result.electric ? { electric: result.electric } : {}),
     rows: rows.filter((r) => r.frame % every === 0 || r.frame === until),
     devices: result.devices,
     learning: learning ? reduce(learning) : null,
     notes: [
+      ...(result.heating
+        ? [
+            result.calibration.transfer.liveControl
+              ? '同质量，A 原受力，B 迁移受力。B0 使用 A 的逐步投影。'
+              : '同位素不同，A 和 B 都用迁移受力。B0 为单独积分的原参数对照。',
+            '电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献，未向场景施加电场。',
+            '定压推演仅使用取样 B，heat、work、deltaU 为 J，deltaH 为 J/mol，deltaS 和热容为 J/(mol·K)，体积 L。rows 的焓变和熵变相对 500 K，end 相对指定初温。联合估计单独使用热容学习，learn 控制旧版详细输出。',
+          ]
+        : []),
       'A 采用各元素最轻的稳定同位素，B 按 sourceIds 顺序指定质量数。自由分子等能量激发，未求解核过程。',
       '位置投影 Å，时间 fs，质量 g/mol，波数 cm⁻¹。模式下标从 0 开始。周期使用全部积分步，every 只改变输出点数。',
       '气体为干燥理想气体，Cₚ 单位 J/(mol·K)。假想链采用默认连接件。密度 kg/m³，声速 m/s，轴向模量 GPa。',
@@ -308,7 +538,8 @@ function run(args) {
       '热容学习独立使用原参数，整组排除目标分子式，验证加权只使用其余训练物质。参考基频与模型谐频口径不同。',
       ...(result.calibration
         ? [
-            'B0 是原参数下独立积分的 B 投影。光谱误差按升序统计。校准双缸用同一 B 的两份频谱，A 缸为原参数，B 缸为校准后。峰值保留方向。',
+            (result.heating ? '' : 'B0 是原参数下独立积分的 B 投影。') +
+              '光谱误差按升序统计。校准双缸用同一 B 的两份频谱，A 缸为原参数，B 缸为校准后。峰值保留方向。',
           ]
         : []),
     ],

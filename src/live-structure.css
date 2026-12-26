@@ -278,3 +278,79 @@
 #bench .ix-fit-report{border-top:1px solid var(--edge);margin-top:8px;padding-top:4px}
 #bench .ix-fit-report .xl-source {margin-bottom:8px}
 #bench .ix-fit p,#bench .ix-fit-report p{font-size:12px;line-height:1.55}
+
+/* The constant-pressure instrument shares the molecule sidebar. */
+#bench .q-view .tx-nav,
+#bench .q-view .tx-buttons{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:7px 0;
+}
+#bench .q-view .tx-nav button,#bench .q-view .tx-buttons button{
+  margin:0;padding:6px 1px;font-size:12px;min-width:0;
+}
+#bench .q-view .tx-nav [aria-pressed=true]{
+  background:#1b403f;border-color:#469b82;color:#a2f4de;
+}
+#bench .tx{font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums}
+#bench .tx p{font-size:12px;line-height:1.55}
+#bench .tx-meter{
+  --tint:#ffbe80;padding:9px 10px;background:#101e2a;
+  border:1px solid #30475a;border-radius:7px;color:#acc3d4;
+}
+#bench .tx-meter.tx-cold{--tint:#8cd6ff}
+#bench .tx-meter>div{display:flex;align-items:baseline;gap:5px;justify-content:space-between}
+#bench .tx-meter strong{font-size:21px;color:var(--tint);font-weight:600}
+#bench .tx-meter b{font-size:14px;color:#dbedf7;font-weight:500}
+#bench .tx-meter small{font-size:11px}
+#bench .tx-meter .tx-cylinder{
+  display:block;height:16px;background:#253949;position:relative;border-radius:3px;
+  box-shadow:0 0 0 1px #4b6475; margin:6px 0;
+}
+#bench .tx-cylinder i{
+  box-sizing:border-box;display:block;height:100%;border-radius:3px 0 0 3px;
+  background:linear-gradient(90deg,#364657,color-mix(in srgb,var(--tint) 63%,#273846));
+  border-right:4px solid var(--tint);
+}
+#bench .tx-cylinder em{position:absolute;display:block;top:-3px;bottom:-3px;border-left:1px dashed #fff}
+#bench .q-view .tx-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 9px;margin:8px 0}
+#bench .q-view .tx-form label{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:0;color:#b7ccdc}
+#bench .q-view .tx-form input{box-sizing:border-box;width:100%;min-width:0;text-align:right}
+#bench .q-view .tx-form input:invalid{border-color:#ffba82}
+#bench .q-view .tx-watt{display:grid;grid-template-columns:38px minmax(0,1fr) 45px;align-items:center;gap:6px}
+#bench .tx-watt input{accent-color:#ffd29b;width:100%;margin:0}
+#bench .tx-watt b{text-align:right;font-weight:500;color:#ffd29b}
+#bench .tx-list{
+  display:grid;grid-template-columns:1.1fr 1fr 1fr;text-align:right;
+  margin:9px 0;border-radius:5px;background:#142534;overflow:hidden
+}
+#bench .tx-list>span{border-bottom:1px solid #263d4e;padding:4px 5px;color:#d4e6ef;overflow-wrap:anywhere}
+#bench .tx-list>span:nth-child(3n+1){text-align:left}
+#bench .tx-list>span:nth-child(-n+3){background:#203547;color:#a7c4d6}
+#bench .tx-list.tx-four{grid-template-columns:.72fr 1fr 1fr 1fr}
+#bench .tx-list.tx-weights{grid-template-columns:.88fr .9fr .9fr 1.17fr}
+#bench .tx-list:is(.tx-four,.tx-weights) span{text-align:right;padding-inline:4px}
+#bench .tx-list:is(.tx-four,.tx-weights)>span:nth-child(-n+4){background:#203547;color:#a7c4d6}
+#bench .tx-list:is(.tx-four,.tx-weights)>span:nth-child(4n+1){text-align:left}
+#bench .tx-list span.tx-mark,#bench .tx-list span.tx-mark+span{color:#94ebcd;font-weight:600}
+#bench .tx .xl-graph small{font-size:11px}
+#bench .tx .xl-graph>div{flex-wrap:wrap}
+#bench .q-view .tx button:disabled{opacity:.55}
+#bench .q-view .ix-live [data-run=learnTwin][hidden]+button{background:#224858;border-color:#43738a;color:#bceeff}
+/* Separate instantaneous charge transfer from frozen-sample estimates. */
+#bench .q-view .tx-nav {grid-template-columns:1fr 1fr 1fr 1.17fr}
+#bench .q-view .tx-nav button {font-size:clamp(11px,.8vw,12px);line-height:1.5}
+#bench .q-view .ep-form {grid-template-columns:repeat(3,minmax(0,1fr))}
+#bench .ep-heading, #bench .ep-charge {
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:8px;color:#e4f1f9;font-variant-numeric:tabular-nums;
+}
+#bench .ep-heading {font-weight:600;font-size:13px}
+#bench .ep-heading small{font-size:11px;font-weight:400;color:#98bcca}
+#bench .ep-live{background:#0e202c;padding:4px 9px 7px;border-radius:6px}
+#bench .ep-charge{display:grid;grid-template-columns:48px 1fr 76px;font-size:12px}
+#bench .ep-charge:last-child{margin-bottom:10px}
+#bench .ep-charge>span:last-child{text-align:right}
+#bench .ep-scale{height:6px;background:#233645;border-radius:2px;position:relative}
+#bench .ep-scale::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid #9aafbc}
+#bench .ep-scale i{position:absolute;top:0;height:100%}
+#bench .q-view [data-x="txElectric"] textarea{box-sizing:border-box;width:100%;resize:vertical}
+@media(max-width:480px){#bench .q-view .tx-nav{grid-template-columns:1fr 1fr}}

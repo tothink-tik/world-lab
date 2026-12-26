@@ -28,6 +28,7 @@ const LiveNotebook = (() => {
         ? {
             chem: {
               settings: { ...w.chem.settings },
+              ...(w.chem.control ? { control: { ...w.chem.control, ids: [...w.chem.control.ids] } } : {}),
               ...(w.chem.gauge ? { gauge: { ...w.chem.gauge, ids: [...w.chem.gauge.ids] } } : {}),
               ...(w.chem.reaction ? { reaction: { ...w.chem.reaction } } : {}),
               edges: w.chem.edges.map((e) => ({ ...e })),

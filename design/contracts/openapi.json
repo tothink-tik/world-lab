@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.15.0"
+    "version": "1.16.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/isotope": {
       "post": {
         "operationId": "world_isotope",
-        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
+        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
         "responses": {
           "200": {
             "description": "成功",
@@ -2067,7 +2067,7 @@
                         "maxLength": 500
                       },
                       "minItems": 0,
-                      "maxItems": 6
+                      "maxItems": 9
                     },
                     "calibration": {
                       "type": "object",
@@ -2080,7 +2080,8 @@
                               "enum": [
                                 "light",
                                 "others",
-                                "custom"
+                                "custom",
+                                "transfer"
                               ]
                             },
                             "kind": {
@@ -2097,6 +2098,73 @@
                                 "depth",
                                 "bend"
                               ]
+                            },
+                            "pool": {
+                              "type": "string",
+                              "enum": [
+                                "core",
+                                "extended"
+                              ]
+                            },
+                            "omit": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "H2O",
+                                  "CH4",
+                                  "NH3",
+                                  "CO2",
+                                  "O2",
+                                  "N2",
+                                  "CH2O",
+                                  "HO",
+                                  "NH",
+                                  "H2"
+                                ]
+                              },
+                              "minItems": 0,
+                              "maxItems": 10
+                            },
+                            "data": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "formula": {
+                                    "type": "string",
+                                    "enum": [
+                                      "H2O",
+                                      "CH4",
+                                      "NH3",
+                                      "CO2",
+                                      "O2",
+                                      "N2",
+                                      "CH2O",
+                                      "HO",
+                                      "NH",
+                                      "H2"
+                                    ]
+                                  },
+                                  "bands": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number",
+                                      "minimum": 1,
+                                      "maximum": 20000
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 19
+                                  }
+                                },
+                                "required": [
+                                  "formula",
+                                  "bands"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 0,
+                              "maxItems": 10
                             },
                             "bands": {
                               "type": "array",
@@ -2195,7 +2263,8 @@
                             "limit",
                             "residual",
                             "stationary",
-                            "noImprovement"
+                            "noImprovement",
+                            "transfer"
                           ]
                         },
                         "training": {
@@ -2253,7 +2322,7 @@
                             "additionalProperties": false
                           },
                           "minItems": 1,
-                          "maxItems": 6
+                          "maxItems": 10
                         },
                         "role": {
                           "type": "string",
@@ -2546,6 +2615,454 @@
                             "maeAfter"
                           ],
                           "additionalProperties": false
+                        },
+                        "geometry": {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "key": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "unit": {
+                                    "type": "string",
+                                    "enum": [
+                                      "Å",
+                                      "°"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 240
+                                  },
+                                  "value": {
+                                    "type": "number"
+                                  },
+                                  "reference": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "delta": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "key",
+                                  "unit",
+                                  "count",
+                                  "value",
+                                  "reference",
+                                  "delta"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 0,
+                              "maxItems": 52
+                            },
+                            "url": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "note": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "shared": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "url",
+                            "note",
+                            "shared"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "transfer": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "local-stiffness-1"
+                              ]
+                            },
+                            "shape": {
+                              "type": "object",
+                              "properties": {
+                                "families": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 8
+                                },
+                                "atoms": {
+                                  "type": "integer",
+                                  "minimum": 2,
+                                  "maximum": 12
+                                },
+                                "hydrogen": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "orders": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "minItems": 3,
+                                  "maxItems": 3
+                                },
+                                "chargeH": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "families",
+                                "atoms",
+                                "hydrogen",
+                                "orders",
+                                "chargeH"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "liveControl": {
+                              "type": "boolean"
+                            },
+                            "stretch": {
+                              "type": "object",
+                              "properties": {
+                                "slope": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "shift": {
+                                  "type": "number"
+                                },
+                                "folds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formula": {
+                                        "type": "string",
+                                        "enum": [
+                                          "H2O",
+                                          "CH4",
+                                          "NH3",
+                                          "CO2",
+                                          "O2",
+                                          "N2",
+                                          "CH2O",
+                                          "HO",
+                                          "NH",
+                                          "H2"
+                                        ]
+                                      },
+                                      "estimated": {
+                                        "type": "number"
+                                      },
+                                      "actual": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "formula",
+                                      "estimated",
+                                      "actual"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 10
+                                }
+                              },
+                              "required": [
+                                "slope",
+                                "shift",
+                                "folds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "angular": {
+                              "type": "object",
+                              "properties": {
+                                "slope": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "shift": {
+                                  "type": "number"
+                                },
+                                "folds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formula": {
+                                        "type": "string",
+                                        "enum": [
+                                          "H2O",
+                                          "CH4",
+                                          "NH3",
+                                          "CO2",
+                                          "O2",
+                                          "N2",
+                                          "CH2O",
+                                          "HO",
+                                          "NH",
+                                          "H2"
+                                        ]
+                                      },
+                                      "estimated": {
+                                        "type": "number"
+                                      },
+                                      "actual": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "formula",
+                                      "estimated",
+                                      "actual"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 10
+                                }
+                              },
+                              "required": [
+                                "slope",
+                                "shift",
+                                "folds"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "donors": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "formula": {
+                                    "type": "string",
+                                    "enum": [
+                                      "H2O",
+                                      "CH4",
+                                      "NH3",
+                                      "CO2",
+                                      "O2",
+                                      "N2",
+                                      "CH2O",
+                                      "HO",
+                                      "NH",
+                                      "H2"
+                                    ]
+                                  },
+                                  "shape": {
+                                    "type": "object",
+                                    "properties": {
+                                      "families": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 8
+                                      },
+                                      "atoms": {
+                                        "type": "integer",
+                                        "minimum": 2,
+                                        "maximum": 12
+                                      },
+                                      "hydrogen": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      "orders": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "chargeH": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "families",
+                                      "atoms",
+                                      "hydrogen",
+                                      "orders",
+                                      "chargeH"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "custom": {
+                                    "type": "boolean"
+                                  },
+                                  "stretchWeight": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "angleWeight": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "fit": {
+                                    "type": "object",
+                                    "properties": {
+                                      "depth": {
+                                        "type": "number"
+                                      },
+                                      "bend": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "depth",
+                                      "bend"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "history": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "depth": {
+                                          "type": "number"
+                                        },
+                                        "bend": {
+                                          "type": "number"
+                                        },
+                                        "loss": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "depth",
+                                        "bend",
+                                        "loss"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 9
+                                  },
+                                  "omitted": {
+                                    "type": "object",
+                                    "properties": {
+                                      "depth": {
+                                        "type": "number"
+                                      },
+                                      "bend": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "depth",
+                                      "bend"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "cpWithout": {
+                                    "type": "number"
+                                  },
+                                  "deltaCp": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "formula",
+                                  "shape",
+                                  "custom",
+                                  "stretchWeight",
+                                  "angleWeight",
+                                  "fit",
+                                  "history",
+                                  "omitted",
+                                  "cpWithout",
+                                  "deltaCp"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 1,
+                              "maxItems": 10
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "shape",
+                            "liveControl",
+                            "stretch",
+                            "angular",
+                            "donors"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -2568,6 +3085,1385 @@
                         "maeBefore",
                         "maeAfter",
                         "cp"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "heating": {
+                      "type": "object",
+                      "properties": {
+                        "meta": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "isobaric-transfer-1"
+                              ]
+                            },
+                            "formula": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "label": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "thermalWeight": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "recommended": {
+                              "type": "string",
+                              "enum": [
+                                "field",
+                                "learned"
+                              ]
+                            },
+                            "support": {
+                              "type": "object",
+                              "properties": {
+                                "modes": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 31
+                                },
+                                "coverage": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formula": {
+                                        "type": "string",
+                                        "enum": [
+                                          "H2O",
+                                          "CH4",
+                                          "NH3",
+                                          "CO2",
+                                          "O2",
+                                          "N2",
+                                          "CH2O",
+                                          "HO",
+                                          "NH",
+                                          "H2"
+                                        ]
+                                      },
+                                      "modes": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 31
+                                      }
+                                    },
+                                    "required": [
+                                      "formula",
+                                      "modes"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 6
+                                }
+                              },
+                              "required": [
+                                "modes",
+                                "coverage"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "thermalSources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "H2O",
+                                  "CH4",
+                                  "NH3",
+                                  "CO2",
+                                  "O2",
+                                  "N2",
+                                  "CH2O",
+                                  "HO",
+                                  "NH",
+                                  "H2"
+                                ]
+                              },
+                              "minItems": 0,
+                              "maxItems": 6
+                            },
+                            "inner": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "H2O",
+                                  "CH4",
+                                  "NH3",
+                                  "CO2",
+                                  "O2",
+                                  "N2",
+                                  "CH2O",
+                                  "HO",
+                                  "NH",
+                                  "H2"
+                                ]
+                              },
+                              "minItems": 0,
+                              "maxItems": 6
+                            },
+                            "correction": {
+                              "type": "object",
+                              "properties": {
+                                "sources": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formula": {
+                                        "type": "string",
+                                        "enum": [
+                                          "H2O",
+                                          "CH4",
+                                          "NH3",
+                                          "CO2",
+                                          "O2",
+                                          "N2",
+                                          "CH2O",
+                                          "HO",
+                                          "NH",
+                                          "H2"
+                                        ]
+                                      },
+                                      "weight": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 6,
+                                        "maxItems": 6
+                                      }
+                                    },
+                                    "required": [
+                                      "formula",
+                                      "weight",
+                                      "values"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 10
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 6,
+                                  "maxItems": 6
+                                }
+                              },
+                              "required": [
+                                "sources",
+                                "values"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "outside": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "formula",
+                            "label",
+                            "thermalWeight",
+                            "recommended",
+                            "support",
+                            "thermalSources",
+                            "inner",
+                            "correction",
+                            "outside"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "request": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "initial": {
+                                  "type": "number",
+                                  "minimum": 100,
+                                  "maximum": 3000
+                                },
+                                "pressure": {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 10000
+                                },
+                                "mmol": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100
+                                },
+                                "heat": {
+                                  "type": "number",
+                                  "minimum": -5000,
+                                  "maximum": 5000
+                                }
+                              },
+                              "required": [
+                                "initial",
+                                "pressure",
+                                "mmol",
+                                "heat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "initial": {
+                                  "type": "number",
+                                  "minimum": 100,
+                                  "maximum": 3000
+                                },
+                                "pressure": {
+                                  "type": "number",
+                                  "minimum": 0.01,
+                                  "maximum": 10000
+                                },
+                                "mmol": {
+                                  "type": "number",
+                                  "minimum": 1,
+                                  "maximum": 100
+                                },
+                                "endT": {
+                                  "type": "number",
+                                  "minimum": 100,
+                                  "maximum": 3000
+                                }
+                              },
+                              "required": [
+                                "initial",
+                                "pressure",
+                                "mmol",
+                                "endT"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "raw": {
+                              "type": "object",
+                              "properties": {
+                                "endT": {
+                                  "type": "number"
+                                },
+                                "initialL": {
+                                  "type": "number"
+                                },
+                                "finalL": {
+                                  "type": "number"
+                                },
+                                "deltaL": {
+                                  "type": "number"
+                                },
+                                "cp": {
+                                  "type": "number"
+                                },
+                                "cv": {
+                                  "type": "number"
+                                },
+                                "gamma": {
+                                  "type": "number"
+                                },
+                                "deltaH": {
+                                  "type": "number"
+                                },
+                                "deltaS": {
+                                  "type": "number"
+                                },
+                                "heat": {
+                                  "type": "number"
+                                },
+                                "work": {
+                                  "type": "number"
+                                },
+                                "deltaU": {
+                                  "type": "number"
+                                },
+                                "closure": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "endT",
+                                "initialL",
+                                "finalL",
+                                "deltaL",
+                                "cp",
+                                "cv",
+                                "gamma",
+                                "deltaH",
+                                "deltaS",
+                                "heat",
+                                "work",
+                                "deltaU",
+                                "closure"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "field": {
+                              "type": "object",
+                              "properties": {
+                                "endT": {
+                                  "type": "number"
+                                },
+                                "initialL": {
+                                  "type": "number"
+                                },
+                                "finalL": {
+                                  "type": "number"
+                                },
+                                "deltaL": {
+                                  "type": "number"
+                                },
+                                "cp": {
+                                  "type": "number"
+                                },
+                                "cv": {
+                                  "type": "number"
+                                },
+                                "gamma": {
+                                  "type": "number"
+                                },
+                                "deltaH": {
+                                  "type": "number"
+                                },
+                                "deltaS": {
+                                  "type": "number"
+                                },
+                                "heat": {
+                                  "type": "number"
+                                },
+                                "work": {
+                                  "type": "number"
+                                },
+                                "deltaU": {
+                                  "type": "number"
+                                },
+                                "closure": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "endT",
+                                "initialL",
+                                "finalL",
+                                "deltaL",
+                                "cp",
+                                "cv",
+                                "gamma",
+                                "deltaH",
+                                "deltaS",
+                                "heat",
+                                "work",
+                                "deltaU",
+                                "closure"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "learned": {
+                              "type": "object",
+                              "properties": {
+                                "endT": {
+                                  "type": "number"
+                                },
+                                "initialL": {
+                                  "type": "number"
+                                },
+                                "finalL": {
+                                  "type": "number"
+                                },
+                                "deltaL": {
+                                  "type": "number"
+                                },
+                                "cp": {
+                                  "type": "number"
+                                },
+                                "cv": {
+                                  "type": "number"
+                                },
+                                "gamma": {
+                                  "type": "number"
+                                },
+                                "deltaH": {
+                                  "type": "number"
+                                },
+                                "deltaS": {
+                                  "type": "number"
+                                },
+                                "heat": {
+                                  "type": "number"
+                                },
+                                "work": {
+                                  "type": "number"
+                                },
+                                "deltaU": {
+                                  "type": "number"
+                                },
+                                "closure": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "endT",
+                                "initialL",
+                                "finalL",
+                                "deltaL",
+                                "cp",
+                                "cv",
+                                "gamma",
+                                "deltaH",
+                                "deltaS",
+                                "heat",
+                                "work",
+                                "deltaU",
+                                "closure"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "reference": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "endT": {
+                                      "type": "number"
+                                    },
+                                    "initialL": {
+                                      "type": "number"
+                                    },
+                                    "finalL": {
+                                      "type": "number"
+                                    },
+                                    "deltaL": {
+                                      "type": "number"
+                                    },
+                                    "cp": {
+                                      "type": "number"
+                                    },
+                                    "cv": {
+                                      "type": "number"
+                                    },
+                                    "gamma": {
+                                      "type": "number"
+                                    },
+                                    "deltaH": {
+                                      "type": "number"
+                                    },
+                                    "deltaS": {
+                                      "type": "number"
+                                    },
+                                    "heat": {
+                                      "type": "number"
+                                    },
+                                    "work": {
+                                      "type": "number"
+                                    },
+                                    "deltaU": {
+                                      "type": "number"
+                                    },
+                                    "closure": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "endT",
+                                    "initialL",
+                                    "finalL",
+                                    "deltaL",
+                                    "cp",
+                                    "cv",
+                                    "gamma",
+                                    "deltaH",
+                                    "deltaS",
+                                    "heat",
+                                    "work",
+                                    "deltaU",
+                                    "closure"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "raw",
+                            "field",
+                            "learned",
+                            "reference"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sensitivity": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "formula": {
+                                "type": "string",
+                                "enum": [
+                                  "H2O",
+                                  "CH4",
+                                  "NH3",
+                                  "CO2",
+                                  "O2",
+                                  "N2",
+                                  "CH2O",
+                                  "HO",
+                                  "NH",
+                                  "H2"
+                                ]
+                              },
+                              "endT": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "heat": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "cp": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "formula",
+                              "endT",
+                              "heat",
+                              "cp"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 0,
+                          "maxItems": 10
+                        },
+                        "outside": {
+                          "type": "boolean"
+                        },
+                        "url": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "naturalProxy": {
+                          "oneOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "T": {
+                                "type": "number"
+                              },
+                              "raw": {
+                                "type": "object",
+                                "properties": {
+                                  "cp": {
+                                    "type": "number"
+                                  },
+                                  "h": {
+                                    "type": "number"
+                                  },
+                                  "s": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "cp",
+                                  "h",
+                                  "s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "field": {
+                                "type": "object",
+                                "properties": {
+                                  "cp": {
+                                    "type": "number"
+                                  },
+                                  "h": {
+                                    "type": "number"
+                                  },
+                                  "s": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "cp",
+                                  "h",
+                                  "s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "learned": {
+                                "type": "object",
+                                "properties": {
+                                  "cp": {
+                                    "type": "number"
+                                  },
+                                  "h": {
+                                    "type": "number"
+                                  },
+                                  "s": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "cp",
+                                  "h",
+                                  "s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "reference": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "cp": {
+                                        "type": "number"
+                                      },
+                                      "h": {
+                                        "type": "number"
+                                      },
+                                      "s": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "cp",
+                                      "h",
+                                      "s"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "T",
+                              "raw",
+                              "field",
+                              "learned",
+                              "reference"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 6,
+                          "maxItems": 6
+                        },
+                        "summary": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "cp": {
+                                  "type": "object",
+                                  "properties": {
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6
+                                    },
+                                    "raw": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "type": "number"
+                                    },
+                                    "learned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "count",
+                                    "raw",
+                                    "field",
+                                    "learned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "h": {
+                                  "type": "object",
+                                  "properties": {
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6
+                                    },
+                                    "raw": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "type": "number"
+                                    },
+                                    "learned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "count",
+                                    "raw",
+                                    "field",
+                                    "learned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "s": {
+                                  "type": "object",
+                                  "properties": {
+                                    "count": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6
+                                    },
+                                    "raw": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "type": "number"
+                                    },
+                                    "learned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "count",
+                                    "raw",
+                                    "field",
+                                    "learned"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "cp",
+                                "h",
+                                "s"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "meta",
+                        "request",
+                        "end",
+                        "sensitivity",
+                        "outside",
+                        "url",
+                        "naturalProxy",
+                        "rows",
+                        "summary"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "electric": {
+                      "type": "object",
+                      "properties": {
+                        "request": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": -0.02,
+                                "maximum": 0.02
+                              },
+                              "minItems": 3,
+                              "maxItems": 3
+                            },
+                            "data": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "formula": {
+                                    "type": "string",
+                                    "enum": [
+                                      "H2O",
+                                      "CH4",
+                                      "NH3",
+                                      "CO2",
+                                      "O2",
+                                      "N2",
+                                      "CH2O",
+                                      "HO",
+                                      "NH",
+                                      "H2"
+                                    ]
+                                  },
+                                  "alpha": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "formula",
+                                  "alpha"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 0,
+                              "maxItems": 10
+                            }
+                          },
+                          "required": [
+                            "field",
+                            "data"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "measurement": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "step": {
+                                  "type": "number"
+                                },
+                                "diff": {
+                                  "type": "number"
+                                },
+                                "skew": {
+                                  "type": "number"
+                                },
+                                "stable": {
+                                  "type": "boolean"
+                                },
+                                "tensor": {
+                                  "oneOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "alpha": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "step",
+                                "diff",
+                                "skew",
+                                "stable",
+                                "tensor",
+                                "alpha"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "field": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "permanent": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 3,
+                                  "maxItems": 3
+                                },
+                                "dipole": {
+                                  "type": "number"
+                                },
+                                "induced": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 3,
+                                  "maxItems": 3
+                                },
+                                "magnitude": {
+                                  "type": "number"
+                                },
+                                "open": {
+                                  "type": "boolean"
+                                },
+                                "net": {
+                                  "type": "number"
+                                },
+                                "charges": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 1000000
+                                      },
+                                      "k": {
+                                        "type": "string",
+                                        "enum": [
+                                          "h",
+                                          "c",
+                                          "n",
+                                          "o"
+                                        ]
+                                      },
+                                      "charge": {
+                                        "type": "number"
+                                      },
+                                      "delta": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "k",
+                                      "charge",
+                                      "delta"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 2,
+                                  "maxItems": 12
+                                }
+                              },
+                              "required": [
+                                "permanent",
+                                "dipole",
+                                "induced",
+                                "magnitude",
+                                "open",
+                                "net",
+                                "charges"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "learning": {
+                          "type": "object",
+                          "properties": {
+                            "target": {
+                              "type": "object",
+                              "properties": {
+                                "formula": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "counts": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 12
+                                  },
+                                  "minItems": 4,
+                                  "maxItems": 4
+                                },
+                                "raw": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "formula",
+                                "counts",
+                                "raw"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "positive-atom-ridge-1"
+                              ]
+                            },
+                            "trained": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "beta": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 5,
+                                      "maxItems": 5
+                                    },
+                                    "iterations": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 2000
+                                    },
+                                    "perAtom": {
+                                      "type": "number"
+                                    },
+                                    "predicted": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "beta",
+                                    "iterations",
+                                    "perAtom",
+                                    "predicted"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "formula": {
+                                    "type": "string",
+                                    "enum": [
+                                      "H2O",
+                                      "CH4",
+                                      "NH3",
+                                      "CO2",
+                                      "O2",
+                                      "N2",
+                                      "CH2O",
+                                      "HO",
+                                      "NH",
+                                      "H2"
+                                    ]
+                                  },
+                                  "counts": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 12
+                                    },
+                                    "minItems": 4,
+                                    "maxItems": 4
+                                  },
+                                  "raw": {
+                                    "type": "number"
+                                  },
+                                  "alpha": {
+                                    "type": "number"
+                                  },
+                                  "custom": {
+                                    "type": "boolean"
+                                  },
+                                  "without": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "inner": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "formula",
+                                  "counts",
+                                  "raw",
+                                  "alpha",
+                                  "custom",
+                                  "without",
+                                  "inner"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 0,
+                              "maxItems": 10
+                            },
+                            "source": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "inner": {
+                              "type": "object",
+                              "properties": {
+                                "count": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 10
+                                },
+                                "mae": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "count",
+                                "mae"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "target",
+                            "method",
+                            "trained",
+                            "rows",
+                            "source",
+                            "inner"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "gas": {
+                          "type": "object",
+                          "properties": {
+                            "alpha": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "learned",
+                                "raw",
+                                "none"
+                              ]
+                            },
+                            "route": {
+                              "type": "string",
+                              "enum": [
+                                "field",
+                                "learned"
+                              ]
+                            },
+                            "pressure": {
+                              "type": "number"
+                            },
+                            "start": {
+                              "type": "number"
+                            },
+                            "end": {
+                              "type": "number"
+                            },
+                            "initial": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "final": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "alpha",
+                            "source",
+                            "route",
+                            "pressure",
+                            "start",
+                            "end",
+                            "initial",
+                            "final"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "reference": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "alpha": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dipole": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "alphaUrl": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "dipoleUrl": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "alpha",
+                                "dipole",
+                                "alphaUrl",
+                                "dipoleUrl"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "request",
+                        "measurement",
+                        "field",
+                        "learning",
+                        "gas",
+                        "reference"
                       ],
                       "additionalProperties": false
                     }
@@ -2639,7 +4535,13 @@
                       "nitrogen",
                       "dihydrogen",
                       "exchange",
-                      "formaldehyde"
+                      "formaldehyde",
+                      "amino",
+                      "formyl",
+                      "monoxide",
+                      "methylidyne",
+                      "methylene",
+                      "methyl"
                     ]
                   },
                   "atoms": {
@@ -2884,7 +4786,8 @@
                         "enum": [
                           "light",
                           "others",
-                          "custom"
+                          "custom",
+                          "transfer"
                         ]
                       },
                       "kind": {
@@ -2901,6 +4804,73 @@
                           "depth",
                           "bend"
                         ]
+                      },
+                      "pool": {
+                        "type": "string",
+                        "enum": [
+                          "core",
+                          "extended"
+                        ]
+                      },
+                      "omit": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "H2O",
+                            "CH4",
+                            "NH3",
+                            "CO2",
+                            "O2",
+                            "N2",
+                            "CH2O",
+                            "HO",
+                            "NH",
+                            "H2"
+                          ]
+                        },
+                        "minItems": 0,
+                        "maxItems": 10
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "formula": {
+                              "type": "string",
+                              "enum": [
+                                "H2O",
+                                "CH4",
+                                "NH3",
+                                "CO2",
+                                "O2",
+                                "N2",
+                                "CH2O",
+                                "HO",
+                                "NH",
+                                "H2"
+                              ]
+                            },
+                            "bands": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": 1,
+                                "maximum": 20000
+                              },
+                              "minItems": 1,
+                              "maxItems": 19
+                            }
+                          },
+                          "required": [
+                            "formula",
+                            "bands"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 0,
+                        "maxItems": 10
                       },
                       "bands": {
                         "type": "array",
@@ -2925,6 +4895,120 @@
                     },
                     "minItems": 1,
                     "maxItems": 19
+                  },
+                  "heating": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "heat": {
+                            "type": "number",
+                            "minimum": -5000,
+                            "maximum": 5000
+                          },
+                          "initial": {
+                            "type": "number",
+                            "minimum": 100,
+                            "maximum": 3000
+                          },
+                          "pressure": {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 10000
+                          },
+                          "mmol": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "heat"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "endT": {
+                            "type": "number",
+                            "minimum": 100,
+                            "maximum": 3000
+                          },
+                          "initial": {
+                            "type": "number",
+                            "minimum": 100,
+                            "maximum": 3000
+                          },
+                          "pressure": {
+                            "type": "number",
+                            "minimum": 0.01,
+                            "maximum": 10000
+                          },
+                          "mmol": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "endT"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "probe": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -0.02,
+                          "maximum": 0.02
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "formula": {
+                              "type": "string",
+                              "enum": [
+                                "H2O",
+                                "CH4",
+                                "NH3",
+                                "CO2",
+                                "O2",
+                                "N2",
+                                "CH2O",
+                                "HO",
+                                "NH",
+                                "H2"
+                              ]
+                            },
+                            "alpha": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          },
+                          "required": [
+                            "formula",
+                            "alpha"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 0,
+                        "maxItems": 10
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -5241,7 +7325,13 @@
                       "nitrogen",
                       "dihydrogen",
                       "exchange",
-                      "formaldehyde"
+                      "formaldehyde",
+                      "amino",
+                      "formyl",
+                      "monoxide",
+                      "methylidyne",
+                      "methylene",
+                      "methyl"
                     ]
                   },
                   "atoms": {

@@ -855,7 +855,8 @@ function createSpaceCanvas(canvas, api) {
       const y =
         Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
       if (opt.labels || opt.level === 'atom') {
-        const name = (i ? 'B   ' : 'A   ') + model.label;
+        const side=control.setup.calibration?.fit.transfer?.liveControl ? (i?'B · 迁移  ':'A · 原参数  '):(i?'B   ':'A   ');
+        const name = side + model.label;
         ctx.save();
         ctx.font = 'bold 14px "Segoe UI",sans-serif';
         const width = ctx.measureText(name).width + 22;

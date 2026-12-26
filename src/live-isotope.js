@@ -9,6 +9,8 @@ const LiveIsotope = (() => {
   const G = node ? require('./live-thermal-bridge.js') : LiveThermalBridge;
   const Learn = node ? require('./live-transfer.js') : LiveTransfer;
   const C = node ? require('./live-calibration.js') : LiveCalibration;
+  const Heat = node ? require('./live-calorimetry.js') : LiveCalorimetry;
+  const E = node ? require('./live-electric.js') : LiveElectric;
   const Q = D.chemistry,
     Nu = Q.Nu,
     F = Q.Fiber;
@@ -163,7 +165,10 @@ const LiveIsotope = (() => {
     validate(sample.atoms, cfg.target === undefined ? suggest(sample.atoms) : cfg.target);
     const fit = yield* C.fitTask(sample, calibration);
     const input = { ...sample, settings: { ...sample.settings, ...fit.params } };
-    const setup = pair(input, cfg);
+    const target = cfg.target ?? suggest(sample.atoms);
+    const split = !!fit.transfer && target.every((n, i) => n === Nu.light(sample.atoms[i].k));
+    if (fit.transfer) fit.transfer.liveControl = split;
+    const setup = pair(input, cfg, split ? fit.original : null);
     const { study, arms } = setup;
     study.sample = sample;
     study.calibration = fit.request;
@@ -177,7 +182,103 @@ const LiveIsotope = (() => {
       base = pair(sample, { ...study.options, mode });
     }
     setup.calibration = { fit, base, mapping, modes };
+    if (fit.transfer) {
+      const skipped = fit.request.omit;
+      const model = base.arms[0].model;
+      if (
+        Object.keys(Learn.standards).filter((f) => f !== model.formula && !skipped.includes(f))
+          .length >= 2
+      ) {
+        const task = Learn.fitTask(model, [], skipped);
+        while (true) {
+          const r = task.next();
+          if (r.done) {
+            setup.fit = r.value;
+            break;
+          }
+          yield { stage: 'thermal', ...r.value };
+        }
+      }
+      const current = arms[1].model;
+      const cp = (m) => M.Law.state(m, study.options.T).cp;
+      // Re-solve the physical B specimen after omitting each donor in turn.
+      // These are sensitivity checks, not independent reference observations.
+      setup.heldBack = [];
+      for (const d of fit.transfer.donors) {
+        const p = d.omitted;
+        let without = current;
+        if (p.depth !== fit.params.depth || p.bend !== fit.params.bend) {
+          const f = D.blank();
+          Q.configure(f, { ...sample.settings, ...p, drag: 0 });
+          if (sample.reaction) Q.react(f, sample.reaction);
+          const atoms = sample.atoms.map((a, i) => ({
+            ...a,
+            nuclide: study.options.target[i],
+            vx: 0,
+            vy: 0,
+            vz: 0,
+          }));
+          const id = L.place(f, { ...sample, atoms }, { x: 0, y: 0, z: 1.4 });
+          without = M.calculate(f, id);
+        }
+        setup.heldBack.push({
+          formula: d.formula,
+          spectrum: without.spectrum.slice(),
+          linear: without.linear,
+        });
+        d.cpWithout = cp(without);
+        d.deltaCp = d.cpWithout - cp(current);
+        yield { stage: 'sensitivity', formula: d.formula };
+      }
+      study.heating = Heat.defaults(study.options);
+      study.probe = E.defaults();
+      probes.set(setup, { model: yield* E.prepareTask(setup) });
+    }
     return setup;
+  }
+  const probes = new WeakMap();
+  function probe(setup, query = setup.study.probe, show = setup.study.revealed) {
+    const p = probes.get(setup);
+    if (!p) throw Error('电学推演需要结构迁移实验');
+    const heat = heating(setup, undefined, show);
+    // Validate before any cache lookup: NaN, null and sparse slots must
+    // never alias a legitimate field value after serialization.
+    const input = E.controls(
+      query,
+      p.model.basis.map((x) => x.formula),
+    );
+    const key = JSON.stringify([input, !!show]);
+    if (key !== p.key || p.heat !== heat) {
+      p.result = E.predict(p.model, input, heat, show);
+      p.key = key;
+      p.heat = heat;
+    }
+    return p.result;
+  }
+  function setProbe(setup, query) {
+    const result = probe(setup, query);
+    setup.study.probe = structuredClone(result.request);
+    return result;
+  }
+  const heaters = new WeakMap();
+  function heating(setup, query = setup.study.heating, show = setup.study.revealed) {
+    let heat = heaters.get(setup);
+    if (!heat || heat.fit !== setup.fit) {
+      heat = { model: Heat.prepare(setup), fit: setup.fit };
+      heaters.set(setup, heat);
+    }
+    const input = Heat.controls(query);
+    const id = JSON.stringify([input, !!show]);
+    if (id !== heat.key) {
+      heat.last = Heat.predict(heat.model, input, !!show);
+      heat.key = id;
+    }
+    return heat.last;
+  }
+  function setHeating(setup, query) {
+    const value = heating(setup, query);
+    setup.study.heating = { ...value.request };
+    return value;
   }
   function prepare(raw, options = {}, calibration = null) {
     const it = prepareTask(raw, options, calibration);
@@ -187,7 +288,7 @@ const LiveIsotope = (() => {
     } while (!result.done);
     return result.value;
   }
-  function pair(raw, options) {
+  function pair(raw, options, control = null) {
     const cfg = controls(options);
     const { sample } = L.read(raw);
     const atoms = sample.atoms;
@@ -220,14 +321,23 @@ const LiveIsotope = (() => {
       xyz.filter((_, i) => i % 3 === k).reduce((s, x) => s + x, 0) / atoms.length;
     const a = insert(light, 0);
     const equilibrium = M.calculate(w, a).minimum.x;
+    if (control) w.chem.control = { ids: atoms.map((_, i) => a + i), ...control };
+    const initial = control ? M.calculate(w, a).minimum.x : equilibrium;
     const b = insert(target, Math.max(...atoms.map((x) => Math.abs(x.x))) * 2 + 8);
     const xs = equilibrium.filter((_, i) => i % 3 === 0);
     const gap =
       2.12 * Math.max(...Object.values(Q.channels).map((c) => c.r0)) * sample.settings.scale + 0.8;
-    const separation = Math.max(...xs) - Math.min(...xs) + gap;
+    const separation = control
+      ? Math.max(...initial.filter((_, i) => i % 3 === 0)) -
+        center(initial, 0) +
+        center(equilibrium, 0) -
+        Math.min(...xs) +
+        gap
+      : Math.max(...xs) - Math.min(...xs) + gap;
     for (const [j, start] of [a, b].entries()) {
-      const shift = [(j - 0.5) * separation, 0, 1.4].map((x, k) => x - center(equilibrium, k));
-      equilibrium.forEach((x, i) => {
+      const coords = j ? equilibrium : initial;
+      const shift = [(j - 0.5) * separation, 0, 1.4].map((x, k) => x - center(coords, k));
+      coords.forEach((x, i) => {
         D.byId(w, start + Math.floor(i / 3))[axes[i % 3]] = x + shift[i % 3];
       });
     }
@@ -302,6 +412,10 @@ const LiveIsotope = (() => {
   const controlsBySetup = new WeakMap();
   function baseline(setup, rows) {
     if (!setup.calibration) return;
+    if (setup.calibration.fit.transfer?.liveControl) {
+      for (const row of rows) row.B0 = row.A;
+      return;
+    }
     const base = setup.calibration.base;
     let track = controlsBySetup.get(setup);
     if (!track) {
@@ -327,6 +441,8 @@ const LiveIsotope = (() => {
     )
       throw Error('同位素实验记录格式无效');
     const result = prepare(study.sample, study.options, study.calibration);
+    if (Object.hasOwn(study, 'heating')) setHeating(result, study.heating);
+    if (Object.hasOwn(study, 'probe')) setProbe(result, study.probe);
     if (Object.hasOwn(study, 'observedB')) setObservation(result, study.observedB);
     result.study.revealed = study.revealed;
     result.study.trained = study.trained;
@@ -562,10 +678,11 @@ const LiveIsotope = (() => {
         : null;
     return {
       ...fit,
+      ...(fit.transfer ? { geometry: C.geometry(setup.study.sample, after, show) } : {}),
       role:
         fit.request.source === 'custom'
           ? 'unverified'
-          : fit.request.source === 'others'
+          : ['others', 'transfer'].includes(fit.request.source)
             ? 'family'
             : sameMass
               ? 'repeat'
@@ -687,6 +804,8 @@ const LiveIsotope = (() => {
       ...(setup.calibration
         ? { calibration: calibrationSummary(setup, observation.rows, b, show) }
         : {}),
+      ...(study.heating ? { heating: heating(setup, study.heating, show) } : {}),
+      ...(study.probe ? { electric: probe(setup, study.probe, show) } : {}),
       edited: observation.edited,
       until: observation.rows.at(-1)?.frame ?? 0,
       matched,
@@ -710,31 +829,7 @@ const LiveIsotope = (() => {
   }
   // Reference gas heat capacities are held apart from training. Only compare
   // labels with explicit isotope matches and within the common 500–1000 K grid.
-  const gasTables = {
-    HDO: [14940637, 28.02025, 13.79716, 3.742058, -2.416101, 0.123292],
-    'D₂O': [7789200, 28.2551, 15.31189, 5.482086, -3.744321, 0.093623],
-    'D₂': [7782390, 32.684534, -14.841301, 21.064857, -7.204633, -0.066534],
-    HD: [13983205, 31.24992, -7.58919, 9.011375, -1.914415, -0.047793],
-  };
-  function cpReference(m, T) {
-    if (!Number.isFinite(T) || T < 500 || T > 1000 || !m.parentGas || !m.nuclides) return null;
-    const record = gasTables[Nu.sampleName(m)];
-    if (!record) {
-      // A light-only parent may use an explicitly disclosed natural-abundance
-      // proxy. Do not infer a heavy species' heat capacity from its parent.
-      if (!m.nuclides.every((n, i) => n === Nu.light(m.kinds[i]))) return null;
-      const value = Learn.reference(m.formula, T);
-      return value == null ? null : { value, url: Learn.url(m.formula), naturalProxy: true };
-    }
-    if (!reference(m)) return null;
-    const [id, a, b, c, d, e] = record,
-      t = T / 1000;
-    return {
-      value: a + b * t + c * t * t + d * t ** 3 + e / (t * t),
-      url: 'https://webbook.nist.gov/cgi/cbook.cgi?ID=C' + id + '&Mask=1&Type=JANAFG&Table=on',
-      naturalProxy: false,
-    };
-  }
+  const cpReference = Heat.reference;
   function learn(setup, fit = null, show = setup.study.revealed) {
     const { T, pressure } = setup.study.options;
     // Parallel estimates. The thermal learner was trained on original
@@ -743,7 +838,9 @@ const LiveIsotope = (() => {
     const input = setup.calibration?.base || setup;
     const model = input.arms[0].model;
     // The pair must share the same excluded family and the same coefficients.
-    const f = fit || setup.fit || Learn.fit(model);
+    const omitted = setup.study.calibration?.omit ?? [];
+    const f = fit || setup.fit || Learn.fit(model, [], omitted);
+    if (f.trainedOn.some((x) => omitted.includes(x))) throw Error('热容训练集包含已移除物质');
     if (f.heldOut !== model.formula || f.trainedOn.includes(model.formula))
       throw Error('目标物质已进入训练集');
     setup.fit = f;
@@ -862,15 +959,46 @@ const LiveIsotope = (() => {
         (c.ambiguous ? '振型混合或简并，无法唯一指认。' : ''),
     ];
   }
+  function describeProbe(e) {
+    const { measurement: m, learning: l, reference: r, gas: g } = e;
+    const show = (v, units) => (v == null ? '暂无可靠值' : v.toFixed(5) + ' ' + units);
+    return [
+      '弱场探针固定 B 的平衡几何，零场偶极矩 ' +
+        show(e.field?.dipole, 'D') +
+        '，当前场诱导分量 ' +
+        show(e.field?.magnitude, 'D') +
+        '。' +
+        (e.field?.open ? '存在部分占据轨道。' : ''),
+      '平均极化率体积，原始 ' +
+        show(m?.alpha, 'Å³') +
+        '，用 ' +
+        l.rows.length +
+        ' 种其他物质学习后 ' +
+        show(l.trained?.predicted, 'Å³') +
+        '。' +
+        (r
+          ? '可匹配的表值为 ' + show(r.alpha, 'Å³') + '，永久偶极矩为 ' + show(r.dipole, 'D') + '。'
+          : '未使用目标表值。'),
+      '定压过程的相对介电常数只估计诱导电子贡献，' +
+        (g.initial != null && g.final != null
+          ? g.initial.toFixed(8) + ' → ' + g.final.toFixed(8)
+          : '缺少适用的极化率') +
+        '。不含永久偶极取向效应。',
+    ];
+  }
   function describe(tape) {
     const reportRow = report(tape, undefined, true);
-    const { A, B, shift, edited, until, options } = reportRow;
+    const { A, B, shift, edited, until, options, heating: heat } = reportRow;
+    const transfer = reportRow.calibration?.transfer;
+    const split = transfer?.liveControl;
     return [
-      '同位素对照 · ' +
+      (split ? '受力对照 · ' : '同位素对照 · ') +
         A.label +
         ' / ' +
         B.label +
-        '。同一势能面、同一平衡几何，各注入 ' +
+        (split
+          ? '。A 保留原受力，B 使用迁移受力。质量相同，各注入 '
+          : '。同一势能面、同一平衡几何，各注入 ') +
         options.work +
         ' eV，统计至第 ' +
         until +
@@ -891,6 +1019,60 @@ const LiveIsotope = (() => {
         '%。' +
         '这是模型推算，未模拟凝结或固体晶格。',
       ...(reportRow.calibration ? describeCalibration(reportRow) : []),
+      ...(reportRow.calibration?.geometry?.note ? [reportRow.calibration.geometry.note] : []),
+      ...(heat
+        ? [
+            '结构迁移排除 ' +
+              heat.meta.formula +
+              ' 及其同位素。' +
+              transfer.donors.length +
+              ' 种光谱中，' +
+              transfer.donors.filter((d) => d.angleWeight + d.stretchWeight > 0).length +
+              ' 种有直接权重。' +
+              (heat.meta.outside ? '热容涉及结构或条件外推。' : '') +
+              (heat.outside ? '温度超出验证区间。' : ''),
+            (heat.meta.recommended === 'field'
+              ? '建议先用结构迁移。同类热容训练集没有更少振动模式的样本，同模式数的样本不足两种。'
+              : '建议先用联合估计。') + '建议只看训练覆盖，揭示后也不更换路径。',
+            '定压推演 · ' +
+              heat.request.mmol +
+              ' mmol，' +
+              heat.request.pressure +
+              ' kPa，从 ' +
+              heat.request.initial +
+              ' K 开始。' +
+              (heat.request.heat != null
+                ? '吸热 ' + heat.request.heat.toFixed(4) + ' J。'
+                : '指定终温 ' + heat.request.endT.toFixed(4) + ' K。') +
+              ['raw', 'field', 'learned', 'reference']
+                .flatMap((k, i) => {
+                  const r = heat.end[k];
+                  return r
+                    ? [
+                        ['原参数', '结构迁移', '联合估计', '气相参考换算'][i] +
+                          '得到 ' +
+                          r.endT.toFixed(3) +
+                          ' K、' +
+                          r.heat.toFixed(3) +
+                          ' J，膨胀功 ' +
+                          r.work.toFixed(4) +
+                          ' J。',
+                      ]
+                    : [];
+                })
+                .join(''),
+            ...(heat.summary
+              ? [
+                  '六个温点的热容平均绝对误差分别为 ' +
+                    ['raw', 'field', 'learned']
+                      .map((k) => heat.summary.cp[k].toFixed(4))
+                      .join('、') +
+                    ' J/(mol·K)，顺序为原参数、结构迁移和联合估计。焓变、熵变与参考终温共用热容数据。',
+                ]
+              : []),
+          ]
+        : []),
+      ...(reportRow.electric ? describeProbe(reportRow.electric) : []),
       ...(reportRow.followup ? [reportRow.followup.finding + reportRow.followup.reason] : []),
       ...reportRow.devices.map((device) => {
         const row = device.rows.at(-1);
@@ -1009,9 +1191,13 @@ const LiveIsotope = (() => {
     device = null,
     calibration = null,
     observedB = undefined,
+    heatRequest = undefined,
+    probeRequest = undefined,
   ) {
     const setup = prepare(sample, options, calibration);
     if (observedB !== undefined) setObservation(setup, observedB);
+    if (heatRequest !== undefined) setHeating(setup, heatRequest);
+    if (probeRequest !== undefined) setProbe(setup, probeRequest);
     const w = setup.w;
     const rows = [samplePoint(w, setup.arms)];
     for (let i = 0; i < setup.study.options.stop; i++)
@@ -1054,6 +1240,10 @@ const LiveIsotope = (() => {
     describe,
     learn,
     cpReference,
+    heating,
+    setHeating,
+    probe,
+    setProbe,
     controls,
     suggest,
     substitute,

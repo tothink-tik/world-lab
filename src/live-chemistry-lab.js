@@ -21,7 +21,13 @@ const LiveChemistryLab = (() => {
     ...labels,
     dihydrogen: '氢气 · 从质子与电子开始',
     exchange: '三体碰撞 · O–H 与 N',
-    formaldehyde: '甲醛 · 未参与训练',
+    formaldehyde: '甲醛 · 混合键',
+    amino: '氨基自由基 NH₂ · 留出',
+    formyl: '甲酰自由基 HCO · 留出',
+    monoxide: '一氧化碳 CO · 留出',
+    methylidyne: '次甲基自由基 CH · 留出',
+    methylene: '亚甲基 CH₂ · 新样本',
+    methyl: '甲基自由基 CH₃ · 新样本',
   };
   const references = {
     H2O: ['水', 7732185, 'ho', 2, 0.958, 104.4776],
@@ -61,7 +67,18 @@ const LiveChemistryLab = (() => {
     const row = references[g.formula];
     return (
       (!!row && g.bonds.length === row[3] && g.bonds.every((p) => p.type === row[2])) ||
-      { H2: 'hh', HO: 'ho', NH: 'hn', CH2O: 'ch,ch,co' }[g.formula] ===
+      {
+        H2: 'hh',
+        HO: 'ho',
+        NH: 'hn',
+        CH2O: 'ch,ch,co',
+        NH2: 'hn,hn',
+        CHO: 'ch,co',
+        CO: 'co',
+        CH: 'ch',
+        CH2: 'ch,ch',
+        CH3: 'ch,ch,ch',
+      }[g.formula] ===
         g.bonds
           .map((p) => p.type)
           .sort()
@@ -455,6 +472,33 @@ const LiveChemistryLab = (() => {
           seed(k, a.x, a.y, a.z, b.x, b.y, b.z);
         }
       }
+    } else if (name === 'amino') {
+      seed('n', 0, 0, 0);
+      for (const side of [-1, 1]) seed('h', 0.64, side * 0.86, 0, -0.006, -side * 0.012);
+    } else if (name === 'formyl') {
+      seed('c', 0, 0, 0);
+      seed('o', 1.24, 0, 0, -0.012);
+      seed('h', -0.57, 1.03, 0, 0.006, -0.012);
+    } else if (name === 'monoxide') {
+      // Keep the existing generic C–O potential. Its order is an approximation for CO.
+      seed('c', -0.73, 0, 0, 0.009);
+      seed('o', 0.73, 0, 0, -0.009);
+    } else if (name === 'methylidyne') {
+      seed('c', -0.72, 0, 0, 0.001);
+      seed('h', 0.72, 0, 0, -0.016);
+    } else if (name === 'methylene' || name === 'methyl') {
+      // Freeze model choices before attaching external evaluation data.
+      // A small out-of-plane tilt avoids an unstable exact planar saddle
+      // in the generic four-coordinate carbon potential.
+      seed('c', 0, 0, 0);
+      const count = name === 'methyl' ? 3 : 2;
+      for (let j = 0; j < count; j++) {
+        const phi = (j * 2 * Math.PI) / count;
+        const x = 1.05 * Math.cos(phi),
+          y = 1.05 * Math.sin(phi),
+          z = count === 2 ? 0.65 : 0.3;
+        seed('h', x, y, z, -0.013 * x, -0.013 * y, -0.013 * z);
+      }
     } else if (name === 'formaldehyde') {
       seed('c', 0, 0, 0);
       seed('o', 1.4, 0, 0, -0.016);
@@ -544,7 +588,7 @@ const LiveChemistryLab = (() => {
       frame: w.frame,
       atoms,
       edges,
-      settings: { ...Q.params(w) },
+      settings: { ...Q.settingsFor(w, group.ids, true) },
       ...(w.chem?.reaction ? { reaction: { ...w.chem.reaction } } : {}),
     };
   }

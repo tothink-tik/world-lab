@@ -1,0 +1,1775 @@
+{
+  "version": "world-lab/isotope-report-1",
+  "options": {
+    "T": 700,
+    "pressure": 101.325,
+    "work": 0.003,
+    "stop": 720,
+    "mode": 0,
+    "target": [
+      14,
+      1,
+      1
+    ]
+  },
+  "sourceFrame": 150,
+  "calibration": {
+    "request": {
+      "source": "transfer",
+      "kind": "fundamental",
+      "vary": "joint",
+      "pool": "extended",
+      "omit": [],
+      "data": []
+    },
+    "formula": "NH2",
+    "keys": [
+      "depth",
+      "bend"
+    ],
+    "original": {
+      "depth": 1,
+      "bend": 1
+    },
+    "params": {
+      "depth": 1.1197713,
+      "bend": 0.596085
+    },
+    "reason": "transfer",
+    "history": [
+      {
+        "depth": 1,
+        "bend": 1,
+        "loss": 0.1157341
+      },
+      {
+        "depth": 1.1197713,
+        "bend": 0.596085,
+        "loss": 0.031165
+      }
+    ],
+    "training": [
+      {
+        "formula": "H2O",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7732185&charge=0",
+        "bands": [
+          1595,
+          3657,
+          3756
+        ],
+        "before": [
+          1881.1215538,
+          3544.5788112,
+          3595.2447513
+        ],
+        "after": [
+          1594.9907723,
+          3679.4823495,
+          3733.0717124
+        ]
+      },
+      {
+        "formula": "CH4",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=74828&charge=0",
+        "bands": [
+          1306,
+          1306,
+          1306,
+          1534,
+          1534,
+          2917,
+          3019,
+          3019,
+          3019
+        ],
+        "before": [
+          1699.6374117,
+          1699.6374206,
+          1699.6374344,
+          1906.8668193,
+          1906.8668348,
+          2940.9890728,
+          3113.8598788,
+          3113.8598801,
+          3113.859881
+        ],
+        "after": [
+          1331.19546,
+          1331.1954778,
+          1331.1954855,
+          1490.8288905,
+          1490.8289104,
+          2871.3462811,
+          3034.6814987,
+          3034.681499,
+          3034.6815008
+        ]
+      },
+      {
+        "formula": "NH3",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7664417&charge=0",
+        "bands": [
+          950,
+          1627,
+          1627,
+          3337,
+          3444,
+          3444
+        ],
+        "before": [
+          1431.4151964,
+          1926.7506016,
+          1926.7506209,
+          3068.4496384,
+          3162.6239404,
+          3162.6239617
+        ],
+        "after": [
+          1114.9435703,
+          1501.7228061,
+          1501.722842,
+          3341.5553712,
+          3441.9155715,
+          3441.9155965
+        ]
+      },
+      {
+        "formula": "CO2",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=124389&charge=0",
+        "bands": [
+          667,
+          667,
+          1333,
+          2349
+        ],
+        "before": [
+          805.5268677,
+          805.5268679,
+          1144.1759243,
+          2190.6768566
+        ],
+        "after": [
+          667.000133,
+          667.0001334,
+          1278.8326233,
+          2448.4950012
+        ]
+      },
+      {
+        "formula": "O2",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7782447&charge=0",
+        "bands": [
+          1556
+        ],
+        "before": [
+          1384.4313989
+        ],
+        "after": [
+          1555.999274
+        ]
+      },
+      {
+        "formula": "N2",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=7727379&charge=0",
+        "bands": [
+          2330
+        ],
+        "before": [
+          2301.0682732
+        ],
+        "after": [
+          2329.9998835
+        ]
+      },
+      {
+        "formula": "CH2O",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=50000&charge=0",
+        "bands": [
+          1167,
+          1249,
+          1500,
+          1746,
+          2782,
+          2843
+        ],
+        "before": [
+          1139.7149597,
+          1263.3906476,
+          1557.3037942,
+          1999.8983634,
+          3044.9110996,
+          3113.6562118
+        ],
+        "after": [
+          1110.467294,
+          1231.3763651,
+          1449.5813981,
+          1915.6806914,
+          2788.8932011,
+          2851.0745911
+        ]
+      },
+      {
+        "formula": "HO",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=3352576&charge=0",
+        "bands": [
+          3570
+        ],
+        "before": [
+          3664.6562413
+        ],
+        "after": [
+          3570.000005
+        ]
+      },
+      {
+        "formula": "NH",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=13774920&charge=0",
+        "bands": [
+          3126
+        ],
+        "before": [
+          3233.3035274
+        ],
+        "after": [
+          3126.0000122
+        ]
+      },
+      {
+        "formula": "H2",
+        "url": "https://cccbdb.nist.gov/exp2x.asp?casno=1333740&charge=0",
+        "bands": [
+          4161
+        ],
+        "before": [
+          4358.2541375
+        ],
+        "after": [
+          4161.0000271
+        ]
+      }
+    ],
+    "transfer": {
+      "method": "local-stiffness-1",
+      "shape": {
+        "families": [
+          "hn"
+        ],
+        "atoms": 3,
+        "chargeH": 0.1634994,
+        "orders": [
+          1,
+          0,
+          0
+        ],
+        "hydrogen": 1
+      },
+      "stretch": {
+        "slope": 0.9073772,
+        "shift": 0.1131245,
+        "folds": [
+          {
+            "formula": "H2O",
+            "estimated": 0.0855534,
+            "actual": 0.0752387
+          },
+          {
+            "formula": "CH4",
+            "estimated": 0.1144182,
+            "actual": -0.0479299
+          },
+          {
+            "formula": "NH3",
+            "estimated": 0.0072757,
+            "actual": 0.1712434
+          }
+        ]
+      },
+      "angular": {
+        "slope": 1,
+        "shift": -0.4042476,
+        "folds": [
+          {
+            "formula": "H2O",
+            "estimated": -0.4115878,
+            "actual": -0.3305336
+          },
+          {
+            "formula": "CH4",
+            "estimated": -0.3856747,
+            "actual": -0.4922584
+          },
+          {
+            "formula": "NH3",
+            "estimated": -0.3753165,
+            "actual": -0.5004351
+          },
+          {
+            "formula": "CO2",
+            "estimated": -0.3892049,
+            "actual": -0.3774126
+          }
+        ]
+      },
+      "donors": [
+        {
+          "formula": "H2O",
+          "custom": false,
+          "shape": {
+            "families": [
+              "ho"
+            ],
+            "atoms": 3,
+            "chargeH": 0.3604668,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0.1089831,
+          "angleWeight": 0.2702016,
+          "fit": {
+            "depth": 1.0781415,
+            "bend": 0.6664619
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.1001857
+            },
+            {
+              "depth": 1.0782525,
+              "bend": 0.6662554,
+              "loss": 0.0050024
+            },
+            {
+              "depth": 1.0781415,
+              "bend": 0.6664619,
+              "loss": 0.0050019
+            }
+          ],
+          "omitted": {
+            "depth": 1.0752452,
+            "bend": 0.604056
+          },
+          "cpWithout": 38.421942,
+          "deltaCp": 0.160331
+        },
+        {
+          "formula": "CH4",
+          "custom": false,
+          "shape": {
+            "families": [
+              "ch"
+            ],
+            "atoms": 5,
+            "chargeH": 0.0232775,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0.1031336,
+          "angleWeight": 0.0994016,
+          "fit": {
+            "depth": 0.9532006,
+            "bend": 0.6412547
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.1843409
+            },
+            {
+              "depth": 0.9541722,
+              "bend": 0.6400801,
+              "loss": 0.0184282
+            },
+            {
+              "depth": 0.9532006,
+              "bend": 0.6412547,
+              "loss": 0.0184227
+            }
+          ],
+          "omitted": {
+            "depth": 1.1581291,
+            "bend": 0.5819682
+          },
+          "cpWithout": 38.1677186,
+          "deltaCp": -0.0938924
+        },
+        {
+          "formula": "NH3",
+          "custom": false,
+          "shape": {
+            "families": [
+              "hn"
+            ],
+            "atoms": 4,
+            "chargeH": 0.1759081,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0.6415889,
+          "angleWeight": 0.3277711,
+          "fit": {
+            "depth": 1.1867796,
+            "bend": 0.5108504
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.2028219
+            },
+            {
+              "depth": 1.1511895,
+              "bend": 0.5769498,
+              "loss": 0.0869691
+            },
+            {
+              "depth": 1.1868239,
+              "bend": 0.5108118,
+              "loss": 0.0800767
+            },
+            {
+              "depth": 1.1867796,
+              "bend": 0.5108504,
+              "loss": 0.0800767
+            }
+          ],
+          "omitted": {
+            "depth": 1.0074283,
+            "bend": 0.6943712
+          },
+          "cpWithout": 38.3726477,
+          "deltaCp": 0.1110367
+        },
+        {
+          "formula": "CO2",
+          "custom": false,
+          "shape": {
+            "families": [
+              "co"
+            ],
+            "atoms": 3,
+            "chargeH": 0,
+            "orders": [
+              0,
+              1,
+              0
+            ],
+            "hydrogen": 0
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0.2702016,
+          "fit": {
+            "depth": 1.2492283,
+            "bend": 0.5488453
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.1576556
+            },
+            {
+              "depth": 1.2262995,
+              "bend": 0.5769498,
+              "loss": 0.0320425
+            },
+            {
+              "depth": 1.2492283,
+              "bend": 0.5488453,
+              "loss": 0.0293337
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.5901919
+          },
+          "cpWithout": 38.2884545,
+          "deltaCp": 0.0268436
+        },
+        {
+          "formula": "O2",
+          "custom": false,
+          "shape": {
+            "families": [
+              "oo"
+            ],
+            "atoms": 2,
+            "chargeH": 0,
+            "orders": [
+              0,
+              1,
+              0
+            ],
+            "hydrogen": 0
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 1.263211,
+            "bend": 1
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.1168289
+            },
+            {
+              "depth": 1.263211,
+              "bend": 1,
+              "loss": 5e-7
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        },
+        {
+          "formula": "N2",
+          "custom": false,
+          "shape": {
+            "families": [
+              "nn"
+            ],
+            "atoms": 2,
+            "chargeH": 0,
+            "orders": [
+              0,
+              0,
+              1
+            ],
+            "hydrogen": 0
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 1.0253043,
+            "bend": 1
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.0124948
+            },
+            {
+              "depth": 1.0253043,
+              "bend": 1,
+              "loss": 1e-7
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        },
+        {
+          "formula": "CH2O",
+          "custom": false,
+          "shape": {
+            "families": [
+              "ch",
+              "co"
+            ],
+            "atoms": 4,
+            "chargeH": 0.0615937,
+            "orders": [
+              0.6666667,
+              0.3333333,
+              0
+            ],
+            "hydrogen": 0.6666667
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 0.837893,
+            "bend": 1.1337512
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.0784791
+            },
+            {
+              "depth": 0.8277091,
+              "bend": 1.1618234,
+              "loss": 0.0459055
+            },
+            {
+              "depth": 0.8392062,
+              "bend": 1.1302057,
+              "loss": 0.0455627
+            },
+            {
+              "depth": 0.8377141,
+              "bend": 1.1342356,
+              "loss": 0.0455568
+            },
+            {
+              "depth": 0.8379216,
+              "bend": 1.1336737,
+              "loss": 0.0455567
+            },
+            {
+              "depth": 0.837893,
+              "bend": 1.1337512,
+              "loss": 0.0455567
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        },
+        {
+          "formula": "HO",
+          "custom": false,
+          "shape": {
+            "families": [
+              "ho"
+            ],
+            "atoms": 2,
+            "chargeH": 0.351611,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 0.9462024,
+            "bend": 1
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.0261689
+            },
+            {
+              "depth": 0.9462823,
+              "bend": 1,
+              "loss": 0.0000399
+            },
+            {
+              "depth": 0.9462024,
+              "bend": 1,
+              "loss": 0
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        },
+        {
+          "formula": "NH",
+          "custom": false,
+          "shape": {
+            "families": [
+              "hn"
+            ],
+            "atoms": 2,
+            "chargeH": 0.1529176,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 0.9301825,
+            "bend": 1
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.0337501
+            },
+            {
+              "depth": 0.9303502,
+              "bend": 1,
+              "loss": 0.0000838
+            },
+            {
+              "depth": 0.9301825,
+              "bend": 1,
+              "loss": 0
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        },
+        {
+          "formula": "H2",
+          "custom": false,
+          "shape": {
+            "families": [
+              "hh"
+            ],
+            "atoms": 2,
+            "chargeH": 0,
+            "orders": [
+              1,
+              0,
+              0
+            ],
+            "hydrogen": 1
+          },
+          "stretchWeight": 0,
+          "angleWeight": 0,
+          "fit": {
+            "depth": 0.9061956,
+            "bend": 1
+          },
+          "history": [
+            {
+              "depth": 1,
+              "bend": 1,
+              "loss": 0.0463161
+            },
+            {
+              "depth": 0.9064652,
+              "bend": 1,
+              "loss": 0.0001395
+            },
+            {
+              "depth": 0.9061956,
+              "bend": 1,
+              "loss": 0
+            }
+          ],
+          "omitted": {
+            "depth": 1.1197713,
+            "bend": 0.596085
+          },
+          "cpWithout": 38.261611,
+          "deltaCp": 0
+        }
+      ],
+      "liveControl": true
+    },
+    "geometry": {
+      "rows": [
+        {
+          "key": "HN",
+          "count": 2,
+          "unit": "Å",
+          "value": 1.01,
+          "reference": 1.024,
+          "delta": -0.014
+        },
+        {
+          "key": "HNH",
+          "count": 1,
+          "unit": "°",
+          "value": 106.7,
+          "reference": 103.4,
+          "delta": 3.3
+        }
+      ],
+      "note": "H–N–H 与表值相差 3.30°。弯曲刚度决定偏离平衡角后的回复力。若要解释弯曲频率偏差，还要检查平衡角和电子态。",
+      "shared": false,
+      "url": "https://cccbdb.nist.gov/exp2x.asp?casno=13770406&charge=0"
+    },
+    "role": "family",
+    "baselineMode": 0,
+    "baselineLightMode": 0,
+    "overlap": 0.9997464,
+    "ambiguous": false,
+    "measurement": {
+      "cycles": 3,
+      "periodFs": 18.7569178,
+      "nu": 1778.3523866,
+      "spreadPct": 0.0047211
+    },
+    "before": [
+      1778.843033,
+      3100.2422288,
+      3157.4107003
+    ],
+    "after": [
+      1454.0512221,
+      3278.9662674,
+      3341.148197
+    ],
+    "maeBefore": 181.3967013,
+    "maeAfter": 47.6877474,
+    "cp": {
+      "T": 700,
+      "before": 37.395294,
+      "after": 38.261611,
+      "contributions": [
+        {
+          "beforeMode": 0,
+          "afterMode": 0,
+          "overlap": 0.9997464,
+          "ambiguous": false,
+          "before": 3.025184,
+          "after": 4.1467494,
+          "delta": 1.1215654
+        },
+        {
+          "beforeMode": 1,
+          "afterMode": 1,
+          "overlap": 0.9997464,
+          "ambiguous": false,
+          "before": 0.5787349,
+          "after": 0.4478865,
+          "delta": -0.1308484
+        },
+        {
+          "beforeMode": 2,
+          "afterMode": 2,
+          "overlap": 1,
+          "ambiguous": false,
+          "before": 0.5335247,
+          "after": 0.4091246,
+          "delta": -0.1244001
+        }
+      ],
+      "residual": 0,
+      "reference": 38.2588232,
+      "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13770406&Mask=1&Type=JANAFG&Table=on",
+      "naturalProxy": true,
+      "series": [
+        {
+          "T": 500,
+          "before": 34.7432947,
+          "after": 35.6551435,
+          "actual": 35.5324865
+        },
+        {
+          "T": 600,
+          "before": 35.9608243,
+          "after": 36.9243112,
+          "actual": 36.8490686
+        },
+        {
+          "T": 700,
+          "before": 37.395294,
+          "after": 38.261611,
+          "actual": 38.2588232
+        },
+        {
+          "T": 800,
+          "before": 38.9406256,
+          "after": 39.6404221,
+          "actual": 39.7114961
+        },
+        {
+          "T": 900,
+          "before": 40.5072641,
+          "after": 41.0265347,
+          "actual": 41.1673347
+        },
+        {
+          "T": 1000,
+          "before": 42.0292098,
+          "after": 42.3830822,
+          "actual": 42.591133
+        }
+      ],
+      "maeBefore": 0.7556383,
+      "maeAfter": 0.1034354
+    }
+  },
+  "heating": {
+    "meta": {
+      "method": "isobaric-transfer-1",
+      "formula": "NH2",
+      "label": "NH₂",
+      "thermalWeight": 1,
+      "recommended": "field",
+      "support": {
+        "modes": 3,
+        "coverage": [
+          {
+            "formula": "H2O",
+            "modes": 3
+          },
+          {
+            "formula": "CH4",
+            "modes": 9
+          },
+          {
+            "formula": "NH3",
+            "modes": 6
+          },
+          {
+            "formula": "CO2",
+            "modes": 4
+          }
+        ]
+      },
+      "thermalSources": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "correction": {
+        "sources": [],
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "outside": true
+    },
+    "request": {
+      "initial": 700,
+      "pressure": 101.325,
+      "mmol": 20,
+      "heat": 150
+    },
+    "end": {
+      "raw": {
+        "endT": 892.8604337,
+        "initialL": 1.1488031,
+        "finalL": 1.4653155,
+        "deltaL": 0.3165124,
+        "cp": 40.3962555,
+        "cv": 32.0817928,
+        "gamma": 1.2591645,
+        "deltaH": 7500,
+        "deltaS": 9.4486094,
+        "heat": 150,
+        "work": 32.0706173,
+        "deltaU": 117.9293827,
+        "closure": 0
+      },
+      "field": {
+        "endT": 889.541293,
+        "initialL": 1.1488031,
+        "finalL": 1.4598683,
+        "deltaL": 0.3110652,
+        "cp": 40.8823413,
+        "cv": 32.5678787,
+        "gamma": 1.2552964,
+        "deltaH": 7500,
+        "deltaS": 9.4692492,
+        "heat": 150,
+        "work": 31.5186799,
+        "deltaU": 118.4813201,
+        "closure": 0
+      },
+      "learned": {
+        "endT": 887.3025435,
+        "initialL": 1.1488031,
+        "finalL": 1.4561942,
+        "deltaL": 0.3073911,
+        "cp": 41.3963047,
+        "cv": 33.0818421,
+        "gamma": 1.2513301,
+        "deltaH": 7500,
+        "deltaS": 9.4815152,
+        "heat": 150,
+        "work": 31.1463999,
+        "deltaU": 118.8536001,
+        "closure": 0
+      },
+      "reference": {
+        "endT": 889.2332463,
+        "initialL": 1.1488031,
+        "finalL": 1.4593628,
+        "deltaL": 0.3105596,
+        "cp": 41.0115265,
+        "cv": 32.6970639,
+        "gamma": 1.2542877,
+        "deltaH": 7500,
+        "deltaS": 9.4703637,
+        "heat": 150,
+        "work": 31.4674551,
+        "deltaU": 118.5325449,
+        "closure": 0
+      }
+    },
+    "sensitivity": [
+      {
+        "formula": "H2O",
+        "endT": 888.6529549,
+        "heat": 150,
+        "cp": 41.0914304
+      },
+      {
+        "formula": "CH4",
+        "endT": 890.1145724,
+        "heat": 150,
+        "cp": 40.7396462
+      },
+      {
+        "formula": "NH3",
+        "endT": 888.5276189,
+        "heat": 150,
+        "cp": 41.1897404
+      },
+      {
+        "formula": "CO2",
+        "endT": 889.4266288,
+        "heat": 150,
+        "cp": 40.9031949
+      },
+      {
+        "formula": "O2",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      },
+      {
+        "formula": "N2",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      },
+      {
+        "formula": "CH2O",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      },
+      {
+        "formula": "HO",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      },
+      {
+        "formula": "NH",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      },
+      {
+        "formula": "H2",
+        "endT": 889.541293,
+        "heat": 150,
+        "cp": 40.8823413
+      }
+    ],
+    "outside": false,
+    "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C13770406&Mask=1&Type=JANAFG&Table=on",
+    "naturalProxy": true,
+    "rows": [
+      {
+        "T": 500,
+        "raw": {
+          "cp": 34.7432947,
+          "h": 0,
+          "s": 0
+        },
+        "field": {
+          "cp": 35.6551435,
+          "h": 0,
+          "s": 0
+        },
+        "learned": {
+          "cp": 35.9239382,
+          "h": 0,
+          "s": 0
+        },
+        "reference": {
+          "h": 0,
+          "s": 0,
+          "cp": 35.5324865
+        }
+      },
+      {
+        "T": 600,
+        "raw": {
+          "cp": 35.9608243,
+          "h": 3532.9331809,
+          "s": 6.4379274
+        },
+        "field": {
+          "cp": 36.9243112,
+          "h": 3628.2861953,
+          "s": 6.6116337
+        },
+        "learned": {
+          "cp": 37.2709179,
+          "h": 3659.0559145,
+          "s": 6.6675183
+        },
+        "reference": {
+          "h": 3618.0415707,
+          "s": 6.5928234,
+          "cp": 36.8490686
+        }
+      },
+      {
+        "T": 700,
+        "raw": {
+          "cp": 37.395294,
+          "h": 7199.3903642,
+          "s": 12.0869547
+        },
+        "field": {
+          "cp": 38.261611,
+          "h": 7387.1186212,
+          "s": 12.4032521
+        },
+        "learned": {
+          "cp": 38.6856144,
+          "h": 7456.4399975,
+          "s": 12.5184109
+        },
+        "reference": {
+          "h": 7372.8926411,
+          "s": 12.3781604,
+          "cp": 38.2588232
+        }
+      },
+      {
+        "T": 800,
+        "raw": {
+          "cp": 38.9406256,
+          "h": 11015.6684079,
+          "s": 17.1805866
+        },
+        "field": {
+          "cp": 39.6404221,
+          "h": 11282.0047787,
+          "s": 17.602099
+        },
+        "learned": {
+          "cp": 40.1350544,
+          "h": 11397.3496399,
+          "s": 17.7786084
+        },
+        "reference": {
+          "h": 11271.226344,
+          "s": 17.581501,
+          "cp": 39.7114961
+        }
+      },
+      {
+        "T": 900,
+        "raw": {
+          "cp": 40.5072641,
+          "h": 14988.1985223,
+          "s": 21.8577411
+        },
+        "field": {
+          "cp": 41.0265347,
+          "h": 15315.4493604,
+          "s": 22.3512096
+        },
+        "learned": {
+          "cp": 41.5776209,
+          "h": 15483.2196826,
+          "s": 22.5894019
+        },
+        "reference": {
+          "h": 15315.2927351,
+          "s": 22.3430417,
+          "cp": 41.1673347
+        }
+      },
+      {
+        "T": 1000,
+        "raw": {
+          "cp": 42.0292098,
+          "h": 19115.6043874,
+          "s": 26.2049887
+        },
+        "field": {
+          "cp": 42.3830822,
+          "h": 19486.3185766,
+          "s": 26.7444036
+        },
+        "learned": {
+          "cp": 42.9729453,
+          "h": 19711.2870655,
+          "s": 27.0428243
+        },
+        "reference": {
+          "h": 19503.623,
+          "s": 26.7545706,
+          "cp": 42.591133
+        }
+      }
+    ],
+    "summary": {
+      "cp": {
+        "count": 6,
+        "raw": 0.7556383,
+        "field": 0.1034354,
+        "learned": 0.4092915
+      },
+      "h": {
+        "count": 5,
+        "raw": 245.8562856,
+        "field": 10.5420176,
+        "learned": 125.2552018
+      },
+      "s": {
+        "count": 5,
+        "raw": 0.3763797,
+        "field": 0.016567,
+        "learned": 0.1893334
+      }
+    }
+  },
+  "electric": {
+    "request": {
+      "field": [
+        0.005,
+        0,
+        0
+      ],
+      "data": []
+    },
+    "measurement": {
+      "step": 0.0005,
+      "diff": 0,
+      "skew": 0,
+      "stable": true,
+      "tensor": [
+        [
+          1.0764845,
+          0,
+          0
+        ],
+        [
+          0,
+          1.959547,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "alpha": 1.0120105
+    },
+    "field": {
+      "permanent": [
+        0.9469313,
+        0,
+        0
+      ],
+      "dipole": 0.9469313,
+      "induced": [
+        0.0017952,
+        0,
+        0
+      ],
+      "magnitude": 0.0017952,
+      "open": true,
+      "net": 0,
+      "charges": [
+        {
+          "id": 4,
+          "k": "n",
+          "charge": -0.3276187,
+          "delta": -0.0006199
+        },
+        {
+          "id": 5,
+          "k": "h",
+          "charge": 0.1638093,
+          "delta": 0.00031
+        },
+        {
+          "id": 6,
+          "k": "h",
+          "charge": 0.1638093,
+          "delta": 0.00031
+        }
+      ]
+    },
+    "learning": {
+      "target": {
+        "formula": "NH2",
+        "counts": [
+          2,
+          0,
+          1,
+          0
+        ],
+        "raw": 1.0120105
+      },
+      "method": "positive-atom-ridge-1",
+      "trained": {
+        "beta": [
+          0.3923883,
+          0.7001001,
+          0.6593853,
+          0.6731844,
+          0.1403453
+        ],
+        "iterations": 108,
+        "perAtom": 1.84656,
+        "predicted": 1.586193
+      },
+      "rows": [
+        {
+          "formula": "H2O",
+          "counts": [
+            2,
+            0,
+            0,
+            1
+          ],
+          "raw": 0.7614277,
+          "alpha": 1.501,
+          "custom": false,
+          "without": 1.6097861,
+          "inner": 1.6029819
+        },
+        {
+          "formula": "CH4",
+          "counts": [
+            4,
+            1,
+            0,
+            0
+          ],
+          "raw": 2.4120468,
+          "alpha": 2.448,
+          "custom": false,
+          "without": 1.6330105,
+          "inner": 2.8113596
+        },
+        {
+          "formula": "NH3",
+          "counts": [
+            3,
+            0,
+            1,
+            0
+          ],
+          "raw": 1.5011321,
+          "alpha": 2.103,
+          "custom": false,
+          "without": 1.5648703,
+          "inner": 2.0156849
+        },
+        {
+          "formula": "CO2",
+          "counts": [
+            0,
+            1,
+            0,
+            2
+          ],
+          "raw": 3.231759,
+          "alpha": 2.507,
+          "custom": false,
+          "without": 1.5760194,
+          "inner": 2.4851656
+        },
+        {
+          "formula": "O2",
+          "counts": [
+            0,
+            0,
+            0,
+            2
+          ],
+          "raw": 2.0004068,
+          "alpha": 1.562,
+          "custom": false,
+          "without": 1.5782695,
+          "inner": 1.6863173
+        },
+        {
+          "formula": "N2",
+          "counts": [
+            0,
+            0,
+            2,
+            0
+          ],
+          "raw": 2.8300408,
+          "alpha": 1.71,
+          "custom": false,
+          "without": 1.5839787,
+          "inner": 1.7404209
+        },
+        {
+          "formula": "CH2O",
+          "counts": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "raw": 2.6659559,
+          "alpha": 2.77,
+          "custom": false,
+          "without": 1.5786842,
+          "inner": 2.4386033
+        },
+        {
+          "formula": "H2",
+          "counts": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "raw": 0.3638363,
+          "alpha": 0.787,
+          "custom": false,
+          "without": 1.6009691,
+          "inner": 0.8437344
+        }
+      ],
+      "source": "https://cccbdb.nist.gov/pollistx.asp",
+      "inner": {
+        "count": 8,
+        "mae": 0.13967
+      }
+    },
+    "gas": {
+      "alpha": 1.586193,
+      "source": "learned",
+      "route": "field",
+      "pressure": 101.325,
+      "start": 700,
+      "end": 889.541293,
+      "initial": 1.000209,
+      "final": 1.0001645
+    },
+    "reference": null
+  },
+  "edited": null,
+  "until": 720,
+  "matched": [
+    {
+      "i": 0,
+      "j": 0,
+      "overlap": 0.9997464,
+      "sign": 1,
+      "light": 1778.843033,
+      "heavy": 1454.0512221,
+      "shiftPct": -18.2585987,
+      "ambiguous": false
+    },
+    {
+      "i": 1,
+      "j": 1,
+      "overlap": 0.9997464,
+      "sign": 1,
+      "light": 3100.2422288,
+      "heavy": 3278.9662674,
+      "shiftPct": 5.7648411,
+      "ambiguous": false
+    },
+    {
+      "i": 2,
+      "j": 2,
+      "overlap": 1,
+      "sign": 1,
+      "light": 3157.4107003,
+      "heavy": 3341.148197,
+      "shiftPct": 5.819246,
+      "ambiguous": false
+    }
+  ],
+  "selected": {
+    "i": 0,
+    "j": 0,
+    "overlap": 0.9997464,
+    "sign": 1,
+    "light": 1778.843033,
+    "heavy": 1454.0512221,
+    "shiftPct": -18.2585987,
+    "ambiguous": false
+  },
+  "followup": {
+    "index": 0,
+    "errorPct": -2.8689898,
+    "field": "work",
+    "value": 0.00075,
+    "finding": "B 组 NH₂ 的模式 1 偏差最大。预测 1454.05 cm⁻¹，参考 1497 cm⁻¹，偏差 -2.87%。",
+    "reason": "仅把每份激发降至 0.00075 eV。若轨迹波数更接近谐频预测，可进一步检查有限振幅的影响。"
+  },
+  "revealed": true,
+  "A": {
+    "label": "NH₂",
+    "mode": 0,
+    "spectrum": [
+      1778.843033,
+      3100.2422288,
+      3157.4107003
+    ],
+    "measurement": {
+      "cycles": 3,
+      "periodFs": 18.7569178,
+      "nu": 1778.3523866,
+      "spreadPct": 0.0047211
+    },
+    "reference": {
+      "kind": "fundamental",
+      "bands": [
+        1497,
+        3219,
+        3301
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13770406&charge=0",
+      "cp298": null,
+      "cpField298": 33.373552,
+      "cpError298": null,
+      "errorPct": [
+        18.8271899,
+        -3.6892753,
+        -4.3498728
+      ]
+    }
+  },
+  "B": {
+    "label": "NH₂",
+    "mode": 0,
+    "spectrum": [
+      1454.0512221,
+      3278.9662674,
+      3341.148197
+    ],
+    "measurement": {
+      "cycles": 2,
+      "periodFs": 22.9572603,
+      "nu": 1452.9786716,
+      "spreadPct": 0.0143203
+    },
+    "reference": {
+      "kind": "fundamental",
+      "bands": [
+        1497,
+        3219,
+        3301
+      ],
+      "source": "https://cccbdb.nist.gov/exp2x.asp?casno=13770406&charge=0",
+      "cp298": null,
+      "cpField298": 33.6260825,
+      "cpError298": null,
+      "errorPct": [
+        -2.8689898,
+        1.862885,
+        1.2162435
+      ]
+    }
+  },
+  "shift": {
+    "massPct": 0,
+    "nuPct": -18.2585987,
+    "measuredPct": -18.2963578,
+    "cp": 0.866317,
+    "soundPct": -0.3221133,
+    "densityPct": 0,
+    "modulusPct": -8.6491797,
+    "solidSpeedPct": -4.4223769
+  },
+  "request": {
+    "preset": "amino",
+    "steps": 150,
+    "atom": 1,
+    "mode": 0,
+    "target": [
+      14,
+      1,
+      1
+    ],
+    "work": 0.003,
+    "stop": 720,
+    "every": 12,
+    "T": 700,
+    "pressure": 101.325,
+    "calibration": {
+      "source": "transfer",
+      "kind": "fundamental",
+      "vary": "joint",
+      "pool": "extended"
+    },
+    "probe": {
+      "field": [
+        0.005,
+        0,
+        0
+      ]
+    },
+    "heating": {
+      "initial": 700,
+      "pressure": 101.325,
+      "mmol": 20,
+      "heat": 150
+    },
+    "device": {
+      "source": "calibration",
+      "observeSteps": 60
+    },
+    "learn": true,
+    "reveal": true
+  },
+  "devices": [
+    {
+      "A": 7,
+      "B": 9,
+      "first": "前 · NH₂",
+      "second": "后 · NH₂",
+      "from": 720,
+      "method": "calibration",
+      "edits": [],
+      "peaks": {
+        "start": 720,
+        "end": 780,
+        "deltaMm": {
+          "frame": 767,
+          "seconds": 2.35,
+          "value": 10.5282516
+        },
+        "deltaJ": {
+          "frame": 769,
+          "seconds": 2.45,
+          "value": 0.9465701
+        },
+        "deltaK": {
+          "frame": 746,
+          "seconds": 1.3,
+          "value": 3.4807748
+        },
+        "deltaKPa": {
+          "frame": 774,
+          "seconds": 2.7,
+          "value": -0.614754
+        }
+      },
+      "convention": "B - A",
+      "start": {
+        "frame": 720,
+        "seconds": 0,
+        "A": {
+          "T": 700,
+          "pressure": 194.0041278,
+          "x": 0,
+          "work": 0,
+          "volume": 0.6
+        },
+        "B": {
+          "T": 700,
+          "pressure": 194.0041278,
+          "x": 0,
+          "work": 0,
+          "volume": 0.6
+        },
+        "deltaK": 0,
+        "deltaKPa": 0,
+        "deltaJ": 0,
+        "deltaMm": 0
+      },
+      "end": {
+        "frame": 780,
+        "seconds": 3,
+        "A": {
+          "T": 621.6410042,
+          "pressure": 114.7014159,
+          "x": 0.376536,
+          "work": 44.6706388,
+          "volume": 0.9012288
+        },
+        "B": {
+          "T": 622.8746634,
+          "pressure": 114.2216834,
+          "x": 0.3835125,
+          "work": 45.3902312,
+          "volume": 0.90681
+        },
+        "deltaK": 1.2336592,
+        "deltaKPa": -0.4797325,
+        "deltaJ": 0.7195924,
+        "deltaMm": 6.9764887
+      }
+    }
+  ],
+  "heatLearning": {
+    "trainedOn": [
+      "H2O",
+      "CH4",
+      "NH3",
+      "CO2",
+      "O2",
+      "N2"
+    ],
+    "beta": [
+      0.0442237,
+      -0.0506063,
+      -0.2991987,
+      0.0838957,
+      -0.0020588
+    ],
+    "A": {
+      "points": 6,
+      "field": 0.7556383,
+      "learned": 0.4092915,
+      "wins": 6,
+      "guarded": 0.4092915,
+      "winsOverField": 6,
+      "tiesWithField": 0,
+      "winsOverLearned": 0,
+      "tiesWithLearned": 6
+    },
+    "B": {
+      "points": 6,
+      "field": 0.7556383,
+      "learned": 0.4092915,
+      "wins": 6,
+      "guarded": 0.4092915,
+      "winsOverField": 6,
+      "tiesWithField": 0,
+      "winsOverLearned": 0,
+      "tiesWithLearned": 6
+    }
+  }
+}

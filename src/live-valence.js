@@ -90,6 +90,14 @@ const LiveValence = (() => {
     return terms;
   }
   function solve(atoms, pairs, hopping = 1) {
+    return electronic(atoms, pairs, hopping, null);
+  }
+  function probe(atoms, pairs, hopping, field) {
+    const r = electronic(atoms, pairs, hopping, field);
+    if (r.skipped) return null;
+    return { dipole: r.dipole, net: r.net, populations: r.populations, open: r.open };
+  }
+  function electronic(atoms, pairs, hopping, probe) {
     const basis = [],
       offsets = new Map();
     let electrons = 0,
@@ -116,6 +124,25 @@ const LiveValence = (() => {
       throw Error('轨道耦合倍率范围为 0 到 2');
     const H = matrix(n);
     basis.forEach((b, i) => (H[i][i] = b.onsite));
+    // Frozen-nuclei charge response only. An electron sees +e E·(r-r0)
+    // in a uniform field. The diagonal shift is in eV for V/Å and Å.
+    // No probe is passed by the force or time integration code.
+    if (probe) {
+      if (
+        !Array.isArray(probe) ||
+        probe.length !== 3 ||
+        !Array.from(probe).every((v) => Number.isFinite(v) && Math.abs(v) <= 0.02)
+      )
+        throw Error('各方向探针电场需在 ±0.02 V/Å 内');
+      for (const atom of atoms) {
+        const shift = ['x', 'y', 'z'].reduce(
+          (q, k, i) => q + probe[i] * (atom[k] - atoms[0][k]),
+          0,
+        );
+        const start = offsets.get(atom);
+        for (let i = 0; i < orbitals(atom.k).length; i++) H[start + i][start + i] += shift;
+      }
+    }
     const links = pairs.map((p) => {
       const rows = block(p, hopping),
         x = offsets.get(p.a),
@@ -318,6 +345,6 @@ const LiveValence = (() => {
     }
     return value;
   }
-  return { sites, orbitals, limit, diagonalize, solve, components, correction, amplitude };
+  return { sites, orbitals, limit, diagonalize, solve, probe, components, correction, amplitude };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LiveValence;

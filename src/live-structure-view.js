@@ -29,7 +29,7 @@ function createStructureView(api) {
     if (!flat.length) return '';
     const lo = Math.min(...flat),
       hi = Math.max(...flat),
-      colors = ['#7fe7cb', '#ffb978', '#b79bff'];
+      colors = ['#7fe7cb', '#ffb978', '#b79bff', '#a5dcff'];
     const y = (v) => (hi === lo ? 35 : 63 - (55 * (v - lo)) / (hi - lo));
     return `<div class="xl-graph">
       <div>${lines.map((l, i) => `<small style="color:${colors[i]}">${l.label}</small>`).join('')}</div>
@@ -78,7 +78,14 @@ function createStructureView(api) {
         ? document.body.dataset.openStudy
         : null);
     if (page === startPage && requested && Object.hasOwn(names, requested)) key = requested;
-    const calibrationEntry = page === startPage && requested === 'calibrate';
+    const transferEntry =
+      (page === startPage && requested === 'transfer') ||
+      ((!page.structureTab || page.structureTab === 'isotope') &&
+        !page.isotopeStudy &&
+        !page.materialStudy &&
+        !requested &&
+        ['amino', 'formyl', 'monoxide', 'methylidyne', 'methylene', 'methyl'].includes(page.macroStarter));
+    const calibrationEntry = transferEntry || (page === startPage && requested === 'calibrate');
     if (calibrationEntry) key = 'isotope';
     page.structureTab = key;
     const origin = page.edits[0].state,
@@ -87,7 +94,12 @@ function createStructureView(api) {
       key,
       pair: '',
       curve: 'temperature',
-      isotopeDraft: { numbers: {}, calibrationEntry },
+      isotopeDraft: {
+        numbers: {},
+        calibrationEntry,
+        transferEntry,
+        ...(transferEntry ? { fitSource: 'transfer' } : {}),
+      },
       test: null,
       measurements: T.toCSV(page.materialStudy?.measured),
       level: 'homo',
@@ -225,6 +237,7 @@ function createStructureView(api) {
         html += `<div class="q-block">
         <div class="q-title">从结构到热容 <small data-x="mark"></small></div>
         <div class="xl-controls"><button class="q-main" data-run="analyze">计算振动</button><button data-run="fit">跨物质学习</button></div>
+        <button class="q-restart" data-run="openTransfer">结构迁移与定压推演</button>
         <details class="xl-source"><summary>用我的热容测量训练</summary>
           <p>每行填写分子式、温度 K、定压摩尔热容 J/(mol·K)，用逗号分隔。可用 H2O、CH4、NH3、CO2、O2、N2，排除当前目标。温度取 500 至 1000 的整百数。</p>
           <textarea aria-label="训练热容测量表" data-x="measured" rows="4" maxlength="4200" placeholder="formula,T_K,cp_J_molK"></textarea>
@@ -1023,6 +1036,15 @@ function createStructureView(api) {
         r = latest.result;
       el('error').hidden = true;
       try {
+        if (k === 'openTransfer') {
+          Object.assign(s.isotopeDraft, {
+            transferEntry: true,
+            calibrationEntry: true,
+            fitSource: 'transfer',
+          });
+          section('isotope');
+          return;
+        }
         if (s.key === 'isotope') {
           isotope.click(k);
           return;
