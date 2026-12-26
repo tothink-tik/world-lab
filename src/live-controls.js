@@ -195,7 +195,7 @@ const LiveControls = (() => {
       if (host.spectralGas) {
         delete schema.water;
         delete schema.intake;
-        feeds[host.feed] = host.spectralGas.formula + ' · 振动气样';
+        feeds[host.feed] = D.chemistry.Nu.sampleName(host.spectralGas) + ' · 振动气样';
       }
       if (host.feed && !feeds[host.feed]) feeds[host.feed] = '已取样 H₂ ' + host.feed;
       data.feed = host.feed ? String(host.feed) : 'none';
@@ -526,7 +526,7 @@ const LiveControls = (() => {
       const axis =
         basis?.axis ||
         (P.norm(ray) > 1e-8 ? P.unit(ray) : orbit.plane === 'YZ' ? P.V(0, 1, 0) : P.V(1, 0, 0));
-      const speed = A.circularSpeed(radius, strength) * factor;
+      const speed = A.circularSpeed(radius, strength, a) * factor;
       const r = P.times(axis, radius),
         v = P.offset(P.times(P.cross(normal, axis), orbit.reverse ? -speed : speed), axis, radial);
       if (bound) {
@@ -551,7 +551,7 @@ const LiveControls = (() => {
       return {
         key: 'p:' + e,
         field: 'orbit',
-        label: `电子 ${e} 绕质子 ${p} · 相对速率`,
+        label: `电子 ${e} 绕${a.nuclide === 2 ? '氘核' : '质子'} ${p} · 相对速率`,
         from: P.norm(dv),
         to: P.norm(v),
         radial,

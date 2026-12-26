@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.13.0"
+    "version": "1.14.0"
   },
   "servers": [
     {
@@ -23,10 +23,2260 @@
     }
   },
   "paths": {
+    "/v1/isotope": {
+      "post": {
+        "operationId": "world_isotope",
+        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。device 可选 field、learned 或 guarded 频谱接入同条件双缸。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "enum": [
+                        "world-lab/isotope-report-1"
+                      ]
+                    },
+                    "sourceFrame": {
+                      "type": "number"
+                    },
+                    "sourceIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 8
+                    },
+                    "dtFs": {
+                      "type": "number"
+                    },
+                    "every": {
+                      "type": "number"
+                    },
+                    "until": {
+                      "type": "number"
+                    },
+                    "options": {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 18
+                        },
+                        "target": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 18
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "work": {
+                          "type": "number",
+                          "minimum": 0.00001,
+                          "maximum": 0.08
+                        },
+                        "T": {
+                          "type": "number",
+                          "minimum": 100,
+                          "maximum": 3000
+                        },
+                        "pressure": {
+                          "type": "number",
+                          "minimum": 0.01,
+                          "maximum": 10000
+                        },
+                        "stop": {
+                          "type": "integer",
+                          "minimum": 10,
+                          "maximum": 2400
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "target",
+                        "work",
+                        "T",
+                        "pressure",
+                        "stop"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "matched": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "i": {
+                            "type": "number"
+                          },
+                          "j": {
+                            "type": "number"
+                          },
+                          "overlap": {
+                            "type": "number"
+                          },
+                          "sign": {
+                            "type": "number"
+                          },
+                          "light": {
+                            "type": "number"
+                          },
+                          "heavy": {
+                            "type": "number"
+                          },
+                          "shiftPct": {
+                            "type": "number"
+                          },
+                          "ambiguous": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "i",
+                          "j",
+                          "overlap",
+                          "sign",
+                          "light",
+                          "heavy",
+                          "shiftPct",
+                          "ambiguous"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 19
+                    },
+                    "followup": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "index": {
+                              "type": "number"
+                            },
+                            "errorPct": {
+                              "type": "number"
+                            },
+                            "field": {
+                              "oneOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "mode",
+                                    "work",
+                                    "stop"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "value": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "finding": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 500
+                            }
+                          },
+                          "required": [
+                            "index",
+                            "errorPct",
+                            "field",
+                            "value",
+                            "finding",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revealed": {
+                      "type": "boolean"
+                    },
+                    "A": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "formula": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "nuclides": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "molar": {
+                          "type": "number"
+                        },
+                        "spectrum": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 1,
+                          "maxItems": 19
+                        },
+                        "mode": {
+                          "type": "number"
+                        },
+                        "nu": {
+                          "type": "number"
+                        },
+                        "periodFs": {
+                          "type": "number"
+                        },
+                        "gap": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "polarity": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "measurement": {
+                          "type": "object",
+                          "properties": {
+                            "cycles": {
+                              "type": "number"
+                            },
+                            "periodFs": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "nu": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "spreadPct": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "cycles",
+                            "periodFs",
+                            "nu",
+                            "spreadPct"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "errorPct": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gas": {
+                          "type": "object",
+                          "properties": {
+                            "cv": {
+                              "type": "number"
+                            },
+                            "cp": {
+                              "type": "number"
+                            },
+                            "gamma": {
+                              "type": "number"
+                            },
+                            "internal": {
+                              "type": "number"
+                            },
+                            "entropy": {
+                              "type": "number"
+                            },
+                            "vibrational": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "maxItems": 24
+                            },
+                            "T": {
+                              "type": "number"
+                            },
+                            "pressure": {
+                              "type": "number"
+                            },
+                            "density": {
+                              "type": "number"
+                            },
+                            "sound": {
+                              "type": "number"
+                            },
+                            "bulk": {
+                              "type": "number"
+                            },
+                            "cpMass": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "cv",
+                            "cp",
+                            "gamma",
+                            "internal",
+                            "entropy",
+                            "vibrational",
+                            "T",
+                            "pressure",
+                            "density",
+                            "sound",
+                            "bulk",
+                            "cpMass"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "solid": {
+                          "type": "object",
+                          "properties": {
+                            "modulus": {
+                              "type": "number"
+                            },
+                            "density": {
+                              "type": "number"
+                            },
+                            "sound": {
+                              "type": "number"
+                            },
+                            "period": {
+                              "type": "number"
+                            },
+                            "unit": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "modulus",
+                            "density",
+                            "sound",
+                            "period",
+                            "unit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "reference": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "fundamental",
+                                    "harmonic"
+                                  ]
+                                },
+                                "bands": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 19
+                                },
+                                "cp298": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "cpField298": {
+                                  "type": "number"
+                                },
+                                "cpError298": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorPct": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 19
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "bands",
+                                "cp298",
+                                "source",
+                                "cpField298",
+                                "cpError298",
+                                "errorPct"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "formula",
+                        "kinds",
+                        "ids",
+                        "nuclides",
+                        "molar",
+                        "spectrum",
+                        "mode",
+                        "nu",
+                        "periodFs",
+                        "gap",
+                        "polarity",
+                        "measurement",
+                        "errorPct",
+                        "gas",
+                        "solid",
+                        "reference"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "B": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "formula": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "kinds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "nuclides": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 2,
+                          "maxItems": 8
+                        },
+                        "molar": {
+                          "type": "number"
+                        },
+                        "spectrum": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "minItems": 1,
+                          "maxItems": 19
+                        },
+                        "mode": {
+                          "type": "number"
+                        },
+                        "nu": {
+                          "type": "number"
+                        },
+                        "periodFs": {
+                          "type": "number"
+                        },
+                        "gap": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "polarity": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "measurement": {
+                          "type": "object",
+                          "properties": {
+                            "cycles": {
+                              "type": "number"
+                            },
+                            "periodFs": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "nu": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "spreadPct": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "cycles",
+                            "periodFs",
+                            "nu",
+                            "spreadPct"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "errorPct": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gas": {
+                          "type": "object",
+                          "properties": {
+                            "cv": {
+                              "type": "number"
+                            },
+                            "cp": {
+                              "type": "number"
+                            },
+                            "gamma": {
+                              "type": "number"
+                            },
+                            "internal": {
+                              "type": "number"
+                            },
+                            "entropy": {
+                              "type": "number"
+                            },
+                            "vibrational": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "maxItems": 24
+                            },
+                            "T": {
+                              "type": "number"
+                            },
+                            "pressure": {
+                              "type": "number"
+                            },
+                            "density": {
+                              "type": "number"
+                            },
+                            "sound": {
+                              "type": "number"
+                            },
+                            "bulk": {
+                              "type": "number"
+                            },
+                            "cpMass": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "cv",
+                            "cp",
+                            "gamma",
+                            "internal",
+                            "entropy",
+                            "vibrational",
+                            "T",
+                            "pressure",
+                            "density",
+                            "sound",
+                            "bulk",
+                            "cpMass"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "solid": {
+                          "type": "object",
+                          "properties": {
+                            "modulus": {
+                              "type": "number"
+                            },
+                            "density": {
+                              "type": "number"
+                            },
+                            "sound": {
+                              "type": "number"
+                            },
+                            "period": {
+                              "type": "number"
+                            },
+                            "unit": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "modulus",
+                            "density",
+                            "sound",
+                            "period",
+                            "unit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "reference": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "fundamental",
+                                    "harmonic"
+                                  ]
+                                },
+                                "bands": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 19
+                                },
+                                "cp298": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "cpField298": {
+                                  "type": "number"
+                                },
+                                "cpError298": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "errorPct": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 19
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "bands",
+                                "cp298",
+                                "source",
+                                "cpField298",
+                                "cpError298",
+                                "errorPct"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "formula",
+                        "kinds",
+                        "ids",
+                        "nuclides",
+                        "molar",
+                        "spectrum",
+                        "mode",
+                        "nu",
+                        "periodFs",
+                        "gap",
+                        "polarity",
+                        "measurement",
+                        "errorPct",
+                        "gas",
+                        "solid",
+                        "reference"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "shift": {
+                      "type": "object",
+                      "properties": {
+                        "massPct": {
+                          "type": "number"
+                        },
+                        "nuPct": {
+                          "type": "number"
+                        },
+                        "measuredPct": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cp": {
+                          "type": "number"
+                        },
+                        "soundPct": {
+                          "type": "number"
+                        },
+                        "densityPct": {
+                          "type": "number"
+                        },
+                        "modulusPct": {
+                          "type": "number"
+                        },
+                        "solidSpeedPct": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "massPct",
+                        "nuPct",
+                        "measuredPct",
+                        "cp",
+                        "soundPct",
+                        "densityPct",
+                        "modulusPct",
+                        "solidSpeedPct"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "frame": {
+                            "type": "number"
+                          },
+                          "fs": {
+                            "type": "number"
+                          },
+                          "A": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "B": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "frame",
+                          "fs",
+                          "A",
+                          "B"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 2,
+                      "maxItems": 161
+                    },
+                    "learning": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "heldOut": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "trainedOn": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "minItems": 1,
+                              "maxItems": 6
+                            },
+                            "beta": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            },
+                            "A": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "selection": {
+                                  "type": "object",
+                                  "properties": {
+                                    "method": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "domain": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "donors": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                      },
+                                      "minItems": 0,
+                                      "maxItems": 6
+                                    },
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "innerWeight": {
+                                      "type": "number"
+                                    },
+                                    "families": {
+                                      "type": "number"
+                                    },
+                                    "supported": {
+                                      "type": "number"
+                                    },
+                                    "coverage": {
+                                      "type": "number"
+                                    },
+                                    "weight": {
+                                      "type": "number"
+                                    },
+                                    "innerRmse": {
+                                      "type": "object",
+                                      "properties": {
+                                        "raw": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "learned": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "selected": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "raw",
+                                        "learned",
+                                        "selected"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "spectrum": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    }
+                                  },
+                                  "required": [
+                                    "method",
+                                    "domain",
+                                    "donors",
+                                    "points",
+                                    "innerWeight",
+                                    "families",
+                                    "supported",
+                                    "coverage",
+                                    "weight",
+                                    "innerRmse",
+                                    "spectrum"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "gas": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cv": {
+                                      "type": "number"
+                                    },
+                                    "cp": {
+                                      "type": "number"
+                                    },
+                                    "gamma": {
+                                      "type": "number"
+                                    },
+                                    "internal": {
+                                      "type": "number"
+                                    },
+                                    "entropy": {
+                                      "type": "number"
+                                    },
+                                    "vibrational": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    },
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "pressure": {
+                                      "type": "number"
+                                    },
+                                    "density": {
+                                      "type": "number"
+                                    },
+                                    "sound": {
+                                      "type": "number"
+                                    },
+                                    "bulk": {
+                                      "type": "number"
+                                    },
+                                    "cpMass": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "cv",
+                                    "cp",
+                                    "gamma",
+                                    "internal",
+                                    "entropy",
+                                    "vibrational",
+                                    "T",
+                                    "pressure",
+                                    "density",
+                                    "sound",
+                                    "bulk",
+                                    "cpMass"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "current": {
+                                  "type": "object",
+                                  "properties": {
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "type": "number"
+                                    },
+                                    "learned": {
+                                      "type": "number"
+                                    },
+                                    "guarded": {
+                                      "type": "number"
+                                    },
+                                    "actual": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "fieldError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "learnedError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "guardedError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "T",
+                                    "field",
+                                    "learned",
+                                    "guarded",
+                                    "actual",
+                                    "fieldError",
+                                    "learnedError",
+                                    "guardedError"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "rows": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "T": {
+                                        "type": "number"
+                                      },
+                                      "field": {
+                                        "type": "number"
+                                      },
+                                      "learned": {
+                                        "type": "number"
+                                      },
+                                      "guarded": {
+                                        "type": "number"
+                                      },
+                                      "actual": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "fieldError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "learnedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "guardedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "T",
+                                      "field",
+                                      "learned",
+                                      "guarded",
+                                      "actual",
+                                      "fieldError",
+                                      "learnedError",
+                                      "guardedError"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 6
+                                },
+                                "summary": {
+                                  "type": "object",
+                                  "properties": {
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "learned": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "wins": {
+                                      "type": "number"
+                                    },
+                                    "guarded": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "winsOverField": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithField": {
+                                      "type": "number"
+                                    },
+                                    "winsOverLearned": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithLearned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "points",
+                                    "field",
+                                    "learned",
+                                    "wins",
+                                    "guarded",
+                                    "winsOverField",
+                                    "tiesWithField",
+                                    "winsOverLearned",
+                                    "tiesWithLearned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "source": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "naturalProxy": {
+                                  "oneOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "selection",
+                                "gas",
+                                "current",
+                                "rows",
+                                "summary",
+                                "source",
+                                "naturalProxy"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "B": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "selection": {
+                                  "type": "object",
+                                  "properties": {
+                                    "method": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "domain": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "donors": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                      },
+                                      "minItems": 0,
+                                      "maxItems": 6
+                                    },
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "innerWeight": {
+                                      "type": "number"
+                                    },
+                                    "families": {
+                                      "type": "number"
+                                    },
+                                    "supported": {
+                                      "type": "number"
+                                    },
+                                    "coverage": {
+                                      "type": "number"
+                                    },
+                                    "weight": {
+                                      "type": "number"
+                                    },
+                                    "innerRmse": {
+                                      "type": "object",
+                                      "properties": {
+                                        "raw": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "learned": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "selected": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "raw",
+                                        "learned",
+                                        "selected"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "spectrum": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    }
+                                  },
+                                  "required": [
+                                    "method",
+                                    "domain",
+                                    "donors",
+                                    "points",
+                                    "innerWeight",
+                                    "families",
+                                    "supported",
+                                    "coverage",
+                                    "weight",
+                                    "innerRmse",
+                                    "spectrum"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "gas": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cv": {
+                                      "type": "number"
+                                    },
+                                    "cp": {
+                                      "type": "number"
+                                    },
+                                    "gamma": {
+                                      "type": "number"
+                                    },
+                                    "internal": {
+                                      "type": "number"
+                                    },
+                                    "entropy": {
+                                      "type": "number"
+                                    },
+                                    "vibrational": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    },
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "pressure": {
+                                      "type": "number"
+                                    },
+                                    "density": {
+                                      "type": "number"
+                                    },
+                                    "sound": {
+                                      "type": "number"
+                                    },
+                                    "bulk": {
+                                      "type": "number"
+                                    },
+                                    "cpMass": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "cv",
+                                    "cp",
+                                    "gamma",
+                                    "internal",
+                                    "entropy",
+                                    "vibrational",
+                                    "T",
+                                    "pressure",
+                                    "density",
+                                    "sound",
+                                    "bulk",
+                                    "cpMass"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "current": {
+                                  "type": "object",
+                                  "properties": {
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "type": "number"
+                                    },
+                                    "learned": {
+                                      "type": "number"
+                                    },
+                                    "guarded": {
+                                      "type": "number"
+                                    },
+                                    "actual": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "fieldError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "learnedError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "guardedError": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "T",
+                                    "field",
+                                    "learned",
+                                    "guarded",
+                                    "actual",
+                                    "fieldError",
+                                    "learnedError",
+                                    "guardedError"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "rows": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "T": {
+                                        "type": "number"
+                                      },
+                                      "field": {
+                                        "type": "number"
+                                      },
+                                      "learned": {
+                                        "type": "number"
+                                      },
+                                      "guarded": {
+                                        "type": "number"
+                                      },
+                                      "actual": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "fieldError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "learnedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "guardedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "T",
+                                      "field",
+                                      "learned",
+                                      "guarded",
+                                      "actual",
+                                      "fieldError",
+                                      "learnedError",
+                                      "guardedError"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 6
+                                },
+                                "summary": {
+                                  "type": "object",
+                                  "properties": {
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "learned": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "wins": {
+                                      "type": "number"
+                                    },
+                                    "guarded": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "winsOverField": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithField": {
+                                      "type": "number"
+                                    },
+                                    "winsOverLearned": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithLearned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "points",
+                                    "field",
+                                    "learned",
+                                    "wins",
+                                    "guarded",
+                                    "winsOverField",
+                                    "tiesWithField",
+                                    "winsOverLearned",
+                                    "tiesWithLearned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "source": {
+                                  "oneOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "naturalProxy": {
+                                  "oneOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "selection",
+                                "gas",
+                                "current",
+                                "rows",
+                                "summary",
+                                "source",
+                                "naturalProxy"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "heldOut",
+                            "trainedOn",
+                            "beta",
+                            "A",
+                            "B"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "A": {
+                            "type": "number"
+                          },
+                          "B": {
+                            "type": "number"
+                          },
+                          "first": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "second": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "from": {
+                            "type": "number"
+                          },
+                          "method": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "edits": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 0,
+                            "maxItems": 0
+                          },
+                          "convention": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "frame": {
+                                  "type": "number"
+                                },
+                                "seconds": {
+                                  "type": "number"
+                                },
+                                "A": {
+                                  "type": "object",
+                                  "properties": {
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "pressure": {
+                                      "type": "number"
+                                    },
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "work": {
+                                      "type": "number"
+                                    },
+                                    "volume": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "T",
+                                    "pressure",
+                                    "x",
+                                    "work",
+                                    "volume"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "B": {
+                                  "type": "object",
+                                  "properties": {
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "pressure": {
+                                      "type": "number"
+                                    },
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "work": {
+                                      "type": "number"
+                                    },
+                                    "volume": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "T",
+                                    "pressure",
+                                    "x",
+                                    "work",
+                                    "volume"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "deltaK": {
+                                  "type": "number"
+                                },
+                                "deltaKPa": {
+                                  "type": "number"
+                                },
+                                "deltaJ": {
+                                  "type": "number"
+                                },
+                                "deltaMm": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "frame",
+                                "seconds",
+                                "A",
+                                "B",
+                                "deltaK",
+                                "deltaKPa",
+                                "deltaJ",
+                                "deltaMm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 2,
+                            "maxItems": 121
+                          }
+                        },
+                        "required": [
+                          "A",
+                          "B",
+                          "first",
+                          "second",
+                          "from",
+                          "method",
+                          "edits",
+                          "convention",
+                          "rows"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 1
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "minItems": 0,
+                      "maxItems": 6
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "sourceFrame",
+                    "sourceIds",
+                    "dtFs",
+                    "every",
+                    "until",
+                    "options",
+                    "matched",
+                    "followup",
+                    "revealed",
+                    "A",
+                    "B",
+                    "shift",
+                    "rows",
+                    "learning",
+                    "devices",
+                    "notes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "steps": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "preset": {
+                    "type": "string",
+                    "enum": [
+                      "water",
+                      "methane",
+                      "ammonia",
+                      "carbon",
+                      "oxygen",
+                      "nitrogen",
+                      "dihydrogen",
+                      "exchange",
+                      "formaldehyde"
+                    ]
+                  },
+                  "atoms": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "k": {
+                          "type": "string",
+                          "enum": [
+                            "h",
+                            "o",
+                            "c",
+                            "n",
+                            "p",
+                            "e"
+                          ]
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        },
+                        "z": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        },
+                        "vx": {
+                          "type": "number",
+                          "minimum": -6,
+                          "maximum": 6
+                        },
+                        "vy": {
+                          "type": "number",
+                          "minimum": -6,
+                          "maximum": 6
+                        },
+                        "vz": {
+                          "type": "number",
+                          "minimum": -6,
+                          "maximum": 6
+                        },
+                        "pin": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "k",
+                        "x",
+                        "y",
+                        "z"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 3
+                      },
+                      "drag": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 0.5
+                      },
+                      "bend": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 4
+                      },
+                      "scale": {
+                        "type": "number",
+                        "minimum": 0.75,
+                        "maximum": 1.35
+                      },
+                      "dwell": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 8
+                      },
+                      "waterAngle": {
+                        "type": "number",
+                        "minimum": 45,
+                        "maximum": 180
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  },
+                  "reaction": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "competition": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 8
+                          },
+                          "coupling": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 0.2
+                          },
+                          "hopping": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "atom": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.4
+                  },
+                  "offset": {
+                    "type": "number",
+                    "minimum": -3,
+                    "maximum": 3
+                  },
+                  "mode": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 18
+                  },
+                  "target": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 18
+                    },
+                    "minItems": 2,
+                    "maxItems": 8
+                  },
+                  "work": {
+                    "type": "number",
+                    "minimum": 0.00001,
+                    "maximum": 0.08
+                  },
+                  "T": {
+                    "type": "number",
+                    "minimum": 100,
+                    "maximum": 3000
+                  },
+                  "pressure": {
+                    "type": "number",
+                    "minimum": 0.01,
+                    "maximum": 10000
+                  },
+                  "stop": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 2400
+                  },
+                  "learn": {
+                    "type": "boolean"
+                  },
+                  "reveal": {
+                    "type": "boolean"
+                  },
+                  "every": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2400
+                  },
+                  "device": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "field",
+                          "learned",
+                          "guarded"
+                        ]
+                      },
+                      "observeSteps": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 120
+                      },
+                      "T": {
+                        "type": "number",
+                        "minimum": 200,
+                        "maximum": 1000
+                      },
+                      "outside": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      "mass": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 500
+                      },
+                      "volume": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 5
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 40
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "steps"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/structure": {
       "post": {
         "operationId": "world_structure",
-        "summary": "按步积分可编辑的 H、C、N、O 体系。默认 exchange，speed 为入射速度 Å/fs，offset 为偏移 Å。也可传其他 preset 或最多 8 个 atoms。reaction 启用多体竞争，null 恢复旧规则。atom 选末帧的原子编号。thermal 计算分子振动和气相热容，learn 排除目标物质再训练，reveal 事后评分。measured 可替换其他物质的训练点（formula、T、cp）。install 选 field 或 pair 接入气缸。T 温度 K、outside 外压 kPa、volume 容积 L、amount 气量 mmol、mass 负载 kg。fiber 以独立副本弛豫装夹，可选 pair（如 6/7）、应变 strain（%）、连接刚度 joint（N/m）、单链截面 site（Å²）和观察步数 observeSteps。宏观与微观时钟独立。",
+        "summary": "按步积分可编辑的 H、C、N、O 体系。默认 exchange，speed 为入射速度 Å/fs，offset 为偏移 Å。也可传其他 preset 或最多 8 个 atoms。reaction 启用多体竞争，null 恢复旧规则。atom 选末帧的原子编号。thermal 计算分子振动和气相热容，learn 排除目标物质再训练，reveal 事后评分。measured 可替换其他物质的训练点（formula、T、cp）。validation=true 追加验证加权结果。install 选 field、pair 或 guarded 接入气缸。T 温度 K、outside 外压 kPa、volume 容积 L、amount 气量 mmol、mass 负载 kg。fiber 以独立副本弛豫装夹，可选 pair（如 6/7）、应变 strain（%）、连接刚度 joint（N/m）、单链截面 site（Å²）和观察步数 observeSteps。宏观与微观时钟独立。",
         "responses": {
           "200": {
             "description": "成功",
@@ -1553,6 +3803,341 @@
                               },
                               "minItems": 0,
                               "maxItems": 121
+                            },
+                            "validation": {
+                              "type": "object",
+                              "properties": {
+                                "selection": {
+                                  "type": "object",
+                                  "properties": {
+                                    "method": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "domain": {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    "donors": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                      },
+                                      "minItems": 0,
+                                      "maxItems": 6
+                                    },
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "innerWeight": {
+                                      "type": "number"
+                                    },
+                                    "families": {
+                                      "type": "number"
+                                    },
+                                    "supported": {
+                                      "type": "number"
+                                    },
+                                    "coverage": {
+                                      "type": "number"
+                                    },
+                                    "weight": {
+                                      "type": "number"
+                                    },
+                                    "innerRmse": {
+                                      "type": "object",
+                                      "properties": {
+                                        "raw": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "learned": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "selected": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "raw",
+                                        "learned",
+                                        "selected"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "spectrum": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    }
+                                  },
+                                  "required": [
+                                    "method",
+                                    "domain",
+                                    "donors",
+                                    "points",
+                                    "innerWeight",
+                                    "families",
+                                    "supported",
+                                    "coverage",
+                                    "weight",
+                                    "innerRmse",
+                                    "spectrum"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "prediction": {
+                                  "type": "object",
+                                  "properties": {
+                                    "cv": {
+                                      "type": "number"
+                                    },
+                                    "cp": {
+                                      "type": "number"
+                                    },
+                                    "gamma": {
+                                      "type": "number"
+                                    },
+                                    "internal": {
+                                      "type": "number"
+                                    },
+                                    "entropy": {
+                                      "type": "number"
+                                    },
+                                    "vibrational": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 24
+                                    },
+                                    "T": {
+                                      "type": "number"
+                                    },
+                                    "pressure": {
+                                      "type": "number"
+                                    },
+                                    "density": {
+                                      "type": "number"
+                                    },
+                                    "sound": {
+                                      "type": "number"
+                                    },
+                                    "bulk": {
+                                      "type": "number"
+                                    },
+                                    "cpMass": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "cv",
+                                    "cp",
+                                    "gamma",
+                                    "internal",
+                                    "entropy",
+                                    "vibrational",
+                                    "T",
+                                    "pressure",
+                                    "density",
+                                    "sound",
+                                    "bulk",
+                                    "cpMass"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "summary": {
+                                  "type": "object",
+                                  "properties": {
+                                    "points": {
+                                      "type": "number"
+                                    },
+                                    "field": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "learned": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "wins": {
+                                      "type": "number"
+                                    },
+                                    "guarded": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "winsOverField": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithField": {
+                                      "type": "number"
+                                    },
+                                    "winsOverLearned": {
+                                      "type": "number"
+                                    },
+                                    "tiesWithLearned": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "points",
+                                    "field",
+                                    "learned",
+                                    "wins",
+                                    "guarded",
+                                    "winsOverField",
+                                    "tiesWithField",
+                                    "winsOverLearned",
+                                    "tiesWithLearned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "rows": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "T": {
+                                        "type": "number"
+                                      },
+                                      "field": {
+                                        "type": "number"
+                                      },
+                                      "learned": {
+                                        "type": "number"
+                                      },
+                                      "guarded": {
+                                        "type": "number"
+                                      },
+                                      "actual": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "fieldError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "learnedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "guardedError": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "formula": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                      },
+                                      "outside": {
+                                        "type": "boolean"
+                                      },
+                                      "source": {
+                                        "oneOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 500
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "T",
+                                      "field",
+                                      "learned",
+                                      "guarded",
+                                      "actual",
+                                      "fieldError",
+                                      "learnedError",
+                                      "guardedError",
+                                      "formula",
+                                      "outside",
+                                      "source"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 6
+                                }
+                              },
+                              "required": [
+                                "selection",
+                                "prediction",
+                                "summary",
+                                "rows"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -2275,8 +4860,12 @@
                         "type": "string",
                         "enum": [
                           "field",
-                          "pair"
+                          "pair",
+                          "guarded"
                         ]
+                      },
+                      "validation": {
+                        "type": "boolean"
                       },
                       "observeSteps": {
                         "type": "integer",

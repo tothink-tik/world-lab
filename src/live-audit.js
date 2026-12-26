@@ -55,14 +55,11 @@ const LiveAudit = (() => {
     const r = diff(b.state, a.state),
       v = diff(D.vel(b.state), D.vel(a.state));
     const t = charges(w, e).find((x) => x.uid === p);
-    const rotating = K.rotation(r, v);
-    const center = offset(
-      a.state,
-      r,
-      K.constants.mass.e / (K.constants.mass.p + K.constants.mass.e),
-    );
+    const inverse = A.inverse(a.state),
+      rotating = K.rotation(r, v, 1 / inverse);
+    const center = offset(a.state, r, K.constants.mass.e / (D.mass(a.state) + K.constants.mass.e));
     const force = t.force,
-      acceleration = times(force, K.inv);
+      acceleration = times(force, inverse);
     return {
       p,
       e,
@@ -76,7 +73,8 @@ const LiveAudit = (() => {
       strength: t.strength,
       force,
       acceleration,
-      energy: (K.mu * inner(v, v)) / 2 + K.potential(norm(r), t.strength),
+      inverse,
+      energy: ((1 / inverse) * inner(v, v)) / 2 + K.potential(norm(r), t.strength),
       ...rotating,
     };
   }
@@ -389,7 +387,7 @@ const LiveAudit = (() => {
         const calc = (r) =>
           times(
             offset(times(r, K.chargeFactor(pair.strength, inner(r, r))), field || V(0, 0, 0)),
-            -1 / K.mu,
+            -pair.inverse,
           );
         const a0 = calc(s.r0),
           check = offset(s.v0, a0, s.dt / 2);

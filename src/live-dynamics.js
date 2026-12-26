@@ -29,6 +29,7 @@ const LiveDynamics = (() => {
     'm',
     'assign',
     'particle',
+    'isotope',
     'extract',
     'impulse',
     'exchange',
@@ -45,6 +46,23 @@ const LiveDynamics = (() => {
     'blocked',
   ]);
   const eventTime = (w, type, frame) => timeLabel(microEvents.has(type) ? {} : w, frame);
+  // A pair can be installed after hundreds of microscopic samples. An earlier
+  // trigger has already fired by the time a new apparatus is added to its frame.
+  function eventClock(page, w) {
+    const first =
+      page.isotopeStudy && page.edits.find((e) => e.state.frame <= w.frame && e.state.macro)?.state;
+    const origin = first?.bodies.some((c) => c.spectralGas?.isotopeArm) ? first.frame : null;
+    function stamp(kind, n, seconds) {
+      if (origin != null) {
+        if (n < origin || (n === origin && kind === 'trigger') || microEvents.has(kind))
+          return timeLabel({}, n);
+        if (Number.isFinite(seconds)) return +(seconds - origin * macro.dt).toFixed(5) + ' s';
+        return timeLabel(w, n - origin);
+      }
+      return Number.isFinite(seconds) ? +seconds.toFixed(5) + ' s' : eventTime(w, kind, n);
+    }
+    return { origin, stamp };
+  }
   const A = node ? require('./atomic-scale.js') : AtomicScale;
   const H = node ? require('./hydrogen.js') : Hydrogen;
   const M = node ? require('./materials.js') : Materials;
@@ -104,6 +122,7 @@ const LiveDynamics = (() => {
   const moving = ['p', 'e', 'h', 'c', 'n', 'o', 'm', 'ball', 'box', 'wheel'];
   // Reduced inertial masses for the capture sandbox, in eV fs² / Å².
   // Their sum matches the original Morse simulator. They are not the measured masses.
+  const Nu = chemistry.Nu;
   const masses = { ...A.masses, ...chemistry.mass, h: H.MASS, m: 2 * H.MASS, ball: 240 };
   const rules = {
     electric: 1,
@@ -124,7 +143,11 @@ const LiveDynamics = (() => {
       ? o.massKg
       : o.k === 'ball'
         ? (o.massScale ?? masses.ball)
-        : masses[o.k] || Infinity;
+        : o.nuclide
+          ? o.k === 'p'
+            ? Nu.nucleus(o)
+            : chemistry.atomMass(o)
+          : masses[o.k] || Infinity;
   const charge = (o) => (o.k === 'p' ? 1 : o.k === 'e' ? -1 : 0);
   const mobile = (o) => moving.includes(o.k);
   const pos = (o, p) => Object.assign(o, xyz(p));
@@ -181,6 +204,7 @@ const LiveDynamics = (() => {
       id: w.next++,
       ...(w.frame ? { createdFrame: w.frame } : {}),
     };
+    if (!Nu.valid(o)) throw Error('元素与同位素质量数不匹配');
     if (k === 'box') delete o.radius;
     if (props.material || props.massMode || props.rho !== undefined)
       macro.body.apply(o, { ...props, k, id: o.id, ...(w.frame ? { createdFrame: w.frame } : {}) });
@@ -411,13 +435,14 @@ const LiveDynamics = (() => {
           pair = pairs[index],
           old = pair[k],
           next = { ...old, ...update };
-        const fraction = A.masses[k] / (A.masses.p + A.masses.e);
+        const mp = Nu.nucleus(host);
+        const fraction = mass(old) / (mp + A.masses.e);
         const delta = diff(next, old),
           dv = diff(vel(next), vel(old));
         const direction = k === 'e' ? 1 : -1;
         revised.r = offset(s.r, delta, direction);
         revised.v = offset(s.v, dv, direction);
-        const mu = (A.masses.p * A.masses.e) / (A.masses.p + A.masses.e);
+        const mu = (mp * A.masses.e) / (mp + A.masses.e);
         const energy =
           (mu * inner(revised.v, revised.v)) / 2 + K.potential(norm(revised.r), s.strength);
         const shift = times(delta, fraction),
@@ -560,8 +585,7 @@ const LiveDynamics = (() => {
     }
     const atomic = charge(a) * charge(b) === -1,
       pair =
-        a.k === 'h' &&
-        b.k === 'h' &&
+        chemistry.compactPair(a, b) &&
         !(field && (field.engaged.has(a.id) || field.engaged.has(b.id)));
     const potential = atomic
       ? K.potential(r, w.rules.electric)
@@ -641,7 +665,11 @@ const LiveDynamics = (() => {
       if (held(part.host)) return;
       part.v = offset(part.v, impulse, sign / mass(part.state));
       if (exchange && part.site)
-        part.site.center = offset(part.site.center, impulse, sign / H.MASS);
+        part.site.center = offset(
+          part.site.center,
+          impulse,
+          sign / (part.host.nuclide ? mass(part.host) : H.MASS),
+        );
     };
     function interact(a, b, exchange) {
       if ((held(a.host) && held(b.host)) || separated(sides, a.state, b.state)) return;
@@ -760,7 +788,7 @@ const LiveDynamics = (() => {
         const a = parts[i],
           b = parts[j],
           q = charge(a) * charge(b),
-          pair = a.k === 'h' && b.k === 'h';
+          pair = chemistry.compactPair(a, b);
         if (
           !(q || pair) ||
           (pair && engaged && (engaged.has(a.id) || engaged.has(b.id))) ||
@@ -928,7 +956,9 @@ const LiveDynamics = (() => {
       for (const member of A.members(host)) {
         if (targetOf(w, member.uid) !== 'auto' || targetOf(w, member.partner) !== 'auto') continue;
         const site = A.sites(host)[member.index];
-        const prior = (K.mu * inner(site.v, site.v)) / 2 + K.potential(norm(site.r), site.strength);
+        const prior =
+          ((1 / A.inverse(host)) * inner(site.v, site.v)) / 2 +
+          K.potential(norm(site.r), site.strength);
         for (const other of sources) {
           if (other.k === member.k || separated(sides, other, member.state)) continue;
           const c = contact(member.state, other, w);
@@ -1007,7 +1037,7 @@ const LiveDynamics = (() => {
         const a = parts[i],
           b = parts[j];
         if (used.has(a) || used.has(b) || held(a) || held(b) || separated(sides, a, b)) continue;
-        if (!(charge(a) * charge(b) === -1 || (a.k === 'h' && b.k === 'h'))) continue;
+        if (!(charge(a) * charge(b) === -1 || chemistry.compactPair(a, b))) continue;
         if (engaged && (engaged.has(a.id) || engaged.has(b.id))) continue;
         if (charge(a) && !permitted(w, a, b)) continue;
         const c = contact(a, b, w, field),
@@ -1038,7 +1068,12 @@ const LiveDynamics = (() => {
         remove(w, b.id);
         used.add(a);
         used.add(b);
-        const o = add(w, k, { ...center, custom: mod, born: w.frame });
+        const o = add(w, k, {
+          ...center,
+          custom: mod,
+          born: w.frame,
+          ...(atom ? Nu.fields(a.k === 'p' ? a : b) : {}),
+        });
         putV(o, velocity);
         if (atom)
           o.parts = [a, b].map((x) => ({
@@ -1056,16 +1091,26 @@ const LiveDynamics = (() => {
           setAxis(o, unit(d));
         }
         o.sites = atom ? [A.pair(a, b, w.rules.electric)] : [...A.sites(a), ...A.sites(b)];
-        metric(w, k, atom ? 'p⁺ + e⁻ → H' : 'H + H → H₂', o, {
-          parents: [a.id, b.id],
-          energy: c.energy,
-          r: c.r,
-          time,
-          custom: mod,
-          inputs: [{ ...a }, { ...b }],
-          product: { ...o },
-          strength: w.rules.strength,
-        });
+        metric(
+          w,
+          k,
+          atom
+            ? o.nuclide
+              ? Nu.symbol(o) + '⁺ + e⁻ → ' + Nu.symbol(o)
+              : 'p⁺ + e⁻ → H'
+            : 'H + H → H₂',
+          o,
+          {
+            parents: [a.id, b.id],
+            energy: c.energy,
+            r: c.r,
+            time,
+            custom: mod,
+            inputs: [{ ...a }, { ...b }],
+            product: { ...o },
+            strength: w.rules.strength,
+          },
+        );
       }
     const ids = new Set(w.bodies.map((o) => o.id));
     w.pairs = Object.fromEntries(
@@ -1119,7 +1164,7 @@ const LiveDynamics = (() => {
     return line;
   }
   function photonThreshold(w, o) {
-    if (o?.k === 'h') return PP.hydrogen().ionizationEv;
+    if (o?.k === 'h') return PP.hydrogen(o.nuclide).ionizationEv;
     if (o?.k === 'm') return H.DEPTH * w.rules.strength;
     return null;
   }
@@ -1153,7 +1198,7 @@ const LiveDynamics = (() => {
     }
     const axis = atom ? beam.dir : basis(o).i;
     remove(w, o.id);
-    const a = add(w, atom ? 'p' : 'h', { ...xyz(o), custom: !!o.custom });
+    const a = add(w, atom ? 'p' : 'h', { ...xyz(o), ...Nu.fields(o), custom: !!o.custom });
     const b = add(w, atom ? 'e' : 'h', { ...xyz(o), custom: !!o.custom });
     const sites = A.sites(o);
     if (atom) {
@@ -1179,12 +1224,22 @@ const LiveDynamics = (() => {
       const impulse = atom ? times(axis, u) : offset(A.relativeVelocity(o), axis, u - o.rv);
       putV(obj, offset(vel(o), impulse, f));
     }
-    metric(w, 'break', atom ? '光致电离 · H → p⁺ + e⁻' : '光致解离 · H₂ → H + H', o, {
-      source: s.id,
-      threshold,
-      energy: s.energy,
-      children: [a.id, b.id],
-    });
+    metric(
+      w,
+      'break',
+      atom
+        ? o.nuclide
+          ? '光致电离 · ' + Nu.symbol(o) + ' → ' + Nu.symbol(o) + '⁺ + e⁻'
+          : '光致电离 · H → p⁺ + e⁻'
+        : '光致解离 · H₂ → H + H',
+      o,
+      {
+        source: s.id,
+        threshold,
+        energy: s.energy,
+        children: [a.id, b.id],
+      },
+    );
   }
   function emptyCell(w, o) {
     if (o.k !== 'cell') throw Error('请选择气室');
@@ -1454,6 +1509,7 @@ const LiveDynamics = (() => {
     timeLabel,
     eventTime,
     observationClock,
+    eventClock,
     scale: A,
     internalField,
     exchangeOptions,

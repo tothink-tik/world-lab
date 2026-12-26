@@ -111,11 +111,12 @@ const Materials = (() => {
       d = P.observe(objects, index, bzTesla),
       k = d.kind;
     const q = P.value(k, 'chargeC'),
-      m = P.value(k, 'massKg');
+      m = P.particleMass(objects[index]),
+      heavy = objects[index].nuclide === 2;
     return {
       ...pack(
         k,
-        P.catalog(k).name,
+        heavy ? '氘核 D⁺' : P.catalog(k).name,
         { massKg: m, chargeC: q },
         [
           metric('动能', d.kineticEv, 'eV'),
@@ -129,9 +130,11 @@ const Materials = (() => {
         reality(
           '常数核对',
           P.sources.nist,
-          '质量和电荷取自同一套推荐值，荷质比仅用于检验换算。',
+          heavy
+            ? '氘核荷质比由 CODATA 质量与元电荷换算，未作独立核对。'
+            : '质量和电荷取自同一套推荐值，荷质比仅用于检验换算。',
           '荷质比',
-          P.value(k, 'chargeMass'),
+          heavy ? null : P.value(k, 'chargeMass'),
           q / m,
           'C/kg',
         ),
@@ -143,7 +146,7 @@ const Materials = (() => {
     };
   }
   function atom(parts, parents) {
-    const r = P.hydrogen(),
+    const r = P.hydrogen(parts.find((o) => o.k === 'p')?.nuclide),
       charge = parents.reduce((a, b) => a + b.state.chargeC, 0);
     const massKg = parents.reduce((a, b) => a + b.state.massKg, 0) - r.ionizationEv * evKg;
     const chargeOk =
@@ -211,13 +214,18 @@ const Materials = (() => {
   }
   // Direct H2 declarations have no recorded bond history. Reuse only the
   // stoichiometric calculation and mark this separate provenance explicitly.
-  function declaredGas(amount,custom=false) {
-    const atomMass=P.value('p','massKg')+P.value('e','massKg')-P.hydrogen().ionizationEv*evKg;
-    const composition={kind:'molecule',state:{molar:2*atomMass*1000*NA,custom:!!custom},
-      checks:[check('H₂ 的两颗氕原子具有正质量',atomMass>0)]};
-    const result=transform(composition,'gas',amount);
-    result.declared='H2';
-    result.method='依据已指定的 H₂ 气样组成，按两颗氕原子计算近似摩尔质量。N = nNₐ，m = nM。没有可复核的上游成键档案。';
+  function declaredGas(amount, custom = false) {
+    const atomMass =
+      P.value('p', 'massKg') + P.value('e', 'massKg') - P.hydrogen().ionizationEv * evKg;
+    const composition = {
+      kind: 'molecule',
+      state: { molar: 2 * atomMass * 1000 * NA, custom: !!custom },
+      checks: [check('H₂ 的两颗氕原子具有正质量', atomMass > 0)],
+    };
+    const result = transform(composition, 'gas', amount);
+    result.declared = 'H2';
+    result.method =
+      '依据已指定的 H₂ 气样组成，按两颗氕原子计算近似摩尔质量。N = nNₐ，m = nM。没有可复核的上游成键档案。';
     return result;
   }
   function transform(parent, kind, input, temperature) {
@@ -282,7 +290,7 @@ const Materials = (() => {
       if (!cell) metrics.push(metric('等温可逆膨胀功', n * R * T * Math.log(input), 'J'));
       return build(
         cell ? '密闭气室' : '等温变容后的气室',
-        { n, volume: v, pressure: p, ...(T === roomTemperature ? {} : {temperature:T}) },
+        { n, volume: v, pressure: p, ...(T === roomTemperature ? {} : { temperature: T }) },
         metrics,
         [
           check('气体物质的量守恒', same((p * v) / (R * T), n)),

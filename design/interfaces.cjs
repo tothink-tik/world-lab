@@ -173,12 +173,21 @@ const contact = require('./contact.cjs');
 const chain = require('./chain.cjs');
 const chemistry = require('./chemistry.cjs');
 const structure = require('./structure.cjs');
+const isotope = require('./isotope.cjs');
 const table = [
+  [
+    'world_isotope',
+    'POST',
+    '/v1/isotope',
+    '从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。device 可选 field、learned 或 guarded 频谱接入同条件双缸。',
+    isotope.input,
+    isotope.run,
+  ],
   [
     'world_structure',
     'POST',
     '/v1/structure',
-    '按步积分可编辑的 H、C、N、O 体系。默认 exchange，speed 为入射速度 Å/fs，offset 为偏移 Å。也可传其他 preset 或最多 8 个 atoms。reaction 启用多体竞争，null 恢复旧规则。atom 选末帧的原子编号。thermal 计算分子振动和气相热容，learn 排除目标物质再训练，reveal 事后评分。measured 可替换其他物质的训练点（formula、T、cp）。install 选 field 或 pair 接入气缸。T 温度 K、outside 外压 kPa、volume 容积 L、amount 气量 mmol、mass 负载 kg。fiber 以独立副本弛豫装夹，可选 pair（如 6/7）、应变 strain（%）、连接刚度 joint（N/m）、单链截面 site（Å²）和观察步数 observeSteps。宏观与微观时钟独立。',
+    '按步积分可编辑的 H、C、N、O 体系。默认 exchange，speed 为入射速度 Å/fs，offset 为偏移 Å。也可传其他 preset 或最多 8 个 atoms。reaction 启用多体竞争，null 恢复旧规则。atom 选末帧的原子编号。thermal 计算分子振动和气相热容，learn 排除目标物质再训练，reveal 事后评分。measured 可替换其他物质的训练点（formula、T、cp）。validation=true 追加验证加权结果。install 选 field、pair 或 guarded 接入气缸。T 温度 K、outside 外压 kPa、volume 容积 L、amount 气量 mmol、mass 负载 kg。fiber 以独立副本弛豫装夹，可选 pair（如 6/7）、应变 strain（%）、连接刚度 joint（N/m）、单链截面 site（Å²）和观察步数 observeSteps。宏观与微观时钟独立。',
     structure.input,
     structure.run,
   ],
@@ -433,6 +442,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_isotope: isotope.output,
   world_structure: structure.output,
   world_chemistry: chemistry.output,
   world_chain: chain.output,
@@ -650,7 +660,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.13.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.14.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

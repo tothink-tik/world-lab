@@ -13,6 +13,7 @@ function createStructureView(api) {
     structure: '键与结构',
     electron: '价电子',
     reaction: '多体换键',
+    isotope: '同位素',
     material: '材料推演',
     fiber: '轴向试样',
   };
@@ -84,6 +85,7 @@ function createStructureView(api) {
       key,
       pair: '',
       curve: 'temperature',
+      isotopeDraft: { numbers: {} },
       test: null,
       measurements: T.toCSV(page.materialStudy?.measured),
       level: 'homo',
@@ -151,7 +153,10 @@ function createStructureView(api) {
     tabs.innerHTML = Object.entries(names)
       .map(([k, label]) => `<button data-section="${k}">${label}</button>`)
       .join('');
+    let isotope;
     function setup() {
+      opt.twinMotion = null;
+      isotope = null;
       processing = null;
       opt.labOrbital = null;
       for (const b of tabs.querySelectorAll('[data-section]'))
@@ -167,6 +172,26 @@ function createStructureView(api) {
       }
       let html = '<p role="alert" class="xl-error" data-x="error" hidden></p>';
 
+      if (s.key === 'isotope') {
+        isotope = createIsotopeView(api, {
+          draft: s.isotopeDraft,
+          scheduleStop,
+          surface,
+          el,
+          button,
+          put,
+          value,
+          update,
+          trace,
+          fmt,
+          sign,
+          row,
+          label,
+          choice,
+          displayError,
+        });
+        html += isotope.html();
+      }
       if (s.key === 'electron')
         html += `<div class="q-block">
         <div class="q-title">价电子结构 <small data-x="count"></small><button data-run="electroExport">导出</button></div>
@@ -225,6 +250,7 @@ function createStructureView(api) {
         <div data-x="cylinders"></div>
         <div data-x="create">
           <div class="xl-controls"><button data-run="single">单缸 · 原始</button><button data-run="pair" class="q-main">双缸对照</button></div>
+          <button data-run="guarded" class="q-restart">双缸 · 原始与验证加权</button>
           ${label('气量', 'amount', v.amount, 1, 40, 'mmol')}
           ${label('初始体积', 'volume', v.volume, 0.5, 5, 'L')}
           ${label('活塞负载', 'mass', v.mass, 0.5, 500, 'kg')}
@@ -267,6 +293,7 @@ function createStructureView(api) {
         <p>振动谱决定分子刚度。绿色曲线使用逐步积分后的端距计算，橙色为小应变估计。改应变后点「更新加载」。结构断开会自动卸夹。</p>
       </div>`;
       surface.innerHTML = html;
+      if (isotope) isotope.mount();
       if (s.key === 'material') el('measured').value = s.measurements;
     }
 
@@ -414,6 +441,7 @@ function createStructureView(api) {
         m.frame === w.frame &&
         group &&
         m.ids.join() === group.ids.join() &&
+        m.nuclides?.join() === group.nuclides?.join() &&
         Object.entries(m.settings).every(([k, v]) => Q.params(w)[k] === v) &&
         JSON.stringify(m.reaction) === JSON.stringify(w.chem?.reaction || null) &&
         record.sample.atoms.every((a) => {
@@ -433,14 +461,14 @@ function createStructureView(api) {
           ? '重新学习'
           : '跨物质学习';
       button('single').disabled = button('excite').disabled = !match || !!processing;
-      button('pair').disabled = !fit || !match || !!processing;
+      button('guarded').disabled = button('pair').disabled = !fit || !match || !!processing;
       button('show').disabled = !fit || !!processing;
       button('show').textContent = record?.revealed ? '隐藏参考值' : '揭示参考值';
       put('mark', m ? m.label + ' · 第 ' + m.frame + ' 步取样' : '');
       const cabinet = cells
         .map(
           (r) => `<div class="xl-sample" data-gas-source="${r.source}">
-    ${row('气室 ' + r.cell + ' · ' + L.sub(r.formula) + ' / ' + (r.source === 'field' ? '原始' : '学习'), fmt(r.seconds, 3) + ' s')}
+    ${row('气室 ' + r.cell + ' · ' + L.sub(Q.Nu.sampleName(D.byId(w, r.cell).spectralGas)) + ' / ' + (r.source === 'field' ? '原始' : D.byId(w, r.cell).spectralGas?.guardWeight != null ? '验证加权' : '学习'), fmt(r.seconds, 3) + ' s')}
     ${row(fmt(r.volume, 4) + ' L · ' + fmt(r.pressure, 3) + ' kPa', fmt(r.T, 3) + ' K')}
     ${row('γ ' + fmt(r.gamma, 5) + ' · 行程 ' + fmt(r.x, 5) + ' m', fmt(r.work, 4) + ' J')}
   </div>`,
@@ -498,6 +526,21 @@ function createStructureView(api) {
         b = p.learned;
       const subtitle = m.modes.length + ' 个内部模式 · ' + (m.linear ? '线形' : '非线形');
       const values = p.variation?.map((o) => o.cp) || [];
+      const val = result.validation,
+        guard = val?.selection;
+      const assessed = val
+        ? row('验证加权 Cₚ', fmt(val.prediction.cp, 5) + ' J/(mol·K)') +
+          '<details class="xl-source"><summary>采用 ' +
+          fmt(guard.weight * 100, 1) +
+          '% 的频率修正</summary>' +
+          '<p>逐种移除训练物质再训练，在同类留出样本上选择权重。按训练集支持的键种数限制混合键修正。只对修正后的对数频率加权，不读取目标答案。</p>' +
+          row('同类留出', guard.donors.map(L.sub).join('、') || '无') +
+          row('内层权重 × 键种覆盖', fmt(guard.innerWeight, 2) + ' × ' + fmt(guard.coverage, 2)) +
+          (guard.donors.length < 2
+            ? '<p class="q-warning">同类物质少于两种，保留原始频谱。</p>'
+            : '') +
+          '</details>'
+        : '';
       const stats = fit
         ? '<p>整种留出 ' +
           m.label +
@@ -523,6 +566,7 @@ function createStructureView(api) {
       put(
         'memo',
         `<div class="xl-note">${row(subtitle, r.T + ' K')}${row('原始 Cₚ', fmt(r.cp, 5) + ' J/(mol·K)')}${b ? row('学习 Cₚ', fmt(b.cp, 5) + ' J/(mol·K)') : ''}</div>` +
+          assessed +
           (processing ? '<p>' + processing.note + '</p>' : stats) +
           (!match
             ? '<p class="q-warning">保留取样时的结果。要对当前结构操作，请重新计算。</p>'
@@ -553,7 +597,12 @@ function createStructureView(api) {
                   sign(r.cp - reference, 4) + ' / ' + sign(b.cp - reference, 4),
                 );
           report +=
-            row('六点平均绝对误差', fmt(summary.field, 4) + ' → ' + fmt(summary.learned, 4)) +
+            row('验证加权 · 平均绝对误差', fmt(val.summary.guarded, 4)) +
+            (reference == null ? '' : row('加权偏差', sign(val.prediction.cp - reference, 4))) +
+            row(
+              '原始 → 学习 · 平均绝对误差',
+              fmt(summary.field, 4) + ' → ' + fmt(summary.learned, 4),
+            ) +
             `<p class="${summary.learned > summary.field ? 'q-warning' : ''}">${summary.learned > summary.field ? '学习后误差增大' : '学习后误差降低'}，${summary.wins}/6 点改善。<a href="${source}" target="_blank" rel="noopener noreferrer">NIST 气相热容 ↗</a></p>`;
         } else report = '<p class="q-warning">未匹配独立参考值。保留推演，暂不计分。</p>';
         const check = result.spectralCheck;
@@ -829,6 +878,7 @@ function createStructureView(api) {
       )
         processing = null;
       try {
+        if (s.key === 'isotope') isotope.sync(latest);
         if (s.key === 'electron') renderOrbitals(latest);
         if (s.key === 'reaction') renderReaction(latest);
         if (s.key === 'material') renderMaterial(latest);
@@ -946,6 +996,9 @@ function createStructureView(api) {
       }
     };
     surface.onchange = (e) => {
+      if (s.key === 'isotope') isotope.remember(e.target);
+      if (s.key === 'isotope' && ['twinMetric', 'twinChoice'].includes(e.target.dataset.x))
+        isotope.refreshDevice();
       if (e.target === el('orbital')) {
         s.level = e.target.value;
         update();
@@ -968,6 +1021,10 @@ function createStructureView(api) {
         r = latest.result;
       el('error').hidden = true;
       try {
+        if (s.key === 'isotope') {
+          isotope.click(k);
+          return;
+        }
         if (s.key === 'fiber') {
           fiberClick(k);
           return;
@@ -1033,14 +1090,14 @@ function createStructureView(api) {
           pause();
           if (changed('注入振动能量', (w) => M.excite(w, r.modes, s.mode, amount))) play();
         }
-        if (k === 'pair' || k === 'single') {
+        if (k === 'pair' || k === 'single' || k === 'guarded') {
           pause();
           const args = Object.fromEntries(Object.keys(G.defaults).map((n) => [n, value(n)])),
             stop = value('stop');
           let ids;
           if (
             changed('分子频谱驱动气缸', (w) => {
-              ids = G.install(w, r.modes, args, k === 'pair' ? r.fit : null);
+              ids = G.install(w, r.modes, args, k === 'single' ? null : r.fit, k === 'guarded');
               scheduleStop(w, stop);
             })
           ) {

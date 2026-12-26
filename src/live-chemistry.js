@@ -6,6 +6,8 @@ const LiveChemistry = (() => {
   const P = node ? require('./physics.js') : WorldPhysics;
   const TB = node ? require('./live-valence.js') : LiveValence;
   const Fiber = node ? require('./live-fiber.js') : LiveFiber;
+  const Nu =
+    typeof module === 'object' && module.exports ? require('./live-nuclides.js') : LiveNuclides;
   const H = node ? require('./hydrogen.js') : Hydrogen;
   const { V, offset, diff, inner, norm, times } = P;
   const elements = {
@@ -40,7 +42,8 @@ const LiveChemistry = (() => {
   };
   const defaults = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v[1]]));
   const isAtom = (o) => Boolean(o && typeof o.k === 'string' && Object.hasOwn(elements, o.k));
-  const active = (w) => Boolean(w.chem || w.bodies.some((o) => isAtom(o) && o.k !== 'h'));
+  const active = (w) =>
+    Boolean(w.chem || w.bodies.some((o) => isAtom(o) && (o.k !== 'h' || o.nuclide)));
   const schema = (x, names) =>
     x &&
     typeof x === 'object' &&
@@ -71,12 +74,15 @@ const LiveChemistry = (() => {
   const key = (a, b) => (a.id < b.id ? a.id + '/' + b.id : b.id + '/' + a.id);
   const kind = (a, b) => (a.k < b.k ? a.k + b.k : b.k + a.k);
   const vel = (o) => V(o.vx, o.vy, o.vz);
-  const inv = (o) => (o.held || o.pin ? 0 : 1 / mass[o.k]);
-  const mu = (a, b) => 1 / (1 / mass[a.k] + 1 / mass[b.k]);
-  const symbol = (o) => elements[o.k].symbol;
+  const atomMass = (o) => (o.nuclide ? Nu.inertia(o) : mass[o.k]);
+  const compactPair = (a, b) => a.k === 'h' && b.k === 'h' && !a.nuclide && !b.nuclide;
+  const inv = (o) => (o.held || o.pin ? 0 : 1 / atomMass(o));
+  const mu = (a, b) => 1 / (1 / atomMass(a) + 1 / atomMass(b));
+  const symbol = (o) => (o.nuclide ? Nu.symbol(o) : elements[o.k].symbol);
   const tag = (o) => symbol(o) + o.id;
   const linkName = (a, b) => tag(a) + ['', '–', '=', '≡'][channels[kind(a, b)].order] + tag(b);
   function valid(w) {
+    if (!w.bodies.every(Nu.valid)) return false;
     const g = w.chem;
     if (g === undefined) return true;
     if (
@@ -110,7 +116,7 @@ const LiveChemistry = (() => {
         if (
           !isAtom(a) ||
           !isAtom(b) ||
-          (!g.reaction && kind(a, b) === 'hh') ||
+          (!g.reaction && compactPair(a, b)) ||
           !channels[kind(a, b)] ||
           seen.has(key(a, b))
         )
@@ -356,7 +362,7 @@ const LiveChemistry = (() => {
             inertia = 0;
           for (const [a, g] of t.vectors) {
             rate += inner(g, vel(a));
-            inertia += inner(g, g) / mass[a.k];
+            inertia += inner(g, g) / atomMass(a);
           }
           const drag = s.bend && inertia > 1e-10 ? (weight * s.drag * rate) / inertia : 0;
           for (const [a, g] of t.vectors) apply(a, g, -t.slope - drag);
@@ -440,7 +446,7 @@ const LiveChemistry = (() => {
       for (let j = i + 1; j < atoms.length; j++) {
         const a = atoms[i],
           b = atoms[j],
-          c = !w.chem?.reaction && a.k === 'h' && b.k === 'h' ? null : channels[kind(a, b)];
+          c = !w.chem?.reaction && compactPair(a, b) ? null : channels[kind(a, b)];
         if (blocked(a, b)) continue;
         if (!c || !s.depth || norm(diff(a, b)) >= 2.12 * c.r0 * s.scale) {
           excluded.push([a, b]);
@@ -503,7 +509,7 @@ const LiveChemistry = (() => {
             inertia = 0;
           for (const [o, g] of t.vectors) {
             rate += inner(g, vel(o));
-            inertia += inner(g, g) / mass[o.k];
+            inertia += inner(g, g) / atomMass(o);
           }
           const damping = s.bend > 0 && inertia > 1e-10 ? (s.drag * rate) / inertia : 0;
           for (const [o, g] of t.vectors) apply(o, g, -t.slope - damping);
@@ -530,8 +536,8 @@ const LiveChemistry = (() => {
     });
   }
   function reactionPoint(w, out) {
-    const kin = out.atoms.reduce((s, o) => s + 0.5 * mass[o.k] * inner(vel(o), vel(o)), 0);
-    const momentum = out.atoms.reduce((sum, a) => offset(sum, vel(a), mass[a.k]), V(0, 0, 0));
+    const kin = out.atoms.reduce((s, o) => s + 0.5 * atomMass(o) * inner(vel(o), vel(o)), 0);
+    const momentum = out.atoms.reduce((sum, a) => offset(sum, vel(a), atomMass(a)), V(0, 0, 0));
     return {
       frame: w.frame,
       settings: w.chem?.reaction ? { ...w.chem.reaction } : null,
@@ -707,6 +713,9 @@ const LiveChemistry = (() => {
     fields,
     defaults,
     mass,
+    atomMass,
+    compactPair,
+    Nu,
     isAtom,
     active,
     params,

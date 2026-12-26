@@ -1,6 +1,8 @@
 # 在同一页搭建实验
 
-用桌面 Chrome 或 Edge 打开 `index.html` 或 `World-Lab-v0.22.1.html`。每一页都拥有自己的对象、物理参数、联动规则、视角和时间轴。左侧直接添加材料和仪器，右侧编辑选中对象。打开「研究工具」可以查阅物质档案和独立计算资料。
+用桌面 Chrome 或 Edge 打开 `index.html` 或 `World-Lab-v0.23.html`。每一页都拥有自己的对象、物理参数、联动规则、视角和时间轴。左侧直接添加材料和仪器，右侧编辑选中对象。打开「研究工具」可以查阅物质档案和独立计算资料。
+
+**[v0.23 同位素与双缸](lab-0.23.md)**　从[水和重水实验](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=isotope&fresh=1)进入「分子 → 同位素」。等成键后选「新页运行双样本」。新页中可看振动、训练和揭示参考，再点「本页装双缸」。在原页面可以逐个选核素，点「本页替换为 B」后用「保存分子」跨页复用。
 
 **[v0.22 分子与材料](lab-0.22.md)**　从[水分子热容](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1)进入「分子 → 材料推演」。切换到「价电子」「多体换键」或「轴向试样」，可以观察同一页的电子、受力和加载结果。
 

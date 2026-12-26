@@ -169,7 +169,14 @@ function createChemistryView(api) {
       flash('已放入 ' + item.group.label + ' · 采用本页的世界规则');
     }
   }
-  const exportSample = (item) => download('world-lab.' + item.group.formula + '.json', item.sample);
+  const exportSample = (item) =>
+    download(
+      'world-lab.' +
+        item.group.formula +
+        (item.group.nuclides ? '-' + item.group.nuclides.join('-') : '') +
+        '.json',
+      item.sample,
+    );
   function shelf(host) {
     host.innerHTML = `<div class="ws-shelf q-shelf">
       <div class="q-title">分子样本 <small>${samples.length} / 80</small><button data-import>导入</button></div>
@@ -423,7 +430,7 @@ function createChemistryView(api) {
       </div>
       <details data-box="rotor"><summary>转动常数 · 光谱对照</summary>
       <div class="q-block"><div data-rotor></div>
-      <p>按当前构型和 ¹H、¹²C、¹⁴N、¹⁶O 的质量计算主惯量（u·Å²）与刚性转子常数（cm⁻¹）。转动常数未参与拟合，键长和角度已参考实验值。忽略振动平均，瞬时值会随运动改变。线性分子仅对比 B。</p></div></details>
+      <p>按当前构型和所选同位素质量（未标记时用 ¹H、¹²C、¹⁴N、¹⁶O）计算主惯量（u·Å²）与刚性转子常数（cm⁻¹）。转动常数未参与拟合，键长和角度已参考实验值。忽略振动平均，瞬时值会随运动改变。线性分子仅对比 B。</p></div></details>
       <details data-box="batch"><summary>跨层级取样 · 宏观受力</summary>
         <div class="q-block">
         <div class="q-flex">
@@ -503,9 +510,11 @@ function createChemistryView(api) {
       const subtitle = available.length
         ? ref
           ? ref.name + ' · 结构匹配'
-          : L.gasMatch(group)
-            ? '可核对气相热容'
-            : '未收录的结构'
+          : group.nuclides
+            ? '已标记同位素'
+            : L.gasMatch(group)
+              ? '可核对气相热容'
+              : '未收录的结构'
         : group && total
           ? '选中的是游离原子'
           : '等待持续束缚';

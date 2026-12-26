@@ -14,6 +14,7 @@ const LiveNotebook = (() => {
   const version = 'world-lab/live-1';
   // Resolve lazily. A chain's evidence is kept outside the live dynamics.
   const stretch = () => (node ? require('./live-chemistry-study.js') : LiveChemistryStudy);
+  const isotope = () => (node ? require('./live-isotope.js') : LiveIsotope);
   const thermal = () => (node ? require('./live-thermal-bridge.js') : LiveThermalBridge);
   const chemLab = () => (node ? require('./live-chemistry-lab.js') : LiveChemistryLab);
   const chain = () => (node ? require('./live-chain.js') : LiveChain);
@@ -212,6 +213,7 @@ const LiveNotebook = (() => {
         n = p.frame,
         w = snapshot(this.now);
       apply(w);
+      if (p.isotopeStudy && n === 0) delete p.isotopeStudy;
       if (p.materialStudy && n < p.materialStudy.sample.frame) delete p.materialStudy;
       if (p.bondStudy && n <= p.bondStudy.first) delete p.bondStudy;
       if (p.chain) chain().annotate(p, n, action, this.now);
@@ -323,6 +325,7 @@ const LiveNotebook = (() => {
     const live = { before: clean(snapshot(before)), id };
     const parts = e.inputs.map((o) => ({
       ...P.model(o.k, 0, 0, 0),
+      ...D.chemistry.Nu.fields(o),
       ...P.diff(o, e.product),
       vx: o.vx,
       vy: o.vy,
@@ -334,17 +337,27 @@ const LiveNotebook = (() => {
         parts,
         parts.map((p) => ({
           kind: p.k,
-          state: { massKg: PP.value(p.k, 'massKg'), chargeC: PP.value(p.k, 'chargeC') },
+          state: { massKg: PP.particleMass(p), chargeC: PP.value(p.k, 'chargeC') },
         })),
       );
       result.state.custom = e.custom;
       result.method =
         '按软化库仑势推进。俘获需要开启耗散，连续 0.5 fs 满足 r < 0.76 Å 且模型相对能量 < −0.4 eV。组成后的质量和电离阈值另按标准氢近似计算。';
-      if (e.custom)
+      if (e.product.nuclide) {
+        result.state.nuclide = e.product.nuclide;
+        result.state.massKg = D.chemistry.Nu.weight(e.product) * 1.66053906892e-27;
+        result.metrics.find((m) => m.label === '静止质量').value = result.state.massKg;
+        result.name = D.chemistry.Nu.symbol(e.product) + ' 原子';
+        result.method =
+          '按有效库仑势推进。标记核质量用于约化质量和电离阈值计算，中性原子质量来自 NIST 同位素表。';
+      }
+      if (e.custom || e.product.nuclide)
         result.comparison = {
           ...result.comparison,
           type: '自定义世界',
-          reason: '相互作用已修改。标准氢仅作参照。',
+          reason: e.product.nuclide
+            ? '同位素质量已修改。标准氢仅作参照。'
+            : '相互作用已修改。标准氢仅作参照。',
           delta: null,
           calculated: null,
         };
@@ -398,6 +411,7 @@ const LiveNotebook = (() => {
     const o = event.product;
     return {
       sites: D.scale.sites(o),
+      ...D.chemistry.Nu.fields(o),
       ...(o.k === 'm' ? { bond: o.bond, rv: o.rv, a: o.a, ry: o.ry, angular: o.angular } : {}),
     };
   }
@@ -653,9 +667,12 @@ const LiveNotebook = (() => {
     }
     if (
       p.structureTab != null &&
-      !['structure', 'electron', 'reaction', 'material', 'fiber'].includes(p.structureTab)
+      !['structure', 'electron', 'reaction', 'material', 'fiber', 'isotope'].includes(
+        p.structureTab,
+      )
     )
       delete p.structureTab;
+    if (p.isotopeStudy != null) isotope().recoverPage(p);
     if (p.materialStudy != null) p.materialStudy = thermal().restore(p.materialStudy, p.end);
     if (p.bondStudy != null) p.bondStudy = stretch().restore(p);
     if (p.impact != null) p.impact = Impact.restore(p.impact);
@@ -862,6 +879,7 @@ const LiveNotebook = (() => {
             (level.gap != null ? '模型轨道能隙 ' + fmt(level.gap, 5) + ' eV。' : '') +
             (level.open ? '存在部分占据，未区分自旋多重度。' : ''),
       );
+    if (tape.page.isotopeStudy) rows.push(...isotope().describe(tape));
     if (tape.page.materialStudy?.sample.frame <= w.frame) {
       try {
         rows.push(...thermal().describe(w, tape.page.materialStudy));
@@ -1142,7 +1160,7 @@ const LiveNotebook = (() => {
     for (const o of w.bodies) {
       if (o.k === 'cell' && o.feed)
         rows.push(
-          `气室 ${o.id} 温度为 ${fmt(D.pneumatics.temperature(o))} K，${o.spectralGas ? o.spectralGas.formula + ' 气体压强' : '氢分压'}为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
+          `气室 ${o.id} 温度为 ${fmt(D.pneumatics.temperature(o))} K，${o.spectralGas ? D.chemistry.Nu.sampleName(o.spectralGas) + ' 气体压强' : '氢分压'}为 ${fmt(D.gas(o).pressure)} kPa，气液总量为 ${fmt(o.amount)} mmol。`,
         );
       if (o.k === 'timer') {
         const p = o.latest;
@@ -1328,6 +1346,7 @@ const LiveNotebook = (() => {
       ...(page.materialStudy?.sample.frame <= tape.now.frame
         ? { materialStudy: thermal().results(tape.now, page.materialStudy) }
         : {}),
+      ...(page.isotopeStudy ? { isotopeStudy: isotope().report(tape) } : {}),
       ...(page.bondStudy ? { bondStudy: stretch().report(tape) } : {}),
       ...(chainCheck ? { chainCheck } : {}),
       ...(page.impact?.run ? { impactCheck: Impact.measure(tape) } : {}),

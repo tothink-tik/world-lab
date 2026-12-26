@@ -2,6 +2,8 @@
 // Ideal gas with a frozen molecular spectrum and temperature-dependent heat
 // capacities. Frequencies are cm^-1, temperature is K, pressure is kPa.
 const LiveGasLaw = (() => {
+  const Nu =
+    typeof module === 'object' && module.exports ? require('./live-nuclides.js') : LiveNuclides;
   const R = 8.31446261815324;
   const thetaFactor = (6.62607015e-34 * 29979245800) / 1.380649e-23;
   const base = (linear) => (linear ? 2.5 : 3);
@@ -103,6 +105,15 @@ const LiveGasLaw = (() => {
       !['learned', 'field'].includes(g.source) ||
       !Array.isArray(g.kinds) ||
       g.kinds.length !== g.ids.length ||
+      (g.isotopeArm !== undefined &&
+        (!['A', 'B'].includes(g.isotopeArm) ||
+          !Array.isArray(g.nuclides) ||
+          g.nuclides.includes(0))) ||
+      (g.guardWeight !== undefined &&
+        (g.source !== 'learned' ||
+          !Number.isFinite(g.guardWeight) ||
+          g.guardWeight < 0 ||
+          g.guardWeight > 1)) ||
       !Array.isArray(g.trainedOn) ||
       g.trainedOn.length > 6 ||
       new Set(g.trainedOn).size !== g.trainedOn.length ||
@@ -112,13 +123,14 @@ const LiveGasLaw = (() => {
       (g.source === 'learned') !== g.trainedOn.length > 0
     )
       return false;
-    const weights = { c: 12.011, h: 1.008, n: 14.007, o: 15.999 };
+    if (g.nuclides !== undefined && !Nu.validSignature(g.kinds, g.nuclides)) return false;
+    const weights = Nu.mean;
     const counts = {};
     let mass = 0;
-    for (const k of g.kinds) {
+    for (const [i, k] of g.kinds.entries()) {
       if (typeof k !== 'string' || !Object.hasOwn(weights, k)) return false;
       counts[k] = (counts[k] || 0) + 1;
-      mass += weights[k];
+      mass += Nu.weight(Nu.fromSignature(k, g.nuclides?.[i] ?? 0));
     }
     const order = counts.c ? 'chno' : counts.n ? 'nho' : 'ho';
     const formula = [...order]

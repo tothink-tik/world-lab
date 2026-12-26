@@ -1,0 +1,19 @@
+{
+  "preset": "water",
+  "steps": 150,
+  "atom": 1,
+  "target": [
+    16,
+    2,
+    2
+  ],
+  "T": 700,
+  "pressure": 101.325,
+  "work": 0.003,
+  "mode": 2,
+  "stop": 720,
+  "every": 6,
+  "learn": true,
+  "reveal": true,
+  "device": { "source": "field", "observeSteps": 60, "amount": 20, "volume": 0.6, "mass": 22 }
+}

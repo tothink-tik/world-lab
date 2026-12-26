@@ -61,7 +61,8 @@ const input = optional(
         measured: observations,
         learn: bool,
         reveal: bool,
-        install: pick('field', 'pair'),
+        install: pick('field', 'pair', 'guarded'),
+        validation: bool,
         observeSteps: int(1, 120),
       },
     ),
@@ -190,6 +191,40 @@ const fit = object({
     6,
     1,
   ),
+});
+const selection = object({
+  method: str,
+  domain: str,
+  donors: list(str, 6),
+  points: num,
+  innerWeight: num,
+  families: num,
+  supported: num,
+  coverage: num,
+  weight: num,
+  innerRmse: object({ raw: maybe, learned: maybe, selected: maybe }),
+  spectrum,
+});
+const score = object({
+  points: num,
+  field: maybe,
+  learned: maybe,
+  wins: num,
+  guarded: maybe,
+  winsOverField: num,
+  tiesWithField: num,
+  winsOverLearned: num,
+  tiesWithLearned: num,
+});
+const cpRow = object({
+  T: num,
+  field: num,
+  learned: num,
+  guarded: num,
+  actual: maybe,
+  fieldError: maybe,
+  learnedError: maybe,
+  guardedError: maybe,
 });
 const report = object({
   formula: str,
@@ -341,10 +376,20 @@ const output = object({
   fiber: nullable(fiberReport),
   notes: list(str, 6),
 });
+report.properties.validation = object({
+  selection,
+  prediction: gas,
+  summary: score,
+  rows: list(
+    object({ ...cpRow.properties, formula: str, outside: bool, source: nullable(str) }),
+    6,
+  ),
+});
 function material(w, id, options) {
   const {
     learn = false,
     reveal = false,
+    validation = false,
     measured = [],
     T = 700,
     outside = 101.325,
@@ -352,7 +397,8 @@ function material(w, id, options) {
     observeSteps,
     ...device
   } = options;
-  if (!learn && (reveal || install === 'pair')) throw Error('揭示参考或双缸需要 learn=true');
+  if (!learn && (reveal || validation || install === 'pair' || install === 'guarded'))
+    throw Error('揭示参考或双缸需要 learn=true');
   if (!install && (observeSteps != null || Object.keys(device).length))
     throw Error('指定气缸参数或观察步数时应设置 install');
   const {
@@ -363,18 +409,26 @@ function material(w, id, options) {
     source,
     evaluation,
     spectralCheck,
+    validation: review,
     summary,
   } = G.report(w, id, T, outside, learn, reveal, measured);
   const cells = [];
   if (install) {
     const copy = structuredClone(w);
-    G.install(copy, m, { ...device, T, outside }, install === 'pair' ? fit : null);
+    G.install(
+      copy,
+      m,
+      { ...device, T, outside },
+      install === 'field' ? null : fit,
+      install === 'guarded',
+    );
     for (let i = 0; i <= (observeSteps ?? 20); i++) {
       if (i) D.step(copy);
       cells.push(G.readings(copy));
     }
   }
   return {
+    ...(validation || install === 'guarded' ? { validation: review } : {}),
     formula: m.formula,
     ids: m.ids,
     molar: m.molar,
@@ -396,23 +450,12 @@ function material(w, id, options) {
     cells,
   };
 }
-function run(args) {
-  const {
-    steps,
-    preset,
-    atoms,
-    settings,
-    atom,
-    speed,
-    offset,
-    thermal,
-    every = Math.max(1, Math.ceil(steps / 48)),
-  } = args;
+function seed(args, fallback = 'exchange') {
+  const { atoms, preset, speed, offset, settings } = args;
   if (atoms && preset) throw Error('预设和自设原子只能选择一个');
-  if ((atoms || (preset && preset !== 'exchange')) && (speed != null || offset != null))
+  if ((atoms || (preset ?? fallback) !== 'exchange') && (speed != null || offset != null))
     throw Error('speed 和 offset 仅限 exchange');
-  if (Math.ceil(steps / every) > 100) throw Error('增大 every，最多 100 个区间');
-  const w = atoms ? D.blank() : L.scene(preset || 'exchange', 0, { speed, offset });
+  const w = atoms ? D.blank() : L.scene(preset || fallback, 0, { speed, offset });
   if (atoms)
     for (const { k, ...o } of atoms) {
       if (o.pin && (o.vx || o.vy || o.vz)) throw Error('固定粒子不能同时设置初速度');
@@ -420,6 +463,12 @@ function run(args) {
     }
   Q.configure(w, settings);
   if (Object.hasOwn(args, 'reaction')) Q.react(w, args.reaction);
+  return w;
+}
+function run(args) {
+  const { steps, atom, thermal, every = Math.max(1, Math.ceil(steps / 48)) } = args;
+  if (Math.ceil(steps / every) > 100) throw Error('增大 every，最多 100 个区间');
+  const w = seed(args);
   const frames = [],
     events = [];
   let truncated = false;
@@ -485,4 +534,4 @@ function run(args) {
     ],
   };
 }
-module.exports = { input, output, run };
+module.exports = { input, output, run, seed, types: { selection, score, cpRow, gas } };

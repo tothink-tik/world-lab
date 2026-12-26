@@ -25,7 +25,7 @@ const LiveSamples = (() => {
     const velocity = { vx: s.vx, vy: s.vy, vz: s.vz };
     if (!Object.values(velocity).every((v) => Number.isFinite(v) && Math.abs(v) <= 9))
       throw Error('该粒子速度超出自由粒子参考模型量程，请保存整页');
-    const o = { k, x: 0, y: 0, z: 0, ...velocity, ms: s.ms ?? null };
+    const o = { k, ...D.chemistry.Nu.fields(s), x: 0, y: 0, z: 0, ...velocity, ms: s.ms ?? null };
     const record = M.free({ objects: [o], index: 0, bzTesla: 0 });
     record.preparation = {
       frame: w.frame,
@@ -34,6 +34,7 @@ const LiveSamples = (() => {
       owner: s.owner || '',
       position: P.xyz(s),
       sourceKind: host.k,
+      ...D.chemistry.Nu.fields(s),
       partner: part.partner,
       custom: !!host.custom,
     };
@@ -102,11 +103,13 @@ const LiveSamples = (() => {
         vy: s.vy ?? 0,
         vz: s.vz ?? 0,
         ms: s.ms ?? null,
+        ...D.chemistry.Nu.fields(row.preparation || {}),
         owner: row.preparation?.owner || '',
         custom: !!row.preparation?.custom,
       });
       if (
         ![props.vx, props.vy, props.vz].every((v) => Number.isFinite(v) && Math.abs(v) <= 6) ||
+        !D.chemistry.Nu.valid({ k, ...props }) ||
         !A.validGroup(props.owner)
       )
         throw Error('该粒子的速度或分组超出当前三维台的范围');
@@ -143,7 +146,13 @@ const LiveSamples = (() => {
   }
   function detail(r) {
     if (r.preparation)
-      return (r.preparation.owner ? r.preparation.owner + ' · ' : '') + '粒子 ' + r.preparation.uid;
+      return (
+        (r.preparation.owner ? r.preparation.owner + ' · ' : '') +
+        (r.preparation.nuclide
+          ? D.chemistry.Nu.symbol({ k: 'p', nuclide: r.preparation.nuclide }) + '⁺ 核 '
+          : '粒子 ') +
+        r.preparation.uid
+      );
     if (r.live) return +(r.live.before.frame * 0.1 + 0.1).toFixed(1) + ' fs';
     if (r.kind === 'gas') return +(r.state.n * 1000).toFixed(5) + ' mmol';
     if (r.kind === 'solution') return r.state.water + ' kg 水';

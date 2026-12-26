@@ -1,0 +1,549 @@
+{
+  "version": "world-lab/isotope-report-1",
+  "request": {
+    "preset": "water",
+    "steps": 150,
+    "atom": 1,
+    "target": [
+      16,
+      2,
+      2
+    ],
+    "T": 700,
+    "pressure": 101.325,
+    "work": 0.003,
+    "mode": 2,
+    "stop": 720,
+    "every": 6,
+    "learn": true,
+    "reveal": true,
+    "device": {
+      "source": "field",
+      "observeSteps": 60,
+      "amount": 20,
+      "volume": 0.6,
+      "mass": 22
+    }
+  },
+  "selected": {
+    "i": 2,
+    "j": 2,
+    "overlap": 0.9892027,
+    "sign": 1,
+    "light": 3595.2447352,
+    "heavy": 2634.2916329,
+    "shiftPct": -26.7284475,
+    "ambiguous": false
+  },
+  "shift": {
+    "massPct": 11.1742913,
+    "nuPct": -26.7284475,
+    "measuredPct": -26.7285409,
+    "cp": 3.4550787,
+    "soundPct": -6.3417019,
+    "densityPct": 11.1742913,
+    "modulusPct": 0,
+    "solidSpeedPct": -5.1586308
+  },
+  "followup": {
+    "index": 0,
+    "errorPct": 16.3073168,
+    "field": "mode",
+    "value": 0,
+    "finding": "B 组 D₂O 的模式 1 偏差最大。预测 1370.10 cm⁻¹，参考 1178 cm⁻¹，偏差 +16.31%。",
+    "reason": "只把激发切到 A 模式 1 与 B 模式 1。若轨迹接近预测但偏离参考，优先核对势能参数和光谱口径。"
+  },
+  "repeats": [
+    {
+      "field": "mode",
+      "value": 0,
+      "Bmode": 0,
+      "nu": 1370.1001914,
+      "trace": 1369.8158654,
+      "cycles": 2,
+      "traceVsModelPct": -0.0207522,
+      "reference": 1178
+    },
+    {
+      "field": "work",
+      "value": 0.00075,
+      "Bmode": 0,
+      "nu": 1370.1001914,
+      "trace": 1370.0299613,
+      "cycles": 2,
+      "traceVsModelPct": -0.0051259,
+      "reference": 1178
+    }
+  ],
+  "gasAt3s": {
+    "frame": 780,
+    "seconds": 3,
+    "A": {
+      "T": 620.5266472,
+      "pressure": 115.016044,
+      "x": 0.3714404,
+      "work": 44.131553,
+      "volume": 0.8971523
+    },
+    "B": {
+      "T": 625.0301412,
+      "pressure": 113.5723334,
+      "x": 0.3939383,
+      "work": 46.4789781,
+      "volume": 0.9151507
+    },
+    "deltaK": 4.5034939,
+    "deltaKPa": -1.4437106,
+    "deltaJ": 2.3474251,
+    "deltaMm": 22.4978975
+  },
+  "A": {
+    "cycles": 7,
+    "periodFs": 9.2792532,
+    "nu": 3594.7299543,
+    "spreadPct": 0.0002594
+  },
+  "B": {
+    "cycles": 5,
+    "periodFs": 12.6642124,
+    "nu": 2633.9110891,
+    "spreadPct": 0.0005085
+  },
+  "units": "cm^-1, fs, J/(mol K), m, J, kPa",
+  "scores": {
+    "standard": {
+      "points": 36,
+      "field": 1.9295199,
+      "learned": 0.2976396,
+      "wins": 29,
+      "guarded": 0.2396831,
+      "winsOverField": 23,
+      "tiesWithField": 12,
+      "winsOverLearned": 12,
+      "tiesWithLearned": 18
+    },
+    "extra": {
+      "points": 24,
+      "field": 0.5854337,
+      "learned": 0.7534602,
+      "wins": 8,
+      "guarded": 0.3639968,
+      "winsOverField": 11,
+      "tiesWithField": 0,
+      "winsOverLearned": 18,
+      "tiesWithLearned": 0
+    },
+    "prior": {
+      "points": 60,
+      "field": 1.3918854,
+      "learned": 0.4799678,
+      "wins": 37,
+      "guarded": 0.2894086,
+      "winsOverField": 34,
+      "tiesWithField": 12,
+      "winsOverLearned": 30,
+      "tiesWithLearned": 18
+    },
+    "isotope": {
+      "points": 18,
+      "field": 0.3982983,
+      "learned": 0.3040721,
+      "wins": 18,
+      "guarded": 0.3115364,
+      "winsOverField": 18,
+      "tiesWithField": 0,
+      "winsOverLearned": 6,
+      "tiesWithLearned": 0
+    }
+  },
+  "summaries": [
+    {
+      "group": "standard",
+      "formula": "H2O",
+      "training": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "innerWeight": 0.98,
+      "coverage": 1,
+      "weight": 0.98,
+      "summary": {
+        "points": 6,
+        "field": 0.8518158,
+        "learned": 0.2605592,
+        "wins": 6,
+        "guarded": 0.2386877,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "standard",
+      "formula": "CH4",
+      "training": [
+        "H2O",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "NH3",
+        "CO2"
+      ],
+      "innerWeight": 1,
+      "coverage": 1,
+      "weight": 1,
+      "summary": {
+        "points": 6,
+        "field": 6.4535513,
+        "learned": 0.1837888,
+        "wins": 6,
+        "guarded": 0.1837888,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 6
+      }
+    },
+    {
+      "group": "standard",
+      "formula": "NH3",
+      "training": [
+        "H2O",
+        "CH4",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "CO2"
+      ],
+      "innerWeight": 1,
+      "coverage": 1,
+      "weight": 1,
+      "summary": {
+        "points": 6,
+        "field": 3.592354,
+        "learned": 0.4273104,
+        "wins": 6,
+        "guarded": 0.4273104,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 6
+      }
+    },
+    {
+      "group": "standard",
+      "formula": "CO2",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3"
+      ],
+      "innerWeight": 1,
+      "coverage": 1,
+      "weight": 1,
+      "summary": {
+        "points": 6,
+        "field": 0.2127118,
+        "learned": 0.1216258,
+        "wins": 5,
+        "guarded": 0.1216258,
+        "winsOverField": 5,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 6
+      }
+    },
+    {
+      "group": "standard",
+      "formula": "O2",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "N2"
+      ],
+      "inner": [
+        "N2"
+      ],
+      "innerWeight": 0,
+      "coverage": 1,
+      "weight": 0,
+      "summary": {
+        "points": 6,
+        "field": 0.4565938,
+        "learned": 0.4316844,
+        "wins": 6,
+        "guarded": 0.4565938,
+        "winsOverField": 0,
+        "tiesWithField": 6,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "standard",
+      "formula": "N2",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2"
+      ],
+      "inner": [
+        "O2"
+      ],
+      "innerWeight": 0,
+      "coverage": 1,
+      "weight": 0,
+      "summary": {
+        "points": 6,
+        "field": 0.0100923,
+        "learned": 0.3608689,
+        "wins": 0,
+        "guarded": 0.0100923,
+        "winsOverField": 0,
+        "tiesWithField": 6,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "extra",
+      "formula": "CH2O",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "innerWeight": 1,
+      "coverage": 0.5,
+      "weight": 0.5,
+      "summary": {
+        "points": 6,
+        "field": 1.4502171,
+        "learned": 2.0656099,
+        "wins": 2,
+        "guarded": 0.5597878,
+        "winsOverField": 5,
+        "tiesWithField": 0,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "extra",
+      "formula": "HO",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "innerWeight": 0.08,
+      "coverage": 1,
+      "weight": 0.08,
+      "summary": {
+        "points": 6,
+        "field": 0.3449423,
+        "learned": 0.3902511,
+        "wins": 0,
+        "guarded": 0.3486833,
+        "winsOverField": 0,
+        "tiesWithField": 0,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "extra",
+      "formula": "NH",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "innerWeight": 0.08,
+      "coverage": 1,
+      "weight": 0.08,
+      "summary": {
+        "points": 6,
+        "field": 0.2444329,
+        "learned": 0.266277,
+        "wins": 0,
+        "guarded": 0.2461953,
+        "winsOverField": 0,
+        "tiesWithField": 0,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "extra",
+      "formula": "H2",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "innerWeight": 0.08,
+      "coverage": 1,
+      "weight": 0.08,
+      "summary": {
+        "points": 6,
+        "field": 0.3021426,
+        "learned": 0.2917028,
+        "wins": 6,
+        "guarded": 0.3013209,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "isotope",
+      "formula": "D₂O",
+      "training": [
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "CH4",
+        "NH3",
+        "CO2"
+      ],
+      "innerWeight": 0.98,
+      "coverage": 1,
+      "weight": 0.98,
+      "summary": {
+        "points": 6,
+        "field": 0.5081299,
+        "learned": 0.2646811,
+        "wins": 6,
+        "guarded": 0.2509541,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 6,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "isotope",
+      "formula": "HD",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "innerWeight": 0.08,
+      "coverage": 1,
+      "weight": 0.08,
+      "summary": {
+        "points": 6,
+        "field": 0.3292479,
+        "learned": 0.3135382,
+        "wins": 6,
+        "guarded": 0.328006,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 0
+      }
+    },
+    {
+      "group": "isotope",
+      "formula": "D₂",
+      "training": [
+        "H2O",
+        "CH4",
+        "NH3",
+        "CO2",
+        "O2",
+        "N2"
+      ],
+      "inner": [
+        "O2",
+        "N2"
+      ],
+      "innerWeight": 0.08,
+      "coverage": 1,
+      "weight": 0.08,
+      "summary": {
+        "points": 6,
+        "field": 0.357517,
+        "learned": 0.333997,
+        "wins": 6,
+        "guarded": 0.355649,
+        "winsOverField": 6,
+        "tiesWithField": 0,
+        "winsOverLearned": 0,
+        "tiesWithLearned": 0
+      }
+    }
+  ]
+}

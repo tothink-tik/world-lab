@@ -804,6 +804,13 @@ function createLiveConsole({
       return;
     }
     const pair = canShow ? LiveAudit.pairState(w, key) : null;
+    const nucleus = pair
+      ? A.find(w, pair.p)?.state
+      : body?.k === 'p' || body?.k === 'h'
+        ? body
+        : null;
+    const nuclearMass = nucleus ? D.chemistry.Nu.nucleus(nucleus) : params.mass.p;
+    const heavy = nucleus?.nuclide === 2;
     if (pair && form.orbit)
       text(
         find('axis-now'),
@@ -848,7 +855,7 @@ function createLiveConsole({
     }
     if (pair) {
       rows.push(
-        `<h4>e⁻ ${safe(pair.e)} 与 p⁺ ${safe(pair.p)} · ${pair.bound ? '已束缚' : pair.cross ? '跨组' : '自由对'}</h4>`,
+        `<h4>e⁻ ${safe(pair.e)} 与 ${heavy ? 'D⁺' : 'p⁺'} ${safe(pair.p)} · ${pair.bound ? '已束缚' : pair.cross ? '跨组' : '自由对'}</h4>`,
         '<code>r = xₑ − xₚ　 h = r × v<br>ω = |h| / |r|²　 L = μh</code>',
         row('相对位置 Å', vector(pair.r)),
         row('相对速度 Å/fs', vector(pair.v)),
@@ -935,10 +942,13 @@ function createLiveConsole({
     else
       rows.push(
         '<h4>判定与数值常量</h4><p>自由异号对须允许配对、可接触、已启用耗散，间距 &lt; 0.76 Å 且相对能 &lt; −0.4 eV 持续 0.5 fs。两颗 H 的距离与能量阈值为 1.9 Å、−0.01 eV，持续 8 fs。</p>',
-        row('模拟质量 p / e', params.mass.p + ' / ' + params.mass.e + ' eV·fs²/Å²'),
+        row(
+          heavy ? '模拟质量 D⁺ / e' : '模拟质量 p / e',
+          fmt(nuclearMass, 6) + ' / ' + params.mass.e + ' eV·fs²/Å²',
+        ),
         row('耦合 / 软化', params.coupling + ' eV·Å / ' + params.softening + ' Å'),
-        row('模拟质量比', fmt(params.mass.p / params.mass.e)),
-        row('现实质量比', fmt(ref.ratio, 7)),
+        row('模拟质量比', fmt(nuclearMass / params.mass.e)),
+        row('现实质量比', fmt(heavy ? ref.deuteronRatio : ref.ratio, 7)),
         row('现实 e²/(4πε₀)', fmt(ref.coupling, 6) + ' eV·Å'),
         '<p>现实值仅供对照。内部复算检查数值一致性，不能证明量子态或化学机理。</p>',
       );

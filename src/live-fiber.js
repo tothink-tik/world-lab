@@ -2,6 +2,8 @@
 // Uniaxial thought experiment. Repeat identical oriented molecules with a
 // user-specified, massless longitudinal connector. No crystalline phase is assumed.
 const LiveFiber = (() => {
+  const Nu =
+    typeof module === 'object' && module.exports ? require('./live-nuclides.js') : LiveNuclides;
   const evA2 = 16.02176634; // N/m per eV/Å²
   const axes = ['x', 'y', 'z'];
   const config = {
@@ -107,12 +109,12 @@ const LiveFiber = (() => {
       return false;
     let molar = 0;
     const counts = {},
-      mass = { h: 1.008, o: 15.999, c: 12.011, n: 14.007 };
+      mass = Nu.mean;
     for (const id of g.ids) {
       const o = w.bodies.find((x) => x.id === id);
-      if (!o || !Object.hasOwn(mass, o.k)) return false;
+      if (!o || !Object.hasOwn(mass, o.k) || !Nu.valid(o)) return false;
       counts[o.k] = (counts[o.k] || 0) + 1;
-      molar += mass[o.k];
+      molar += Nu.weight(o);
     }
     const order = counts.c ? 'chno' : counts.n ? 'nho' : 'ho';
     const formula = [...order]

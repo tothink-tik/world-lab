@@ -329,6 +329,7 @@ const LiveTransfer = (() => {
       extrapolation:
         !Object.hasOwn(standards, model.formula) ||
         !!model.reaction ||
+        !!model.nuclides ||
         model.polarity === null ||
         Object.keys(D.chemistry.defaults).some(
           (k) => !['drag', 'dwell'].includes(k) && model.settings[k] !== D.chemistry.defaults[k],
@@ -382,6 +383,106 @@ const LiveTransfer = (() => {
       wins: valid.filter((r) => Math.abs(r.learnedError) < Math.abs(r.fieldError)).length,
     };
   }
+  // Nested structural holdout. The outer target (and every isotopologue
+  // with the same elemental formula) is absent from every inner fold.
+  // No target observation is read to choose a weight, including on reveal.
+  const guards = new WeakMap();
+  const blend = (raw, learned, weight) => raw.map((nu, i) => nu * (learned[i] / nu) ** weight);
+  function guard(model, fit) {
+    if (fit.heldOut !== model.formula || fit.trainedOn.includes(model.formula))
+      throw Error('验证时必须整种排除目标及其同位素');
+    if (!guards.has(fit)) guards.set(fit, new WeakMap());
+    const byModel = guards.get(fit);
+    if (byModel.has(model)) return byModel.get(model);
+    const diatomic = model.kinds.length === 2;
+    const folds = [];
+    for (const { omit, beta } of fit.holdbacks) {
+      if (!fit.trainedOn.includes(omit) || omit === model.formula) throw Error('内层留出集合无效');
+      const m = standard(omit);
+      if ((m.kinds.length === 2) !== diatomic) continue;
+      const data = fit.training.find((x) => x.formula === omit);
+      if (!data) throw Error('留出样本缺少训练记录');
+      folds.push({ model: m, spectrum: correct(m, beta), rows: data.observations });
+    }
+    const count = folds.reduce((n, f) => n + f.rows.length, 0);
+    const loss = (weight) => {
+      if (!count) return null;
+      let total = 0;
+      for (const f of folds) {
+        const gas = {
+          linear: f.model.linear,
+          spectrum: blend(f.model.spectrum, f.spectrum, weight),
+        };
+        for (const { T, cp } of f.rows) total += (Law.state(gas, T).cp - cp) ** 2;
+      }
+      return Math.sqrt(total / count);
+    };
+    // A single donor provides no replication across species. Search a fixed
+    // one-dimensional grid only when there are two or more eligible donors.
+    const start = loss(0);
+    let best = start,
+      innerWeight = 0;
+    if (folds.length >= 2)
+      for (let i = 1; i <= 50; i++) {
+        const candidate = loss(i / 50);
+        if (candidate < best) {
+          best = candidate;
+          innerWeight = i / 50;
+        }
+      }
+    // A mixed set of bond families is extrapolation when every donor is
+    // homogeneous. Scale by covered complexity. This is a heuristic cap.
+    const families = model.bondFamilies.length;
+    const supported = Math.max(0, ...folds.map((f) => f.model.bondFamilies.length));
+    const coverage = Math.min(1, supported / Math.max(1, families));
+    const weight = innerWeight * coverage;
+    const result = {
+      method: 'nested-cp-v1',
+      domain: diatomic ? 'diatomic' : 'polyatomic',
+      donors: folds.map((f) => f.model.formula),
+      points: count,
+      innerWeight,
+      families,
+      supported,
+      coverage,
+      weight,
+      innerRmse: { raw: start, learned: loss(1), selected: best },
+      spectrum: blend(model.spectrum, correct(model, fit.beta), weight),
+    };
+    byModel.set(model, result);
+    return result;
+  }
+  function review(model, fit, T, pressure = 101.325, reveal = false) {
+    const selection = guard(model, fit);
+    const gas = { ...model, spectrum: selection.spectrum };
+    const prediction = Law.read(gas, T, pressure);
+    const rows =
+      reveal && model.confirmed
+        ? grid.map((t) => {
+            const r = compare(model, fit, t);
+            const guarded = Law.state(gas, t).cp;
+            return { ...r, guarded, guardedError: r.actual == null ? null : guarded - r.actual };
+          })
+        : [];
+    return { selection, prediction, rows, summary: guardScore(rows) };
+  }
+  function guardScore(rows) {
+    const valid = rows.filter((r) => Number.isFinite(r.guardedError) && Number.isFinite(r.actual));
+    const error = (r, k) => Math.abs(r[k + 'Error']);
+    const wins = (k) => valid.filter((r) => error(r, 'guarded') + 1e-10 < error(r, k)).length;
+    const ties = (k) =>
+      valid.filter((r) => Math.abs(error(r, 'guarded') - error(r, k)) <= 1e-10).length;
+    return {
+      ...score(valid),
+      guarded: valid.length
+        ? valid.reduce((s, r) => s + error(r, 'guarded'), 0) / valid.length
+        : null,
+      winsOverField: wins('field'),
+      tiesWithField: ties('field'),
+      winsOverLearned: wins('learned'),
+      tiesWithLearned: ties('learned'),
+    };
+  }
   function evaluate(models = Object.keys(standards).map(standard)) {
     const folds = models.map((model) => {
       const trained = fit(model),
@@ -414,6 +515,9 @@ const LiveTransfer = (() => {
     predict,
     compare,
     score,
+    guard,
+    review,
+    guardScore,
     evaluate,
   };
 })();

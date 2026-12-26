@@ -5,8 +5,10 @@ const AtomicScale = (() => {
   const P = typeof module === 'object' && module.exports ? require('./physics.js') : WorldPhysics;
   const { V, offset, diff, inner, norm, basis, xyz } = P;
   const K = typeof module === 'object' && module.exports ? require('./mechanics.js') : LabMechanics;
-  const masses = K.constants.mass,
-    inverseMass = K.inv;
+  const Nu =
+    typeof module === 'object' && module.exports ? require('./live-nuclides.js') : LiveNuclides;
+  const masses = K.constants.mass;
+  const inverse = (o) => (o.nuclide ? 1 / Nu.nucleus(o) + 1 / masses.e : K.inv);
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const composite = (o) => o?.k === 'h' || o?.k === 'm';
   const identity = (o) => String(o.uid ?? o.id);
@@ -40,7 +42,8 @@ const AtomicScale = (() => {
     };
   }
   // Circular relative speed for the same softened force integrated by advance().
-  const circularSpeed = K.speed;
+  const circularSpeed = (radius, strength = 1, nucleus = null) =>
+    K.speed(radius, strength, nucleus ? inverse(nucleus) : K.inv);
   // A template with no recorded phase needs deterministic initial conditions.
   // Legacy H samples can supply both relative vectors from their original parts.
   function template(o, i) {
@@ -50,7 +53,7 @@ const AtomicScale = (() => {
     const sign = i === 0 ? 1 : -1;
     const captured = p && e && vector(p) && vector(e) && vector(vel(p)) && vector(vel(e));
     const radius = 0.529;
-    const speed = circularSpeed(radius);
+    const speed = circularSpeed(radius, 1, o);
     return {
       p: prefix + 'p',
       e: prefix + 'e',
@@ -69,7 +72,7 @@ const AtomicScale = (() => {
     o.sites = sites(o).map((s, i) => ({ ...s, p: `H${o.id}.${i + 1}p`, e: `H${o.id}.${i + 1}e` }));
   }
   function valid(o) {
-    if (!validGroup(o.owner)) return false;
+    if (!Nu.valid(o) || !validGroup(o.owner)) return false;
     if (o.uid !== undefined && (!['p', 'e'].includes(o.k) || !validId(o.uid))) return false;
     if (o.sites === undefined) return true;
     return (
@@ -82,6 +85,7 @@ const AtomicScale = (() => {
   // Integrate the captured pair here, between cross-site kicks in LiveDynamics.
   function advance(o, dt, count, field = null, trace = null) {
     if (!composite(o) || o.pin) return;
+    const inverseMass = inverse(o);
     o.sites = sites(o).map((s) => {
       let { r, v } = s;
       const half = -0.5 * dt * K.constants.coupling * inverseMass * s.strength;
@@ -112,10 +116,12 @@ const AtomicScale = (() => {
       const axis = o.k === 'm' ? basis(o).i : null;
       const center = axis ? offset(o, axis, side * o.bond) : xyz(o);
       const velocity = axis ? offset(vel(o), relativeVelocity(o), side) : vel(o);
+      const mp = Nu.nucleus(o);
       function part(k, f) {
         const v = offset(velocity, s.v, f);
         return {
           k,
+          ...(k === 'p' ? Nu.fields(o) : {}),
           uid: s[k],
           ...offset(center, s.r, f),
           vx: v.x,
@@ -126,8 +132,8 @@ const AtomicScale = (() => {
       }
       return {
         center,
-        p: part('p', -masses.e / (masses.p + masses.e)),
-        e: part('e', masses.p / (masses.p + masses.e)),
+        p: part('p', -masses.e / (mp + masses.e)),
+        e: part('e', mp / (mp + masses.e)),
         distance: norm(s.r),
       };
     });
@@ -159,6 +165,7 @@ const AtomicScale = (() => {
   }
   return {
     members,
+    inverse,
     list,
     find,
     mechanics: K,

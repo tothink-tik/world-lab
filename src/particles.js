@@ -335,6 +335,7 @@ const ParticlePhysics = (() => {
           ? { k: o.k, x: o.x, y: o.y, z: o.z, a: o.a, rx: o.rx, ry: o.ry, separate: o.separate }
           : {
               k: o.k,
+              ...(o.nuclide !== undefined ? { nuclide: o.nuclide } : {}),
               x: o.x,
               y: o.y,
               z: o.z,
@@ -346,22 +347,34 @@ const ParticlePhysics = (() => {
       ),
     };
   }
+  // Nuclear mass and magnetic moment from CODATA 2022. A charge tagged
+  // 2 is a deuteron. Free neutrons and nuclear processes are not modelled.
+  const deuteron = Object.freeze({ massKg: 3.3435837768e-27, moment: 4.330735087e-27 });
+  const particleMass = (o) =>
+    o.k === 'p' && o.nuclide === 2 ? deuteron.massKg : value(o.k, 'massKg');
   function observe(objects, index, bz = 0) {
     const o = objects[index];
     if (!o || !['p', 'e'].includes(o.k)) throw new RangeError('请选择自由粒子');
-    const m = value(o.k, 'massKg'),
+    if (o.nuclide !== undefined && (o.k !== 'p' || ![1, 2].includes(o.nuclide)))
+      throw Error('无效的氢核质量数');
+    const heavy = o.nuclide === 2;
+    const m = particleMass(o),
       q = value(o.k, 'chargeC');
     const v = times(V(o.vx ?? 0, o.vy ?? 0, o.vz ?? 0), 1e5);
     const speed = norm(v),
       ms = o.ms ?? null;
-    if (!(speed < c) || ![-0.5, 0.5, null].includes(ms) || !Number.isFinite(bz))
+    if (
+      !(speed < c) ||
+      !(heavy ? [-1, 0, 1, null] : [-0.5, 0.5, null]).includes(ms) ||
+      !Number.isFinite(bz)
+    )
       throw new RangeError('无效的粒子状态');
     const gamma = 1 / Math.sqrt(1 - (speed / c) ** 2);
     const momentum = times(v, gamma * m);
     // gamma - 1 suffers cancellation for low velocities.
     const kineticEv = ((gamma ** 2 / (gamma + 1)) * m * speed ** 2) / charge;
-    const mu = value(o.k, 'moment');
-    const momentZ = ms === null ? null : 2 * ms * mu;
+    const mu = heavy ? deuteron.moment : value(o.k, 'moment');
+    const momentZ = ms === null ? null : (heavy ? 1 : 2) * ms * mu;
     const magneticN = V(q * v.y * bz, -q * v.x * bz, 0);
     let coulomb = V(0, 0, 0),
       potential = 0,
@@ -401,7 +414,7 @@ const ParticlePhysics = (() => {
       momentZJPerT: momentZ,
       zeemanEv: momentZ === null ? null : (-momentZ * bz) / charge,
       splittingEv: (2 * Math.abs(mu * bz)) / charge,
-      larmorMHz: value(o.k, 'gyroMHz') * Math.abs(bz),
+      larmorMHz: (heavy ? mu / h / 1e6 : value(o.k, 'gyroMHz')) * Math.abs(bz),
       coupled,
       isolated,
       overlap,
@@ -412,22 +425,34 @@ const ParticlePhysics = (() => {
       forceNormN: force ? norm(force) : null,
     };
   }
-  function hydrogen() {
+  function hydrogen(nuclide) {
     const me = value('e', 'massKg'),
-      mp = value('p', 'massKg');
+      mp = particleMass({ k: 'p', nuclide });
     const reducedKg = (me * mp) / (me + mp),
       scale = me / reducedKg;
     const ionizationEv = 13.60569312299 / scale,
-      referenceEv = 13.598434599702;
+      referenceEv = nuclide === 2 ? null : 13.598434599702;
     return {
       reducedKg,
       bohrAngstrom: 5.29177210544e-1 * scale,
       ionizationEv,
       referenceEv,
-      deltaEv: ionizationEv - referenceEv,
+      deltaEv: referenceEv == null ? null : ionizationEv - referenceEv,
     };
   }
 
-  return { version, sources, epsilon0, catalog, value, initial, observe, hydrogen, blocked };
+  return {
+    version,
+    sources,
+    epsilon0,
+    particleMass,
+    deuteron,
+    catalog,
+    value,
+    initial,
+    observe,
+    hydrogen,
+    blocked,
+  };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ParticlePhysics;

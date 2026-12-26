@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
+| 同位素双样本 | `POST /v1/isotope` | `world_isotope` | 取出一份已连接的结构，配对振型，测量三维轨迹。可按母体分子式留出训练、揭示参考、比较两缸 |
 | 电子结构与材料 | `POST /v1/structure` | `world_structure` | 计算多体竞争、价轨道和振动。可在末态的独立副本上训练与装缸或进行轴向加载 |
 | 分子实验 | `POST /v1/chemistry` | `world_chemistry` | 传入原子或场景初态，返回连接、事件、几何和光谱对照。可加同帧拉伸、局部学习与宏观取样 |
 | 连续多体推演 | `POST /v1/chain` | `world_chain` | 钢球落体、七体连锁、氢气活塞或自建设备，返回预测、对照、事件、曲线和物体误差 |
@@ -35,7 +36,30 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
-### 电子结构与材料 · 1.13
+### 同位素双样本 · 1.14
+
+把[水的完整请求](../examples/World-Lab-v0.23-request.json)作为本机 HTTP 请求体或 MCP 工具 `world_isotope` 的 `arguments`。若只需在本机复算，可以直接调用相同的处理函数。
+
+```sh
+node -e "const api=require('./design/interfaces.cjs'),req=require('./examples/World-Lab-v0.23-request.json'); const r=api.call('world_isotope',req); console.log(r.sourceIds,r.A.measurement,r.B.measurement,r.shift,r.devices[0].rows.at(-1))"
+```
+
+| 字段 | 含义与边界 |
+| --- | --- |
+| `steps`、`atom` | `steps` 必填，先对初始场景积分 0–600 步。可选 `atom` 指向目标分子的一个原子。未选时取第一个已连接的分子。取样失败会返回错误。 |
+| `preset`、`atoms` | 可选其一。默认水初态。自设原子、`settings` 和 `reaction` 与 `world_structure` 共用校验。单次接口限制为至多 8 个原子，密集团簇另有计算量限制。 |
+| `target` | 按返回的 `sourceIds` 顺序给出 B 各原子的质量数。可先省略此项查看顺序。默认水的编号是 `[1,6,7]`，`[16,2,2]` 将两个氢换为氘，`[16,1,1]` 作同质量对照。 |
+| `mode`、`work`、`stop` | `mode` 按 A 组波数升序从 0 开始，默认最高频。每份激发 0.00001–0.08 eV，默认 0.003。随后每步 0.1 fs，运行 10–2400 步，默认 720。 |
+| `every` | 每隔多少步返回一次位移，保留首末点，至多 160 个间隔。周期始终使用所有积分步。`measurement.nu` 在没有完整周期时为 `null`。 |
+| `T`、`pressure` | 气体性质的温度 100–3000 K、压强 0.01–10000 kPa。默认 700 K、101.325 kPa。 |
+| `learn`、`reveal` | 两个布尔项默认为 `false`。`learn` 排除两份样本的母体后训练。`reveal` 控制参考和误差是否出现在响应中。无对应核素数据时参考为空。 |
+| `device` | 省略时不装缸。`source` 可取 `field`、`learned`、`guarded`，后两者要求 `learn=true`。`observeSteps` 为 1–120 步，每步 0.05 s。可另设 `T`、`outside`、`amount`、`volume` 和 `mass`，单位为 K、kPa、mmol、L、kg。 |
+
+`A` 和 `B` 含波数、测量、气体和理想链性质，`matched` 给出配对、重叠和歧义。`rows` 是位移投影，单位 Å。`devices[0].rows` 按装缸后秒数记录两只活塞。`x` 用 m，`work` 用 J。差值按 B 减 A，`deltaMm` 用 mm。查看[默认输入的逐步结果](../examples/World-Lab-v0.23-isotope-pistons.csv)和[误差定义](../docs/lab-0.23.md)。
+
+揭示且 B 组有匹配光谱时，`followup` 会给出偏差最大的模式、偏差、复验建议和要修改的单个字段。按其 `field` 把 `mode`、`work` 或 `stop` 改为 `value` 即可复验。建议延长窗口时可省略 `every` 以自动选择抽样间隔。模式简并或不能再调整时字段为空。原请求、模型权重和参考表保持不变。
+
+### 电子结构与材料 · 1.13 起
 
 [水与双缸](../examples/World-Lab-v0.22-request.json)和[三体换键](../examples/World-Lab-v0.22-exchange-request.json)都可作为请求体或工具的 `arguments`。以下命令直接调用同一处理函数。
 
@@ -50,7 +74,7 @@ node -e "const api=require('./design/interfaces.cjs'),req=require('./examples/Wo
 | `preset` 或 `atoms` | 默认 `exchange`。预设包括 `water`、`dihydrogen`、`formaldehyde`。自设 1–8 个原子，沿用下节原子字段。`atom` 按末帧编号选择目标，未提供则优先选择已成键的组。 |
 | `speed`、`offset` | 仅对 `exchange` 设置 N 入射速度（Å/fs）及偏移（Å）。`settings` 控制原子相互作用。`reaction` 省略时保留预设，`{}` 开启默认多体规则，`null` 关闭。可设置 `competition`、`coupling`、`hopping`。 |
 | `thermal` | 请求弛豫、振动与热容。`T` 为 K，`outside` 为 kPa。`learn` 为真才允许 `measured`、`reveal` 或双缸。默认不训练、不揭示。`measured` 的行如 `{"formula":"CH4","T":700,"cp":64.1}`，单位 J/(mol·K)，拒绝重复和目标物质。 |
-| `thermal.install` | `field` 为原始单缸，`pair` 为原始和学习两缸。`amount` 为 mmol，`volume` 为 L，`mass` 为 kg，`observeSteps` 为 1–120 个 0.05 s 步。省略安装时请同时省略气缸参数和观察步数。 |
+| `thermal.install` | `field` 为原始单缸，`pair` 为原始和学习两缸，`guarded` 为原始和验证加权两缸。后两者需要 `thermal.learn=true`。可用 `thermal.validation=true` 单独取得权重、预测和已揭示的误差。`amount` 为 mmol，`volume` 为 L，`mass` 为 kg，`observeSteps` 为 1–120 个 0.05 s 步。省略安装时请同时省略气缸参数和观察步数。 |
 | `fiber` | `pair` 取两端原子编号，如 `"6/7"`。`joint` 为 N/m，`gap` 为 Å，`site` 为 Å²，`fill` 为 0–1 间的正数，`length` 为 mm，`section` 为 mm²，`strain` 以百分数输入。`observeSteps` 为 1–500 个微观步。 |
 
 读 `frames` 中的 `competitions`、`correction`、`momentum` 与 `events` 可追踪换键。`truncated` 表示事件数超出 4096 条。`electrons` 是末帧团簇，HOMO 和 LUMO 的下标从零起。`thermal.fit.training` 保存训练输入，`thermal.variation` 记录再去掉一种训练物质后的预测。`thermal.reference` 及 `evaluation` 只在揭示后提供参考对照。`thermal.spectralCheck` 同样仅在揭示后提供，按升序核对独立光谱数据。`harmonic` 为空表示缺少谐振参考。`thermal.cells` 按经过时间分组，`fiber.trace` 记录另一副本的实时加载，`fiber.detached` 表示结构是否失去夹持。缺少稳定成键结构时，振动与夹持请求会被拒绝。

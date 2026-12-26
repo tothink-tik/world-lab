@@ -1,7 +1,7 @@
 /* These instruments are part of the existing molecule panel. */
 #bench .q-view .xl-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   padding: 6px 8px;
   position: sticky;
@@ -34,7 +34,7 @@
 #bench .q-view [data-research] [data-x='fiberLive'],
 #bench .q-view [data-research] [data-x='device'],
 #bench .q-view [data-lab] {
-  scroll-margin-top: 46px;
+  scroll-margin-top: 86px;
 }
 #bench .q-view .xl-row,
 #bench .xl-graph > div,
@@ -205,3 +205,39 @@
     gap: 1px;
   }
 }
+
+#bench .ix-grid, #bench .ix-setup, #bench .ix-masses label, #bench .ix-mode {
+  display:grid;
+  align-items:center;
+  gap:5px 8px;
+  font-variant-numeric:tabular-nums;
+  margin:8px 0;
+}
+#bench .ix-grid{
+  grid-template-columns:minmax(85px,1.3fr) repeat(2,minmax(0,1fr));
+  line-height:1.5;
+}
+#bench .ix-grid > * {overflow-wrap:anywhere}
+#bench .ix-grid > :nth-child(3n+2), #bench .ix-grid > :nth-child(3n) {text-align:right;color:#84eacc}
+#bench .ix-grid > :nth-child(3n) {color:#ffc893}
+#bench .ix-setup {grid-template-columns:1fr 1fr}
+#bench .ix-setup div {
+  background:#162d33;border-left:3px solid #71e0c2;
+  padding:8px 10px;color:#b5f7e7;font-size:15px;overflow-wrap:anywhere;
+}
+#bench .ix-setup div+div {background:#312b2b;border-left-color:#ffb978;color:#ffce9f}
+#bench .ix-setup small {display:block;color:#c3d2e3;font-size:12px}
+#bench .ix-masses label,#bench .ix-mode {grid-template-columns:minmax(66px,0.75fr) minmax(140px,1.5fr)}
+#bench .ix-masses select, #bench .ix-mode select {width:100%;min-width:0}
+#bench .ix-change {margin:8px 0;padding:4px 8px;background:#0e1f2c;border-radius:5px}
+#bench .ix-live .xl-graph {margin-block:6px 10px}
+#bench .ix-live .xl-graph svg {height:auto;width:100%}
+#bench .ix-live .xl-controls button {flex:1;min-width:0}
+#bench .ix-live a {color:#8cd7ff}
+#bench .ix-refs {border-top:1px solid var(--edge);margin-top:6px}
+#bench .q-view .ix-form button.q-main {min-height:36px}
+#bench .ix-form .ix-masses {padding:2px 0}
+#bench .ix-live [data-run="arrows"][aria-pressed=true] {color:#85eccf;border-color:#427469}
+
+#bench .q-view .ix-gas{border-top:1px solid var(--edge);margin-top:10px;padding-top:12px;scroll-margin-top:90px}
+#bench .q-view .ix-gas select{flex:1;min-width:0}

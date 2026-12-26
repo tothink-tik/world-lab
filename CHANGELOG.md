@@ -1,8 +1,17 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.22.1&scene=water&pauseAt=150&study=material&fresh=1) · [新版操作手册](docs/lab-0.22.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.23.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [新版操作手册](docs/lab-0.23.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.23 · 2026-12-26 · 同位素干预与双缸对照
+
+- 在「分子 → 同位素」逐粒选择 H、C、N、O 的九种稳定同位素。质量进入粒子俘获、原子运动、转动惯量、热容和试样计算，标记随分子保存。旧场景沿用旧质量。
+- 用同一份结构和同一势能面创建两份自由样本。一次等能量激发后，按三维位移测周期，显示模式配对和不确定性。编辑会截断受控测量，可以从时间轴重新分支。
+- 跨物质训练按母体分子式留出，在训练集内部选择修正幅度。热容新增 HD、D₂、D₂O 的 18 个检验点。与原学习相比，验证加权改善 6 点、退步 12 点，仍可选原始频谱或原学习。
+- 揭示光谱后，可在新页复验偏差最大的模式，再只改变激发能量。手工三维环绕初速度、核质量读数和积分器按同一颗氢核计算。
+- 冻结 A、B 的频谱后在本页装两只带负载气缸。可切换不同装缸组、绘制差值、导出位移及双缸 CSV。微观时间按飞秒，气缸从取样时刻按秒计时。
+- 新增 `world_isotope`、`POST /v1/isotope` 和 `npm run check:isotope`。[操作说明](docs/lab-0.23.md) · [数据核对](examples/World-Lab-v0.23-audit.json) · [接口说明](design/integration.md)
 
 ## v0.22 · 2026-12-25 · 从价电子到带负载的实验装置
 

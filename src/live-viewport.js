@@ -653,7 +653,7 @@ function createSpaceCanvas(canvas, api) {
       }
       if (D.chemistry.isAtom(o))
         text(
-          D.symbols[o.k],
+          o.nuclide ? D.chemistry.Nu.symbol(o) : D.symbols[o.k],
           p,
           o.k === 'o' ? '#4d1c1b' : '#102d3f',
           Math.max(10, r * 1.1),
@@ -837,16 +837,88 @@ function createSpaceCanvas(canvas, api) {
     }
     return field.atoms.some((a) => a.id === selected);
   }
+  function twinOverlay(w, tape, opt) {
+    const control = opt.twinMotion;
+    if (
+      !control ||
+      control.page !== tape.page ||
+      !tape.page.isotopeStudy ||
+      tape.page.edits.some((e) => e.state.frame > 0 && e.state.frame <= w.frame)
+    )
+      return false;
+    for (const [i, { model, ref }] of control.setup.arms.entries()) {
+      const atoms = model.ids.map((id) => D.byId(w, id));
+      if (!atoms.every(Boolean) || atoms.some((a) => omitted.has(a.id))) return false;
+      const tint = i ? '#ffb978' : '#7fe7cb';
+      const centers = atoms.map(proj);
+      const x = centers.reduce((s, p) => s + p.x, 0) / atoms.length;
+      const y =
+        Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
+      if (opt.labels || opt.level === 'atom') {
+        const name = (i ? 'B   ' : 'A   ') + model.label;
+        ctx.save();
+        ctx.font = 'bold 14px "Segoe UI",sans-serif';
+        const width = ctx.measureText(name).width + 22;
+        ctx.fillStyle = 'rgba(10,22,31,0.92)';
+        ctx.fillRect(x - width / 2, y - 13, width, 26);
+        line(
+          [
+            { x: x - width / 2, y: y + 13 },
+            { x: x + width / 2, y: y + 13 },
+          ],
+          tint,
+          2,
+        );
+        text(name, { x, y }, tint, 14, 'center', true);
+        ctx.restore();
+      }
+      if (!control.arrows || opt.level === 'micro') continue;
+      for (const [j, atom] of atoms.entries()) {
+        const base = V(...ref.slice(3 * j, 3 * j + 3)),
+          from = proj(base);
+        const end = proj(offset(base, diff(atom, base), 30));
+        // Offset both ends by the same screen vector. The vector itself stays
+        // the 3D projection of the true displacement, clear of the atom symbol.
+        const dx = from.x - x,
+          dy = from.y - centers.reduce((s, p) => s + p.y, 0) / atoms.length;
+        const len2 = Math.hypot(dx, dy);
+        const radius = 16 + Math.min(30, from.f * 0.28);
+        const offsetX = len2 > 1 ? (dx * radius) / len2 : 0,
+          offsetY = len2 > 1 ? (dy * radius) / len2 : radius;
+        for (const p of [from, end]) {
+          p.x += offsetX;
+          p.y += offsetY;
+        }
+        dot(from, 3, tint, 0.85);
+        const len = Math.hypot(end.x - from.x, end.y - from.y);
+        if (len < 1 || len > Math.max(W, H)) continue;
+        line([from, end], '#091824', 4, 0.85);
+        line([from, end], tint, 2);
+        if (len > 7) {
+          const x = (end.x - from.x) / len,
+            y = (end.y - from.y) / len;
+          const head = (s) => ({ x: end.x - 6 * x + s * 3 * y, y: end.y - 6 * y - s * 3 * x });
+          line([head(1), end, head(-1)], tint, 2);
+        }
+        dot(from, 1.4, '#112639');
+      }
+    }
+    return true;
+  }
   function tip(o, sel, r, used, micro, groupCenter) {
     const c = colors[o.k],
       p = proj(o);
     const showPair = micro && D.scale.composite(o);
     const desc = o.spectralGas
-      ? (o.spectralGas.source === 'field' ? '原始' : '学习') +
+      ? (o.spectralGas.source === 'field'
+          ? '原始'
+          : o.spectralGas.guardWeight != null
+            ? '验证加权'
+            : '学习') +
         ' #' +
         o.id +
         ' · ' +
-        LiveChemistryLab.sub(o.spectralGas.formula) +
+        LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.spectralGas)) +
         ' ' +
         D.gas(o).pressure.toFixed(1) +
         ' kPa'
@@ -858,17 +930,19 @@ function createSpaceCanvas(canvas, api) {
           ? D.macro.body.name(o)
           : D.macro.isBody(o)
             ? (o.batch
-                ? LiveChemistryLab.sub(o.batch.formula) + ' 载荷 '
+                ? LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.batch)) + ' 载荷 '
                 : o.cartPart === 'load'
                   ? '载荷 '
                   : o.cartPart === 'roller'
                     ? '滚动球 '
                     : '球 ') + o.id
-            : D.symbols[o.k] +
-              '  ' +
-              D.labels[o.k] +
-              ' ' +
-              String(D.scale.identity(o)).padStart(2, '0');
+            : o.nuclide
+              ? D.chemistry.Nu.symbol(o) + (o.k === 'p' ? '⁺ 核 ' : ' 原子 ') + o.id
+              : D.symbols[o.k] +
+                '  ' +
+                D.labels[o.k] +
+                ' ' +
+                String(D.scale.identity(o)).padStart(2, '0');
     const title =
       (o.pin ? '▸ ' : '') +
       desc +
@@ -1388,6 +1462,7 @@ function createSpaceCanvas(canvas, api) {
         dot({ x: p.x + Math.sin(phi) * r, y: p.y + Math.cos(phi) * r }, 2, c, 1 - age);
       }
     }
+    const twins = twinOverlay(w, tape, opt);
     const centers = labels.filter(([o]) => D.macro.isBody(o)).map(([o]) => proj(o).x);
     const groupCenter =
       centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
@@ -1440,7 +1515,7 @@ function createSpaceCanvas(canvas, api) {
       if (
         D.chemistry.isAtom(o) &&
         D.chemistry.active(w) &&
-        (W < 510 || H < 290) &&
+        (W < 510 || H < 290 || (twins && !sel)) &&
         opt.level === 'atom'
       )
         continue;

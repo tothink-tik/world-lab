@@ -60,6 +60,7 @@ const LiveModes = (() => {
       return {
         id,
         k: a.k,
+        ...Q.Nu.fields(a),
         x: a.x - g.center.x,
         y: a.y - g.center.y,
         z: a.z - g.center.z,
@@ -224,7 +225,9 @@ const LiveModes = (() => {
       frame: w.frame,
       ids: g.ids,
       kinds: atoms.map((o) => o.k),
+      ...(g.nuclides ? { nuclides: g.nuclides.slice(), parentGas: L.parentGasMatch(g) } : {}),
       formula: g.formula,
+      bondFamilies: [...new Set(g.bonds.map((p) => p.type))].sort(),
       label: g.label,
       molar: g.molar,
       confirmed: L.gasMatch(g),
@@ -276,6 +279,7 @@ const LiveModes = (() => {
     return !!(
       group &&
       group.formula === model.formula &&
+      group.nuclides?.join() === model.nuclides?.join() &&
       model.frame === w.frame &&
       model.ids.join() === group.ids.join() &&
       JSON.stringify(w.chem?.reaction || null) === JSON.stringify(model.reaction) &&

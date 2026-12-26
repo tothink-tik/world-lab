@@ -38,6 +38,7 @@ if (
     'dihydrogen',
     'formaldehyde',
     'material',
+    'isotope',
     'carbon',
     'ammonia',
     'methane',
@@ -72,10 +73,10 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'material'
+    : scene === 'material' || scene === 'isotope'
       ? page.replace(
           '<body>',
-          '<body data-open-scene="water" data-open-pause="150" data-open-study="material">',
+          '<body data-open-scene="water" data-open-pause="150" data-open-study="' + scene + '">',
         )
       : scene === 'default'
         ? page

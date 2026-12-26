@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.22　｜　接口版本 1.13　｜　本机离线运行**
+**集成 Demo v0.23　｜　接口版本 1.14　｜　本机离线运行**
+
+[同位素实验](../docs/lab-0.23.md)把变更核质量视为一次外部干预。[质量表](../src/live-nuclides.js)为氢、碳、氮、氧提供逐原子标记。[双样本计算](../src/live-isotope.js)保留原始结构和输入，在同一页求平衡、匹配振型并施加等能量激发。实时运动由现有动力学求解器计算，波数由三维位移过零时刻估计。已装入[气缸](../src/live-thermal-bridge.js)的频谱与后续分子编辑分开保存。[同位素接口](isotope.cjs)和浏览器共用计算内核，复算指令为 `npm run check:isotope`。
 
 [电子结构与材料](../docs/lab-0.22.md)共用[同一场景的受力计算](../src/live-chemistry.js)。[轨道求解](../src/live-valence.js)给出接触团簇的价电子读数和局部能量修正，[等值面](../src/live-orbital-surface.js)只负责绘制。[振动分析](../src/live-modes.js)在隔离副本上求平衡与力导数，[跨物质拟合](../src/live-transfer.js)排除目标化学式。[温变热容](../src/live-gas-law.js)经[气样取样](../src/live-thermal-bridge.js)接入活塞积分器，[轴向加载](../src/live-fiber.js)把端点受力施加到原场景。两条推演的读数由[结构接口](structure.cjs)对外提供。
 

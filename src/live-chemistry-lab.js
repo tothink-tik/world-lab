@@ -6,6 +6,7 @@ const LiveChemistryLab = (() => {
   const P = node ? require('./physics.js') : WorldPhysics;
   const Q = D.chemistry,
     A = D.scale;
+  const Nu = Q.Nu;
   const { V, xyz, diff, norm, times, inner, cross, offset } = P;
   const zero = () => V(0, 0, 0);
   const labels = {
@@ -35,20 +36,31 @@ const LiveChemistryLab = (() => {
     const counts = {};
     let molar = 0;
     for (const a of atoms) {
-      const { symbol, weight } = Q.elements[a.k];
+      const { symbol } = Q.elements[a.k];
       counts[symbol] = (counts[symbol] || 0) + 1;
-      molar += weight;
+      molar += Nu.weight(a);
     }
     const order = counts.C ? ['C', 'H', 'N', 'O'] : counts.N ? ['N', 'H', 'O'] : ['H', 'O'];
     const formula = order
       .filter((k) => counts[k])
       .map((k) => k + (counts[k] > 1 ? counts[k] : ''))
       .join('');
-    return { counts, formula, label: sub(formula), molar: +molar.toFixed(6) };
+    const tagged = atoms.some((a) => a.nuclide);
+    return {
+      counts,
+      formula,
+      label: tagged ? Nu.label(atoms) : sub(formula),
+      molar: +molar.toFixed(6),
+      ...(tagged ? { nuclides: Nu.signature(atoms) } : {}),
+    };
   }
   function gasMatch(g) {
+    return !g.nuclides && parentGasMatch(g);
+  }
+  function parentGasMatch(g) {
+    const row = references[g.formula];
     return (
-      !!g.reference ||
+      (!!row && g.bonds.length === row[3] && g.bonds.every((p) => p.type === row[2])) ||
       { H2: 'hh', HO: 'ho', NH: 'hn', CH2O: 'ch,ch,co' }[g.formula] ===
         g.bonds
           .map((p) => p.type)
@@ -57,6 +69,7 @@ const LiveChemistryLab = (() => {
     );
   }
   function reference(g) {
+    if (g.nuclides) return null;
     const row = references[g.formula];
     if (!row || g.bonds.length !== row[3] || !g.bonds.every((p) => p.type === row[2])) return null;
     const [name, cas, , count, r, theta] = row;
@@ -84,7 +97,7 @@ const LiveChemistryLab = (() => {
     O2: [null, 1.43768, null],
     N2: [null, 1.99824, null],
   };
-  const isotope = { h: 1.00782503223, c: 12, n: 14.00307400443, o: 15.99491461957 };
+  const isotope = Object.fromEntries(Object.keys(Nu.table).map((k) => [k, Nu.rotorWeight({ k })]));
   const rotorConversion =
     6.62607015e-34 / (8 * Math.PI ** 2 * 29979245800 * 1.66053906892e-27 * 1e-20);
   // Orthogonal Jacobi rotations preserve the trace even near a linear geometry.
@@ -121,21 +134,21 @@ const LiveChemistryLab = (() => {
   }
   function rotor(atoms, formula = null) {
     if (atoms.length < 2) return null;
-    const sum = atoms.reduce((n, o) => n + isotope[o.k], 0);
+    const sum = atoms.reduce((n, o) => n + Nu.rotorWeight(o), 0);
     const origin = atoms[0],
-      center = atoms.reduce((v, o) => offset(v, diff(o, origin), isotope[o.k] / sum), zero());
+      center = atoms.reduce((v, o) => offset(v, diff(o, origin), Nu.rotorWeight(o) / sum), zero());
     const tensor = Array.from({ length: 3 }, () => [0, 0, 0]);
     for (const o of atoms) {
       const r = diff(diff(o, origin), center),
         coords = [r.x, r.y, r.z];
       for (let i = 0; i < 3; i++)
         for (let j = 0; j < 3; j++) {
-          tensor[i][j] += isotope[o.k] * ((i === j ? inner(r, r) : 0) - coords[i] * coords[j]);
+          tensor[i][j] += Nu.rotorWeight(o) * ((i === j ? inner(r, r) : 0) - coords[i] * coords[j]);
         }
     }
     const moments = eigenvalues(tensor);
     const values = moments.map((v) => (v > 1e-9 ? rotorConversion / v : null));
-    const ref = spectroscopic[formula];
+    const ref = atoms.some((a) => a.nuclide) ? null : spectroscopic[formula];
     const axes = values.map((value, i) => {
       const reference = ref?.[i] ?? null;
       const errorPct =
@@ -257,9 +270,13 @@ const LiveChemistryLab = (() => {
           ' · ' +
           (ref
             ? ref.name + '结构匹配'
-            : gasMatch(g)
-              ? '有气相热容参考，未校验几何'
-              : '未收录的结构') +
+            : g.nuclides
+              ? parentGasMatch(g)
+                ? '同位素标记，母体连接匹配，几何待核对'
+                : '同位素标记，结构待核对'
+              : gasMatch(g)
+                ? '有气相热容参考，未校验几何'
+                : '未收录的结构') +
           '，原子 ' +
           g.ids.join('、') +
           '，' +
@@ -511,6 +528,7 @@ const LiveChemistryLab = (() => {
       const o = D.byId(w, id);
       return {
         k: o.k,
+        ...Nu.fields(o),
         id,
         ...diff(o, group.center),
         vx: o.vx,
@@ -570,7 +588,7 @@ const LiveChemistryLab = (() => {
           uids.add(e);
         }
       }
-      const a = { k: o.k, id: o.id, ...xyz(o), vx: o.vx, vy: o.vy, vz: o.vz };
+      const a = { k: o.k, ...Nu.fields(o), id: o.id, ...xyz(o), vx: o.vx, vy: o.vy, vz: o.vz };
       if (o.owner) a.owner = o.owner;
       if (o.sites)
         a.sites = o.sites.map((s) => ({
@@ -640,7 +658,9 @@ const LiveChemistryLab = (() => {
       copy.chem &&
       !copy.chem.reaction &&
       sample.edges.some((e) =>
-        sample.atoms.filter((a) => [e.a, e.b].includes(a.id)).every((a) => a.k === 'h'),
+        sample.atoms
+          .filter((a) => [e.a, e.b].includes(a.id))
+          .every((a) => a.k === 'h' && !a.nuclide),
       )
     )
       throw Error('放入逐原子 H₂ 前，请在「多体换键」中应用多体规则');
@@ -728,6 +748,7 @@ const LiveChemistryLab = (() => {
         sourceFrame: w.frame,
         ids: g.ids.slice(),
         kinds: g.valence.map((o) => o.k),
+        ...(g.nuclides ? { nuclides: g.nuclides.slice() } : {}),
       };
       const ball = D.add(w, 'ball', {
         massKg: data.kg,
@@ -765,7 +786,8 @@ const LiveChemistryLab = (() => {
       b.moles > 10000
     )
       return false;
-    const c = composition(b.kinds.map((k) => ({ k })));
+    if (b.nuclides !== undefined && !Nu.validSignature(b.kinds, b.nuclides)) return false;
+    const c = composition(b.kinds.map((k, i) => Nu.fromSignature(k, b.nuclides?.[i] ?? 0)));
     return (
       b.formula === c.formula &&
       b.molar === c.molar &&
@@ -793,6 +815,7 @@ const LiveChemistryLab = (() => {
     starts,
     references,
     gasMatch,
+    parentGasMatch,
     sub,
     composition,
     reference,

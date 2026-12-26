@@ -1316,7 +1316,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (!pg().camera)
         view.setCamera({ ...view.init(), yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.xyz(a) });
     },
-    download: (name, body) => downloadable(name, body),
+    download: downloadable,
     begin: (key, pauseAt, variant) => startExperiment(key, true, variant || null, pauseAt),
     choosePanel: setPanel,
     seek,
@@ -1425,12 +1425,19 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
   }
   function caption(o) {
+    if (o.nuclide && (o.k === 'p' || opt.level !== 'micro' || !A.composite(o))) {
+      const s = D.chemistry.Nu.symbol(o);
+      return (
+        '<i class="ws-glyph g-' + o.k + '">' + s + '</i>' + (o.k === 'p' ? s + '⁺ 核' : s + ' 原子')
+      );
+    }
     if (o.k === 'probe' && o.meter) return tag(o.k) + '探针 · ' + safe(o.meter.id);
     if (opt.level === 'micro' && D.scale.composite(o)) {
       const name = o.k === 'h' ? '束缚对' : '氢分子';
       return `<span class="ws-pair">${o.k === 'm' ? '2' : ''}<b>p⁺</b> ${o.k === 'm' ? '2' : ''}<b>e⁻</b></span> ${name}`;
     }
-    if (o.batch) return tag(o.k) + LiveChemistryLab.sub(o.batch.formula) + ' 载荷';
+    if (o.batch)
+      return tag(o.k) + LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.batch)) + ' 载荷';
     if (o.cartPart === 'roller') return '<i class="ws-glyph g-ball g-roller"></i>滚动球';
     return tag(o.k) + (o.cartPart === 'load' ? '载荷球' : D.labels[o.k]);
   }
@@ -1441,7 +1448,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const key =
       selected.join(',') +
       ';' +
-      w.bodies.map((o) => o.k + o.id + o.pin).join('') +
+      w.bodies.map((o) => o.k + o.id + o.pin + (o.nuclide ?? '')).join('') +
       '/' +
       pg().selected +
       '/' +
@@ -1486,13 +1493,13 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     const particle = editor.member(o, opt.particle);
     if (particle && particle.index >= 0) return editor.markup(particle);
     const row = record(o);
-    let html = `<div class="ws-section">${tag(o.k)}<b>${D.labels[o.k]} ${safe(A.identity(o))}</b><span class="ws-spacer"></span>${btn('dup', 'copy', '复制对象 Ctrl + D')}${btn('remove', 'trash', '删除对象 Delete')}</div>`;
+    let html = `<div class="ws-section">${tag(o.k)}<b>${o.nuclide ? D.chemistry.Nu.symbol(o) + (o.k === 'p' ? '⁺ 核' : ' 原子') : D.labels[o.k]} ${safe(A.identity(o))}</b><span class="ws-spacer"></span>${btn('dup', 'copy', '复制对象 Ctrl + D')}${btn('remove', 'trash', '删除对象 Delete')}</div>`;
     if (particle) html += editor.markup(particle);
     if (o.batch)
       html += section(
         '分子取样',
         '<p>' +
-          LiveChemistryLab.sub(o.batch.formula) +
+          LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.batch)) +
           ' · ' +
           o.batch.moles +
           ' mol × ' +
@@ -2215,6 +2222,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     refreshMeasure = panelUpdate = null;
     opt.bondId = null;
     opt.labOrbital = null;
+    opt.twinMotion = null;
     $('intelligence').setAttribute('aria-pressed', String(panel === 'discovery'));
     if (panel === 'edit' || panel === 'balance') {
       const host = $('detail'),
@@ -2575,7 +2583,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (box.dataset.key !== key) {
         box.dataset.key = key;
         box.innerHTML = o.feed
-          ? `<p>${o.spectralGas ? LiveChemistryLab.sub(o.spectralGas.formula) + ' · ' + (o.spectralGas.source === 'field' ? '原始频谱' : '学习频谱') : o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
+          ? `<p>${o.spectralGas ? LiveChemistryLab.sub(D.chemistry.Nu.sampleName(o.spectralGas)) + ' · ' + (o.spectralGas.source === 'field' ? '原始频谱' : o.spectralGas.guardWeight != null ? '验证加权' : '学习频谱') : o.recipe ? '已放入气样配方' : '已引用 H₂ ' + o.feed}${o.custom ? ' · 自定义' : ''}</p><button class="ws-wide" id="ws-emptycell">移除气样</button>`
           : available
               .map(
                 (m) =>
@@ -2762,7 +2770,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           ? ' · ' + D.timeLabel({}, w.frame)
           : ''),
     );
-    set($('log-clock'), runClock ? '页时钟 · 点击回看' : '点击回看');
+    const logTime = D.eventClock(p, w);
+    set(
+      $('log-clock'),
+      logTime.origin != null ? '秒从首次装缸起算' : runClock ? '页时钟 · 点击回看' : '点击回看',
+    );
     $('time').title = runClock
       ? (selectedClock.relative ? '所选气缸' : '最近一次装缸') +
         '起算。当前世界宏观时刻 ' +
@@ -2801,12 +2813,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       if (opt.level === 'micro' && D.scale.composite(b)) {
         const n = D.scale.sites(b).length;
         for (const k of ['p', 'e']) counts[k] = (counts[k] || 0) + n;
-      } else counts[b.k] = (counts[b.k] || 0) + 1;
+      } else {
+        const name = b.nuclide ? D.chemistry.Nu.symbol(b) + (b.k === 'p' ? '⁺' : '') : b.k;
+        counts[name] = (counts[name] || 0) + 1;
+      }
     }
     set(
       $('pop'),
       Object.entries(counts)
-        .map(([k, n]) => D.symbols[k] + ' × ' + n)
+        .map(([k, n]) => (D.symbols[k] ?? k) + ' × ' + n)
         .join('   '),
     );
     $('end').textContent = D.timeLabel(w, p.end);
@@ -2846,6 +2861,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       w.frame === 0,
       latest?.frame,
       latest?.type,
+      logTime.origin,
       latest?.text,
       events.length,
     ].join('|');
@@ -2864,7 +2880,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
           .slice(0, 32)
           .map(
             ([n, text, kind, seconds]) =>
-              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${Number.isFinite(seconds) ? fmt(seconds, 5) + ' s' : D.eventTime(w, kind, n)}</b>${safe(text)}</button>`,
+              `<button data-moment="${n}" data-kind="${safe(kind)}"><b>${logTime.stamp(kind, n, seconds)}</b>${safe(text)}</button>`,
           )
           .join('') || '<p>碰撞、生成物与干预会记录在这里。</p>';
       $('log')
@@ -2982,15 +2998,19 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         '已在第 ' +
           w.frame +
           ' 步暂停 · ' +
-          (w.chem?.gauge
-            ? '可对比瞬时应力与线性估计'
-            : w.bodies.some((o) => o.spectralGas)
-              ? '可查看气缸温度与做功'
-              : pg().macroStarter === 'dihydrogen'
-                ? '可切换价电子轨道或测算振动'
-                : w.chem?.reaction
-                  ? '可核对换键记录或修改速度'
-                  : '可先预测，再施加拉伸'),
+          (pg().isotopeStudy
+            ? '可检验双样本波数和热容'
+            : pg().structureTab === 'isotope'
+              ? '可逐个换质量或运行双样本'
+              : w.chem?.gauge
+                ? '可对比瞬时应力与线性估计'
+                : w.bodies.some((o) => o.spectralGas)
+                  ? '可查看气缸温度与做功'
+                  : pg().macroStarter === 'dihydrogen'
+                    ? '可切换价电子轨道或测算振动'
+                    : w.chem?.reaction
+                      ? '可核对换键记录或修改速度'
+                      : '可先预测，再施加拉伸'),
       );
     if (w.stop || w.frame === pg().impact?.run?.last || w.frame === LiveChain.end(pg().chain)) {
       pause();
@@ -3170,6 +3190,22 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const load = p.edits[0].state.bodies.find((o) => o.cartPart === 'load');
       if (load) p.selected = load.id;
     }
+    if (variant?.study?.format === LiveIsotope.format) {
+      p.isotopeStudy = variant.study;
+      p.rate = 2;
+      p.structureTab = 'isotope';
+      p.selected = variant.selected;
+      p.name = p.name.split(' · ')[0] + ' · ' + variant.name;
+      const dx = Math.max(...variant.w.bodies.map((o) => Math.abs(o.x)));
+      const dz = Math.max(...variant.w.bodies.map((o) => Math.abs(o.z - 1.4)));
+      p.camera = {
+        ...view.init(),
+        yaw: 0.05,
+        pitch: 0.34,
+        zoom: Math.min(1.6, 4.35 / (dx + 0.4), 2.3 / (dz + 0.8)),
+        center: P.V(0, 0, 1.4),
+      };
+    }
     if (variant) {
       p.edits[0].action = (variant.custom ? '条件复验 · ' : '单变量复验 · ') + variant.name;
       p.compareName = pg().name;
@@ -3275,10 +3311,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       n = w.frame,
       all = [];
     for (const s of tape.history(n)) all.push(...D.frameEvents(s));
+    const logTime = D.eventClock(pg(), w);
     const report = [
       '# 世界实验室 · ' + pg().name.replace(/[<>[\]`!]/g, ''),
       '',
-      `截至 ${D.timeLabel(w, n)}，当前有 ${w.bodies.length} 件对象。${w.macro ? `宏观运动体每帧 0.05 s，至少 12 个子步，弹簧连接可细分步长。重力向量 (${w.macro.gx}, ${w.macro.gy}, ${-w.macro.gravity}) m/s²，空气密度 ${w.macro.air} kg/m³。微观模型独立计时。` : ''}微观每帧 0.1 fs，内部步长 0.02 fs。`,
+      `截至 ${logTime.origin != null ? D.timeLabel({}, n) + '，首次装缸后 ' + logTime.stamp('edit', n) : D.timeLabel(w, n)}，当前有 ${w.bodies.length} 件对象。${w.macro ? `宏观运动体每帧 0.05 s，至少 12 个子步，弹簧连接可细分步长。重力向量 (${w.macro.gx}, ${w.macro.gy}, ${-w.macro.gravity}) m/s²，空气密度 ${w.macro.air} kg/m³。微观模型独立计时。` : ''}微观每帧 0.1 fs，内部步长 0.02 fs。`,
       '',
       '## 本次实验总结',
       '',
@@ -3336,14 +3373,20 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       ...A.list(w).map((p) => '- ' + N.describeParticle(w, p)),
       '',
       '## 编辑与事件',
+      ...(logTime.origin != null
+        ? ['微观事件用飞秒计时，宏观事件用秒计时，零点为第 ' + logTime.origin + ' 步首次装缸。']
+        : []),
       '',
       ...pg()
         .edits.filter((e) => e.state.frame <= n)
-        .map((e) => `- ${D.timeLabel(e.state)}　${e.action}`),
+        .map(
+          (e) =>
+            `- ${logTime.origin != null ? logTime.stamp('edit', e.state.frame) : D.timeLabel(e.state)}　${e.action}`,
+        ),
       '',
       ...all.map(
         (e) =>
-          `- ${Number.isFinite(e.seconds) ? fmt(e.seconds, 5) + ' s' : D.eventTime(w, e.type, e.frame)}　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
+          `- ${logTime.stamp(e.type, e.frame, e.seconds)}　${e.text}${e.product ? '　连续 ' + fmt(e.time) + ' fs 达标，间距 ' + fmt(e.r, 5) + ' Å，相对能量 ' + fmt(e.energy, 5) + ' eV。' : ''}`,
       ),
       '',
       '## 分析',

@@ -15,19 +15,26 @@ const LiveThermalBridge = (() => {
     mass: [0.5, 500],
     volume: [0.5, 5],
   };
-  function sample(model, fit = null) {
+  function sample(model, fit = null, guarded = false) {
     if (fit && (model.formula !== fit.heldOut || fit.trainedOn.includes(model.formula)))
       throw Error('训练集必须排除当前物质');
+    const selection = fit && guarded ? T.guard(model, fit) : null;
     return {
       version: 1,
       ids: [...model.ids],
       frame: model.frame,
       kinds: [...model.kinds],
+      ...(model.nuclides ? { nuclides: model.nuclides.slice() } : {}),
       formula: model.formula,
       molar: model.molar,
       linear: model.linear,
       raw: model.spectrum.slice(),
-      spectrum: fit ? T.correct(model, fit.beta) : model.spectrum.slice(),
+      spectrum: selection
+        ? selection.spectrum.slice()
+        : fit
+          ? T.correct(model, fit.beta)
+          : model.spectrum.slice(),
+      ...(selection ? { guardWeight: selection.weight } : {}),
       source: fit ? 'learned' : 'field',
       trainedOn: fit ? fit.trainedOn.slice() : [],
     };
@@ -70,7 +77,13 @@ const LiveThermalBridge = (() => {
       }
     throw Error('没有可用的气缸行程，请先移动障碍物');
   }
-  function install(w, model, options = {}, fit = null) {
+  function install(w, model, options = {}, fit = null, guarded = false) {
+    if (!M.sameSample(w, model)) throw Error('分子已改变，请重新计算频谱');
+    const gases = [sample(model)];
+    if (fit) gases.push(sample(model, fit, guarded));
+    return putCells(w, gases, options);
+  }
+  function putCells(w, gases, options) {
     const v = { ...defaults, ...options };
     if (
       !Object.entries(ranges).every(
@@ -78,8 +91,7 @@ const LiveThermalBridge = (() => {
       )
     )
       throw Error('检查温度、气量、外压、初始体积和负载范围');
-    if (!M.sameSample(w, model)) throw Error('分子已改变，请重新计算频谱');
-    const count = fit ? 2 : 1;
+    const count = gases.length;
     if (w.bodies.length + 2 * count > 48) throw Error('本页剩余对象空间不足，双缸需要四个位置');
     const trial = structuredClone(w),
       points = slots(trial, count);
@@ -87,7 +99,7 @@ const LiveThermalBridge = (() => {
       throw Error('旧式微观碰撞球与宏观气缸不兼容，请在新页放入分子再取样');
     if (!w.macro) trial.macro.gravity = 0;
     const installed = points.map((point, i) => {
-      const gas = sample(model, i ? fit : null);
+      const gas = gases[i];
       const c = D.add(trial, 'cell', {
         ...point,
         volume: v.volume,
@@ -120,7 +132,12 @@ const LiveThermalBridge = (() => {
       D.metric(
         trial,
         'spectrum',
-        model.label + ' · ' + (i ? '学习' : '原始') + '频谱 → 气室 ' + c.id,
+        (gas.isotopeArm ? gas.isotopeArm + ' · ' : '') +
+          L.sub(D.chemistry.Nu.sampleName(gas)) +
+          ' · ' +
+          (gas.source === 'field' ? '原始' : gas.guardWeight != null ? '验证加权' : '学习') +
+          '频谱 → 气室 ' +
+          c.id,
         c,
         { gas, load: b.id, options: { ...v } },
       );
@@ -130,6 +147,112 @@ const LiveThermalBridge = (() => {
       D.byId(trial, p.cell).spectralGas.peer = installed[1 - i]?.cell ?? 0;
     Object.assign(w, trial);
     return installed;
+  }
+  // Compare two frozen isotope spectra without changing the pressure law.
+  // Every chamber owns its spectrum, including when a user edits the source.
+  function installTwins(w, setup, options = {}, method = 'field') {
+    if (!['field', 'learned', 'guarded'].includes(method)) throw Error('请选择频谱来源');
+    const { arms, study } = setup;
+    if (arms.length !== 2 || arms[0].model.formula !== arms[1].model.formula)
+      throw Error('需要同一组同位素样本');
+    if (method !== 'field' && !study.trained) throw Error('请先运行跨物质学习');
+    const fit = method === 'field' ? null : setup.fit || T.fit(arms[0].model);
+    if (fit) setup.fit = fit;
+    const gases = arms.map(({ model }, i) => ({
+      ...sample(model, fit, method === 'guarded'),
+      isotopeArm: i ? 'B' : 'A',
+    }));
+    return putCells(w, gases, options);
+  }
+  function twins(w) {
+    const pairs = D.pneumatics.pairs(w);
+    const results = [];
+    for (const a of pairs) {
+      const first = a.c.spectralGas;
+      if (first?.isotopeArm !== 'A') continue;
+      const b = pairs.find((p) => p.c.id === M.Law.peer(a.c));
+      const second = b?.c.spectralGas;
+      if (
+        second?.isotopeArm !== 'B' ||
+        M.Law.peer(b.c) !== a.c.id ||
+        M.Law.installedAt(a.c) !== M.Law.installedAt(b.c) ||
+        first.source !== second.source ||
+        first.guardWeight !== second.guardWeight ||
+        first.formula !== second.formula ||
+        first.kinds.join() !== second.kinds.join()
+      )
+        continue;
+      results.push({
+        A: a.c.id,
+        B: b.c.id,
+        first: D.chemistry.Nu.sampleName(first),
+        second: D.chemistry.Nu.sampleName(second),
+        from: M.Law.installedAt(a.c),
+        method: first.guardWeight == null ? first.source : 'guarded',
+      });
+    }
+    return results.sort((a, b) => b.from - a.from || b.A - a.A);
+  }
+  function twinRow(w, pair) {
+    if (w.frame < pair.from) return null;
+    const a = D.byId(w, pair.A),
+      b = D.byId(w, pair.B);
+    if (
+      a?.spectralGas?.isotopeArm !== 'A' ||
+      b?.spectralGas?.isotopeArm !== 'B' ||
+      M.Law.peer(a) !== b.id ||
+      M.Law.peer(b) !== a.id ||
+      M.Law.installedAt(a) !== pair.from ||
+      M.Law.installedAt(b) !== pair.from
+    )
+      return null;
+    const sensor = (c) => {
+      const load = D.pneumatics.link(w, c.id);
+      if (!load) return null;
+      return {
+        T: D.pneumatics.temperature(c),
+        pressure: D.gas(c).pressure,
+        x: load.x,
+        work: load.gasWork,
+        volume: c.volume,
+      };
+    };
+    const A = sensor(a),
+      B = sensor(b);
+    if (!A || !B) return null;
+    return {
+      frame: w.frame,
+      seconds: (w.frame - pair.from) * D.macro.dt,
+      A,
+      B,
+      deltaK: B.T - A.T,
+      deltaKPa: B.pressure - A.pressure,
+      deltaJ: B.work - A.work,
+      deltaMm: (B.x - A.x) * 1000,
+    };
+  }
+  function twinTrace(tape, pair = twins(tape.now)[0], limit = null) {
+    if (!pair) return null;
+    const end = tape.now.frame;
+    const from = limit == null ? pair.from : Math.max(pair.from, end - limit + 1);
+    const rows = [];
+    for (let i = from; i <= end; i++) {
+      if (!tape.states[i]) {
+        rows.length = 0;
+        for (const state of tape.history(end)) {
+          if (state.frame < from) continue;
+          const value = twinRow(state, pair);
+          if (value) rows.push(value);
+        }
+        break;
+      }
+      const value = twinRow(tape.states[i], pair);
+      if (value) rows.push(value);
+    }
+    const edits = tape.page.edits
+      .filter((e) => e.state.frame > pair.from && e.state.frame <= end)
+      .map((e) => e.state.frame);
+    return { ...pair, rows, edits, convention: 'B - A' };
   }
   function readings(w) {
     return D.pneumatics
@@ -178,6 +301,7 @@ const LiveThermalBridge = (() => {
         M.Law.installedAt(ref.c) !== M.Law.installedAt(c) ||
         a.frame !== gas.frame ||
         a.formula !== gas.formula ||
+        a.nuclides?.join() !== gas.nuclides?.join() ||
         a.ids.join() !== gas.ids.join() ||
         a.raw.join() !== gas.raw.join()
       )
@@ -306,6 +430,7 @@ const LiveThermalBridge = (() => {
       fit,
       prediction,
       evaluation,
+      validation: fit ? T.review(modes, fit, Tgas, pressure, revealed) : null,
       summary: T.score(evaluation),
       spectralCheck: fit && revealed ? T.spectralCheck(modes, fit) : null,
       reference: revealed && modes.confirmed ? T.reference(modes.formula, Tgas) : null,
@@ -392,6 +517,10 @@ const LiveThermalBridge = (() => {
     ranges,
     sample,
     install,
+    installTwins,
+    twins,
+    twinRow,
+    twinTrace,
     readings,
     comparisonPair,
     difference,

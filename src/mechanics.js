@@ -25,14 +25,15 @@ const LabMechanics = (() => {
   const reference = Object.freeze({
     ...si,
     ratio: si.p / si.e,
+    deuteronRatio: PP.deuteron.massKg / si.e,
     coupling: (si.charge * 1e10) / (4 * Math.PI * si.epsilon),
   });
   const degrees = 180 / Math.PI;
   const denominator = (r2) => (r2 + softening ** 2) ** 1.5;
   const chargeFactor = (scale, r2) => (coupling * scale) / denominator(r2);
   const potential = (radius, scale) => (-coupling * scale) / Math.hypot(radius, softening);
-  const speed = (radius, scale = 1) =>
-    Math.sqrt((inv * coupling * scale * radius ** 2) / denominator(radius ** 2));
+  const speed = (radius, scale = 1, inverseMass = inv) =>
+    Math.sqrt((inverseMass * coupling * scale * radius ** 2) / denominator(radius ** 2));
   // Rodrigues rotation. Angles in the UI use degrees, the integrator uses radians.
   function rotate(vector, axis, radians) {
     if (norm(axis) < 1e-14) {
@@ -51,7 +52,7 @@ const LabMechanics = (() => {
       axis = rotate(u, normal, phase / degrees);
     return { normal, axis, tangent: cross(normal, axis) };
   }
-  function rotation(r, v) {
+  function rotation(r, v, reduced = mu) {
     const r2 = inner(r, r),
       h = cross(r, v),
       mag = norm(h),
@@ -60,7 +61,7 @@ const LabMechanics = (() => {
       radius: Math.sqrt(r2),
       h,
       axis,
-      angularMomentum: times(h, mu),
+      angularMomentum: times(h, reduced),
       omega: r2 > 1e-24 ? mag / r2 : null,
       inclination: axis ? Math.acos(Math.max(-1, Math.min(1, axis.z))) * degrees : null,
       radial: r2 > 1e-24 ? inner(r, v) / Math.sqrt(r2) : null,
