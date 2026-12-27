@@ -36,6 +36,28 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
+### 双组施力与精算 · 1.21 起
+
+浏览器默认对新电子态场景启用精算。接口保留旧请求的计算方式。使用[双组三轴场请求](../examples/World-Lab-v0.29-request.json)调用 `POST /v1/isotope` 或 `world_isotope`。下列命令可直接从仓库根目录运行。
+
+```js
+const { call } = require('./design/interfaces.cjs')
+const input = require('./examples/World-Lab-v0.29-request.json')
+const out = call('world_isotope', input)
+const end = out.motion.rows.at(-1)
+console.log(out.electric.electronic.field.method, end.frame, end.partner.rms, end.rms)
+```
+
+| 可选输入 | 值与约束 |
+| --- | --- |
+| `probe.refine` | 布尔值。使用 `calibration.source=transfer` 且指定 `spin` 时可开启。缺省兼容旧版 |
+| `probe.singlet` | `cluster` 选择扩展受限 CCSD(T) 偶极，需有可用解，不能与显式的 `refine=false` 同用。仍支持 `pair`、`mixed` |
+| `driveTarget` | 传入时必须同时指定 `driveStart`。取 `A`、`B`（默认）、`both`（同向）或 `opposed`（A 反向） |
+
+例子先从原场景第 150 步抽样，再在新双样本第 20 步加场，运行到第 150 步。每 10 步输出一行，共 14 行。双组时 `motion.rows[i]` 对应 B，`partner` 对应同一帧 A。仅 A 时主记录对应 A，不存在 `partner`。旧版仅 B 保持原字段。两组均与相同干预前状态的无场副本比较。`rows` 继续返回无场测量。`reveal=false` 不返回目标参考值。
+
+`field.trial` 在适用时包含第二基组权重与前版轴向分量。`dipole.refined` 记录单重态半步与外推结果。`field.momentS2` 在 `cluster` 分支指受限参考态，`field.momentAtoms` 使用电子对布居，积分器约束有效电荷以符合所选偶极。固定核间距的复合校核通过浏览器或 `npm run check:response -- --distance-only` 发起，未覆盖运动参数。
+
 ### 外场进入原子运动 · 1.20 起
 
 [受力请求](../examples/World-Lab-v0.28-request.json)使用同一个 `POST /v1/isotope` 和 MCP 工具 `world_isotope`。输入指定数值型 `calibration.spin`（0 表示自动选态），可选整数 `driveStart` 的范围是 0 至 `stop - 1`。每轴场强范围为 ±0.02 V/Å。示例使用 CH₂ 单重态，从双组实验的第 20 步开始施力，总共运行到第 150 步。普通 `rows` 继续返回无场基准，另起独立的 `motion.rows`，两者按绝对帧号对齐。

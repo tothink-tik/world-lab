@@ -44,6 +44,9 @@ function createCalibrationView(api, ui) {
       <label class="ix-mode">电子态<select data-x="txSpin" aria-label="指定电子态">
         <option value="">关闭 · 仅紧束缚</option>
         ${spinNames.map((s, i) => choice(String(i), s)).join('')}</select></label>
+      <label class="ix-mode" data-x="txPrecisionBox">响应精度<select data-x="txPrecision" aria-label="电子响应精度">
+        <option value="refined">精算 · 双步长复核</option><option value="base">标准 · v0.28</option>
+      </select></label>
       <p class="eq-intro" data-x="txSpinHint" hidden></p>
       <label class="ix-mode">训练库<select data-x="txPool" aria-label="结构训练库">
         <option value="extended">扩展 · 10 种</option><option value="core">基础 · 6 种</option></select></label>
@@ -104,9 +107,14 @@ function createCalibrationView(api, ui) {
     el('txControls').hidden = source !== 'transfer';
     const active = source === 'transfer' && el('txSpin').value !== '';
     el('txSpinHint').hidden = !active;
+    el('txPrecisionBox').hidden = !active;
     put(
       'txSpinHint',
-      '从当前原子坐标比较两种多重度，扫描适用的键角并复算电响应。计算在本机进行，可随时取消。',
+      '从当前原子坐标比较自旋、键角和电响应。' +
+        (el('txPrecision').value === 'refined'
+          ? '精算会为适用的小分子追加基组和步长对照，可能需要数十秒。'
+          : '') +
+        '计算在本机进行，可随时取消。',
     );
     if (!pending)
       button('fitRun').textContent = active
@@ -130,6 +138,9 @@ function createCalibrationView(api, ui) {
     const start = saved || C.defaults('');
     el('fitSource').value = draft.fitSource ?? start.source;
     el('txSpin').value = draft.txSpin ?? (start.spin === undefined ? '' : String(start.spin));
+    el('txPrecision').value =
+      draft.txPrecision ??
+      (page.isotopeStudy?.probe && !page.isotopeStudy.probe.refine ? 'base' : 'refined');
     el('txPool').value = draft.txPool ?? start.pool ?? 'extended';
     el('txExclude').value = draft.txExclude ?? start.omit?.join(', ') ?? '';
     el('txInput').value =
@@ -149,6 +160,7 @@ function createCalibrationView(api, ui) {
         'fitVary',
         'fitBands',
         'txSpin',
+        'txPrecision',
         'txPool',
         'txExclude',
         'txInput',
@@ -195,7 +207,13 @@ function createCalibrationView(api, ui) {
     };
     pause();
     const token = button('fitRun'),
-      task = I.prepareTask(sample, options, cfg);
+      task = I.prepareTask(
+        sample,
+        options,
+        cfg,
+        'bondOrder',
+        cfg.spin !== undefined && el('txPrecision').value === 'refined',
+      );
     pending = task;
     if (button('eq-run')) button('eq-run').textContent = '取消计算';
     token.textContent = '取消校准';

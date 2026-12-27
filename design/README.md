@@ -1,10 +1,10 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.28　｜　接口版本 1.20　｜　本机离线运行**
+**集成 Demo v0.29　｜　接口版本 1.21　｜　本机离线运行**
 
-[电子态实验](../docs/lab-0.28.md)使用[量子求解器](../src/live-quantum.js)按坐标、连接、力常数与自旋计算。混合键级的局部势传给[实时积分器](../src/live-chemistry.js)。[电子对解](../src/live-pair.js)为单重态永久偶极和布居提供自旋纯路径，[限制性耦合簇](../src/live-cluster.js)只作数值对照。[迁移模型](../src/live-electronic.js)在供体内部校验校正规则，再按分子轴向变换电学响应。浏览器通过 Worker 运行。[多物质复验](../src/live-electronic-audit.js)分别支持重建整个实验与固定构型重训，揭示时才接入参考值。[HTTP 与 MCP](integration.md)与浏览器复用求解内核。
+[电子态实验](../docs/lab-0.29.md)使用[量子求解器](../src/live-quantum.js)按坐标、连接、力常数与自旋计算。混合键级的局部势传给[实时积分器](../src/live-chemistry.js)。[电子对解](../src/live-pair.js)为单重态永久偶极和布居提供自旋纯路径，[限制性耦合簇](../src/live-cluster.js)用于符合条件的单重态偶极和固定核间距复核。[迁移模型](../src/live-electronic.js)在供体内部校验校正规则，再按分子轴向变换电学响应。浏览器通过 Worker 运行。[多物质复验](../src/live-electronic-audit.js)分别支持重建整个实验与固定构型重训，揭示时才接入参考值。[HTTP 与 MCP](integration.md)与浏览器复用求解内核。
 
-[外场受力](../src/live-field-motion.js)把 B 的有效电荷与方向响应写入原子积分器，使用同初态无场副本作为对照。介电估计保留独立的气相标量。时间轴只记录施力模型及其变更，回看、导出与接口共用运动内核。[复算脚本](../scripts/check-motion.cjs)从原子初态复现五组实验，与逐分量势能差分及下载的 CSV 核对。
+[外场受力](../src/live-field-motion.js)按原子顺序将电子参数传给所选组。A 与 B 保留独立姿态、质量和速度。原子积分器叠加各组场力，使用同初态无场副本作为对照。介电估计保留独立的气相标量。时间轴只记录施力模型及其变更，回看、导出与接口共用运动内核。[复算脚本](../scripts/check-response.cjs)从原子初态重建双组实验、独立核间距响应与删样复验。另保留[原单组基准](../scripts/check-motion.cjs)。
 
 [结构迁移](../src/live-field-transfer.js)分别估计径向和弯曲受力。目标分子及其同位素整组留出。相同质量的 A、B 在同一场景中以两套参数积分。[定压量热](../src/live-calorimetry.js)从振动与独立热容学习推演升降温，[电学探针](../src/live-electric.js)计算三轴电子响应。浏览器与 [HTTP、MCP](integration.md) 使用同一内核。用 `npm run check:transfer` 重做 32 组对照，含保存预测后才接入参考的两种新物质。见[复验手册](../docs/lab-0.25.md)与[已知反例](../examples/World-Lab-v0.25-holdout.json)。
 

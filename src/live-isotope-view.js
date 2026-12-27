@@ -212,7 +212,19 @@ function createIsotopeView(api, ui) {
   function timeline(r) {
     const { A: a, B: b, shift: d } = r;
     const rows = r.rows;
-    put('step', r.until + ' / ' + r.options.stop + ' 步');
+    const world = now(),
+      start = world.chem?.drive?.start;
+    const timer = world.triggers.find(
+      (t) => t.when === 'clock' && t.action === 'pause' && t.at >= world.frame && t.at > start,
+    );
+    put(
+      'step',
+      start == null
+        ? r.edited == null
+          ? r.until + ' / ' + r.options.stop + ' 步'
+          : '测振止于第 ' + r.until + ' 步'
+        : '加场 ' + (world.frame - start) + (timer ? ' / ' + (timer.at - start) : '') + ' 步',
+    );
     const end = rows.at(-1)?.fs ?? 0;
     const gap = Math.max(1, Math.ceil(rows.length / 500));
     if (calibration.chart() && r.calibration)
@@ -575,8 +587,10 @@ function createIsotopeView(api, ui) {
             I.setProbe(setup, {
               field: prev.field,
               data: prev.data.filter(kept),
-              ...(setup.electronic?.dipole[prev.singlet === 'pair' ? 'pair' : 'weak'] &&
-              prev.singlet
+              ...(setup.study.probe.refine ? { refine: true } : {}),
+              ...(setup.electronic?.dipole[
+                prev.singlet === 'cluster' ? 'refined' : prev.singlet === 'pair' ? 'pair' : 'weak'
+              ] && prev.singlet
                 ? { singlet: prev.singlet }
                 : {}),
               ...(setup.electronic && prev.moments ? { moments: prev.moments.filter(kept) } : {}),
@@ -598,6 +612,7 @@ function createIsotopeView(api, ui) {
       {
         w: setup.w,
         study: setup.study,
+        prepared: setup,
         selected: b.ids[0],
         custom: true,
         name: a.label + ' / ' + b.label + ' ' + (title || '同位素对照'),

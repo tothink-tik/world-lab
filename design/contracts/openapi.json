@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.20.0"
+    "version": "1.21.0"
   },
   "servers": [
     {
@@ -4016,8 +4016,12 @@
                               "type": "string",
                               "enum": [
                                 "mixed",
-                                "pair"
+                                "pair",
+                                "cluster"
                               ]
+                            },
+                            "refine": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -5736,6 +5740,92 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "refined": {
+                                  "type": "object",
+                                  "properties": {
+                                    "vector": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "magnitude": {
+                                      "type": "number"
+                                    },
+                                    "delta": {
+                                      "type": "number"
+                                    },
+                                    "referenceS2": {
+                                      "type": "number"
+                                    },
+                                    "basisDifference": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "half": {
+                                      "type": "object",
+                                      "properties": {
+                                        "magnitude": {
+                                          "type": "number"
+                                        },
+                                        "vector": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "frozen": {
+                                          "type": "number"
+                                        },
+                                        "step": {
+                                          "type": "number"
+                                        },
+                                        "iterations": {
+                                          "type": "number"
+                                        },
+                                        "residual": {
+                                          "type": "number"
+                                        },
+                                        "t1": {
+                                          "type": "number"
+                                        },
+                                        "largest": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "magnitude",
+                                        "vector",
+                                        "frozen",
+                                        "step",
+                                        "iterations",
+                                        "residual",
+                                        "t1",
+                                        "largest"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "vector",
+                                    "magnitude",
+                                    "delta",
+                                    "referenceS2",
+                                    "basisDifference",
+                                    "half"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -5916,6 +6006,189 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "second": {
+                                      "type": "object",
+                                      "properties": {
+                                        "step": {
+                                          "type": "number"
+                                        },
+                                        "stable": {
+                                          "type": "boolean"
+                                        },
+                                        "linear": {
+                                          "type": "boolean"
+                                        },
+                                        "axial": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "axis": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "number"
+                                                  },
+                                                  "minItems": 3,
+                                                  "maxItems": 3
+                                                },
+                                                "hf": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "number"
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                },
+                                                "mp2": {
+                                                  "oneOf": [
+                                                    {
+                                                      "type": "array",
+                                                      "items": {
+                                                        "type": "number"
+                                                      },
+                                                      "minItems": 2,
+                                                      "maxItems": 2
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "axis",
+                                                "hf",
+                                                "mp2"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "matrix": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "number"
+                                            },
+                                            "minItems": 3,
+                                            "maxItems": 3
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "planar": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "shape": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1
+                                                },
+                                                "change": {
+                                                  "type": "number"
+                                                },
+                                                "matrix": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "number"
+                                                    },
+                                                    "minItems": 3,
+                                                    "maxItems": 3
+                                                  },
+                                                  "minItems": 3,
+                                                  "maxItems": 3
+                                                }
+                                              },
+                                              "required": [
+                                                "shape",
+                                                "change",
+                                                "matrix"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "convergence": {
+                                          "type": "number"
+                                        },
+                                        "asymmetry": {
+                                          "type": "number"
+                                        },
+                                        "descriptor": {
+                                          "type": "number"
+                                        },
+                                        "fieldError": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "curvature": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "mean": {
+                                                  "type": "number"
+                                                },
+                                                "convergence": {
+                                                  "type": "number"
+                                                },
+                                                "stable": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "mean",
+                                                "convergence",
+                                                "stable"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "step",
+                                        "stable",
+                                        "linear",
+                                        "axial",
+                                        "mean",
+                                        "matrix",
+                                        "planar",
+                                        "convergence",
+                                        "asymmetry",
+                                        "descriptor",
+                                        "fieldError",
+                                        "curvature"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "secondIssue": {
+                                      "type": "string",
+                                      "maxLength": 500
                                     }
                                   },
                                   "required": [
@@ -6261,6 +6534,7 @@
                                             "limited",
                                             "bounded",
                                             "sparse",
+                                            "soft",
                                             "curvature",
                                             "compact",
                                             "extended"
@@ -6330,6 +6604,9 @@
                                         "priorMode": {
                                           "type": "string",
                                           "maxLength": 500
+                                        },
+                                        "logSlope": {
+                                          "type": "number"
                                         }
                                       },
                                       "required": [
@@ -6357,6 +6634,7 @@
                                         "limited",
                                         "bounded",
                                         "sparse",
+                                        "soft",
                                         "curvature",
                                         "compact",
                                         "extended"
@@ -6439,6 +6717,7 @@
                                                     "limited",
                                                     "bounded",
                                                     "sparse",
+                                                    "soft",
                                                     "curvature",
                                                     "compact",
                                                     "extended"
@@ -6476,6 +6755,19 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "v028": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "refined": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -6831,6 +7123,7 @@
                                             "limited",
                                             "bounded",
                                             "sparse",
+                                            "soft",
                                             "curvature",
                                             "compact",
                                             "extended"
@@ -6900,6 +7193,9 @@
                                         "priorMode": {
                                           "type": "string",
                                           "maxLength": 500
+                                        },
+                                        "logSlope": {
+                                          "type": "number"
                                         }
                                       },
                                       "required": [
@@ -6927,6 +7223,7 @@
                                         "limited",
                                         "bounded",
                                         "sparse",
+                                        "soft",
                                         "curvature",
                                         "compact",
                                         "extended"
@@ -7009,6 +7306,7 @@
                                                     "limited",
                                                     "bounded",
                                                     "sparse",
+                                                    "soft",
                                                     "curvature",
                                                     "compact",
                                                     "extended"
@@ -7046,6 +7344,19 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "v028": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "refined": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -7150,7 +7461,8 @@
                                     "dual",
                                     "mixed",
                                     "diffuse",
-                                    "compact"
+                                    "compact",
+                                    "cluster"
                                   ]
                                 },
                                 "axial": {
@@ -7270,6 +7582,44 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "trial": {
+                                  "type": "object",
+                                  "properties": {
+                                    "weight": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "previousMean": {
+                                      "type": "number"
+                                    },
+                                    "previousAxes": {
+                                      "oneOf": [
+                                        {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "candidateMean": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "weight",
+                                    "previousMean",
+                                    "previousAxes",
+                                    "candidateMean"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               },
                               "required": [
@@ -7700,6 +8050,202 @@
                                 },
                                 "minItems": 2,
                                 "maxItems": 8
+                              },
+                              "partner": {
+                                "type": "object",
+                                "properties": {
+                                  "frame": {
+                                    "type": "number"
+                                  },
+                                  "field": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number",
+                                      "minimum": -0.02,
+                                      "maximum": 0.02
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "source": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "method": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "energy": {
+                                    "type": "number"
+                                  },
+                                  "permanentEnergy": {
+                                    "type": "number"
+                                  },
+                                  "inducedEnergy": {
+                                    "type": "number"
+                                  },
+                                  "permanent": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "induced": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "net": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "power": {
+                                    "type": "number"
+                                  },
+                                  "torque": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "torqueGap": {
+                                    "type": "number"
+                                  },
+                                  "peak": {
+                                    "type": "number"
+                                  },
+                                  "rms": {
+                                    "type": "number"
+                                  },
+                                  "members": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "number"
+                                        },
+                                        "k": {
+                                          "type": "string",
+                                          "enum": [
+                                            "h",
+                                            "c",
+                                            "n",
+                                            "o"
+                                          ]
+                                        },
+                                        "charge": {
+                                          "type": "number"
+                                        },
+                                        "position": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "free": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "velocity": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "freeVelocity": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "force": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "distance": {
+                                          "type": "number"
+                                        },
+                                        "pinned": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "k",
+                                        "charge",
+                                        "position",
+                                        "free",
+                                        "velocity",
+                                        "freeVelocity",
+                                        "force",
+                                        "distance",
+                                        "pinned"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 8
+                                  }
+                                },
+                                "required": [
+                                  "frame",
+                                  "field",
+                                  "source",
+                                  "method",
+                                  "energy",
+                                  "permanentEnergy",
+                                  "inducedEnergy",
+                                  "permanent",
+                                  "induced",
+                                  "net",
+                                  "power",
+                                  "torque",
+                                  "torqueGap",
+                                  "peak",
+                                  "rms",
+                                  "members"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "target": {
+                                "type": "string",
+                                "enum": [
+                                  "A",
+                                  "both",
+                                  "opposed"
+                                ]
                               }
                             },
                             "required": [
@@ -8320,8 +8866,12 @@
                         "type": "string",
                         "enum": [
                           "mixed",
-                          "pair"
+                          "pair",
+                          "cluster"
                         ]
+                      },
+                      "refine": {
+                        "type": "boolean"
                       }
                     },
                     "required": [],
@@ -8331,6 +8881,15 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 2399
+                  },
+                  "driveTarget": {
+                    "type": "string",
+                    "enum": [
+                      "B",
+                      "A",
+                      "both",
+                      "opposed"
+                    ]
                   }
                 },
                 "required": [

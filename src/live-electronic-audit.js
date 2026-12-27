@@ -11,6 +11,10 @@ const LiveElectronicAudit = (() => {
   const T = node ? require('./live-transfer.js') : LiveTransfer;
   const E = node ? require('./live-electric.js') : LiveElectric;
   const Electronic = node ? require('./live-electronic.js') : LiveElectronic;
+  const G = node ? require('./live-gaussian.js') : LiveGaussian;
+  // Only these independent variables are passed to the solver. Table I
+  // labels are scoped to post-hoc scoring below.
+  const separations = Object.freeze([1.75, 2.07, 2.6]);
   const scenes = {
     H2O: ['water'],
     CH4: ['methane'],
@@ -82,6 +86,13 @@ const LiveElectronicAudit = (() => {
       unit: 'Å³',
       items: ['N2', 'CO2'],
       exclude: ['N2', 'CO2', 'CH4', 'O2', 'H2'],
+    },
+    distance: {
+      title: 'N₂ · 改变核间距',
+      property: 'fixedAlpha',
+      unit: 'Å³',
+      items: ['N2'],
+      exclude: ['N2'],
     },
     angle: {
       title: '键角 · 4 种',
@@ -158,13 +169,24 @@ const LiveElectronicAudit = (() => {
   function settings(study) {
     const { kind, vary, pool, omit, data } = study.calibration;
     const { data: alpha, moments = [] } = study.probe;
-    return structuredClone({ kind, vary, pool, omit, data, alpha, moments });
+    return structuredClone({
+      kind,
+      vary,
+      pool,
+      omit,
+      data,
+      alpha,
+      moments,
+      ...(study.probe.refine ? { refine: true } : {}),
+    });
   }
   // Enumerate only eligible donors from this session. Extra omissions are
   // applied identically to spectra, force training, dipoles and volumes.
   function plan(key, profile) {
     const group = Object.hasOwn(groups, key) && groups[key];
     if (!group) throw Error('不支持的复验组');
+    if (key === 'distance')
+      return separations.map((bohr, i) => ({ formula: 'N2', caseId: i + 1, bohr }));
     if (!group.sweep) return group.items.map((formula) => ({ formula }));
     const available = X.names(profile.pool ?? 'extended').filter(
       (f) =>
@@ -223,13 +245,51 @@ const LiveElectronicAudit = (() => {
           : (before.learning.trained?.predicted ?? null);
     }
     const test = key === 'focus' ? focus[formula] : null;
-    const setup = yield* I.prepareTask(sample, options, { ...cfg, spin: test?.spin ?? 0 });
-    const e = I.setProbe(setup, { ...probe, moments }).electronic;
+    // The two scalar stress tests intentionally omit the much more costly
+    // second *directional* basis. It cannot affect the gas regression.
+    const extended = !!profile.refine && !['stability', 'sweep', 'distance'].includes(key);
+    const setup = yield* I.prepareTask(
+      sample,
+      options,
+      { ...cfg, spin: test?.spin ?? 0 },
+      'bondOrder',
+      extended,
+    );
+    const e = I.setProbe(setup, {
+      ...probe,
+      moments,
+      ...(profile.refine ? { refine: true } : {}),
+    }).electronic;
     if (
       e.reference ||
       [e.mu, e.alpha].some((fit) => fit.rows.some((r) => withheld.includes(r.formula)))
     )
       throw Error('无法隔离目标分子');
+    if (key === 'distance') {
+      const R = separations[caseId - 1];
+      if (!R || !Number.isInteger(caseId)) throw Error('核间距序号无效');
+      const world = structuredClone(setup.w);
+      const points = Electronic.current(world, setup);
+      const axis = points[1].map((v, i) => v - points[0][i]);
+      const scale = (R * G.bohr) / Math.hypot(...axis);
+      for (const [i, id] of setup.arms[1].model.ids.entries()) {
+        const a = D.byId(world, id);
+        for (const [j, k] of ['x', 'y', 'z'].entries())
+          a[k] = (points[0][j] + points[1][j]) / 2 + (i - 0.5) * scale * axis[j];
+      }
+      // Solve at the constrained positions, without a force step, geometry
+      // relaxation, or time/temperature averaging.
+      const sample = yield* I.snapshotTask(world, setup);
+      if (
+        sample.spin !== 1 ||
+        !sample.polar?.stable ||
+        !Number.isFinite(sample.field.tensorMean) ||
+        sample.alpha.rows.some((row) => withheld.includes(row.formula))
+      )
+        throw Error('当前核间距未得到有效的单重态响应');
+      const composite = profile.refine ? yield* Electronic.compositeTask(sample) : null;
+      return { key, formula, caseId, sample, withheld, composite };
+    }
     if (group.property === 'angle') baseline = e.scan?.initial ?? null;
     if (group.property === 'spin') baseline = e.rank.hfWinner;
     if (group.raw) baseline = e.polar?.stable ? e.polar.mean : null;
@@ -244,7 +304,67 @@ const LiveElectronicAudit = (() => {
             : e.alpha.response.baseline;
     return { key, formula, baseline, setup, withheld, extra, caseId };
   }
-  function score({ key, formula, baseline, setup, withheld, extra, caseId }, reveal = false) {
+  function scoreDistance({ sample, caseId, withheld, composite: c }, reveal) {
+    // Lang et al., JCP 165 (2026), DOI 10.1063/5.0353670. Table I,
+    // fixed-nuclei totals, expanded uncertainty k=2. Values are in a.u.
+    const fixed = reveal
+      ? [
+          [9.8255, 0.008],
+          [11.642, 0.012],
+          [14.856, 0.04],
+        ][caseId - 1]
+      : null;
+    const reference = fixed ? fixed[0] * G.bohr ** 3 : null;
+    const uncertainty = fixed ? fixed[1] * G.bohr ** 3 : null;
+    const direct = sample.field.tensorMean;
+    const estimate = c?.mean ?? direct;
+    const error = (v) => (reference == null || v == null ? null : v - reference);
+    const [a, b] = sample.positions;
+    const distance = Math.hypot(...a.map((x, i) => x - b[i]));
+    return {
+      formula: sample.formula,
+      spin: sample.spin,
+      property: 'fixedAlpha',
+      unit: 'Å³',
+      caseId,
+      design: 'fixed_nuclei',
+      bohr: separations[caseId - 1],
+      distance,
+      estimate,
+      reference,
+      uncertainty,
+      error: error(estimate),
+      direct,
+      directError: error(direct),
+      method: c ? 'augDZ_MP2_plus_frozen_delta_CCSD(T)' : 'transfer_tensor',
+      parallel: c?.axes[0] ?? null,
+      transverse: c?.axes[1] ?? null,
+      deltaParallel: c?.delta[0] ?? null,
+      deltaTransverse: c?.delta[1] ?? null,
+      fullParallel: c?.full[0] ?? null,
+      fullTransverse: c?.full[1] ?? null,
+      halfParallel: c?.half[0] ?? null,
+      halfTransverse: c?.half[1] ?? null,
+      step: c?.step ?? null,
+      difference: c?.difference ?? null,
+      t1: c?.t1 ?? null,
+      residual: c?.residual ?? null,
+      within: fixed ? Math.abs(error(estimate)) <= uncertainty : null,
+      raw: sample.polar.mean,
+      rawError: error(sample.polar.mean),
+      scalar: sample.alpha.predicted,
+      dualWeight: sample.field.trial?.weight ?? null,
+      firstMP2: sample.polar.curvature?.stable ? sample.polar.curvature.mean : null,
+      secondMP2: sample.polar.second?.curvature.mean ?? null,
+      donors: sample.alpha.rows.map((row) => row.formula),
+      excluded: withheld,
+      referenceType: 'Lang_fixed_nuclei_k2',
+      source: fixed ? 'https://arxiv.org/pdf/2607.21261#page=8' : null,
+    };
+  }
+  function score(fold, reveal = false) {
+    const { key, formula, baseline, setup, withheld, extra, caseId } = fold;
+    if (key === 'distance') return scoreDistance(fold, reveal);
     const test = key === 'focus' ? focus[formula] : null;
     const { property, theory, unit } = test ?? groups[key];
     const reading = I.probe(setup, undefined, reveal);
@@ -333,19 +453,32 @@ const LiveElectronicAudit = (() => {
               : test.after
             : 'fixed_MP2'
           : test?.property === 'dipole'
-            ? q.field.method === 'pair'
-              ? 'pair_CI'
-              : q.dipole.weak
-                ? q.field.method === 'dual'
-                  ? 'dual_UMP2'
-                  : test.after
-                : 'MP2'
+            ? q.field.method === 'cluster'
+              ? 'RCCSD(T)_two_step'
+              : q.field.method === 'pair'
+                ? 'pair_CI'
+                : q.dipole.weak
+                  ? q.field.method === 'dual'
+                    ? 'dual_UMP2'
+                    : test.after
+                  : 'MP2'
             : property === 'alpha'
               ? q.alpha.response.selected
               : null,
       design: groups[key].sweep ? 'rebuild_scene' : 'single',
       v027: response?.v027 ?? null,
       v027Error: err(response?.v027),
+      ...(reading.request.refine
+        ? {
+            v028: response?.v028 ?? pair?.magnitude ?? null,
+            v028Error: err(response?.v028 ?? pair?.magnitude),
+            logSlope: response?.guard.logSlope ?? null,
+            dualWeight: q.field.trial?.weight ?? null,
+            priorParallel: q.field.trial?.previousAxes?.[0] ?? null,
+            priorTransverse: q.field.trial?.previousAxes?.[1] ?? null,
+            clusterDelta: q.dipole.refined?.delta ?? null,
+          }
+        : {}),
       capped: response?.guard.capped ?? null,
       previous: response?.previous ?? null,
       previousError: err(response?.previous),
@@ -399,6 +532,13 @@ const LiveElectronicAudit = (() => {
       baseline: r.previous,
       v027: r.v027,
       v027Error: error(r.v027),
+      ...(setup.study.probe.refine
+        ? {
+            v028: r.v028,
+            v028Error: error(r.v028),
+            logSlope: r.guard.logSlope ?? null,
+          }
+        : {}),
       capped: r.guard.capped ?? null,
       previous: r.previous,
       previousError: error(r.previous),
@@ -447,74 +587,162 @@ const LiveElectronicAudit = (() => {
       better: paired.filter((r) => Math.abs(r.error) < Math.abs(r[prior]) - tolerance).length,
     };
   }
+  // Vary the scoring label, not the predictions. Half a printed last
+  // digit is a sensitivity scenario, never an experimental error bar.
+  function resolution(rows) {
+    const n = rows.filter(
+      (r) => r.formula === 'N2' && r.property === 'alpha' && r.reference != null && r.v028 != null,
+    );
+    if (!n.length) return [];
+    const scores = [-0.0005, 0, 0.0005].map((delta) => ({
+      label: delta === 0 ? 'NIST' : 'rounding',
+      target: n[0].reference + delta,
+    }));
+    // Separate thermal values are context only. The prediction is static
+    // at one geometry and has no temperature model.
+    for (const [K, au] of [
+      [273.16, 11.735585],
+      [303, 11.735962],
+    ])
+      scores.push({ label: 'Lang_' + K + 'K', target: au * G.bohr ** 3 });
+    return scores.map(({ label, target }) => {
+      const c = compare(
+        n.map((r) => ({ ...r, error: r.estimate - target, priorError: r.v028 - target })),
+        'priorError',
+        1e-8,
+      );
+      return {
+        label,
+        target,
+        count: c.count,
+        baseline: c.baseline,
+        current: c.current,
+        better: c.better,
+        worse: c.worse,
+      };
+    });
+  }
   function csv(rows) {
     const encode = (s) =>
       typeof s === 'string' && /[,\n\r"]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
-    const keys = [
-      'formula',
-      'property',
-      'unit',
-      'referenceType',
-      'spin',
-      'spatial',
-      'baseline',
-      'raw',
-      'estimate',
-      'reference',
-      'error',
-      'rawError',
-      'priorError',
-      'source',
-      'correction',
-      'donors',
-      'methodBefore',
-      'methodAfter',
-      'excluded',
-      'momentS2',
-      'clusterD',
-      'methodWarning',
-      'equilibriumAngle',
-      'equilibriumError',
-      'equilibriumSource',
-      'caseId',
-      'removed',
-      'ridgeBaseline',
-      'ridgeError',
-      'beforeGuard',
-      'beforeGuardError',
-      'guardMode',
-      'guardReason',
-      'guardWeight',
-      'guardFolds',
-      'guardMAE',
-      'design',
-      'previous',
-      'previousError',
-      'sensitivityLow',
-      'sensitivityHigh',
-      'sensitiveRemoval',
-      'parallel',
-      'transverse',
-      'anisotropy',
-      'priorAnisotropy',
-      'anisotropyW4',
-      'axisSource',
-      'CH',
-      'CO',
-      'referenceCH',
-      'referenceCO',
-      'singleBasisD',
-      'plusBasisD',
-      'spreadD',
-      'pairD',
-      'pairS2',
-      'expandedD',
-      'restrictedRefD',
-      'restrictedSource',
-      'v027',
-      'v027Error',
-      'capped',
-    ];
+    const keys =
+      rows[0]?.design === 'fixed_nuclei'
+        ? [
+            'formula',
+            'property',
+            'unit',
+            'design',
+            'spin',
+            'caseId',
+            'bohr',
+            'distance',
+            'estimate',
+            'reference',
+            'uncertainty',
+            'error',
+            'within',
+            'direct',
+            'directError',
+            'method',
+            'raw',
+            'rawError',
+            'scalar',
+            'firstMP2',
+            'secondMP2',
+            'dualWeight',
+            'parallel',
+            'transverse',
+            'deltaParallel',
+            'deltaTransverse',
+            'step',
+            'fullParallel',
+            'fullTransverse',
+            'halfParallel',
+            'halfTransverse',
+            'difference',
+            't1',
+            'residual',
+            'donors',
+            'excluded',
+            'referenceType',
+            'source',
+          ]
+        : [
+            'formula',
+            'property',
+            'unit',
+            'referenceType',
+            'spin',
+            'spatial',
+            'baseline',
+            'raw',
+            'estimate',
+            'reference',
+            'error',
+            'rawError',
+            'priorError',
+            'source',
+            'correction',
+            'donors',
+            'methodBefore',
+            'methodAfter',
+            'excluded',
+            'momentS2',
+            'clusterD',
+            'methodWarning',
+            'equilibriumAngle',
+            'equilibriumError',
+            'equilibriumSource',
+            'caseId',
+            'removed',
+            'ridgeBaseline',
+            'ridgeError',
+            'beforeGuard',
+            'beforeGuardError',
+            'guardMode',
+            'guardReason',
+            'guardWeight',
+            'guardFolds',
+            'guardMAE',
+            'design',
+            'previous',
+            'previousError',
+            'sensitivityLow',
+            'sensitivityHigh',
+            'sensitiveRemoval',
+            'parallel',
+            'transverse',
+            'anisotropy',
+            'priorAnisotropy',
+            'anisotropyW4',
+            'axisSource',
+            'CH',
+            'CO',
+            'referenceCH',
+            'referenceCO',
+            'singleBasisD',
+            'plusBasisD',
+            'spreadD',
+            'pairD',
+            'pairS2',
+            'expandedD',
+            'restrictedRefD',
+            'restrictedSource',
+            'v027',
+            'v027Error',
+            'capped',
+            ...(rows.some((r) => Object.hasOwn(r, 'v028'))
+              ? [
+                  'v028',
+                  'v028Error',
+                  'logSlope',
+                  'dualWeight',
+                  'priorParallel',
+                  'priorTransverse',
+                  'clusterDelta',
+                ]
+              : []),
+          ];
     return (
       [
         keys.join(','),
@@ -524,6 +752,6 @@ const LiveElectronicAudit = (() => {
       ].join('\n') + '\n'
     );
   }
-  return { groups, settings, plan, trial, score, stability, compare, csv };
+  return { groups, settings, plan, trial, score, stability, compare, resolution, csv };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveElectronicAudit;

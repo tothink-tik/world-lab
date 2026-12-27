@@ -13,9 +13,9 @@ function createLiveValence() {
   const matrix = (n) => Array.from({ length: n }, () => new Float64Array(n));
   // Cyclic Jacobi rotations. Coefficients are column eigenvectors, returned
   // one level per row in energy order. A degenerate subspace has no preferred axis.
-  function diagonalize(input, tol = 1e-11) {
+  function diagonalize(input, tol = 1e-11, largeSCF = false) {
     const n = input.length;
-    if (!n || n > 60 || input.some((r) => r.length !== n || !r.every(Number.isFinite)))
+    if (!n || n > (largeSCF ? 75 : 60) || input.some((r) => r.length !== n || !r.every(Number.isFinite)))
       throw Error('矩阵维数或数值不正确');
     const a = input.map((row) => Float64Array.from(row)),
       v = matrix(n);

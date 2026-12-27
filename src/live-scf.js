@@ -43,7 +43,7 @@ function createLiveSCF() {
     return symmetric(a, X);
   }
   function diagonalize(h) {
-    return V.diagonalize(h, 1e-12);
+    return V.diagonalize(h, 1e-12, true);
   }
   function solve(a, b) {
     const n = b.length;
@@ -327,7 +327,16 @@ function createLiveSCF() {
   }
   // Sum canonical MP2 double excitations in the same finite basis. Only
   // occupied/virtual products are transformed, never the full MO tensor.
-  function correlation(g, result) {
+  function correlation(g, result, core = 0) {
+    // For a post-MP2 correlation increment use the *same* frozen occupied
+    // orbitals as the restricted coupled-cluster calculation. The ordinary
+    // MP2 property calculation remains all-electron.
+    if (
+      !Number.isInteger(core) ||
+      core < 0 ||
+      (core && (result.C.length !== 1 || core >= result.alpha))
+    )
+      throw Error('冻结芯层需要有效的受限闭壳层占据数');
     const { n, m, eri, X } = g;
     const blocks = result.C.map((rotation, spin) => {
       const c = multiply(rotation, X),
@@ -376,7 +385,7 @@ function createLiveSCF() {
       const { c, rows, eps, occ } = right;
       let same = 0,
         opposite = 0;
-      for (let j = oppositeSpin ? 0 : i + 1; j < occ; j++) {
+      for (let j = oppositeSpin ? core : i + 1; j < occ; j++) {
         const scale = left.eps[i] + eps[j];
         for (let a = left.occ; a < n; a++) {
           const col = second[a],
@@ -413,7 +422,7 @@ function createLiveSCF() {
       b = blocks.at(-1);
     let same = 0,
       opposite = 0;
-    for (let i = 0; i < a.occ; i++) {
+    for (let i = core; i < a.occ; i++) {
       rotate(i, a);
       const pair = terms(a, b, i, a === b, true);
       opposite += pair.opposite;

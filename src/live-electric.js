@@ -99,7 +99,8 @@ const LiveElectric = (() => {
       Array.isArray(input) ||
       Object.keys(input).some(
         (k) =>
-          !['field', 'data'].includes(k) && !(electronic && ['moments', 'singlet'].includes(k)),
+          !['field', 'data'].includes(k) &&
+          !(electronic && ['moments', 'singlet', 'refine'].includes(k)),
       )
     )
       throw Error('电学探针只接受三轴电场、训练数据和已启用的电子态选项');
@@ -114,9 +115,16 @@ const LiveElectric = (() => {
     if (electronic && Object.hasOwn(input, 'moments'))
       request.moments = samples(input.moments, allowed, true);
     if (electronic && Object.hasOwn(input, 'singlet')) {
-      if (!['pair', 'mixed'].includes(input.singlet)) throw Error('未知的单重态偶极算法');
+      if (!['pair', 'mixed', 'cluster'].includes(input.singlet))
+        throw Error('未知的单重态偶极算法');
       request.singlet = input.singlet;
     }
+    if (electronic && Object.hasOwn(input, 'refine')) {
+      if (typeof input.refine !== 'boolean') throw Error('精算开关必须为布尔值');
+      request.refine = input.refine;
+    }
+    if (request.singlet === 'cluster' && request.refine === false)
+      throw Error('扩展耦合簇需要启用精算');
     return request;
   }
   function parse(text, moment = false) {

@@ -159,7 +159,14 @@ const LiveIsotope = (() => {
   }
   // Only save original input + request. The two fitted coefficients, reference
   // data and time series are derived again when opening an imported notebook.
-  function* prepareTask(raw, options = {}, calibration = null, radialModel = 'bondOrder') {
+  function* prepareTask(
+    raw,
+    options = {},
+    calibration = null,
+    radialModel = 'bondOrder',
+    refine = false,
+  ) {
+    if (typeof refine !== 'boolean') throw Error('精算开关必须为布尔值');
     if (calibration === null) return pair(raw, options);
     const { sample } = L.read(raw);
     if (Object.hasOwn(calibration, 'spin')) sample.settings = Q.withoutSurface(sample.settings);
@@ -206,7 +213,8 @@ const LiveIsotope = (() => {
       ? { ...fit.original, ...(sample.settings.site ? { savedSurface: true } : {}) }
       : null;
     const setup = pair(input, cfg, control);
-    if (quantum) setup.electronic = yield* Electronic.atRest(quantum, setup.arms[1].model);
+    if (quantum)
+      setup.electronic = yield* Electronic.atRest(quantum, setup.arms[1].model, false, refine);
     const { study, arms } = setup;
     study.sample = sample;
     study.calibration = fit.request;
@@ -273,6 +281,7 @@ const LiveIsotope = (() => {
       }
       study.heating = Heat.defaults(study.options);
       study.probe = E.defaults();
+      if (refine && quantum) study.probe.refine = true;
       probes.set(setup, { model: yield* E.prepareTask(setup) });
     }
     return setup;
@@ -336,8 +345,8 @@ const LiveIsotope = (() => {
     setup.study.heating = { ...value.request };
     return value;
   }
-  function prepare(raw, options = {}, calibration = null) {
-    return complete(prepareTask(raw, options, calibration));
+  function prepare(raw, options = {}, calibration = null, refine = false) {
+    return complete(prepareTask(raw, options, calibration, 'bondOrder', refine));
   }
   function complete(it) {
     let result;
@@ -516,6 +525,7 @@ const LiveIsotope = (() => {
       study.options,
       study.calibration,
       study.radialModel ?? 'both',
+      study.probe?.refine ?? study.probe?.singlet === 'cluster',
     );
     if (Object.hasOwn(study, 'heating')) setHeating(result, study.heating);
     if (Object.hasOwn(study, 'probe')) setProbe(result, study.probe);
@@ -559,6 +569,12 @@ const LiveIsotope = (() => {
   }
   function* recoverPageTask(page) {
     const result = yield* recoverTask(page.isotopeStudy);
+    return bindPage(page, result);
+  }
+  // A just-computed local result may be adopted exactly once on launch.
+  // Imports still run recoverTask. Never accept a serialized solver cache.
+  function bindPage(page, result) {
+    if (result.electronic && !probes.has(result)) throw Error('缺少本地电子态求解结果');
     const start = page.edits[0].state;
     if (
       start.frame !== 0 ||
@@ -574,6 +590,36 @@ const LiveIsotope = (() => {
   function readPage(page) {
     if (!page.isotopeStudy) return null;
     return cache.get(page.isotopeStudy) || recoverPage(page);
+  }
+  // Reproduce the *inputs*, never copy a rendered frame or a result trace.
+  // Share immutable fits, but isolate the study, probe cache and timeline.
+  const trialField = Object.freeze([0.015, 0.019, 0.012]);
+  const trialLength = 650;
+  function fieldTrial(source, target, name = '电场复验') {
+    const N = node ? require('./live-notebook.js') : LiveNotebook;
+    const origin = readPage(source);
+    if (!origin?.electronic) throw Error('需要先计算电子态');
+    const page = N.page(name, source.edits[0].state);
+    const setup = { ...origin, study: structuredClone(origin.study) };
+    probes.set(setup, { model: probes.get(origin).model });
+    const reading = setProbe(setup, { ...setup.study.probe, field: trialField.slice() });
+    bindPage(page, setup);
+    page.structureTab = 'isotope';
+    page.level = 'atom';
+    page.rate = 2;
+    page.selected = setup.arms[target === 'A' ? 0 : 1].model.ids[0];
+    page.macroStarter = source.macroStarter;
+    if (source.camera) page.camera = structuredClone(source.camera);
+    const tape = new N.Tape(page);
+    tape.advance();
+    const label = { A: '仅 A', B: '仅 B', both: '同向', opposed: '反向' }[target];
+    tape.change('三轴场复验 · ' + label, (w) => {
+      const timer = w.triggers.find((t) => t.when === 'clock' && t.action === 'pause');
+      if (!timer) throw Error('缺少实验计时器');
+      timer.at = w.frame + trialLength;
+      Electronic.drive(w, setup, reading, null, target);
+    });
+    return page;
   }
   const verifiedSteps = new WeakSet();
   function isInstallation(tape, state) {
@@ -1310,8 +1356,14 @@ const LiveIsotope = (() => {
     heatRequest = undefined,
     probeRequest = undefined,
     driveStart = undefined,
+    driveTarget = 'B',
   ) {
-    const setup = prepare(sample, options, calibration);
+    const setup = prepare(
+      sample,
+      options,
+      calibration,
+      probeRequest?.refine ?? probeRequest?.singlet === 'cluster',
+    );
     if (observedB !== undefined) setObservation(setup, observedB);
     if (heatRequest !== undefined) setHeating(setup, heatRequest);
     if (probeRequest !== undefined) setProbe(setup, probeRequest);
@@ -1330,7 +1382,7 @@ const LiveIsotope = (() => {
     for (let i = 0; i < setup.study.options.stop; i++) {
       if (i === driveStart) {
         driven = structuredClone(w);
-        Electronic.drive(driven, setup, probe(setup));
+        Electronic.drive(driven, setup, probe(setup), null, driveTarget);
         motion.push(Electronic.drivenRow(driven, w));
       }
       rows.push(samplePoint(D.step(w), setup.arms));
@@ -1400,6 +1452,9 @@ const LiveIsotope = (() => {
     recover,
     recoverPageTask,
     recoverPage,
+    bindPage,
+    fieldTrial,
+    trialField,
     readPage,
     trace,
     compare,

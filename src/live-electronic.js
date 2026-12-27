@@ -109,11 +109,12 @@ const LiveElectronic = (() => {
     });
     return { rank, scan };
   }
-  function* atRest({ rank, scan }, model, monitor = false) {
+  function* atRest({ rank, scan }, model, monitor = false, refine = false) {
     const { state, dipole, polar, issue } = yield* task({
       job: 'properties',
       compare: rank.selected === 1 && rank.winner === 3,
       monitor,
+      refine,
       kinds: model.kinds,
       points: model.minimum.x,
       multiplicity: rank.selected,
@@ -130,14 +131,14 @@ const LiveElectronic = (() => {
   // from the midpoint of HF and MP2 curvature where a permanent dipole is
   // too weak to be informative. This is a statistical prior, not a field law.
   // F0 is fixed: turning the player's probe cannot retrain the estimator.
-  function responseRow(raw, feature, curvature, spin) {
+  function responseRow(raw, feature, curvature, spin, refine = false) {
     const induced = (raw * 0.001 * S.debye) / G.bohr ** 3;
     const supported = Number.isFinite(curvature) && curvature > 0;
     const fraction = supported ? induced ** 2 / (induced ** 2 + feature ** 2) : 0;
     // Open-shell MP2 curvature can be particularly fragile. Never use it
     // to offset an open-shell response, even when the molecule is nonpolar.
     const offset = spin === 1 && supported ? 0.5 * fraction * (curvature - raw) : 0;
-    return { raw, feature, curvature, spin, fraction, offset };
+    return { raw, feature, curvature, spin, fraction, offset, ...(refine ? { refine } : {}) };
   }
   function alphaFit(rows, withResponse = false) {
     if (rows.length < 3) return null;
@@ -461,6 +462,35 @@ const LiveElectronic = (() => {
         });
       }
     }
+    const v028 = !isAlpha
+      ? null
+      : guard.mode === 'curvature'
+        ? query.curvature
+        : use
+          ? baseCandidate + guard.adjustment
+          : (query?.raw ?? null);
+    // Preserve the old ceiling as a diagnostic. Above it, let the training
+    // signal grow logarithmically rather than collapsing every donor pool
+    // onto a single number. Scale the slope by the *relative* half-spread of
+    // the two physical responses. This regularizer uses no target label.
+    if (isAlpha && query?.refine && guard.capped && guard.mode === 'sparse') {
+      const width = query.offset;
+      const ratio = (guard.center - guard.edge) / width;
+      // Only interpolate the residual if BOTH response calculations are
+      // bracketed by the donor range. Outside that interval retain the
+      // conservative saturation and taper at the same 1% width as support().
+      const margin = Math.min(query.raw - guard.low, guard.high - query.curvature);
+      const supportWeight = Math.max(0, Math.min(1, margin / (0.01 * query.raw)));
+      const slope = (supportWeight * width) / (query.raw + width);
+      const delta = guard.weight * (width / 2) * slope * Math.log(ratio);
+      if (Number.isFinite(delta) && delta > 0) {
+        guard.mode = 'soft';
+        guard.capped = false;
+        guard.logSlope = slope;
+        guard.retain = (1 + slope * Math.log(ratio)) / (2 * ratio);
+        guard.adjustment += delta;
+      }
+    }
     const candidate = guard?.adjustment ? baseCandidate + guard.adjustment : baseCandidate;
     const predicted =
       guard?.mode === 'curvature' ? query.curvature : use ? candidate : (query?.raw ?? null);
@@ -486,6 +516,7 @@ const LiveElectronic = (() => {
               guard,
               previous,
               v027,
+              ...(query?.refine ? { v028, refined: true } : {}),
               selected:
                 guard.reason === 'spin' ? 'raw' : guard.mode !== 'none' ? guard.mode : baseMethod,
               baseline:
@@ -557,6 +588,7 @@ const LiveElectronic = (() => {
       polar.descriptor,
       polar.curvature?.stable ? polar.curvature.mean : null,
       e.state.multiplicity,
+      e.alpha.response.refined,
     );
     const list = [];
     for (let mask = 0; mask < 2 ** pool.length; mask++) {
@@ -574,6 +606,7 @@ const LiveElectronic = (() => {
         predicted,
         previous: response.previous,
         v027: response.v027,
+        v028: response.v028,
         method: response.selected,
         guard: response.guard,
         reason: response.guard.reason,
@@ -585,13 +618,17 @@ const LiveElectronic = (() => {
     return list;
   }
   function momentBranch(dipole, method) {
+    if (method === 'cluster') {
+      if (!dipole.refined || !dipole.pair) throw Error('当前构型没有通过双步长检验的扩展耦合簇解');
+      return dipole.refined;
+    }
     if (method === 'pair' && !dipole.pair) throw Error('当前构型没有可用的自旋纯电子对解');
     if (method === 'mixed' && !dipole.weak) throw Error('当前构型没有可用的低自旋分支');
     // A broken-symmetry solution is diagnostic unless requested explicitly.
     // The default can fall back to restricted MP2, never silently to UMP2.
     return method === 'mixed' ? dipole.weak : (dipole.pair ?? null);
   }
-  function transfer(context, props, data, moments = [], method) {
+  function transfer(context, props, data, moments = [], method, refine = false) {
     const alpha = [],
       mu = [];
     for (const { formula } of context.basis) {
@@ -629,6 +666,7 @@ const LiveElectronic = (() => {
               polar.descriptor,
               polar.curvature?.stable ? polar.curvature.mean : null,
               props.state.multiplicity,
+              refine,
             )
           : null,
         alphaFit,
@@ -854,7 +892,7 @@ const LiveElectronic = (() => {
   // the energy curvature, never further than the distance to HF allows.
   // A continuous taper removes the correction at either endpoint. No W4
   // values (or target names) enter the fit.
-  function responseTensor(polar, alpha, state) {
+  function singleTensor(polar, alpha, state) {
     const mean = alpha.predicted;
     if (!(mean > 0)) return { tensor: null, axial: null, tensorMean: null };
     const base = polar.matrix.map((r) => mul(r, mean / polar.mean));
@@ -906,27 +944,99 @@ const LiveElectronic = (() => {
       tensorMean,
     };
   }
+  // Check a second basis independently. For each basis, require that the gas
+  // estimate lies inside the HF/MP2 interval, with the same sign of correlation.
+  // The 1% shoulder is the same relative scale as support(). Reference values
+  // are looked up only after assembling the response.
+  function responseTensor(polar, alpha, state) {
+    const base = singleTensor(polar, alpha, state);
+    const second = polar?.second;
+    if (!alpha.response.refined || !base.tensor || !second || state.multiplicity !== 1) return base;
+    const scalar = alpha.predicted;
+    const support = (p) => {
+      const hf = p.mean,
+        mp = p.curvature.mean;
+      const distance = Math.min(scalar - Math.min(hf, mp), Math.max(hf, mp) - scalar);
+      return Math.max(0, Math.min(1, distance / (0.01 * scalar)));
+    };
+    const aligned = (polar.curvature.mean - polar.mean) * (second.curvature.mean - second.mean) > 0;
+    const weight = aligned
+      ? Math.min(support(polar), support(second)) *
+        Math.max(0, 2 * alpha.response.fraction - 1) *
+        (second.planar?.shape ?? 1)
+      : 0;
+    const prior = alpha.response.v028;
+    const old =
+      prior > 0 && prior !== scalar
+        ? singleTensor(polar, { ...alpha, predicted: prior }, state)
+        : base;
+    const trial = {
+      weight,
+      previousMean: base.tensorMean,
+      previousAxes: old.axial?.predicted ?? null,
+      candidateMean: (base.tensorMean + polar.curvature.mean + second.curvature.mean) / 3,
+    };
+    if (!weight) return { ...base, trial };
+    // Separate the scalar and traceless parts. Use the same mathematics for
+    // a slightly bent molecule and its linear limit, retaining mixed terms.
+    const iso = (i, j) => +(i === j);
+    const ax = second.axial;
+    const mp = ax
+      ? ax.axis.map((x, i) =>
+          ax.axis.map((y, j) => (ax.mp2[0] - ax.mp2[1]) * x * y + iso(i, j) * ax.mp2[1]),
+        )
+      : second.planar.matrix;
+    const offset = trial.candidateMean - (second.mean + second.curvature.mean) / 2;
+    const tensor = base.tensor.map((row, i) =>
+      row.map((v, j) => {
+        const target = (second.matrix[i][j] + mp[i][j]) / 2 + iso(i, j) * offset;
+        return v + weight * (target - v);
+      }),
+    );
+    if (chemistry.TB.diagonalize(tensor, 1e-12)[0].energy <= 0)
+      return { ...base, trial: { ...trial, weight: 0 } };
+    const tensorMean = sum(tensor, (row, i) => row[i]) / 3;
+    let axial = null;
+    if (ax && base.axial) {
+      const parallel = dot(
+        ax.axis,
+        tensor.map((row) => dot(row, ax.axis)),
+      );
+      axial = { ...base.axial, predicted: [parallel, (3 * tensorMean - parallel) / 2] };
+    }
+    return { tensor, tensorMean, axial, trial };
+  }
   function predict(context, props, reading, show) {
     const { rank, scan, state, dipole, polar, issue } = props;
     const { request, gas } = reading;
-    const { alpha, mu } = transfer(context, props, request.data, request.moments, request.singlet);
-    const branch = momentBranch(dipole, request.singlet);
+    const selected = request.singlet ?? (request.refine && dipole.refined ? 'cluster' : undefined);
+    const { alpha, mu } = transfer(
+      context,
+      props,
+      request.data,
+      request.moments,
+      selected,
+      request.refine,
+    );
+    const branch = momentBranch(dipole, selected);
     const vector = branch?.vector ?? dipole.diffuse ?? dipole.vector;
     const method =
-      branch === dipole.pair && branch
-        ? 'pair'
-        : branch
-          ? branch.bases.length === 2
-            ? 'dual'
-            : 'mixed'
-          : dipole.diffuse
-            ? 'diffuse'
-            : 'compact';
+      selected === 'cluster'
+        ? 'cluster'
+        : branch === dipole.pair && branch
+          ? 'pair'
+          : branch
+            ? branch.bases.length === 2
+              ? 'dual'
+              : 'mixed'
+            : dipole.diffuse
+              ? 'diffuse'
+              : 'compact';
     const permanent =
       mu.use && norm(vector) > 0 ? mul(vector, mu.predicted / norm(vector)) : vector.slice();
-    const momentS2 = branch?.s2 ?? state.s2;
-    const momentAtoms = method === 'pair' ? branch.atoms : state.atoms;
-    const { tensor, axial, tensorMean } = responseTensor(polar, alpha, state);
+    const momentS2 = branch?.referenceS2 ?? branch?.s2 ?? state.s2;
+    const momentAtoms = ['pair', 'cluster'].includes(method) ? dipole.pair.atoms : state.atoms;
+    const { tensor, axial, tensorMean, trial } = responseTensor(polar, alpha, state);
     const induced =
       tensor?.map((r) => (dot(r, request.field) * S.debye) / (G.hartree * G.bohr ** 2)) ?? null;
     const total = induced?.map((v, i) => v + permanent[i]) ?? null;
@@ -950,13 +1060,15 @@ const LiveElectronic = (() => {
     if (dipole.weak)
       notes.push(
         '对照用的低自旋 UHF 行列式混有其他自旋成分。' +
-          (method === 'pair'
-            ? '永久偶极与施力用的布居取自自旋纯电子对解。'
-            : method === 'dual'
-              ? '永久偶极取两套 UMP2 矢量的均值，仍有自旋混合。'
-              : method === 'mixed'
-                ? '永久偶极使用单套 UMP2。'
-                : '电子对解不可用，永久偶极退回受限计算。') +
+          (method === 'cluster'
+            ? '采用限制性 CCSD(T) 双步长能量导数。自旋读数指受限参考行列式。施力用电子对布居并按所选偶极约束。'
+            : method === 'pair'
+              ? '永久偶极与施力用的布居取自自旋纯电子对解。'
+              : method === 'dual'
+                ? '永久偶极取两套 UMP2 矢量的均值，仍有自旋混合。'
+                : method === 'mixed'
+                  ? '永久偶极使用单套 UMP2。'
+                  : '电子对解不可用，永久偶极退回受限计算。') +
           '角势与极化率保持原选定态的受限计算。',
       );
     if (dipole.pair) notes.push('电子对解只开放最高占据轨道与全部虚轨道，其余电子对保持双占据。');
@@ -964,6 +1076,7 @@ const LiveElectronic = (() => {
       notes.push('对照用的两套 UMP2 偶极相差超过 0.1 D。基组选择会明显影响该分支。');
     if (dipole.weakIssue) notes.push('低自旋核对 · ' + dipole.weakIssue);
     if (issue) notes.push('弥散基计算未完成 · ' + issue);
+    if (polar?.secondIssue) notes.push('扩展方向计算未采用 · ' + polar.secondIssue);
     if (!polar?.stable) notes.push('极化张量未通过正定性、互易性或双步长检查，暂停介电推演。');
     if (polar?.stable && !polar.curvature?.stable)
       notes.push('MP2 能量曲率未通过检验，只报告 HF 三轴响应。');
@@ -995,6 +1108,7 @@ const LiveElectronic = (() => {
       reference: ref,
       field: {
         method,
+        ...(trial ? { trial } : {}),
         momentS2,
         momentAtoms,
         tensorMean,
@@ -1445,6 +1559,24 @@ const LiveElectronic = (() => {
         rows.push(['pair_occupation_' + (i + 1), f, 'e', null, t, null, null, 'natural_orbitals']),
       );
     }
+    const precise = q.dipole.refined;
+    if (precise) {
+      rows.push(
+        ['cluster_full', f, 'D', null, q.dipole.weak.expanded.magnitude, null, 0.001, 'RCCSD(T)'],
+        ['cluster_half', f, 'D', null, precise.half.magnitude, null, 0.0005, 'RCCSD(T)'],
+        [
+          'cluster_richardson',
+          f,
+          'D',
+          q.dipole.pair.magnitude,
+          precise.magnitude,
+          null,
+          precise.delta,
+          'RCCSD(T)_augDZ_6d',
+        ],
+        ['cluster_reference_S2', f, '1', null, precise.referenceS2, 0, null, 'RHF_reference'],
+      );
+    }
     rows.push([
       'active_moment',
       f,
@@ -1532,6 +1664,56 @@ const LiveElectronic = (() => {
     }
     const v = q.alpha.response;
     if (v) {
+      if (v.refined) {
+        rows.push([
+          'alpha_v028',
+          f,
+          'A^3',
+          v.v028,
+          q.alpha.predicted,
+          e.reference?.alpha,
+          v.guard.logSlope,
+          v.guard.mode,
+        ]);
+        const trial = q.field.trial;
+        if (trial) {
+          const second = q.polar.second;
+          rows.push(
+            [
+              'dual_curvature',
+              f,
+              'A^3',
+              q.polar.curvature.mean,
+              second.curvature.mean,
+              null,
+              second.curvature.convergence,
+              'MP2_augDZ_6d',
+            ],
+            [
+              'dual_tensor',
+              f,
+              'A^3',
+              trial.previousMean,
+              q.field.tensorMean,
+              null,
+              trial.weight,
+              'interval_weight',
+            ],
+          );
+          if (trial.previousAxes)
+            for (const [i, key] of ['parallel', 'transverse'].entries())
+              rows.push([
+                'dual_' + key,
+                f,
+                'A^3',
+                trial.previousAxes[i],
+                q.field.axial.predicted[i],
+                q.reference?.axial?.components[i],
+                second.axial.mp2[i],
+                'augDZ_6d',
+              ]);
+        }
+      }
       rows.push([
         'alpha_release',
         f,
@@ -1782,8 +1964,8 @@ const LiveElectronic = (() => {
     }
   }
   const { rotate } = chemistry.Motion;
-  function current(w, setup) {
-    const model = setup.arms[1].model;
+  function current(w, setup, arm = 1) {
+    const model = setup.arms[arm].model;
     if (!setup.electronic || !w.chem) return null;
     const ids = model.ids,
       atoms = ids.map((id) => D.byId(w, id));
@@ -1834,6 +2016,7 @@ const LiveElectronic = (() => {
     // field change is allowed (linear response), a different fit is not.
     const sameFit = (a, b) =>
       (a.singlet ?? null) === (b.singlet ?? null) &&
+      !!a.refine === !!b.refine &&
       ['data', 'moments'].every((k) => JSON.stringify(a[k] ?? []) === JSON.stringify(b[k] ?? []));
     const valid =
       snapshot &&
@@ -1969,30 +2152,47 @@ const LiveElectronic = (() => {
   }
   // The force law captures the last eligible electronic solution. Later
   // background samples are observations, never unrecorded changes of law.
-  function drive(w, setup, electric, sample = null) {
-    const pose = oriented(w, setup, electric, sample);
-    if (!pose?.tensor) throw Error('需要完整的 B 组与有效的极化张量');
+  function drive(w, setup, electric, sample = null, target = 'B') {
+    const needsA = target !== 'B';
+    const needsB = target !== 'A';
+    if (needsA && !current(w, setup, 0)) throw Error('A 组的连接已改变，请先恢复原分子');
+    const pose = needsB ? oriented(w, setup, electric, sample) : null;
+    if (needsB && !pose?.tensor) throw Error('需要完整的 B 组与有效的极化张量');
     const m = setup.arms[1].model,
-      e = pose.frame == null ? electric.electronic : sample;
+      a = setup.arms[0].model,
+      source = pose?.frame ?? null,
+      e = source == null ? electric.electronic : sample;
+    if (!e?.field.tensor) throw Error('需要有效的极化张量');
+    if (needsA && (a.ids.length !== m.ids.length || m.kinds.some((k, i) => k !== a.kinds[i])))
+      throw Error('两组原子种类或顺序不匹配');
+    // Field parameters are transferred between isotopologues at fixed
+    // geometry. Each arm rotates the reference independently and retains its
+    // own masses, velocities and intramolecular force law. A alone never
+    // silently uses a time-dependent B snapshot.
     const reference =
-      pose.frame == null
+      source == null
         ? m.kinds.map((_, i) => m.minimum.x.slice(3 * i, 3 * i + 3))
         : sample.positions;
-    chemistry.Motion.configure(w, {
-      ids: m.ids,
-      kinds: m.kinds,
-      ref: reference,
-      source: pose.frame,
-      q: e.field.momentAtoms.map((a) => a.charge),
-      permanent: e.field.permanent,
-      tensor: e.field.tensor,
-      field: electric.request.field,
-      spin: setup.electronic.rank.selected,
-      method: e.field.method,
-    });
+    chemistry.Motion.configure(
+      w,
+      {
+        ids: needsB ? m.ids : a.ids,
+        kinds: m.kinds,
+        ref: reference,
+        source,
+        q: e.field.momentAtoms.map((a) => a.charge),
+        permanent: e.field.permanent,
+        tensor: e.field.tensor,
+        field: electric.request.field,
+        spin: setup.electronic.rank.selected,
+        method: e.field.method,
+      },
+      target,
+      a.ids,
+    );
   }
-  function drivenRow(w, free) {
-    const read = chemistry.Motion.evaluate(w);
+  function regionRow(w, free, drive) {
+    const read = chemistry.Motion.evaluate(w, drive);
     if (!read) return null;
     const {
       forces,
@@ -2008,7 +2208,6 @@ const LiveElectronic = (() => {
       permanentEnergy,
       inducedEnergy,
     } = read;
-    const drive = w.chem.drive;
     const members = atoms.map((a, i) => {
       const b = D.byId(free, a.id);
       if (!b || b.k !== a.k) return null;
@@ -2048,6 +2247,18 @@ const LiveElectronic = (() => {
       members,
     };
   }
+  function drivenRow(w, free) {
+    const drive = w.chem?.drive;
+    if (!drive) return null;
+    const primary = regionRow(w, free, drive);
+    if (!primary) return null;
+    if (drive.target) primary.target = drive.target;
+    if (drive.partner) {
+      primary.partner = regionRow(w, free, drive.partner);
+      if (!primary.partner) return null;
+    }
+    return primary;
+  }
   // A matched zero-field copy starts at the most recent edit, never from
   // the A arm (which may have different masses or bond parameters).
   const controlsBySeed = new WeakMap();
@@ -2086,7 +2297,7 @@ const LiveElectronic = (() => {
   }
   function motionCSV(tape) {
     const trace = driveTrace(tape);
-    if (!trace) throw Error('请先对 B 施加电场并完成有效测量');
+    if (!trace) throw Error('请先施加电场并完成有效测量');
     const names = (label, unit) => axes.map((k) => label + '_' + k + '_' + unit);
     const records = [
       [
@@ -2118,9 +2329,10 @@ const LiveElectronic = (() => {
         ...names('induced', 'D'),
         'net_force_eV_A',
         'torque_residual_eV',
+        ...(trace.last.target ? ['specimen', 'drive_target'] : []),
       ],
     ];
-    for (const r of trace.rows)
+    const record = (r, arm) => {
       for (const a of r.members)
         records.push([
           trace.first,
@@ -2151,7 +2363,13 @@ const LiveElectronic = (() => {
           ...r.induced,
           norm(r.net),
           r.torqueGap,
+          ...(trace.last.target ? [arm, trace.last.target] : []),
         ]);
+    };
+    for (const r of trace.rows) {
+      if (r.partner) record(r.partner, 'A');
+      record(r, r.target === 'A' ? 'A' : 'B');
+    }
     return records.map((row) => row.join(',')).join('\n') + '\n';
   }
   function recordField(rows, w, setup, electric, sample) {
@@ -2227,6 +2445,19 @@ const LiveElectronic = (() => {
   }
   // This is a new electronic calculation for a measured geometry. The
   // snapshot is separate from the prepared trial, learning and scoring.
+  function* compositeTask(sample) {
+    const base = sample.polar?.second?.axial?.mp2;
+    if (!base) throw Error('需要收敛的扩展基组轴向响应');
+    const check = yield* task({
+      job: 'postMP2',
+      kinds: sample.kinds,
+      points: sample.positions.flat(),
+      multiplicity: sample.spin,
+    });
+    const axes = base.map((x, i) => x + check.delta[i]);
+    if (!axes.every((x) => Number.isFinite(x) && x > 0)) throw Error('复合轴向响应非正定');
+    return { ...check, axes, mean: (axes[0] + 2 * axes[1]) / 3 };
+  }
   function* snapshotTask(w, setup, context, reading) {
     const positions = current(w, setup);
     if (!positions) throw Error('B 的连接或组成已改变，请重新取样');
@@ -2239,6 +2470,7 @@ const LiveElectronic = (() => {
       { rank, scan: null },
       { kinds, minimum: { x: positions.flat() } },
       true,
+      probe.refine ?? probe.singlet === 'cluster',
     );
     const { electronic: e } = predict(context, result, { request: probe, gas: reading.gas }, false);
     return {
@@ -2284,7 +2516,8 @@ const LiveElectronic = (() => {
       mu: s.field.permanent.slice(),
       alpha: s.alpha.predicted,
       rawMu:
-        momentBranch(s.dipole, s.probe.singlet)?.magnitude ??
+        momentBranch(s.dipole, s.field.method === 'cluster' ? 'cluster' : s.probe.singlet)
+          ?.magnitude ??
         s.dipole.diffuseMagnitude ??
         s.dipole.magnitude,
       method: s.field.method,
@@ -2361,8 +2594,10 @@ const LiveElectronic = (() => {
     csv,
     liveAngle,
     perturb,
+    current,
     oriented,
     snapshotTask,
+    compositeTask,
     alignProbe,
     angleProbe,
     fieldReading,

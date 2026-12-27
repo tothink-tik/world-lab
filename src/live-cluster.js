@@ -418,6 +418,10 @@ function createLiveCluster() {
     return energy;
   }
   function solve(g, res, core = 0) {
+    // The optional homonuclear field check has two independent axes and
+    // inversion symmetry. Bound that more expensive configuration separately.
+    const symmetric =
+      g.n <= 38 && g.basis === 'plus' && g.atoms.length === 2 && g.atoms[0].k === g.atoms[1].k;
     if (
       res.C.length !== 1 ||
       res.multiplicity !== 1 ||
@@ -426,7 +430,7 @@ function createLiveCluster() {
       core >= res.alpha ||
       res.alpha - core > 5 ||
       g.n > 43 ||
-      (g.n > 26 && res.alpha - core > 3)
+      (g.n > 26 && res.alpha - core > 3 && !symmetric)
     )
       throw Error('超出小型闭壳层范围');
     const active = orbitals(g, res, core);

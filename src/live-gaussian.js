@@ -359,7 +359,10 @@ function createLiveGaussian() {
         );
       }
     }
-    if (n > 60) throw Error('选定基组超过 60 个函数，需选更小的分子');
+    // Only the second response calculation for a diatomic or triatomic
+    // uses up to 3 × 25 Cartesian functions. Other jobs retain the old cap.
+    const limit = key === 'augDZ' && kinds.length <= 3 ? 75 : 60;
+    if (n > limit) throw Error('选定基组超过 ' + limit + ' 个函数，需选更小的分子');
     return { shells: result, n };
   }
   // Expand (x-A)^i (x-B)^j into derivatives, using x-P times a

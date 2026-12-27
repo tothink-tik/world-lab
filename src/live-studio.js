@@ -1434,6 +1434,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         view.setCamera({ ...view.init(), yaw: 0.23, pitch: 0.32, zoom: 1.98, center: P.xyz(a) });
     },
     download: downloadable,
+    fieldTrial(target, label) {
+      const p = LiveIsotope.fieldTrial(pg(), target, nextName() + ' · ' + label + ' 65 fs');
+      p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      newPage(p);
+    },
     begin: (key, pauseAt, variant) => startExperiment(key, true, variant || null, pauseAt),
     choosePanel: setPanel,
     seek,
@@ -3115,7 +3120,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         '已在第 ' +
           w.frame +
           ' 步暂停 · ' +
-          (pg().isotopeStudy
+          (w.chem?.drive ? '可以导出受力轨迹 CSV，或调整外场继续计算' : pg().isotopeStudy
             ? w.bodies.some((o) => o.spectralGas?.isotopeArm)
               ? '可查看双缸差值与峰值'
               : pg().isotopeStudy.calibration
@@ -3327,6 +3332,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
     if (variant?.study?.format === LiveIsotope.format) {
       p.isotopeStudy = variant.study;
+      if (variant.prepared?.electronic && variant.prepared.study === variant.study)
+        LiveIsotope.bindPage(p, variant.prepared);
       p.rate = 2;
       p.structureTab = 'isotope';
       p.selected = variant.selected;

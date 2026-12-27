@@ -1,5 +1,6 @@
 'use strict';
-// Quasistatic, uniform laboratory field, on one neutral connected specimen.
+// Quasistatic, spatially uniform field within each neutral specimen.
+// A and B can have opposite fields in separate experimental regions.
 // Å, V/Å, e, D, Å³, eV. Only the held input is stored in the time line.
 // No reference data, progress callbacks or electronic solver in the integrator.
 const LiveFieldMotion = (() => {
@@ -40,8 +41,8 @@ const LiveFieldMotion = (() => {
       .filter((e) => ids.includes(e.a) || ids.includes(e.b))
       .map((e) => e.a + '/' + e.b)
       .sort();
-  function bound(w, d) {
-    if (!w.chem || !d) return false;
+  function attached(w, d) {
+    if (!Array.isArray(w?.chem?.edges) || !Array.isArray(w.bodies) || !d) return false;
     const current = edges(w, d.ids);
     return (
       current.length === d.links.length &&
@@ -63,7 +64,7 @@ const LiveFieldMotion = (() => {
     'spin',
     'method',
   ];
-  function valid(w, d) {
+  function validPart(w, d) {
     if (
       !d ||
       typeof d !== 'object' ||
@@ -97,8 +98,8 @@ const LiveFieldMotion = (() => {
         (d.source === null ||
           (Number.isSafeInteger(d.source) && d.source >= 0 && d.source <= d.start)) &&
         [1, 2, 3, 4].includes(d.spin) &&
-        ['pair', 'compact', 'diffuse', 'dual', 'mixed'].includes(d.method) &&
-        bound(w, d)
+        ['pair', 'compact', 'diffuse', 'dual', 'mixed', 'cluster'].includes(d.method) &&
+        attached(w, d)
       )
     )
       return false;
@@ -109,6 +110,33 @@ const LiveFieldMotion = (() => {
         if (reached.has(b)) reached.add(a);
       }
     return reached.size === n && d.ids.every((id) => reached.has(id));
+  }
+  // A v0.28 drive is the primary B specimen. Preserve its exact on-disk
+  // shape. The optional partner never owns a partner of its own.
+  const targets = Object.freeze(['B', 'A', 'both', 'opposed']);
+  const targetOf = (d) => d?.target ?? 'B';
+  const armOf = (d) => (targetOf(d) === 'A' ? 'A' : 'B');
+  const forArm = (d, arm) => (armOf(d) === arm ? d : arm === 'A' ? d?.partner : undefined);
+  function bound(w, d) {
+    return attached(w, d) && (!d.partner || attached(w, d.partner));
+  }
+  function valid(w, d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return false;
+    if (!Object.hasOwn(d, 'target')) return validPart(w, d);
+    const { target, partner, ...primary } = d;
+    if (!targets.includes(target) || target === 'B' || !validPart(w, primary)) return false;
+    if (target === 'A') return !Object.hasOwn(d, 'partner');
+    if (!validPart(w, partner) || partner.ids.some((id) => d.ids.includes(id))) return false;
+    // Both regions use the same electronic model transferred by atom order.
+    // An edit may change the sign of the field, not the charge or tensor.
+    const s = target === 'opposed' ? -1 : 1;
+    return (
+      ['kinds', 'q', 'ref', 'tensor', 'permanent'].every(
+        (k) => JSON.stringify(partner[k]) === JSON.stringify(d[k]),
+      ) &&
+      ['start', 'source', 'method', 'spin'].every((k) => partner[k] === d[k]) &&
+      partner.field.every((x, i) => x === s * d.field[i])
+    );
   }
   // Small symmetric pseudoinverse. The null direction for a linear rotor
   // carries no torque. Do not divide by a near-zero moment of inertia.
@@ -161,12 +189,13 @@ const LiveFieldMotion = (() => {
     const rmsd = Math.sqrt(sum(R, (r, i) => norm(plus(P[i], mul(apply(r), -1))) ** 2) / R.length);
     return { apply, rmsd, centre: b, reference: R, current: P };
   }
-  function configure(w, input) {
+  function configure(w, input, target = 'B', partnerIds = null) {
     if (!input) {
       if (w.chem) delete w.chem.drive;
       return;
     }
     if (!w.chem) throw Error('没有可加场的原子');
+    if (!targets.includes(target)) throw Error('未知的电场作用对象');
     const ref = input.ref.map((x) => sub(x, centre(input.ref)));
     const d = structuredClone({
       ...input,
@@ -175,13 +204,31 @@ const LiveFieldMotion = (() => {
       links: edges(w, input.ids),
       start: w.frame,
     });
-    if (!valid(w, d)) throw Error('加场需要中性、完整的 B 组、有效的张量与三轴电场');
+    if (!validPart(w, d)) throw Error('加场需要中性完整的分子、有效的张量与三轴电场');
+    if (target === 'both' || target === 'opposed') {
+      if (!Array.isArray(partnerIds)) throw Error('需要第二组原子');
+      d.partner = structuredClone({
+        ...d,
+        ids: partnerIds,
+        links: edges(w, partnerIds),
+        field: target === 'opposed' ? mul(d.field, -1) : d.field,
+      });
+    }
+    if (target !== 'B') d.target = target;
+    if (!valid(w, d)) throw Error('两组需各自完整，原子不能重叠');
     w.chem.drive = d;
   }
   function retune(w, field) {
     const d = w.chem?.drive;
-    if (!d || !vector(field, 3, bounded(0.02))) throw Error('请检查电场或重新对 B 加场');
-    w.chem.drive = { ...d, field: [...field], start: w.frame };
+    if (!d || !vector(field, 3, bounded(0.02))) throw Error('请检查电场或重新加场');
+    const next = { ...d, field: [...field], start: w.frame };
+    if (d.partner)
+      next.partner = {
+        ...d.partner,
+        field: mul(field, d.target === 'opposed' ? -1 : 1),
+        start: w.frame,
+      };
+    w.chem.drive = next;
   }
   // U = -mu_perm . E - 1/2 E . alpha E. The half is ONLY in the
   // induction energy. dU/d(angle) uses the full induced moment.
@@ -259,7 +306,7 @@ const LiveFieldMotion = (() => {
     return { forces, induced, permanent };
   }
   function evaluate(w, d = w.chem?.drive) {
-    if (!bound(w, d)) return null;
+    if (!attached(w, d)) return null;
     const atoms = d.ids.map((id) => w.bodies.find((a) => a.id === id));
     const { apply, current: P, rmsd, centre: origin } = rotate(d.ref, atoms.map(coords));
     const F = d.field;
@@ -290,20 +337,39 @@ const LiveFieldMotion = (() => {
   function apply(w, out) {
     const d = w.chem?.drive;
     if (!d || !d.field.some(Boolean)) return out;
-    const r = evaluate(w, d);
-    if (!r || !r.atoms.every((a) => out.forces.has(a))) return out;
-    for (const [i, a] of r.atoms.entries()) {
-      const f = out.forces.get(a),
-        g = r.forces[i];
-      out.forces.set(a, { x: f.x + g[0], y: f.y + g[1], z: f.z + g[2] });
-    }
-    out.drive = r;
+    const primary = evaluate(w, d);
+    const parts = d.partner ? [primary, evaluate(w, d.partner)] : [primary];
+    if (parts.some((r) => !r || !r.atoms.every((a) => out.forces.has(a)))) return out;
+    for (const r of parts)
+      for (const [i, a] of r.atoms.entries()) {
+        const f = out.forces.get(a),
+          g = r.forces[i];
+        out.forces.set(a, { x: f.x + g[0], y: f.y + g[1], z: f.z + g[2] });
+      }
+    const energy = sum(parts, (r) => r.energy);
+    out.drive = d.partner
+      ? { A: parts[1], B: primary, energy, power: parts[1].power + primary.power }
+      : primary;
     if (out.energy) {
-      out.energy.field = r.energy;
-      out.energy.total += r.energy;
+      out.energy.field = energy;
+      out.energy.total += energy;
     }
     return out;
   }
-  return { configure, retune, valid, bound, evaluate, apply, rotate, debye, volume };
+  return {
+    configure,
+    retune,
+    valid,
+    bound,
+    evaluate,
+    apply,
+    rotate,
+    debye,
+    volume,
+    targets,
+    targetOf,
+    armOf,
+    forArm,
+  };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveFieldMotion;

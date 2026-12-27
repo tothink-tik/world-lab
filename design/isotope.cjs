@@ -34,13 +34,14 @@ const trainingFormula = pick(...require('../src/live-field-transfer.js').library
 const probeData = list(object({ formula: trainingFormula, alpha: bound(0, 100) }), 10);
 const probeMoments = list(object({ formula: trainingFormula, dipole: bound(0, 100) }), 10);
 const probeAxes = list(bound(-0.02, 0.02), 3, 3);
-const singletMethod = pick('mixed', 'pair');
+const singletMethod = pick('mixed', 'pair', 'cluster');
 const probeQuery = object({});
 Object.assign(probeQuery.properties, {
   field: probeAxes,
   data: probeData,
   moments: probeMoments,
   singlet: singletMethod,
+  refine: bool,
 });
 const poolOptions = {
   spin: int(0, 4),
@@ -87,6 +88,7 @@ Object.assign(
     heating: heatQuery,
     probe: probeQuery,
     driveStart: int(0, 2399),
+    driveTarget: pick('B', 'A', 'both', 'opposed'),
   },
 );
 const wave = list(num, 19, 1);
@@ -314,6 +316,7 @@ const electric = object({
 // Optional. Older transfer requests do not run an electronic calculation.
 electric.properties.request.properties.moments = probeMoments;
 electric.properties.request.properties.singlet = singletMethod;
+electric.properties.request.properties.refine = bool;
 const multiplicity = int(1, 4);
 const tensor = list(vec, 3, 3);
 const stateProps = {
@@ -492,7 +495,7 @@ electric.properties.electronic = object({
     momentS2: num,
     momentAtoms: stateProps.atoms,
     tensorMean: maybe,
-    method: pick('pair', 'dual', 'mixed', 'diffuse', 'compact'),
+    method: pick('pair', 'dual', 'mixed', 'diffuse', 'compact', 'cluster'),
     axial: nullable(
       object({
         predicted: axisPair,
@@ -537,6 +540,23 @@ electric.properties.electronic = object({
 });
 // Optional fields only occur for unlike arms or for the response regression.
 const electronic = electric.properties.electronic.properties;
+const directionProps = electronic.polar.oneOf[0];
+directionProps.properties.second = structuredClone(directionProps);
+directionProps.properties.secondIssue = str;
+electronic.field.properties.trial = object({
+  weight: bound(0, 1),
+  previousMean: num,
+  previousAxes: nullable(axisPair),
+  candidateMean: num,
+});
+electronic.dipole.properties.refined = object({
+  vector: vec,
+  magnitude: num,
+  delta: num,
+  referenceS2: num,
+  basisDifference: maybe,
+  half: clusterCheck.oneOf[0],
+});
 const scan = electronic.scan.oneOf[0].properties;
 const pair = list(num, 2, 2);
 scan.joint = object({
@@ -572,6 +592,7 @@ const responseMethod = pick(
   'limited',
   'bounded',
   'sparse',
+  'soft',
   'curvature',
   'compact',
   'extended',
@@ -598,6 +619,7 @@ regression.properties.response = object({
       'limited',
       'bounded',
       'sparse',
+      'soft',
       'curvature',
       'compact',
       'extended',
@@ -624,10 +646,12 @@ regression.properties.response = object({
   ),
   baseline: maybe,
 });
+Object.assign(regression.properties.response.properties, { v028: maybe, refined: bool });
 Object.assign(regression.properties.response.properties.guard.properties, {
   capped: bool,
   ceiling: num,
   priorMode: str,
+  logSlope: num,
 });
 const inc = object({ cp: num, h: num, s: num });
 const accuracy = object({ count: int(1, 6), raw: num, field: num, learned: num });
@@ -804,6 +828,9 @@ output.properties.motion = object({
     2,
   ),
 });
+const fieldRow = output.properties.motion.properties.rows.items;
+fieldRow.properties.partner = structuredClone(fieldRow);
+fieldRow.properties.target = pick('A', 'both', 'opposed');
 function compact({ axis, solid: { modulus, density, sound, period, unit }, ...other }) {
   return { ...other, solid: { modulus, density, sound, period, unit } };
 }
@@ -816,6 +843,8 @@ function run(args) {
     every = Math.max(1, Math.ceil(stop / 120)),
   } = args;
   if (Math.ceil(stop / every) > 160) throw Error('请增大 every，最多 160 个输出区间');
+  if (args.driveTarget !== undefined && args.driveStart === undefined)
+    throw Error('driveTarget 必须同时指定 driveStart');
   if (
     args.driveStart !== undefined &&
     (args.calibration?.spin === undefined || args.driveStart >= stop)
@@ -847,6 +876,8 @@ function run(args) {
     throw Error('校准双缸需要 calibration');
   if (['learned', 'guarded'].includes(args.device?.source) && !learn)
     throw Error('修正频谱装缸需要 learn=true');
+  if (args.probe?.refine !== undefined && args.calibration?.spin === undefined)
+    throw Error('refine 需要启用电子态');
   if (args.probe?.singlet && args.calibration?.spin === undefined)
     throw Error('单重态偶极选择需要开启电子态');
   if (args.probe?.moments && args.calibration?.spin === undefined)
@@ -874,6 +905,7 @@ function run(args) {
     heat,
     args.probe,
     args.driveStart,
+    args.driveTarget,
   );
   const { version, sourceFrame, until, options, matched, revealed, A, B, shift, rows, learning } =
     result;
@@ -919,7 +951,7 @@ function run(args) {
                   'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。',
                 ]
               : []),
-            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献。指定 driveStart 后 motion 的独立 B 受力，原 rows 保留无场基准。',
+            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献。driveStart 开启施力，driveTarget 选 A、B（默认）、both（同向）或 opposed（A 反向）。双组时 motion.rows 每行给 B 和 partner 内的 A，原 rows 保留无场基准。',
             '定压推演仅使用取样 B，heat、work、deltaU 为 J，deltaH 为 J/mol，deltaS 和热容为 J/(mol·K)，体积 L。rows 的焓变和熵变相对 500 K，end 相对指定初温。联合估计单独使用热容学习，learn 控制旧版详细输出。',
           ]
         : []),

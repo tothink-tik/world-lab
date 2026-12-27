@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.28.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.29.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.29.0 · 2026-12-28 · 逐组施力与性质复验
+
+- **实时运动**　支持仅 A、仅 B、同向和反向场。逐组显示无场坐标、场力和 RMS 曲线，差值另画零线。定时复验只复制初态与所选模型，新页从第 1 步施力，至第 651 步暂停。
+- **电子态**　CH₂ 单重态可切换自旋纯电子对、混合 UMP2 和扩展 RCCSD(T) 偶极。CO₂ 使用双基组检查方向张量。常规气相回归分开保存。
+- **跨物质复验**　N₂ 小训练集在供体范围内保留部分超出旧上限的差异。加入 512 组固定构型、44 次双目标重建、4,704 次人工扰动和参考末位敏感性检查。
+- **固定核间距**　N₂ 在 1.750、2.070、2.600 bohr 下求解。常规与复合推演均保留，后者三点误差较小，仍均超过文献扩展不确定度。
+- **兼容性**　HTTP 和 MCP 接口升级到 1.21。旧请求和仅 B 的文件保持原有字段，新请求可指定精算与施力对象。复验流程见[手册](docs/lab-0.29.md)，核间距数据见[导出表](examples/World-Lab-v0.29-distance.csv)。
 
 ## v0.28.1 · 2026-12-27 · 保留导出文件
 

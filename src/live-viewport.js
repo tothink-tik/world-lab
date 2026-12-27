@@ -840,11 +840,12 @@ function createSpaceCanvas(canvas, api) {
   // A dashed ring is always the real, independently integrated position.
   // Only the thin displacement line may be enlarged. Never modify world
   // coordinates, projection, hit testing or the saved measurement.
-  function fieldOverlay(tape, gain) {
+  function fieldOverlay(tape, gain, arm) {
     if (!gain) return;
     const trace = LiveElectronic.driveTrace(tape);
-    if (!trace || !trace.last.field.some(Boolean)) return;
-    for (const m of trace.last.members) {
+    const row = trace && (arm === 'A' && trace.last.partner ? trace.last.partner : trace.last);
+    if (!row?.field.some(Boolean)) return;
+    for (const m of row.members) {
       const base = V(...m.free),
         p = proj(base),
         real = V(...m.position);
@@ -877,19 +878,29 @@ function createSpaceCanvas(canvas, api) {
       const atoms = model.ids.map((id) => D.byId(w, id));
       if (!atoms.every(Boolean) || atoms.some((a) => omitted.has(a.id))) return false;
       const tint = i ? '#ffb978' : '#7fe7cb';
+      const arm = i ? 'B' : 'A';
+      const drive = LiveFieldMotion.forArm(w.chem?.drive, arm);
+      const state = drive && opt.level !== 'micro' ? LiveFieldMotion.evaluate(w, drive) : null;
       const centers = atoms.map(proj);
       const x = centers.reduce((s, p) => s + p.x, 0) / atoms.length;
       const y =
         Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
       const vector =
-        i === 1 && electronic && control.vector && control.vector !== 'off' && opt.level !== 'micro'
-          ? LiveElectronic.oriented(
-              w,
-              control.setup,
-              LiveIsotope.probe(control.setup),
-              control.point,
-            )
-          : null;
+        state && control.vector && control.vector !== 'off'
+          ? { ...state, centre: state.origin, frame: drive.source, axis: true }
+          : i === 1 &&
+              !w.chem?.drive &&
+              electronic &&
+              control.vector &&
+              control.vector !== 'off' &&
+              opt.level !== 'micro'
+            ? LiveElectronic.oriented(
+                w,
+                control.setup,
+                LiveIsotope.probe(control.setup),
+                control.point,
+              )
+            : null;
       const glyph = vector ? LiveElectronic.arrow(vector, control.vector) : null;
       const a = glyph ? proj(V(...vector.centre)) : null;
       const b = glyph ? proj(offset(V(...vector.centre), V(...glyph.unit), glyph.length)) : null;
@@ -904,13 +915,13 @@ function createSpaceCanvas(canvas, api) {
             : 'A   ';
         const angle = electronic?.scan && LiveElectronic.liveAngle(w, model, electronic.scan);
         const name =
-          (edited
-            ? i
-              ? w.chem?.drive?.field.some(Boolean)
-                ? 'B · 外场 ' + (control.compareGain > 1 ? 'Δ×' + control.compareGain + '  ' : ' ')
-                : 'B · '
-              : 'A · '
-            : side) +
+          (drive?.field.some(Boolean)
+            ? arm +
+              (i === 0 && w.chem.drive.target === 'opposed' ? ' · 反向场 ' : ' · 外场 ') +
+              (control.compareGain > 1 ? 'Δ×' + control.compareGain + '  ' : ' ')
+            : edited
+              ? arm + ' · '
+              : side) +
           model.label +
           (angle != null && W > 480 ? '  ' + angle.toFixed(1) + '°' : '');
         ctx.save();
@@ -941,7 +952,7 @@ function createSpaceCanvas(canvas, api) {
       // The imposed field has a fixed-length guide. Place its chevron
       // behind the origin so a parallel response does not cover it.
       if (vector?.axis && control.vector === 'induced') {
-        const f = control.setup.study.probe.field;
+        const f = drive?.field ?? control.setup.study.probe.field;
         const strength = Math.hypot(...f);
         if (strength > 0) {
           const u = V(...f.map((x) => x / strength)),
@@ -999,15 +1010,28 @@ function createSpaceCanvas(canvas, api) {
               ? (b.d < a.d ? '⊙ ' : '⊗ ') + glyph.label
               : glyph.label;
           const label =
-            W >= 560 ? symbol + (vector.frame == null ? ' · 平衡' : ' · #' + vector.frame) : symbol;
+            W >= 560
+              ? symbol +
+                (state ? ' · 当前' : vector.frame == null ? ' · 平衡' : ' · #' + vector.frame)
+              : symbol;
           ctx.save();
           ctx.font = '600 12px "Segoe UI",sans-serif';
           const width = ctx.measureText(label).width + 14;
           const right = dx >= -0.1 ? b.x + width + 10 < W : b.x < width + 10;
-          const tx = b.x + (right ? 1 : -1) * (width / 2 + 9);
+          let tx = b.x + (right ? 1 : -1) * (width / 2 + 9);
           let ty = b.y + (Math.abs(dx) > 0.45 ? (dy >= 0 ? 17 : -17) : 0);
           if (Math.abs(ty - y) < 26 && Math.abs(tx - badge) < width / 2 + 90)
             ty = y + (ty < y ? -29 : 29);
+          // Small bending moments reverse rapidly. A label tied to their tip
+          // would blink from side to side on top of the nuclei.
+          if (
+            size < 24 ||
+            centers.some((p) => Math.abs(p.x - tx) < width / 2 + 22 && Math.abs(p.y - ty) < 30)
+          ) {
+            tx = x;
+            ty = Math.max(...centers.map((p) => p.y)) + 54;
+            if (ty > H - 22) ty = y - 28;
+          }
           const pos = {
             x: Math.min(W - width / 2 - 2, Math.max(width / 2 + 2, tx)),
             y: Math.min(H - 14, Math.max(14, ty)),
@@ -1018,9 +1042,8 @@ function createSpaceCanvas(canvas, api) {
           ctx.restore();
         }
       }
-      if (i === 1 && w.chem?.drive && opt.level !== 'micro') {
-        fieldOverlay(tape, control.compareGain);
-        const state = LiveFieldMotion.evaluate(w);
+      if (state) {
+        fieldOverlay(tape, control.compareGain, arm);
         if (state?.peak > 1e-13)
           for (const [j, atom] of state.atoms.entries()) {
             const f = state.forces[j],

@@ -443,14 +443,24 @@
 #bench .eq-motion.applied .ep-heading small {
   color: #82f0d9;
 }
-#bench .eq-motion [data-run='eq-drive']:enabled {
+#bench .q-view .eq-motion button[data-run='eq-drive']:enabled {
   color: #10272a;
   background: #81e8d0;
   border-color: #81e8d0;
   font-weight: 700;
 }
-#bench .eq-motion [data-run='eq-drive']:enabled:hover {
+#bench .q-view .eq-motion button[data-run='eq-drive']:enabled:hover {
+  color: #10272a;
   background: #c0ffef;
+}
+#bench .eq-motion .xl-controls button[data-run='eq-drive'] {
+  flex: 1.5;
+  white-space: normal;
+  height: auto;
+  min-height: 31px;
+}
+#bench .eq-motion svg.eq-difference {
+  margin: 0 0 6px;
 }
 #bench .eq-motion .eq-drift {
   display: block;
@@ -492,4 +502,27 @@
   width: auto;
   max-width: 100%;
   font-size: 12px;
+}
+
+#bench .eq .eq-model {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#bench .eq .eq-model button {
+  flex: 1 1 82px;
+  min-height: 30px;
+  padding: 4px 3px;
+  line-height: 1.3;
+  font-size: 11px;
+  white-space: normal;
+}
+#bench .eq-motion [data-x="eqRegionNote"] {
+  color: #bad1dc;
+  margin: 0 0 8px;
+}
+#bench .eq-motion [data-x="eqMotionAtoms"] > strong {
+  display: block;
+  margin-top: 8px;
+  color: #c4eadf;
 }

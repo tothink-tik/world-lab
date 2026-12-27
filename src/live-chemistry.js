@@ -779,7 +779,8 @@ const LiveChemistry = (() => {
   }
   function remove(w, id, metric) {
     if (!w.chem) return;
-    if (w.chem.drive?.ids.includes(id)) delete w.chem.drive;
+    if (w.chem.drive?.ids.includes(id) || w.chem.drive?.partner?.ids.includes(id))
+      delete w.chem.drive;
     if (w.chem.gauge?.ids.includes(id)) release(w, metric, '夹持对象已移除');
     const keep = (e) => e.a !== id && e.b !== id;
     for (const e of w.chem.edges) if (!keep(e)) detached(w, e, '原子移除或展开', metric);

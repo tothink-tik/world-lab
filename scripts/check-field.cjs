@@ -121,6 +121,7 @@ function sampleRow(r) {
     f = vector(r, 'field', '_V_A');
   same(r.mu_D, hypot(...mu), '永久偶极模');
   if ('active_moment_S2' in r) {
+    if (r.dipole_method === 'cluster') same(r.active_moment_S2, 0, '限制性参考自旋', 1e-9);
     if (r.dipole_method === 'pair') {
       same(r.active_moment_S2, r.pair_S2, '电子对自旋');
       same(r.active_moment_S2, 0, '单重态自旋', 1e-9);
@@ -147,6 +148,16 @@ function snapshot(s) {
   assert.equal(s.units.polarizability, 'angstrom^3');
   assert.equal(s.units.dipole, 'D');
   const { tensor, induced, permanent, total, magnitude } = s.field;
+  if (s.field.method === 'cluster') {
+    const a = s.dipole.weak.expanded,
+      b = s.dipole.refined.half;
+    same(s.dipole.refined.referenceS2, 0, '限制性参考自旋', 1e-9);
+    same(s.field.momentS2, 0, '当前参考自旋', 1e-9);
+    same(b.step, a.step / 2, '半步长', 1e-12);
+    same(s.dipole.refined.delta, hypot(...a.vector.map((x, i) => x - b.vector[i])), '步长差');
+    for (const j of [0, 1, 2])
+      same(permanent[j], (4 * b.vector[j] - a.vector[j]) / 3, '永久偶极外推');
+  }
   if ('momentS2' in s.field && s.field.method === 'pair') {
     same(s.field.momentS2, 0, '单重态自旋', 1e-9);
     same(s.dipole.pair.s2, s.field.momentS2, '当前电子对');
@@ -168,6 +179,21 @@ function snapshot(s) {
 }
 function prepared(rows) {
   const values = new Map(rows.map((r) => [r.property, r.predicted]));
+  // Optional in legacy exports, mandatory as a complete group when present.
+  const requireGroup = (keys, name) => {
+    if (!keys.some((k) => values.has(k))) return;
+    for (const k of keys)
+      assert.equal(rows.filter((r) => r.property === k).length, 1, name + ' 缺失或重复 ' + k);
+  };
+  requireGroup(
+    ['cluster_richardson', 'cluster_half', 'cluster_full', 'cluster_reference_S2'],
+    '双步长',
+  );
+  requireGroup(['dual_curvature', 'dual_tensor'], '双基组');
+  requireGroup(['dual_transverse', 'dual_parallel'], '方向分量');
+  if (values.has('dual_parallel')) assert.ok(values.has('dual_tensor'), '方向分量缺少张量');
+  if (rows.some((r) => r.property === 'active_moment' && r.source === 'cluster'))
+    assert.ok(values.has('cluster_richardson'), '所选偶极缺少双步长记录');
   const read = (name) => {
     const v = dim.map((c) => num(values.get(name + '_' + c), name + '_' + c));
     same(values.get(name + '_norm'), hypot(...v), name + ' 模');
@@ -175,9 +201,36 @@ function prepared(rows) {
   };
   const f = read('field'),
     p = read('mu_permanent');
+  if (values.has('cluster_richardson')) {
+    const row = rows.find((r) => r.property === 'cluster_richardson');
+    const full = num(values.get('cluster_full'), '全步长');
+    const half = num(values.get('cluster_half'), '半步长');
+    const delta = num(row.other_donors_only, '步长差');
+    assert.ok(delta >= 0 && delta < 0.005, '扩展耦合簇步长未收敛');
+    // The norm of (4 b - a)/3 can be checked without component rounding.
+    same(
+      row.predicted,
+      Math.sqrt((12 * half ** 2 - 3 * full ** 2 + 4 * delta ** 2) / 9),
+      '双步长外推',
+    );
+    same(values.get('cluster_reference_S2'), 0, '限制性自旋', 1e-9);
+    if (rows.some((r) => r.property === 'active_moment' && r.source === 'cluster')) {
+      same(hypot(...p), +row.predicted, '已选的耦合簇偶极');
+      same(values.get('active_moment'), +row.predicted, '耦合簇读数');
+      same(
+        values.get('active_moment_S2'),
+        +values.get('cluster_reference_S2'),
+        '受限参考自旋',
+        1e-9,
+      );
+    }
+  }
   const tensor = rows.filter((r) => r.property.startsWith('tensor_'));
   if (!tensor.length) {
-    assert.ok(!values.has('mu_induced_norm') && !values.has('mu_total_norm'), '缺失张量');
+    assert.ok(
+      !values.has('mu_induced_norm') && !values.has('mu_total_norm') && !values.has('dual_tensor'),
+      '缺失张量',
+    );
     return;
   }
   assert.equal(tensor.length, 9, '张量分量不全');
@@ -185,6 +238,26 @@ function prepared(rows) {
   checkResponse(f, p, read('mu_induced'), read('mu_total'), T);
   if (values.has('field_tensor_mean'))
     same(values.get('field_tensor_mean'), traceMean(T), '电子态张量均值');
+  if (values.has('dual_tensor')) {
+    const row = rows.find((r) => r.property === 'dual_tensor');
+    const curv = rows.find((r) => r.property === 'dual_curvature');
+    const weight = num(row.other_donors_only, '张量权重');
+    assert.ok(weight >= 0 && weight <= 1);
+    const prior = num(row.raw, '原张量均值');
+    const target = (prior + num(curv.raw, '第一曲率') + num(curv.predicted, '第二曲率')) / 3;
+    same(row.predicted, prior + weight * (target - prior), '双基组均值');
+    same(traceMean(T), +row.predicted, '双基组张量');
+    if (values.has('dual_parallel')) {
+      const a = num(values.get('dual_parallel'), '沿轴分量');
+      const b = num(values.get('dual_transverse'), '横向分量');
+      same(traceMean(T), (a + 2 * b) / 3, '沿轴与横向分量');
+      same(
+        T.flat().reduce((s, x) => s + x * x, 0),
+        a * a + 2 * b * b,
+        '张量二次不变量',
+      );
+    }
+  }
   if (
     values.has('active_moment_S2') &&
     values.has('pair_S2') &&
@@ -235,7 +308,7 @@ function checkMotion(rows) {
     '张量来源无效',
   );
   assert.ok(
-    ['pair', 'compact', 'diffuse', 'mixed', 'dual'].includes(first.dipole_method),
+    ['pair', 'compact', 'diffuse', 'mixed', 'dual', 'cluster'].includes(first.dipole_method),
     '偶极算法无效',
   );
   const add = (a, b) => a.map((v, j) => v + b[j]),
@@ -345,6 +418,31 @@ function checkMotion(rows) {
   }
   return { kind: '受力轨迹', count: end - start + 1 };
 }
+function checkRegions(rows) {
+  const target = rows[0].drive_target;
+  assert.ok(['A', 'both', 'opposed'].includes(target), '作用对象无效');
+  const A = [],
+    B = [];
+  for (const row of rows) {
+    assert.equal(row.drive_target, target, '同段内不能切换作用对象');
+    assert.ok(row.specimen === 'A' || row.specimen === 'B', '未标明组别');
+    (row.specimen === 'A' ? A : B).push(row);
+  }
+  assert.ok(A.length && (target === 'A' ? !B.length : B.length === A.length), '轨迹缺组');
+  const result = checkMotion(A);
+  if (!B.length) return { ...result, target };
+  assert.equal(checkMotion(B).count, result.count, '两组帧数不同');
+  const ids = new Set(A.map((row) => +row.atom_id));
+  for (const [i, b] of B.entries()) {
+    const a = A[i];
+    assert.ok(!ids.has(+b.atom_id), '两组原子不能重叠');
+    for (const key of ['frame', 'tensor_source', 'dipole_method', 'element', 'effective_charge_e'])
+      assert.equal(a[key], b[key], '两组参数或帧号不一致');
+    for (const k of ['field_x_V_A', 'field_y_V_A', 'field_z_V_A'])
+      same(a[k], (target === 'opposed' ? -1 : 1) * +b[k], '两组场方向不匹配', 1e-14);
+  }
+  return { kind: '双组受力轨迹', count: result.count, target };
+}
 function verify(text) {
   text = text.replace(/^\uFEFF/, '');
   if (text.trimStart().startsWith('{')) {
@@ -353,7 +451,8 @@ function verify(text) {
   }
   const rows = parseCSV(text);
   const first = rows[0];
-  if ('control_start' in first) return checkMotion(rows);
+  if ('control_start' in first)
+    return 'drive_target' in first || 'specimen' in first ? checkRegions(rows) : checkMotion(rows);
   if ('property' in first) {
     prepared(rows);
     return { kind: '平衡构型', count: 1 };

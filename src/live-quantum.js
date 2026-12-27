@@ -627,17 +627,25 @@ function createLiveQuantum() {
     first.vector = ids.map((i) => (first.vector[i] + second.vector[i]) / 2);
     first.magnitude = norm(first.vector);
   }
-  // Independent restricted finite-basis channel. It never chooses a spin,
-  // fits the residual model, or changes the ongoing force integration.
-  function compareSinglet(g, zero, body, kinds, progress) {
+  // Independent restricted finite-basis channel. The finite-field
+  // derivative uses total energies, not a borrowed UHF expectation value.
+  function compareSinglet(g, zero, body, kinds, progress, step = 0.001) {
     const axes = directions(kinds, body);
     const core = kinds.filter((k) => k !== 'h').length;
     if (g.n > 43 || zero.alpha - core > (g.n > 26 ? 3 : 5))
       throw Error('限制性耦合簇对照超过小分子计算范围');
     const records = [];
-    const local = fieldDerivative(g, zero, axes, 0.001, (r) => {
+    if (!axes.length) throw Error('没有可微分的偶极分量');
+    const local = fieldDerivative(g, zero, axes, step, (r) => {
       progress(
-        '限制性 CCSD(T) · ' + g.n + ' 个基函数 · ' + (records.length + 1) + ' / ' + 2 * axes.length,
+        '限制性 CCSD(T) · ' +
+          g.n +
+          ' 个基函数 · h=' +
+          step +
+          ' · ' +
+          (records.length + 1) +
+          ' / ' +
+          2 * axes.length,
       );
       const out = cluster.solve(g, r, core);
       records.push(out);
@@ -648,7 +656,7 @@ function createLiveQuantum() {
       magnitude: norm(local),
       vector: body.global(local),
       frozen: core,
-      step: 0.001,
+      step,
       iterations: max((r) => r.iterations),
       residual: max((r) => r.error),
       t1: max((r) => r.t1),
@@ -692,8 +700,10 @@ function createLiveQuantum() {
       ]),
     };
   }
-  function susceptibility(kinds, body, multiplicity, progress, compare) {
-    const g = S.setup(kinds, body.local, 'response');
+  function susceptibility(kinds, body, multiplicity, progress, compare, basis = 'response') {
+    const extended = basis === 'augDZ';
+    if (extended) progress('第二套方向计算 · aug-cc-pVDZ / 6d 积分');
+    const g = S.setup(kinds, body.local, basis);
     const state = solve(g, multiplicity);
     const h = 0.001;
     // Reuse the full-step SCF determinants for an independent MP2 moment.
@@ -712,7 +722,13 @@ function createLiveQuantum() {
     }
     function at(d) {
       const columns = ids.map((j) => {
-        progress('电子极化 · ' + (d === h ? '全' : '半') + '步正负场 ' + (j + 1) + ' / 3');
+        progress(
+          (extended ? '扩展极化 · ' : '电子极化 · ') +
+            (d === h ? '全' : '半') +
+            '步正负场 ' +
+            (j + 1) +
+            ' / 3',
+        );
         const [p, n] = finite(g, state, j, d);
         const relevant = j < body.rank && !mirror(kinds, body.local, j);
         try {
@@ -807,7 +823,10 @@ function createLiveQuantum() {
       issue,
     };
   }
-  function properties({ kinds, points, multiplicity, compare = false, monitor = false }, progress) {
+  function properties(
+    { kinds, points, multiplicity, compare = false, monitor = false, refine = false },
+    progress,
+  ) {
     if (!spins(kinds).includes(multiplicity)) throw Error('电子态多重度无效');
     const body = frame(points);
     const g = S.setup(kinds, body.local, 'p631');
@@ -831,6 +850,28 @@ function createLiveQuantum() {
     } catch (e) {
       issue = e.message;
     }
+    if (
+      refine &&
+      multiplicity === 1 &&
+      kinds.length <= 3 &&
+      polar?.stable &&
+      polar.curvature?.stable &&
+      (polar.axial?.mp2 || polar.planar) &&
+      polar.descriptor < (polar.mean * polar.step * S.debye) / G.bohr ** 3
+    ) {
+      try {
+        const second = susceptibility(kinds, body, 1, progress, false, 'augDZ').polar;
+        if (
+          !second.stable ||
+          !second.curvature?.stable ||
+          !(polar.linear ? second.axial?.mp2 : second.planar)
+        )
+          throw Error('双步长、互易性、正定性或混合响应未通过');
+        polar.second = second;
+      } catch (e) {
+        polar.secondIssue = e.message;
+      }
+    }
     const warnings = weakIssue ? [weakIssue] : [];
     dipole.pair = null;
     if (compare && multiplicity === 1) {
@@ -847,18 +888,18 @@ function createLiveQuantum() {
         warnings.push(e.message);
       }
     }
-    if (weak && !monitor) {
+    if (weak && (!monitor || refine)) {
       try {
         weak.cluster = compareSinglet(g, r, body, kinds, progress);
       } catch (e) {
         warnings.push(e.message);
       }
-      // Keep the costly aug-cc-pVDZ/6d control out of live snapshots.
+      // Only explicitly refined snapshots use the costly aug-cc-pVDZ/6d control.
       // Limit both memory and time on larger or deformed molecules.
       const budget = sum(kinds.map((k) => (k === 'h' ? 9 : 25)));
       if (
         budget <= 43 &&
-        directions(kinds, body).length === 1 &&
+        directions(kinds, body).length <= (refine ? 2 : 1) &&
         r.alpha - kinds.filter((k) => k !== 'h').length <= 3
       ) {
         try {
@@ -866,6 +907,29 @@ function createLiveQuantum() {
           const large = S.setup(kinds, body.local, 'augDZ');
           const restricted = solve(large, 1);
           weak.expanded = compareSinglet(large, restricted, body, kinds, progress);
+          if (dipole.pair && refine) {
+            const full = weak.expanded;
+            const half = compareSinglet(large, restricted, body, kinds, progress, full.step / 2);
+            const delta = norm(sub(full.vector, half.vector));
+            const vector = ids.map((j) => (4 * half.vector[j] - full.vector[j]) / 3);
+            if (
+              !(
+                delta < 0.005 &&
+                norm(vector) < 50 &&
+                Math.abs(restricted.s2) < 1e-9 &&
+                dot(vector, dipole.pair.vector) >= -1e-8
+              )
+            )
+              throw Error('耦合簇步长、自旋参考或偶极方向不稳定');
+            dipole.refined = {
+              vector,
+              magnitude: norm(vector),
+              delta,
+              half,
+              referenceS2: Math.abs(restricted.s2),
+              basisDifference: weak.cluster ? norm(sub(vector, weak.cluster.vector)) : null,
+            };
+          }
           if (dipole.pair) {
             const check = pairDerivative(large, restricted, body, kinds, progress);
             dipole.pair.expanded = {
@@ -891,6 +955,55 @@ function createLiveQuantum() {
     dipole.disagreement = diffuse ? norm(sub(diffuse, dipole.vector)) : null;
     return { state: { ...details(r, g), total: correlated.energy }, dipole, polar, issue };
   }
+  // Optional fixed-nuclei check for closed-shell homonuclear diatomics.
+  // Compute only the correlation increment in the smaller basis. Inversion
+  // gives E(-F) = E(F); cylindrical symmetry makes the second transverse
+  // curvature identical. No measured targets enter this calculation.
+  function postMP2({ kinds, points, multiplicity }, progress) {
+    if (
+      kinds.length !== 2 ||
+      kinds[0] !== kinds[1] ||
+      multiplicity !== 1 ||
+      points.length !== 6 ||
+      !points.every(Number.isFinite)
+    )
+      throw Error('相关能增量限同核双原子单重态');
+    const d = norm(sub(points.slice(0, 3), points.slice(3)));
+    if (!(d > 0.1)) throw Error('核间距无效');
+    const core = kinds.filter((k) => k !== 'h').length;
+    const g = S.setup(kinds, [-d / 2, 0, 0, d / 2, 0, 0], 'plus');
+    if (g.n > 38 || g.total / 2 - core > 5) throw Error('超出有限场复核范围');
+    const zero = solve(g, 1);
+    let t1 = 0,
+      residual = 0,
+      count = 0;
+    function increment(state) {
+      progress('相关能增量 · RCCSD(T) − MP2 · ' + ++count + ' / 5');
+      const c = cluster.solve(g, state, core);
+      t1 = Math.max(t1, c.t1);
+      residual = Math.max(residual, c.error);
+      return c.correction + c.triples - S.correlation(g, state, core).correction;
+    }
+    const center = increment(zero);
+    function curv(h) {
+      return [0, 1].map((axis) => {
+        const r = S.solveState(g, 1, {
+          start: zero.C,
+          field: ids.map((i) => (i === axis ? h : 0)),
+          tolerance: 1e-10,
+        });
+        return (-2 * (increment(r) - center) * G.bohr ** 3) / (h * h);
+      });
+    }
+    const step = 0.002;
+    const full = curv(step),
+      half = curv(step / 2);
+    const delta = half.map((v, i) => (4 * v - full[i]) / 3);
+    const difference = Math.max(...half.map((x, i) => Math.abs(x - full[i])));
+    if (!delta.every(Number.isFinite) || !(difference < 0.005))
+      throw Error('相关能增量未通过步长检验');
+    return { distance: d, core, step, full, half, delta, difference, t1, residual };
+  }
   function execute(input, progress = () => {}) {
     switch (input.job) {
       case 'rank':
@@ -899,6 +1012,8 @@ function createLiveQuantum() {
         return bend(input, progress);
       case 'properties':
         return properties(input, progress);
+      case 'postMP2':
+        return postMP2(input, progress);
       default:
         throw Error('未知电子计算任务');
     }
