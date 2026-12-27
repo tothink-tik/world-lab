@@ -116,6 +116,35 @@ test('A、B、同向和反向的每一条轨迹均与对应单独施力或无场
     near(report.drive.power, r.power + (r.partner?.power ?? 0));
   }
 });
+test('场景文字报告按实际施力对象标注，两组分别报告并以当前段复算差值峰值', () => {
+  for (const key of ['A', 'B', 'opposed', 'both']) {
+    const t = run(key);
+    I.bindPage(t.page, setup());
+    const lines = I.describe(t).join('\n');
+    assert.equal(lines.includes('A 组外场'), key !== 'B');
+    assert.equal(lines.includes('B 组外场'), key !== 'A');
+    assert.equal(lines.includes('总外场势能'), ['opposed', 'both'].includes(key));
+    if (!['opposed', 'both'].includes(key)) continue;
+    const check = () => {
+      const { rows, last, first } = E.driveTrace(t);
+      const text = I.describe(t).join('\n');
+      const maximum = Math.max(...rows.map((r) => Math.abs(r.partner.rms - r.rms)));
+      assert.ok(text.includes((last.energy + last.partner.energy).toExponential(4) + ' eV'));
+      assert.ok(text.includes('第 ' + first + ' 至 ' + last.frame + ' 步'));
+      assert.ok(text.includes(maximum.toExponential(4) + ' Å'));
+      assert.ok(text.includes(last.rms.toExponential(4) + ' Å'));
+      assert.ok(text.includes(last.partner.rms.toExponential(4) + ' Å'));
+    };
+    check();
+    t.seek(12);
+    check();
+    t.change('零场', (w) => M.retune(w, [0, 0, 0]));
+    t.advance();
+    const zero = I.describe(t).join('\n');
+    assert.ok(zero.includes('双组零场') && zero.includes('位移重合'));
+    assert.ok(!zero.includes('差值绝对值峰值'));
+  }
+});
 test('反向场能量梯度分原子成立，重新调场和归零同时更新两臂', () => {
   const t = run('opposed'),
     w = t.now,

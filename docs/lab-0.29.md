@@ -1,6 +1,6 @@
 # World Lab v0.29 · 电场、电子态与预测偏差复验
 
-[CH₂ 单重态](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [CO₂](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [接口说明](../design/integration.md) · [上一版基准](lab-0.28.md)
+[CH₂ 单重态](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [CO₂](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [接口说明](../design/integration.md) · [上一版基准](lab-0.28.md)
 
 ## 先看原子如何运动
 
@@ -99,6 +99,7 @@ A 组按原子顺序复用 B 的电子参数，保留自身质量、坐标和速
 
 - 「导出受力轨迹 CSV」保存当前段的有场和无场三维坐标、速度、力、有效电荷、偶极、功率和转矩。双组文件按帧先 A 后 B。仅 B 保留旧格式。
 - 「导出电子态 CSV」保存求解分支、差分步长和张量。「导出复验 CSV」保存本轮已完成的预测。要与仓库已揭示的数据比较，先揭示留出表。电子态文件支持揭示前或后。
+- v0.29.1 的实验分析报告按实际施力组列出电场、场势能与 RMS 位移。双组报告另列本段差值峰值、第一次到达峰值的时刻和帧号。回看历史帧时不计入后续轨迹。
 - 顶栏「导出」保存实验页和时间轴，重新导入会核对初始条件。CSV 用于数据比较，继续实验请保留实验页文件。
 
 在仓库根目录使用 Node.js 18 或更新版本。复验会重新求解，完整运行可能需要数分钟。以下命令任选，文件名可替换。
@@ -111,7 +112,7 @@ npm run check:response -- --motion-only "methylene=motion.csv" "methylene-electr
 npm run check:response -- --distance-only "distance=world-lab.audit-distance.csv"
 npm run check:response -- --stress-only "stability=world-lab.audit-stability.csv" "sweep=world-lab.audit-sweep.csv"
 npm run check:field -- motion.csv electronic.csv
-npm run bundle -- ../World-Lab-v0.29.html --singlet
+npm run bundle -- ../World-Lab-v0.29.1.html --singlet
 ```
 
 运动输入还可使用 `carbon=`、`nitrogen=` 及对应的 `-electronic` 项。重算逐行校验帧号、原子、分支和场方向，场强允许 10⁻¹² V/Å 的数值差，位置与力等数值按 10⁻⁸ 绝对误差核对。跨引擎二阶差分末位可能不同。电子态及复验表允许 10⁻⁶ 数值差，单项权重诊断允许 2 × 10⁻⁶。未识别参数、重复参数、缺行和缺组均会报错。详见[源码](../scripts/check-response.cjs)与[接口请求](../examples/World-Lab-v0.29-request.json)。

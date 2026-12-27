@@ -1136,29 +1136,69 @@ const LiveIsotope = (() => {
         '。不含永久偶极取向效应。',
     ];
   }
+  function describeField(trace) {
+    if (!trace) return [];
+    const { last: b, first, rows } = trace;
+    const single = (arm, sample) =>
+      arm +
+      ' 组外场 · ' +
+      sample.field.map((x) => x.toFixed(5)).join(' / ') +
+      ' V/Å。外场势能 ' +
+      sample.energy.toExponential(4) +
+      ' eV，较同初态无场对照的原子 RMS 位移 ' +
+      sample.rms.toExponential(4) +
+      ' Å。';
+    if (!b.partner) return [single(b.target === 'A' ? 'A' : 'B', b)];
+    // Work only with the visible segment. A rewind or a change of field
+    // must not import the old branch's maximum into the new summary.
+    const gap = (r) => r.rms - r.partner.rms;
+    const peak = rows.reduce((a, r) => (Math.abs(gap(r)) > Math.abs(gap(a)) ? r : a));
+    const elapsed = (r) => ((r.frame - first) * D.DT).toFixed(1);
+    const title = b.field.every((v) => v === 0)
+      ? '零场'
+      : b.target === 'opposed'
+        ? '反向场'
+        : '同向场';
+    return [
+      '双组' +
+        title +
+        ' · 第 ' +
+        first +
+        ' 至 ' +
+        b.frame +
+        ' 步，已对照 ' +
+        elapsed(b) +
+        ' fs。总外场势能 ' +
+        (b.energy + b.partner.energy).toExponential(4) +
+        ' eV。',
+      single('A', b.partner),
+      single('B', b),
+      Math.abs(gap(peak)) < 1e-16
+        ? '本段两组相对各自无场副本的 RMS 位移重合。'
+        : '末帧 RMS 位移差 B − A 为 ' +
+          gap(b).toExponential(4) +
+          ' Å。差值绝对值峰值为 ' +
+          Math.abs(gap(peak)).toExponential(4) +
+          ' Å，首次出现在本段第 ' +
+          elapsed(peak) +
+          ' fs（场景第 ' +
+          peak.frame +
+          ' 步）。',
+    ];
+  }
   function describe(tape) {
     const reportRow = report(tape, undefined, true);
     const { A, B, shift, edited, until, options, heating: heat } = reportRow;
     const transfer = reportRow.calibration?.transfer;
     const split = transfer?.liveControl;
     return [
-      ...(reportRow.externalField
-        ? [
-            'B 组外场 · ' +
-              reportRow.externalField.field.map((x) => x.toFixed(5)).join(' / ') +
-              ' V/Å。外场势能 ' +
-              reportRow.externalField.energy.toExponential(4) +
-              ' eV，较同初态无场对照的原子 RMS 位移 ' +
-              reportRow.externalField.rms.toExponential(4) +
-              ' Å。',
-          ]
-        : []),
+      ...describeField(reportRow.externalField ? Electronic.driveTrace(tape) : null),
       (split ? '受力对照 · ' : '同位素对照 · ') +
         A.label +
         ' / ' +
         B.label +
         (split
-          ? '。A 保留原受力，B 使用迁移受力。质量相同，各注入 '
+          ? '。A 保留原分子内力参数，B 使用迁移参数。质量相同，各注入 '
           : '。同一势能面、同一平衡几何，各注入 ') +
         options.work +
         ' eV，统计至第 ' +

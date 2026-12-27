@@ -1,8 +1,12 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.29.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.29.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.29.1 · 2026-12-28 · 双组实验报告
+
+线上导出复核时发现文字总结仍只写 B 组。现在仅 A 或仅 B 按实际施力对象标记。双组报告逐组写明场、势能和 RMS，另列总势能、末帧差值、本段峰值与首次出现时刻。回看和归零都只统计有效段。补测四种作用范围。原子积分、训练结果和 API 契约保持不变。
 
 ## v0.29.0 · 2026-12-28 · 逐组施力与性质复验
 

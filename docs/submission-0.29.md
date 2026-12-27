@@ -14,7 +14,7 @@ World Lab 是一套供玩家搭建三维实验、供 AI 学习和检验规律的
 
 ## 在线入口和代码
 
-[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.29.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [公开 GitHub 仓库](https://github.com/tothink-tik/world-lab) · [实验步骤与技术边界](lab-0.29.md)
+[在线 Demo](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [公开 GitHub 仓库](https://github.com/tothink-tik/world-lab) · [实验步骤与技术边界](lab-0.29.md)
 
 ## 评审复现步骤
 
