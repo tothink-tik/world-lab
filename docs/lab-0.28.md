@@ -2,7 +2,7 @@
 
 改变电场以后，哪些原子改变了运动？把训练集缩小以后，预测误差会怎样变化？先记录预测和初态，再用独立无场副本、能量梯度及留出数据核对。
 
-[CH₂ 单重态](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [CO₂ 方向实验](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂ 删样重训](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [HTTP 与 MCP](../design/integration.md)
+[CH₂ 单重态](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [CO₂ 方向实验](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂ 删样重训](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [HTTP 与 MCP](../design/integration.md)
 
 ## 1　从同一初态加场
 
@@ -12,6 +12,10 @@
 4. 运行到第 651 步或更晚后暂停，回看第 651 步。横轴经过 650 次积分，共 65.0 fs，页面绝对时间为 65.1 fs。原子视图的金色箭头表示电场力，长度按本帧最大原子外力归一。青圈是独立无场原子的位置。无场对照选择「位移 ×10」后，青线从无场点指向加场点并放大十倍，长于 2.2 Å 截短标 ↑。倍率只影响青线。
 5. 查看「逐原子受力与无场对照」，然后点「导出受力轨迹 CSV」。单独存档用工具栏的导出场景按钮。CSV 供分析，带时间轴的场景 JSON 供恢复。重新载入场景时需复算电子态。
 6. 在「方向响应」反向、归零或精确调场，也可回到「电学探针」确认三轴值。每个分量的范围是 ±0.02 V/Å。「电场归零」保留连接，之后可重新调场。「停止施力」解除连接。两者都保留原有位置和速度。修改分子、场或算法后，无场副本以新状态重新出发。**旧段请在改动前导出**，未被改写的旧段也可回看后导出。
+
+### 取回同一份导出
+
+v0.28.1 在页面底部显示最近生成的文件名和大小。「已请求下载」表示浏览器收到了请求，请在下载目录核对。没收到文件时，可点「重新下载」。回看别的帧或继续积分不会改变这份文件。点「复制内容」可取出文本，剪贴板不可用时会选中原文。下一次导出、关闭提示或刷新页面会结束这次保留。请在此之前另存需要的数据。
 
 ### 怎么读曲线
 
@@ -98,7 +102,7 @@ npm run check:field
 npm run check:motion
 npm run check:stability
 npm run check:sensitivity
-npm run bundle -- ../World-Lab-v0.28.html --singlet
+npm run bundle -- ../World-Lab-v0.28.1.html --singlet
 ```
 
 - [独立读回](../scripts/check-field.cjs)支持电子态表、取样表、电子快照 JSON、调场表和受力轨迹。执行 `node scripts/check-field.cjs "world-lab.field-motion.csv"` 可重算位移、能量、转矩、功率和合力。内部等式不能证明每一行都来自一次真实积分。

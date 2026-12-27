@@ -1,8 +1,14 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.28.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.28.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.28.1 · 2026-12-27 · 保留导出文件
+
+- 受力轨迹、电子态和训练复验等导出现在保留最近生成的文件。浏览器没有开始下载时，点「重新下载」可取回同一帧的内容。也可主动复制原文。
+- 文件提示只反馈生成和下载请求。确认保存请查看下载目录。后续导出会替换提示，关闭提示后不再保留链接。
+- [四项导出测试](tests/exports.test.js)覆盖文件字节、连续导出、重试、失效链接释放和手动复制。计算方法和各组基准数据与 v0.28 相同。
 
 ## v0.28 · 2026-12-27 · 原子电场力与同初态对照
 

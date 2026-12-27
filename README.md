@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[电场与原子运动](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [自由基电子态](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [跨物质学习](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=amino&pauseAt=150&study=transfer&fresh=1) · [光谱校准实验](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.28.0) · [操作手册](docs/lab-0.27.md) · [本周进度](docs/progress.md)
+**世界模拟工具与 AI 学习环境**　[电场与原子运动](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [自由基电子态](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [跨物质学习](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=amino&pauseAt=150&study=transfer&fresh=1) · [光谱校准实验](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=water&pauseAt=150&study=calibrate&fresh=1) · [同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.28.1) · [操作手册](docs/lab-0.27.md) · [本周进度](docs/progress.md)
 
 ## 项目说明
 
@@ -8,9 +8,9 @@ World Lab 是一套给玩家搭建三维实验、给 AI 学习和检验规律的
 
 ## v0.28 · 亲手改变一次运动
 
-1. 打开 [CH₂ 单重态实验](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1)。等原子在第 150 步暂停，点 **计算电子态并运行**。本机求解后出现 A、B 两组，默认用自旋纯电子对计算单重态永久偶极。
+1. 打开 [CH₂ 单重态实验](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1)。等原子在第 150 步暂停，点 **计算电子态并运行**。本机求解后出现 A、B 两组，默认用自旋纯电子对计算单重态永久偶极。
 2. 在「电子态 → 电场与运动」点 **对 B 加场并运行**。金色箭头标出每个原子的电场力，青色圆圈标出另一份 B 在同一时刻的无场坐标。改变「无场对照」倍率只放大差值线。实时曲线显示对应原子位置的均方根差。
-3. 在「方向响应」反向或归零，或点 **调整探针电场** 填写 X、Y、Z。启用施力后，每次确认都从当前坐标与速度重新建立对照。要保留上一段，请先点 **导出受力轨迹 CSV**。点 **停止施力** 会保留当前速度。
+3. 在「方向响应」反向或归零，或点 **调整探针电场** 填写 X、Y、Z。启用施力后，每次确认都从当前坐标与速度重新建立对照。要保留上一段，请先点 **导出受力轨迹 CSV**。点 **停止施力** 会保留当前速度。若浏览器未保存，可在底部点 **重新下载** 或 **复制内容**，取回最近一次导出时的原始数据。
 4. 想复现下表的运动数值，先暂停双组，打开时间轴回看第 1 步，三轴依次填 `0.015 / 0.019 / 0.012` V/Å，回到电子态加场，运行至第 651 步或更晚再回看第 651 步。CH₂ 经 65 fs 后位移差约 **0.09106 Å**。对照副本与受力 B 的质量和原子间作用相同，A 仍保留原实验参数。
 
 [操作和模型边界](docs/lab-0.28.md) · [五组运动与梯度核对](examples/World-Lab-v0.28-motion.csv) · [逐原子样本](examples/World-Lab-v0.28-motion-trace.csv) · [HTTP 与 MCP](design/integration.md) · [参赛文案](docs/submission-0.28.md)
@@ -21,8 +21,8 @@ World Lab 是一套给玩家搭建三维实验、给 AI 学习和检验规律的
 | --- | ---: | ---: | --- |
 | CH₂ 单重态默认永久偶极所用的 〈S²〉 | 0.71327 | 约 0 | 两套基组含正负扰动场的最大绝对值小于 5×10⁻¹⁵，旧 UMP2 仍可显式选作对照 |
 | CH₂ 单重态永久偶极 | 1.49131 D | 1.74191 D | 对 [TZ2P FCI](https://vergil.chemistry.gatech.edu/static/pdfs/sherrill_1998_ch2_tz2p.pdf#page=3) 的偏差缩至 +0.03131 D，对 [Hait 等的 CCSD(T)](https://arxiv.org/pdf/1709.05075#page=8) 的偏差增至 +0.24771 D |
-| [CO₂ 横向极化率体积](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=carbon&pauseAt=150&study=electronic&fresh=1) | 1.83353 Å³ | 1.88363 Å³ | 相对 [W4 理论分量](https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15) 1.88936 Å³，绝对偏差缩小约 90%。气相标量仍为 2.50705 Å³ |
-| [N₂ 固定构型重训](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) | 0.001542 Å³ | 0.000453 Å³ | 64 套供体组合中对 [NIST](https://cccbdb.nist.gov/pollistx.asp) 的平均绝对误差降低约 71% |
+| [CO₂ 横向极化率体积](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=carbon&pauseAt=150&study=electronic&fresh=1) | 1.83353 Å³ | 1.88363 Å³ | 相对 [W4 理论分量](https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15) 1.88936 Å³，绝对偏差缩小约 90%。气相标量仍为 2.50705 Å³ |
+| [N₂ 固定构型重训](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) | 0.001542 Å³ | 0.000453 Å³ | 64 套供体组合中对 [NIST](https://cccbdb.nist.gov/pollistx.asp) 的平均绝对误差降低约 71% |
 | N₂ 每次重建场景并同时留出 CO₂ | 0.001144 Å³ | 0.000382 Å³ | 22 种组合的平均绝对误差降低约 67% |
 
 [512 次固定构型重训](examples/World-Lab-v0.28-stability.csv)覆盖 8 种目标，48 次改善、464 次持平。[44 次双目标复验](examples/World-Lab-v0.28-sensitivity.csv)中 15 次改善、29 次持平。不同拆分会复用同一种物质，部分结果因限幅相同。以上是已知数据集内的复验，不能据此声称已解决任意新分子的预测。外场使用中性小分子、冻结电荷与取向响应的近似，电子态按需重算。
@@ -45,7 +45,7 @@ npm run check:field
 npm run check:motion
 npm run check:stability
 npm run check:sensitivity
-npm run bundle -- ../World-Lab-v0.28.html --singlet
+npm run bundle -- ../World-Lab-v0.28.1.html --singlet
 ```
 
 用 `node scripts/check-field.cjs 文件路径` 核对自己的 CSV 或电子态 JSON。按上面的帧号和电场重做时，用 `npm run check:motion -- 文件路径` 从原子初态重新计算，再逐行比较整段轨迹。
@@ -136,7 +136,7 @@ npm run check:isotope
 npm run check:structure
 npm run check:chemistry
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.28.html --singlet
+npm run bundle -- ../World-Lab-v0.28.1.html --singlet
 ```
 
 ## 一分钟上手 · 用一半数据学到的重力可靠吗？
@@ -188,7 +188,7 @@ npm run bundle -- ../World-Lab-v0.28.html --singlet
 
 [![两米学习和三米独立模拟对照](docs/rebound.svg)](docs/verification-0.17.md)
 
-**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.28.html --singlet` 生成离线单文件。
+**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.28.1.html --singlet` 生成离线单文件。
 
 **结果范围**　这里的 AI 是在本机拟合观测数据的数值模型。新高度验证使用独立运行的同一模拟器。接触假设由程序提供，重力加速度和恢复系数由读数估计。另有氢气热容的参考表留出验证。两者均不能代替实物测量。
 
@@ -466,7 +466,7 @@ node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.28.html --singlet
+npm run bundle -- ../World-Lab-v0.28.1.html --singlet
 ```
 
 执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入 CH₂ 单重态实验。用 `--electronic` 可改为自动比较多重度。打包时也可选 `--transfer`、 `--calibrate`、 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。

@@ -73,14 +73,7 @@
     clearTimeout(timer);
     timer = setTimeout(() => ($('toast').hidden = true), 3200);
   }
-  function downloadable(filename, obj, type = 'application/json') {
-    const a = document.createElement('a');
-    const bytes = type === 'application/json' ? JSON.stringify(obj, null, 2) : obj;
-    a.href = URL.createObjectURL(new Blob([bytes], { type }));
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1200);
-  }
+  const downloadable = LabExports;
   const viewport = window.WorldViewport;
   const archiveKey = 'world-lab.runs.' + E.engine;
   let archiveAvailable = true,

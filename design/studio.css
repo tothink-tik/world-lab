@@ -1203,3 +1203,88 @@ a {
     transition: none !important;
   }
 }
+
+/* Keep one retryable export, outside the moving part of the inspector. */
+.lab-export {
+  position: fixed;
+  z-index: 80;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+  width: min(470px, calc(100vw - 16px));
+  padding: 9px 10px 9px 14px;
+  color: #e8f4fb;
+  background: #122533;
+  border: 1px solid #3e696e;
+  border-radius: 11px;
+  box-shadow: 0 5px 24px #03112055;
+  text-align: left;
+  font-size: 12px;
+}
+.lab-export > div {
+  min-width: 0;
+}
+.lab-export strong,
+.lab-export small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lab-export small {
+  font-size: 11px;
+  color: #acbfce;
+}
+.lab-export > a,
+.lab-export > button {
+  color: #c4e4ef;
+  padding: 7px;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid #496170;
+  border-radius: 5px;
+  background: transparent;
+  text-decoration: none;
+}
+.lab-export > a {
+  color: #93f4d4;
+  border-color: #3e8b81;
+}
+.lab-export > button:last-of-type {
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.lab-export > a:hover,
+.lab-export > button:hover:not(:disabled) {
+  background: #254457;
+}
+.lab-export > textarea {
+  grid-column: 1 / -1;
+  resize: vertical;
+  width: 100%;
+  height: min(140px, 25vh);
+  background: #071925;
+  color: #fff;
+  font: 12px/1.5 monospace;
+  white-space: pre;
+}
+@media (max-width: 420px) {
+  .lab-export {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .lab-export > div {
+    grid-column: 1 / 3;
+  }
+  .lab-export > button:last-of-type {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .lab-export > a {
+    text-align: center;
+  }
+}

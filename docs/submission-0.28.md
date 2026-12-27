@@ -14,7 +14,7 @@ World Lab 是一套三维世界模拟工具与 AI 学习环境。只看实验成
 
 ## 展示入口
 
-- [在线实验](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [公开仓库](https://github.com/tothink-tik/world-lab)
+- [在线实验](https://tothink-tik.github.io/world-lab/?v=0.28.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [公开仓库](https://github.com/tothink-tik/world-lab)
 - [操作手册](lab-0.28.md) · [周报](progress.md) · [受力与同初态对照](../examples/World-Lab-v0.28-motion.csv) · [跨物质重训](../examples/World-Lab-v0.28-stability.csv)
 
 ## 复验路径

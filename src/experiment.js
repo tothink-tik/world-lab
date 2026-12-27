@@ -340,13 +340,9 @@ const PairExperiment = (() => {
     return rows.map((row) => row.join(',')).join('\r\n') + '\r\n';
   }
   function download(track) {
-    const url = URL.createObjectURL(new Blob([csv(track)], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download =
+    const name =
       'world-lab-' + (caseName(track.source) || 'custom') + '-' + track.run.result + '.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    LabExports(name, csv(track), 'text/csv;charset=utf-8');
   }
   return {
     prepare,

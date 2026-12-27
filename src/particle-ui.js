@@ -257,14 +257,7 @@ const ParticleUI = (() => {
       data.units = { position: 'Å', velocity: 'Å/fs', ms: 'ℏ', angle: '°' };
       data.observation = current;
     }
-    const a = document.createElement('a'),
-      url = URL.createObjectURL(
-        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-      );
-    a.href = url;
-    a.download = `world-lab.particles-${selection}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    LabExports(`world-lab.particles-${selection}.json`, data);
   };
   return { update };
 })();
