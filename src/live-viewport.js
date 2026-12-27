@@ -837,6 +837,29 @@ function createSpaceCanvas(canvas, api) {
     }
     return field.atoms.some((a) => a.id === selected);
   }
+  // A dashed ring is always the real, independently integrated position.
+  // Only the thin displacement line may be enlarged. Never modify world
+  // coordinates, projection, hit testing or the saved measurement.
+  function fieldOverlay(tape, gain) {
+    if (!gain) return;
+    const trace = LiveElectronic.driveTrace(tape);
+    if (!trace || !trace.last.field.some(Boolean)) return;
+    for (const m of trace.last.members) {
+      const base = V(...m.free),
+        p = proj(base),
+        real = V(...m.position);
+      if (m.distance > 1e-9) {
+        const capped = gain * m.distance > 2.2;
+        const target = proj(offset(base, diff(real, base), capped ? 2.2 / m.distance : gain));
+        line([p, target], '#061925', 3.4, 0.85);
+        line([p, target], '#68f1df', 1.6, 0.98, [3, 2]);
+        if (capped) text('↑', { x: target.x, y: target.y - 8 }, '#83ffef', 12, 'center', true);
+        else dot(target, 2.5, '#7dfbed');
+      }
+      if (m.distance > 1e-9) ring(p, 6, '#071a26', 0.9, 3.2);
+      if (m.distance > 1e-9) ring(p, 6, '#81fff2', 1, 1.7, [4, 2]);
+    }
+  }
   function twinOverlay(w, tape, opt) {
     const control = opt.twinMotion;
     if (
@@ -881,7 +904,13 @@ function createSpaceCanvas(canvas, api) {
             : 'A   ';
         const angle = electronic?.scan && LiveElectronic.liveAngle(w, model, electronic.scan);
         const name =
-          (edited ? (i ? 'B · ' : 'A · ') : side) +
+          (edited
+            ? i
+              ? w.chem?.drive?.field.some(Boolean)
+                ? 'B · 外场 ' + (control.compareGain > 1 ? 'Δ×' + control.compareGain + '  ' : ' ')
+                : 'B · '
+              : 'A · '
+            : side) +
           model.label +
           (angle != null && W > 480 ? '  ' + angle.toFixed(1) + '°' : '');
         ctx.save();
@@ -988,6 +1017,41 @@ function createSpaceCanvas(canvas, api) {
           text(label, pos, tint, 12, 'center', true);
           ctx.restore();
         }
+      }
+      if (i === 1 && w.chem?.drive && opt.level !== 'micro') {
+        fieldOverlay(tape, control.compareGain);
+        const state = LiveFieldMotion.evaluate(w);
+        if (state?.peak > 1e-13)
+          for (const [j, atom] of state.atoms.entries()) {
+            const f = state.forces[j],
+              r = Math.hypot(...f);
+            if (r < state.peak * 1e-5) continue;
+            const unit = V(...f.map((a) => a / r));
+            const base = proj(offset(atom, unit, 0.23));
+            const end = proj(offset(atom, unit, 0.23 + (0.82 * r) / state.peak));
+            const length = Math.hypot(end.x - base.x, end.y - base.y);
+            const color = '#ffc166';
+            if (length < 4) {
+              text(
+                end.d < base.d ? '⊙' : '⊗',
+                { x: base.x + 15, y: base.y - 12 },
+                color,
+                14,
+                'center',
+                true,
+              );
+              continue;
+            }
+            const ux = (end.x - base.x) / length,
+              uy = (end.y - base.y) / length;
+            const wing = (s) => ({
+              x: end.x - ux * 7 + uy * 3 * s,
+              y: end.y - uy * 7 - ux * 3 * s,
+            });
+            line([base, end], '#12212d', 5, 0.9);
+            line([base, end], color, 2.3);
+            line([wing(-1), end, wing(1)], color, 2.3);
+          }
       }
       if (edited || !control.arrows || opt.level === 'micro') continue;
       for (const [j, atom] of atoms.entries()) {

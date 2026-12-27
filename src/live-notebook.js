@@ -28,6 +28,7 @@ const LiveNotebook = (() => {
         ? {
             chem: {
               settings: { ...w.chem.settings },
+              ...(w.chem.drive ? { drive: structuredClone(w.chem.drive) } : {}),
               ...(w.chem.control
                 ? { control: { ...w.chem.control, ids: [...w.chem.control.ids] } }
                 : {}),

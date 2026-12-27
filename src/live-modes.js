@@ -83,7 +83,10 @@ const LiveModes = (() => {
       f.energy?.total ??
       f.links
         .concat(f.angles)
-        .reduce((s, t) => s + t.V, f.repulsion + f.improper + (f.gauge?.energy || 0));
+        .reduce(
+          (s, t) => s + t.V,
+          f.repulsion + f.improper + (f.gauge?.energy || 0) + (f.drive?.energy || 0),
+        );
     const gradient = w.bodies.flatMap((o) => axes.map((k) => -f.forces.get(o)[k]));
     return { energy, gradient };
   }

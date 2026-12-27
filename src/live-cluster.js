@@ -470,7 +470,8 @@ function createLiveCluster() {
       res.multiplicity !== 1 ||
       res.alpha < 1 ||
       res.alpha >= g.n ||
-      g.n > 26
+      g.n > 43 ||
+      g.n - res.alpha + 1 > 40
     )
       throw Error('电子对计算需要小型受限闭壳层参考');
     return orbitals(g, res, res.alpha - 1);

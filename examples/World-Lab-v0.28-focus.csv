@@ -1,0 +1,13 @@
+formula,multiplicity,property,unit,before_model,after_model,before,after,ref,prior_error,error,improvement,reference_type,url
+CHO,2,angle,deg,fixed_MP2,dual_joint_SCS_MP2,124.92535,124.46542,119.5,5.42535,4.96542,0.45993,NIST,https://cccbdb.nist.gov/exp2x.asp?casno=2597446&charge=0
+CH2,1,mu,D,RMP2,dual_UMP2,1.9834,1.49131,1.4942,0.4892,-0.00289,0.48631,Hait_CCSD(T),https://arxiv.org/pdf/1709.05075#page=8
+CO2,1,alpha,A^3,HF_ridge,combined,2.38003,2.50705,2.507,-0.12697,0.00005,0.12692,NIST,https://cccbdb.nist.gov/pollistx.asp
+N2,1,alpha,A^3,HF_ridge,consensus,1.76238,1.70913,1.71,0.05238,-0.00087,0.05151,NIST,https://cccbdb.nist.gov/pollistx.asp
+CHO,2,angle,deg,fixed_MP2,dual_joint_SCS_MP2,124.92535,124.46542,124.6,0.32535,-0.13458,0.19077,CCSD(T),https://doi.org/10.1021/jp0223298
+CH2,1,mu,D,RCCSD(T)_6-31Gdp,RCCSD(T)_aug-cc-pVDZ_6d,1.72838,1.69644,1.69052,0.03787,0.00593,0.03194,Traore_CCSD(T),https://www.lct.jussieu.fr/pagesperso/toulouse/publications/TraTouGin-JCP-22.pdf#page=4
+CH2,1,mu,D,RMP2,pair_CI,1.9834,1.74191,1.7106,0.27281,0.03131,0.24149,TZ2P_FCI,https://vergil.chemistry.gatech.edu/static/pdfs/sherrill_1998_ch2_tz2p.pdf#page=3
+CHO,2,angle,deg,fixed_MP2,dual_joint_SCS_MP2,124.92535,124.46542,124.43,0.49535,0.03542,0.45993,Hirota_re,https://pubs.acs.org/jpcafh/article-supplement/868844/pdf/jp103789x_si_001/#page=2
+CHO,2,CH,angstrom,fixed_MP2,dual_joint_SCS_MP2,1.09,1.11748,1.1191,-0.0291,-0.00162,0.02748,Hirota_re,https://pubs.acs.org/jpcafh/article-supplement/868844/pdf/jp103789x_si_001/#page=2
+CHO,2,CO,angstrom,fixed_MP2,dual_joint_SCS_MP2,1.16,1.1758,1.1754,-0.0154,0.0004,0.015,Hirota_re,https://pubs.acs.org/jpcafh/article-supplement/868844/pdf/jp103789x_si_001/#page=2
+CH2,1,mu,D,dual_UMP2,pair_CI,1.49131,1.74191,1.4942,-0.00289,0.24771,-0.24482,Hait_CCSD(T),https://arxiv.org/pdf/1709.05075#page=8
+CH2,1,mu,D,dual_UMP2,pair_CI,1.49131,1.74191,1.7106,-0.21928,0.03131,0.18797,TZ2P_FCI,https://vergil.chemistry.gatech.edu/static/pdfs/sherrill_1998_ch2_tz2p.pdf#page=3

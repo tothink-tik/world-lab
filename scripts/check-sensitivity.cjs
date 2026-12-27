@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const Audit = require('../src/live-electronic-audit.js');
-const file = path.resolve(__dirname, '../examples/World-Lab-v0.27-sensitivity.csv');
+const file = path.resolve(__dirname, '../examples/World-Lab-v0.28-sensitivity.csv');
 const archived = fs
   .readFileSync(path.resolve(__dirname, '../examples/World-Lab-v0.26-sensitivity.csv'), 'utf8')
   .trim()
@@ -105,6 +105,7 @@ console.log('最大偏差 v0.26.1 → now', worst('previousError'), worst('error
 const pairs = rows.filter((r) => r.formula === 'N2' && r.removed.includes('CH4'));
 assert.equal(pairs.length, 6);
 assert.ok(pairs.every((r) => Math.abs(r.error) < Math.abs(r.priorError)));
+require('./compare-retraining.cjs')(rows, 'sensitivity', 7);
 const out = Audit.csv(
   rows.map((row) =>
     Object.fromEntries(

@@ -333,15 +333,20 @@ const LiveElectronicAudit = (() => {
               : test.after
             : 'fixed_MP2'
           : test?.property === 'dipole'
-            ? q.dipole.weak
-              ? q.field.method === 'dual'
-                ? 'dual_UMP2'
-                : test.after
-              : 'MP2'
+            ? q.field.method === 'pair'
+              ? 'pair_CI'
+              : q.dipole.weak
+                ? q.field.method === 'dual'
+                  ? 'dual_UMP2'
+                  : test.after
+                : 'MP2'
             : property === 'alpha'
               ? q.alpha.response.selected
               : null,
       design: groups[key].sweep ? 'rebuild_scene' : 'single',
+      v027: response?.v027 ?? null,
+      v027Error: err(response?.v027),
+      capped: response?.guard.capped ?? null,
       previous: response?.previous ?? null,
       previousError: err(response?.previous),
       sensitivityLow: response?.sensitivity?.low ?? null,
@@ -365,11 +370,12 @@ const LiveElectronicAudit = (() => {
       expandedD: w?.expanded?.magnitude ?? null,
       restrictedRefD: other?.value ?? null,
       restrictedSource: other?.url ?? null,
-      momentS2: property === 'dipole' ? (q.dipole.weak?.s2 ?? null) : null,
+      momentS2: property === 'dipole' ? q.field.momentS2 : null,
       clusterD: property === 'dipole' ? (q.dipole.weak?.cluster?.magnitude ?? null) : null,
       methodWarning:
         test?.property === 'dipole'
-          ? (q.dipole.weakIssue ?? (q.dipole.weak ? 'spin_mixed' : null))
+          ? (q.dipole.weakIssue ??
+            (['dual', 'mixed'].includes(q.field.method) ? 'spin_mixed' : null))
           : test?.property === 'angle'
             ? (q.scan?.fallback ?? null)
             : null,
@@ -391,6 +397,9 @@ const LiveElectronicAudit = (() => {
       spin: q.rank.selected,
       spatial: q.state.symmetry?.label ?? null,
       baseline: r.previous,
+      v027: r.v027,
+      v027Error: error(r.v027),
+      capped: r.guard.capped ?? null,
       previous: r.previous,
       previousError: error(r.previous),
       ridgeBaseline: r.ridge,
@@ -419,8 +428,8 @@ const LiveElectronicAudit = (() => {
       design: 'fixed_geometry',
     }));
   }
-  function compare(rows) {
-    const paired = rows.filter((r) => r.error != null && r.priorError != null);
+  function compare(rows, prior = 'priorError', tolerance = 0) {
+    const paired = rows.filter((r) => r.error != null && r[prior] != null);
     const comparable =
       new Set(rows.map((r) => r.property + '|' + r.unit + '|' + r.referenceType)).size === 1;
     const mae = (key) =>
@@ -429,13 +438,13 @@ const LiveElectronicAudit = (() => {
         : null;
     return {
       count: paired.length,
-      baseline: mae('priorError'),
+      baseline: mae(prior),
       current: mae('error'),
       raw: paired.length && paired.every((r) => r.rawError != null) ? mae('rawError') : null,
       hits: paired.filter((r) => r.error === 0).length,
-      priorHits: paired.filter((r) => r.priorError === 0).length,
-      worse: paired.filter((r) => Math.abs(r.error) > Math.abs(r.priorError)).length,
-      better: paired.filter((r) => Math.abs(r.error) < Math.abs(r.priorError)).length,
+      priorHits: paired.filter((r) => r[prior] === 0).length,
+      worse: paired.filter((r) => Math.abs(r.error) > Math.abs(r[prior]) + tolerance).length,
+      better: paired.filter((r) => Math.abs(r.error) < Math.abs(r[prior]) - tolerance).length,
     };
   }
   function csv(rows) {
@@ -502,6 +511,9 @@ const LiveElectronicAudit = (() => {
       'expandedD',
       'restrictedRefD',
       'restrictedSource',
+      'v027',
+      'v027Error',
+      'capped',
     ];
     return (
       [

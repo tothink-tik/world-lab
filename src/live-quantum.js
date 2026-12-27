@@ -577,9 +577,12 @@ function createLiveQuantum() {
     const axes = directions(kinds, body);
     progress('单重态电子对 · 求解组态与自然占据数');
     const ref = pair.solve(g, zero);
-    let drift = 0;
+    let drift = 0,
+      maxS2 = ref.s2;
     const energy = (r) => {
-      const solution = pair.solve(g, r);
+      const solution = pair.solve(g, r, false);
+      if (solution.s2 > 1e-9) throw Error('正负场的电子对自旋偏离单重态');
+      maxS2 = Math.max(maxS2, solution.s2);
       drift = Math.max(drift, Math.abs(solution.referenceWeight - ref.referenceWeight));
       if (drift > 0.05) throw Error('电子对在外场下改变组态过大');
       return solution.energy;
@@ -589,7 +592,7 @@ function createLiveQuantum() {
     const delta = norm(sub(full, half));
     if (delta > 0.005) throw Error('电子对有限场导数尚未收敛');
     const vector = body.global(ids.map((j) => (4 * half[j] - full[j]) / 3));
-    return { ...ref, delta, drift, vector, magnitude: norm(vector) };
+    return { ...ref, delta, drift, maxS2, vector, magnitude: norm(vector) };
   }
   // Perturb both the valence and polarization basis while preserving the
   // diffuse shells, spin branch, number of functions, geometry and field.
@@ -652,6 +655,43 @@ function createLiveQuantum() {
       largest: max((r) => r.max),
     };
   }
+  // A slightly bent linear molecule has two distinct transverse directions.
+  // In the body plane one mixed derivative is enough, since reflection
+  // through the plane forbids xz and yz. Rotate this response with the molecule.
+  function planarResponse(g, state, body, reference, diag, h, progress) {
+    const n = body.local.length / 3;
+    const p = Array.from({ length: n }, (_, i) => vec(body.local, i));
+    const centered = p.map((r) => ids.map((i) => r[i] - sum(p.map((a) => a[i])) / n));
+    const cov = (j, k) => sum(centered.map((x) => x[j] * x[k]));
+    const a = cov(0, 0),
+      b = cov(1, 1),
+      c = cov(0, 1);
+    const shape = Math.min(1, ((a - b) ** 2 + 4 * c * c) / (a + b) ** 2);
+    if (!(shape > 0 && diag.every((v) => v > 0))) return null;
+    function at(d) {
+      const values = [-1, 1].map((sign) => {
+        const f = (sign * d) / Math.SQRT2;
+        const r = S.solveState(g, 1, { field: [f, f, 0], start: state.C, tolerance: 2e-10 });
+        return S.correlation(g, r).energy;
+      });
+      return (-(sum(values) - 2 * reference) * G.bohr ** 3) / (d * d);
+    }
+    progress('面内混合响应 · 正负对角场');
+    const full = at(h),
+      half = at(h / 2),
+      change = Math.abs(full - half);
+    const crossTerm = (4 * half - full) / 3 - (diag[0] + diag[1]) / 2;
+    if (!(change < (0.01 * sum(diag)) / 3 && diag[0] * diag[1] > crossTerm ** 2)) return null;
+    return {
+      shape,
+      change,
+      matrix: body.tensor([
+        [diag[0], crossTerm, 0],
+        [crossTerm, diag[1], 0],
+        [0, 0, diag[2]],
+      ]),
+    };
+  }
   function susceptibility(kinds, body, multiplicity, progress, compare) {
     const g = S.setup(kinds, body.local, 'response');
     const state = solve(g, multiplicity);
@@ -693,6 +733,7 @@ function createLiveQuantum() {
     const full = at(h),
       half = at(h / 2);
     let curvature = null,
+      planar = null,
       directional = null;
     if (second.length === 6 && second.every(Number.isFinite)) {
       const diag = ids.map((i) => (4 * second[i + 3] - second[i]) / 3);
@@ -700,6 +741,14 @@ function createLiveQuantum() {
       const convergence = Math.max(...ids.map((i) => Math.abs(second[i + 3] - second[i])));
       const stable = diag.every((x) => x > 0) && convergence < 0.01 * mean;
       curvature = { mean, convergence, stable };
+      const testMoment = (mean * h * S.debye) / G.bohr ** 3;
+      if (stable && body.rank === 2 && multiplicity === 1 && state.dipole < testMoment) {
+        try {
+          planar = planarResponse(g, state, body, baseline, diag, h, progress);
+        } catch {
+          /* A failed mixed derivative must not erase the HF matrix. */
+        }
+      }
       if (body.linear && stable) {
         const transverse = (diag[1] + diag[2]) / 2;
         if (Math.abs(diag[1] - diag[2]) < 0.01 * mean) directional = [diag[0], transverse];
@@ -747,6 +796,7 @@ function createLiveQuantum() {
           : null,
         mean,
         matrix: body.tensor(matrix),
+        planar,
         convergence,
         asymmetry,
         descriptor: state.dipole,
@@ -814,7 +864,21 @@ function createLiveQuantum() {
         try {
           progress('扩展限制性对照 · aug-cc-pVDZ / 6d');
           const large = S.setup(kinds, body.local, 'augDZ');
-          weak.expanded = compareSinglet(large, solve(large, 1), body, kinds, progress);
+          const restricted = solve(large, 1);
+          weak.expanded = compareSinglet(large, restricted, body, kinds, progress);
+          if (dipole.pair) {
+            const check = pairDerivative(large, restricted, body, kinds, progress);
+            dipole.pair.expanded = {
+              basis: 'augDZ',
+              active: check.active,
+              configurations: check.configurations,
+              magnitude: check.magnitude,
+              s2: check.s2,
+              maxS2: check.maxS2,
+              delta: check.delta,
+              difference: norm(sub(check.vector, dipole.pair.vector)),
+            };
+          }
         } catch (e) {
           warnings.push('大基组对照 · ' + e.message);
         }

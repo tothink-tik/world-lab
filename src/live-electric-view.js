@@ -16,7 +16,7 @@ function createElectricView(api, ui, setup) {
    <div class="tx-buttons"><button data-run="ep-zero">撤场</button><button data-run="ep-swap">反向</button><button data-run="ep-next">换轴</button></div>
    <p class="q-warning" data-x="epError" role="alert" hidden></p>
    <div data-x="epNow" class="ep-live"></div>
-   <p>逐帧读取 B 组坐标并复算电子分布。探针不向世界施力。每轴范围 ±0.02 V/Å。</p>
+   <p>逐帧读取 B 组坐标并复算电子分布。${setup.electronic ? '在电子态页启用施力后，确认新值将更新 B 的外场。' : '当前为只读探针。'}每轴范围 ±0.02 V/Å。</p>
    <div class="ep-heading">平衡几何 · 性质推演</div>
    <div data-x="epPrediction"></div>
    <details class="xl-source"><summary>三轴响应与差分核对</summary><div data-x="epTensor"></div></details>
@@ -174,6 +174,8 @@ function createElectricView(api, ui, setup) {
       I.setProbe(setup, { ...study.probe, field: axes.map((_, i) => box(i).valueAsNumber) });
       el('epError').hidden = true;
       refresh();
+      if (save && api.now().chem?.drive)
+        api.changed('调整 B 组三轴电场', (w) => LiveFieldMotion.retune(w, study.probe.field));
       if (save) api.persist();
     } catch (err) {
       el('epError').hidden = false;
@@ -195,6 +197,8 @@ function createElectricView(api, ui, setup) {
           ...(moments.length ? { moments } : {}),
           ...(study.probe.singlet ? { singlet: study.probe.singlet } : {}),
         });
+        if (api.now().chem?.drive)
+          api.changed('应用 B 组新电学参数', (w) => LiveElectronic.drive(w, setup, r));
         if (reset && setup.electronic) el('epMoments').value = '';
         if (reset) el('epData').value = '';
         el('epFitStatus').textContent =

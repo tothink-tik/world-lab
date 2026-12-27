@@ -532,6 +532,7 @@ function createIsotopeView(api, ui) {
       arrows,
       point: draft.singlePoint,
       vector: draft.vector ?? 'permanent',
+      compareGain: draft.compareGain ?? 1,
     };
     if (split) button('unify').hidden = !latest.w.chem?.control;
     button('learnTwin').textContent = running

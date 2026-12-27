@@ -428,3 +428,68 @@
 #bench .eq .eq-angles label{display:block;min-width:0;color:#a9cbdd;font-size:12px}
 #bench .eq .eq-angles input{box-sizing:border-box;padding:4px 5px;width:100%;min-width:0;display:block;margin-top:4px;color:#caf9f1;font-variant-numeric:tabular-nums}
 #bench .eq .eq-series circle:hover{stroke:#fff;stroke-width:1px}
+#bench .eq-motion {
+  border: 1px solid #35586a;
+  border-radius: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: #0f1e2c;
+  font-variant-numeric: tabular-nums;
+}
+#bench .eq-motion.applied {
+  background: #10252c;
+  border-color: #458b85;
+}
+#bench .eq-motion.applied .ep-heading small {
+  color: #82f0d9;
+}
+#bench .eq-motion [data-run='eq-drive']:enabled {
+  color: #10272a;
+  background: #81e8d0;
+  border-color: #81e8d0;
+  font-weight: 700;
+}
+#bench .eq-motion [data-run='eq-drive']:enabled:hover {
+  background: #c0ffef;
+}
+#bench .eq-motion .eq-drift {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #0b1b23;
+  border-radius: 5px;
+  margin-top: 6px;
+}
+#bench .eq-motion .eq-scale {
+  display: flex;
+  gap: 3px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: #a0becd;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+#bench .eq-motion summary {
+  cursor: pointer;
+  margin: 7px 0;
+  color: #96d9e7;
+}
+#bench .eq-motion .eq-grid {
+  font-size: 11px;
+  overflow: auto;
+}
+#bench .eq-motion .eq-compare:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: 12px;
+  color: #85f4e2;
+}
+#bench .eq-motion .eq-compare select {
+  width: auto;
+  max-width: 100%;
+  font-size: 12px;
+}

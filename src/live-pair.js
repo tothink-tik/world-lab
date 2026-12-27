@@ -55,7 +55,46 @@ function createLivePair() {
     }
     throw Error('电子对组态未收敛');
   }
-  function solve(g, r) {
+  // Reconstruct the spin-summed AO density of the CI state, including
+  // every off-diagonal MO coherence. Do not borrow UHF populations.
+  function populations(g, r, density) {
+    const n = g.n,
+      core = r.alpha - 1;
+    const mo = r.C[0].map((row) =>
+      Float64Array.from({ length: n }, (_, i) => {
+        let s = 0;
+        for (let j = 0; j < n; j++) s += row[j] * g.X[j][i];
+        return s;
+      }),
+    );
+    const weighted = mo.map((row, i) =>
+      i < core
+        ? Float64Array.from(row, (x) => 2 * x)
+        : Float64Array.from({ length: n }, (_, j) => {
+            let s = 0;
+            for (let k = 0; k < density.length; k++) s += density[i - core][k] * mo[core + k][j];
+            return s;
+          }),
+    );
+    const atoms = g.atoms.map((a) => ({ k: a.k, electrons: 0 }));
+    for (let i = 0, p = 0; i < n; i++)
+      for (let j = 0; j <= i; j++, p++) {
+        let charge = 0;
+        for (let l = 0; l < n; l++) charge += mo[l][i] * weighted[l][j];
+        atoms[g.owner[i]].electrons += charge * g.s[p];
+        if (i !== j) atoms[g.owner[j]].electrons += charge * g.s[p];
+      }
+    if (Math.abs(atoms.reduce((s, a) => s + a.electrons, 0) - 2 * r.alpha) > 1e-7)
+      throw Error('电子对布居积分未守恒');
+    return atoms.map(({ k, electrons }, i) => ({
+      k,
+      alpha: electrons / 2,
+      beta: electrons / 2,
+      spin: 0,
+      charge: g.atoms[i].z - electrons,
+    }));
+  }
+  function solve(g, r, analyze = true) {
     const { n, h, ints } = cluster.pairSpace(g, r);
     // Normalized symmetric spatial products, i >= j. In the unsymmetrized
     // basis H(ij,kl) = h_ik δ_jl + h_jl δ_ik + (ik|jl).
@@ -96,6 +135,7 @@ function createLivePair() {
     )
       throw Error('电子对自旋、占据数或变分检查失败');
     return {
+      ...(analyze ? { atoms: populations(g, r, density) } : {}),
       active: n,
       frozen: r.alpha - 1,
       configurations: H.length,

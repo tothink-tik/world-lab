@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.27.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.28.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.28.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.28 · 2026-12-27 · 原子电场力与同初态对照
+
+- 支持在电子态双组实验中给 B 施加均匀电场。有效电荷、永久偶极余量和取向张量参与速度与坐标积分。近直线三原子构型用平滑弯曲向量，避免平面翻转引入尖峰。
+- 青色对照线来自同初态无场副本，支持在真实比例与位移放大之间切换。加入三轴力、外场势能、功率、转矩和位移差的实时读数。可回看、存档和导出[逐原子轨迹](examples/World-Lab-v0.28-motion-trace.csv)。
+- CH₂ 单重态默认使用自旋纯电子对的永久偶极和布居，旧双基组 UMP2 可选。两套基组最大 〈S²〉 残差约 4.66×10⁻¹⁵。对 Hait 参考的偏差增大，保留[两种理论参考的逐项误差](examples/World-Lab-v0.28-focus.csv)。
+- CO₂ 的气相标量与方向张量分开推演，横向分量相对 W4 的绝对偏差缩至约 0.00573 Å³。N₂ 的 64 组固定几何重训 MAE 从 0.001542 降至 0.000453 Å³。复验表显示版本、限幅次数和误差变化。
+- [HTTP 与 MCP 1.20](design/integration.md)接受 `driveStart`。用 `npm run check:motion` 重建[五组受力实验](examples/World-Lab-v0.28-motion.csv)，也可跟上 651 帧的受力 CSV 逐项对比。用 `npm run check:field` 复验方向、快照与导出。[完整说明](docs/lab-0.28.md)
 
 ## v0.27 · 2026-12-27 · 单重态电子对、方向探针与跨物质复验
 

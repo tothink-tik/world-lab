@@ -86,6 +86,7 @@ Object.assign(
     observedB: customBands,
     heating: heatQuery,
     probe: probeQuery,
+    driveStart: int(0, 2399),
   },
 );
 const wave = list(num, 19, 1);
@@ -379,6 +380,8 @@ const clusterCheck = nullable(
 const pairedSolution = nullable(
   object({
     active: int(1, 26),
+    atoms: stateProps.atoms,
+    maxS2: num,
     frozen: num,
     configurations: num,
     iterations: num,
@@ -394,6 +397,16 @@ const pairedSolution = nullable(
     magnitude: num,
   }),
 );
+pairedSolution.oneOf[0].properties.expanded = object({
+  basis: pick('augDZ'),
+  active: int(1, 40),
+  configurations: num,
+  magnitude: num,
+  s2: num,
+  maxS2: num,
+  delta: num,
+  difference: num,
+});
 const mixedBasis = object({
   basis: pick('response', 'plus'),
   s2: num,
@@ -464,6 +477,7 @@ electric.properties.electronic = object({
       axial: nullable(object({ axis: vec, hf: axisPair, mp2: nullable(axisPair) })),
       mean: num,
       matrix: tensor,
+      planar: nullable(object({ shape: bound(0, 1), change: num, matrix: tensor })),
       convergence: num,
       asymmetry: num,
       descriptor: num,
@@ -475,9 +489,18 @@ electric.properties.electronic = object({
   alpha: regression,
   notes: list(str, 18),
   field: object({
+    momentS2: num,
+    momentAtoms: stateProps.atoms,
+    tensorMean: maybe,
     method: pick('pair', 'dual', 'mixed', 'diffuse', 'compact'),
     axial: nullable(
-      object({ predicted: axisPair, scaled: axisPair, previous: axisPair, weight: bound(0, 1) }),
+      object({
+        predicted: axisPair,
+        scaled: axisPair,
+        previous: axisPair,
+        v027: axisPair,
+        weight: bound(0, 1),
+      }),
     ),
     permanent: vec,
     magnitude: num,
@@ -548,6 +571,7 @@ const responseMethod = pick(
   'consensus',
   'limited',
   'bounded',
+  'sparse',
   'curvature',
   'compact',
   'extended',
@@ -568,7 +592,16 @@ regression.properties.response = object({
     weight: bound(0, 1),
     folds: int(0, 10),
     mae: maybe,
-    mode: pick('none', 'consensus', 'limited', 'bounded', 'curvature', 'compact', 'extended'),
+    mode: pick(
+      'none',
+      'consensus',
+      'limited',
+      'bounded',
+      'sparse',
+      'curvature',
+      'compact',
+      'extended',
+    ),
     reason: nullable(
       pick('unavailable', 'open', 'polar', 'range', 'evidence', 'validation', 'unchanged', 'spin'),
     ),
@@ -579,6 +612,7 @@ regression.properties.response = object({
   }),
   selected: responseMethod,
   previous: maybe,
+  v027: maybe,
   sensitivity: nullable(
     object({
       runs: int(1, 55),
@@ -589,6 +623,11 @@ regression.properties.response = object({
     }),
   ),
   baseline: maybe,
+});
+Object.assign(regression.properties.response.properties.guard.properties, {
+  capped: bool,
+  ceiling: num,
+  priorMode: str,
 });
 const inc = object({ cp: num, h: num, s: num });
 const accuracy = object({ count: int(1, 6), raw: num, field: num, learned: num });
@@ -725,6 +764,46 @@ const output = object({
 output.properties.calibration = fitResult;
 output.properties.heating = heating;
 output.properties.electric = electric;
+output.properties.motion = object({
+  start: int(0, 2399),
+  rows: list(
+    object({
+      frame: num,
+      field: probeAxes,
+      source: maybe,
+      method: str,
+      energy: num,
+      permanentEnergy: num,
+      inducedEnergy: num,
+      permanent: vec,
+      induced: vec,
+      net: vec,
+      power: num,
+      torque: vec,
+      torqueGap: num,
+      peak: num,
+      rms: num,
+      members: list(
+        object({
+          id: num,
+          k: pick('h', 'c', 'n', 'o'),
+          charge: num,
+          position: vec,
+          free: vec,
+          velocity: vec,
+          freeVelocity: vec,
+          force: vec,
+          distance: num,
+          pinned: bool,
+        }),
+        8,
+        2,
+      ),
+    }),
+    161,
+    2,
+  ),
+});
 function compact({ axis, solid: { modulus, density, sound, period, unit }, ...other }) {
   return { ...other, solid: { modulus, density, sound, period, unit } };
 }
@@ -737,6 +816,11 @@ function run(args) {
     every = Math.max(1, Math.ceil(stop / 120)),
   } = args;
   if (Math.ceil(stop / every) > 160) throw Error('请增大 every，最多 160 个输出区间');
+  if (
+    args.driveStart !== undefined &&
+    (args.calibration?.spin === undefined || args.driveStart >= stop)
+  )
+    throw Error('driveStart 需要电子态并且必须小于 stop');
   const w = S.seed(args, 'water');
   let budget = 35000;
   for (let i = 0; i < steps; i++) {
@@ -789,6 +873,7 @@ function run(args) {
     args.observedB,
     heat,
     args.probe,
+    args.driveStart,
   );
   const { version, sourceFrame, until, options, matched, revealed, A, B, shift, rows, learning } =
     result;
@@ -810,6 +895,16 @@ function run(args) {
     ...(result.calibration ? { calibration: result.calibration } : {}),
     ...(result.heating ? { heating: result.heating } : {}),
     ...(result.electric ? { electric: result.electric } : {}),
+    ...(result.motion
+      ? {
+          motion: {
+            start: result.motion.start,
+            rows: result.motion.rows.filter(
+              (r) => (r.frame - result.motion.start) % every === 0 || r.frame === until,
+            ),
+          },
+        }
+      : {}),
     rows: rows.filter((r) => r.frame % every === 0 || r.frame === until),
     devices: result.devices,
     learning: learning ? reduce(learning) : null,
@@ -824,7 +919,7 @@ function run(args) {
                   'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。',
                 ]
               : []),
-            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献，未向场景施加电场。',
+            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献。指定 driveStart 后 motion 的独立 B 受力，原 rows 保留无场基准。',
             '定压推演仅使用取样 B，heat、work、deltaU 为 J，deltaH 为 J/mol，deltaS 和热容为 J/(mol·K)，体积 L。rows 的焓变和熵变相对 500 K，end 相对指定初温。联合估计单独使用热容学习，learn 控制旧版详细输出。',
           ]
         : []),

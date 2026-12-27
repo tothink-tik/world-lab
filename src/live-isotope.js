@@ -1096,6 +1096,17 @@ const LiveIsotope = (() => {
     const transfer = reportRow.calibration?.transfer;
     const split = transfer?.liveControl;
     return [
+      ...(reportRow.externalField
+        ? [
+            'B 组外场 · ' +
+              reportRow.externalField.field.map((x) => x.toFixed(5)).join(' / ') +
+              ' V/Å。外场势能 ' +
+              reportRow.externalField.energy.toExponential(4) +
+              ' eV，较同初态无场对照的原子 RMS 位移 ' +
+              reportRow.externalField.rms.toExponential(4) +
+              ' Å。',
+          ]
+        : []),
       (split ? '受力对照 · ' : '同位素对照 · ') +
         A.label +
         ' / ' +
@@ -1215,6 +1226,7 @@ const LiveIsotope = (() => {
     const observation = trace(tape);
     return {
       ...summarize(setup, observation, show),
+      ...(tape.now.chem?.drive ? { externalField: Electronic.driveTrace(tape)?.last ?? null } : {}),
       sample: setup.study.sample,
       rows: observation.rows,
       devices: G.twins(tape.now).map((pair) => G.twinTrace(tape, pair, preview ? 120 : null)),
@@ -1297,6 +1309,7 @@ const LiveIsotope = (() => {
     observedB = undefined,
     heatRequest = undefined,
     probeRequest = undefined,
+    driveStart = undefined,
   ) {
     const setup = prepare(sample, options, calibration);
     if (observedB !== undefined) setObservation(setup, observedB);
@@ -1304,8 +1317,29 @@ const LiveIsotope = (() => {
     if (probeRequest !== undefined) setProbe(setup, probeRequest);
     const w = setup.w;
     const rows = [samplePoint(w, setup.arms)];
-    for (let i = 0; i < setup.study.options.stop; i++)
+    const motion = [];
+    let driven;
+    if (
+      driveStart !== undefined &&
+      (!setup.electronic ||
+        !Number.isSafeInteger(driveStart) ||
+        driveStart < 0 ||
+        driveStart >= setup.study.options.stop)
+    )
+      throw Error('施力起点需要电子态，且在 0 至 stop − 1 步之间');
+    for (let i = 0; i < setup.study.options.stop; i++) {
+      if (i === driveStart) {
+        driven = structuredClone(w);
+        Electronic.drive(driven, setup, probe(setup));
+        motion.push(Electronic.drivenRow(driven, w));
+      }
       rows.push(samplePoint(D.step(w), setup.arms));
+      if (driven) {
+        const row = Electronic.drivenRow(D.step(driven), w);
+        if (!row) throw Error('外场作用期间分子连接已改变，不能继续按原张量核对');
+        motion.push(row);
+      }
+    }
     baseline(setup, rows);
     const learning = train ? learn(setup, null, show) : null;
     const devices = [];
@@ -1333,6 +1367,7 @@ const LiveIsotope = (() => {
       ...summarize(setup, { rows, edited: null }, show),
       sample: setup.study.sample,
       rows,
+      ...(driven ? { motion: { start: driveStart, rows: motion } } : {}),
       learning,
       devices,
     };

@@ -5,6 +5,7 @@ const LiveChemistry = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
   const TB = node ? require('./live-valence.js') : LiveValence;
+  const Motion = node ? require('./live-field-motion.js') : LiveFieldMotion;
   const Fiber = node ? require('./live-fiber.js') : LiveFiber;
   const Nu =
     typeof module === 'object' && module.exports ? require('./live-nuclides.js') : LiveNuclides;
@@ -166,9 +167,11 @@ const LiveChemistry = (() => {
         'pending',
         ...(g.reaction !== undefined ? ['reaction'] : []),
         ...(g.gauge !== undefined ? ['gauge'] : []),
+        ...(g.drive !== undefined ? ['drive'] : []),
         ...(g.control !== undefined ? ['control'] : []),
       ]) ||
       (g.reaction !== undefined && !validReaction(g.reaction)) ||
+      (g.drive !== undefined && !Motion.valid(w, g.drive)) ||
       !validSettings(g.settings) ||
       ![g.edges, g.pending].every((ar) => Array.isArray(ar) && ar.length <= 96)
     )
@@ -592,6 +595,9 @@ const LiveChemistry = (() => {
   // Match already occupied valences first. Remaining channels compete by
   // scaled distance then stable atom IDs, independent of the scene list order.
   function evaluate(w, blocked, parts = w.bodies) {
+    return Motion.apply(w, internal(w, blocked, parts));
+  }
+  function internal(w, blocked, parts) {
     const s = params(w),
       atoms = parts.filter(isAtom).sort((a, b) => a.id - b.id);
     const control = w.chem?.control,
@@ -773,6 +779,7 @@ const LiveChemistry = (() => {
   }
   function remove(w, id, metric) {
     if (!w.chem) return;
+    if (w.chem.drive?.ids.includes(id)) delete w.chem.drive;
     if (w.chem.gauge?.ids.includes(id)) release(w, metric, '夹持对象已移除');
     const keep = (e) => e.a !== id && e.b !== id;
     for (const e of w.chem.edges) if (!keep(e)) detached(w, e, '原子移除或展开', metric);
@@ -871,11 +878,13 @@ const LiveChemistry = (() => {
     }
     if (w.chem || pending.length || edges.length)
       w.chem = { ...w.chem, settings: { ...s }, edges, pending };
+    if (w.chem?.drive && !Motion.bound(w, w.chem.drive)) delete w.chem.drive;
     if (w.chem?.gauge && !Fiber.connected(w, w.chem.gauge)) release(w, metric, '分子连接已改变');
     return out;
   }
   return {
     elements,
+    Motion,
     Fiber,
     release,
     channels,

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const Audit = require('../src/live-electronic-audit.js');
-const file = path.resolve(__dirname, '../examples/World-Lab-v0.27-stability.csv');
+const file = path.resolve(__dirname, '../examples/World-Lab-v0.28-stability.csv');
 const profile = { pool: 'extended', kind: 'fundamental', vary: 'joint' };
 const all = [];
 const run = (g) => {
@@ -92,6 +92,7 @@ const standard = summarize(
 const result = summarize('全部重拟合', all);
 assert.equal(standard.worse, 0);
 assert.ok(standard.after < 0.019 && result.after < 0.03 && result.after < result.before);
+require('./compare-retraining.cjs')(all, 'stability', 8);
 const out = Audit.csv(
   all.map((r) =>
     Object.fromEntries(

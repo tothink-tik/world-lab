@@ -27,7 +27,7 @@ const round = (v, p = 5) => (typeof v === 'number' ? Number(v.toFixed(p)) : v);
 const near = (x, y, t = 2e-5) =>
   assert.ok(Number.isFinite(x) && Math.abs(x - y) < t, x + ' vs ' + y);
 function save(file, data) {
-  const target = path.join(root, 'World-Lab-v0.27-' + file);
+  const target = path.join(root, 'World-Lab-v0.28-' + file);
   if (write) fs.writeFileSync(target, data, 'utf8');
   const existing = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
   if (existing !== data) {
@@ -87,7 +87,9 @@ function run(scene, steps, id, spin = 0) {
     assert.ok(f.dipole.pair.s2 < 1e-9 && f.dipole.pair.residual < 1e-10);
     assert.equal(f.reference, null);
     assert.equal(f.dipole.weakIssue, null);
-    near(f.field.magnitude, f.dipole.weak.magnitude);
+    near(f.field.magnitude, f.dipole.pair.magnitude);
+    assert.equal(f.field.method, 'pair');
+    assert.ok(f.field.momentS2 < 1e-9 && f.dipole.pair.expanded?.maxS2 < 1e-9);
   }
   for (const rows of [
     f.alpha.rows,
@@ -451,7 +453,7 @@ add(
   'RMP2',
   'dual_UMP2',
   ch2.mu.raw,
-  ch2.mu.estimate,
+  ch2.singlet.magnitude,
   ch2.theory.dipole,
   'Hait_CCSD(T)',
   ch2.theory.dipoleUrl,
@@ -546,6 +548,33 @@ for (const key of ['CH', 'CO']) {
 }
 // Report the angle trade-off instead of silently replacing the historical
 // benchmark with the equilibrium value. The acceptance gate is simultaneous.
+// Keep the two literature references side by side even if the
+// spin-adapted state has a larger error against one of them.
+near(ch2.mu.estimate, ch2.pair.magnitude);
+assert.ok(Math.abs(ch2.mu.estimate - fciMu.value) < 0.05 && ch2.pair.maxS2 < 1e-9);
+for (const [name, d] of [
+  ['Hait_CCSD(T)', ch2.theory.dipole],
+  ['TZ2P_FCI', fciMu.value],
+]) {
+  const old = ch2.singlet.magnitude,
+    now = ch2.mu.estimate;
+  focus.push([
+    'CH2',
+    1,
+    'mu',
+    'D',
+    'dual_UMP2',
+    'pair_CI',
+    old,
+    now,
+    d,
+    old - d,
+    now - d,
+    Math.abs(old - d) - Math.abs(now - d),
+    name,
+    name === 'TZ2P_FCI' ? fciMu.url : ch2.theory.dipoleUrl,
+  ]);
+}
 const release26 = require('../examples/World-Lab-v0.26-validation.json');
 const priorHCO = release26.examples.find((r) => r.formula === 'CHO');
 const readGeometry = (r, key) =>
@@ -578,10 +607,13 @@ for (const r of primary.filter((t) => t.axialRef)) {
   for (const [i, part] of ['parallel', 'transverse', 'anisotropy'].entries()) {
     const read = (a) => (i === 2 ? diff(a) : a[i]);
     const before = read(r.axial.previous),
+      v027 = read(r.axial.v027),
       after = read(r.axial.predicted),
       ref = read(r.axialRef.components);
     if (i === 2 && ['N2', 'CO2'].includes(r.formula))
       assert.ok(Math.abs(after - ref) < Math.abs(before - ref));
+    if (r.formula === 'CO2' && i < 2) assert.ok(Math.abs(after - ref) < Math.abs(v027 - ref));
+    if (r.formula === 'CO2' && i === 1) assert.ok(Math.abs(after - ref) < 0.01);
     axes.push([
       r.formula,
       part,
@@ -593,6 +625,8 @@ for (const r of primary.filter((t) => t.axialRef)) {
       before - ref,
       after - ref,
       r.axialRef.url,
+      v027,
+      v027 - ref,
     ]);
   }
 }
@@ -600,7 +634,7 @@ assert.equal(axes.length, 9);
 save(
   'axes.csv',
   csv(
-    'formula,component,HF_A3,MP2_A3,v0261_A3,estimate_A3,W4_A3,old_minus_W4,estimate_minus_W4,source',
+    'formula,component,HF_A3,MP2_A3,v0261_A3,estimate_A3,W4_A3,old_minus_W4,estimate_minus_W4,source,v027_A3,v027_minus_W4',
     axes,
   ),
 );

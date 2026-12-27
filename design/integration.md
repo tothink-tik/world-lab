@@ -36,6 +36,26 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
+### 外场进入原子运动 · 1.20 起
+
+[受力请求](../examples/World-Lab-v0.28-request.json)使用同一个 `POST /v1/isotope` 和 MCP 工具 `world_isotope`。输入指定数值型 `calibration.spin`（0 表示自动选态），可选整数 `driveStart` 的范围是 0 至 `stop - 1`。每轴场强范围为 ±0.02 V/Å。示例使用 CH₂ 单重态，从双组实验的第 20 步开始施力，总共运行到第 150 步。普通 `rows` 继续返回无场基准，另起独立的 `motion.rows`，两者按绝对帧号对齐。
+
+```js
+const api = require('./design/interfaces.cjs')
+const input = require('./examples/World-Lab-v0.28-request.json')
+const out = api.call('world_isotope', input)
+const f = out.electric.electronic.field
+const motion = out.motion.rows
+console.log(f.method, f.momentS2, motion.length)
+console.log(motion[0].rms, motion.at(-1).frame, motion.at(-1).rms)
+console.table(motion.at(-1).members)
+```
+
+- 此例的 `method` 为 `pair`，每十步保留一行，共 14 行。位移从 0 增至约 0.003820 Å。省略 `driveStart` 时不会新增受力段，零场请求得到相同轨迹。每个原子都有 `position`、`free`、`velocity`、`freeVelocity`、`force`、`charge`、`pinned`。外场力用 eV/Å，能量与转矩用 eV，速度用 Å/fs，功率用 eV/fs。受力段始终输出首尾帧，`every` 只影响返回密度。
+- API 取 B 平衡构型的电荷和张量，按实时姿态计算场力。`source: null` 代表平衡构型。浏览器另可使用重新求解的现场快照。样本拓扑不再有效时中止相应核对，不会沿用断开的电荷和张量。
+- `field.momentAtoms` 是计算永久偶极所用电子态的原子布居，`field.momentS2` 是该分支的自旋读数。受力使用经过中性约束和稳定方向投影的有效电荷。单重态默认优先选 `pair`，不可用时回退到受限分支。只有显式的 `probe.singlet = "mixed"` 会采用破缺对称的对照。指定不可用分支会报错。
+- `field.tensorMean` 和 `alpha.predicted` 分别提供方向张量均值和气相标量。对照上一版使用 `field.axial.v027`、`alpha.response.v027`。数据稀少时可查 `alpha.response.guard.mode` 的 `sparse` 分支、`ceiling` 和 `capped`。严格检查响应的调用方应同步 [OpenAPI](contracts/openapi.json) 和 [MCP 契约](contracts/mcp-tools.json)。[模型边界及复验](../docs/lab-0.28.md)
+
 ### 单重态永久偶极和方向分量 · 1.19 起
 
 [单重态电子对示例](../examples/World-Lab-v0.27-request.json)同时适用于 `POST /v1/isotope` 和 `world_isotope`。示例显式指定 `calibration.spin=1`。`probe.singlet` 可省略，也可填 `"mixed"` 选择低自旋近似、`"pair"` 选择自旋纯电子对解。显式指定的分支不可用时返回错误。这个参数只改变永久偶极及其相关输出，不会强行改变自旋多重度。

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.19.0"
+    "version": "1.20.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/isotope": {
       "post": {
         "operationId": "world_isotope",
-        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。可加 calibration.spin，0 自动比较两个自旋候选，1 至 4 指定多重度，省略沿用紧束缚。电子态使用中性小分子，最多 60 个基函数。probe.singlet 可选 mixed 或 pair，需要当前构型有相应单重态解。电子对只开放一对电子。线性分子 axial 按平行、垂直排列。probe.field 为三轴 V/Å，probe.data 可替换供体极化率 Å³。electronic 随 electric 返回，含同构型能量、键角扫描、永久偶极、三轴极化率与留出检验。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
+        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。可加 calibration.spin，0 自动比较两个自旋候选，1 至 4 指定多重度，省略沿用紧束缚。电子态使用中性小分子，最多 60 个基函数。可传 driveStart 从指定帧按 probe.field 对 B 施加均匀外场。motion.rows 返回逐原子受力、速度、有场与无场坐标，单位 eV/Å、Å/fs、Å，转矩和势能为 eV，独立于原 rows。probe.singlet 默认优先自旋纯电子对，可选 mixed 或 pair，需要当前构型有相应单重态解。电子对只开放一对电子。线性分子 axial 按平行、垂直排列。probe.field 为三轴 V/Å，probe.data 可替换供体极化率 Å³。electronic 随 electric 返回，含同构型能量、键角扫描、永久偶极、三轴极化率与留出检验。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
         "responses": {
           "200": {
             "description": "成功",
@@ -5344,6 +5344,48 @@
                                           "minimum": 1,
                                           "maximum": 26
                                         },
+                                        "atoms": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "k": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "c",
+                                                  "h",
+                                                  "n",
+                                                  "o"
+                                                ]
+                                              },
+                                              "alpha": {
+                                                "type": "number"
+                                              },
+                                              "beta": {
+                                                "type": "number"
+                                              },
+                                              "spin": {
+                                                "type": "number"
+                                              },
+                                              "charge": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "k",
+                                              "alpha",
+                                              "beta",
+                                              "spin",
+                                              "charge"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 8
+                                        },
+                                        "maxS2": {
+                                          "type": "number"
+                                        },
                                         "frozen": {
                                           "type": "number"
                                         },
@@ -5392,10 +5434,57 @@
                                         },
                                         "magnitude": {
                                           "type": "number"
+                                        },
+                                        "expanded": {
+                                          "type": "object",
+                                          "properties": {
+                                            "basis": {
+                                              "type": "string",
+                                              "enum": [
+                                                "augDZ"
+                                              ]
+                                            },
+                                            "active": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 40
+                                            },
+                                            "configurations": {
+                                              "type": "number"
+                                            },
+                                            "magnitude": {
+                                              "type": "number"
+                                            },
+                                            "s2": {
+                                              "type": "number"
+                                            },
+                                            "maxS2": {
+                                              "type": "number"
+                                            },
+                                            "delta": {
+                                              "type": "number"
+                                            },
+                                            "difference": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "basis",
+                                            "active",
+                                            "configurations",
+                                            "magnitude",
+                                            "s2",
+                                            "maxS2",
+                                            "delta",
+                                            "difference"
+                                          ],
+                                          "additionalProperties": false
                                         }
                                       },
                                       "required": [
                                         "active",
+                                        "atoms",
+                                        "maxS2",
                                         "frozen",
                                         "configurations",
                                         "iterations",
@@ -5743,6 +5832,45 @@
                                       "minItems": 3,
                                       "maxItems": 3
                                     },
+                                    "planar": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "shape": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            "change": {
+                                              "type": "number"
+                                            },
+                                            "matrix": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                },
+                                                "minItems": 3,
+                                                "maxItems": 3
+                                              },
+                                              "minItems": 3,
+                                              "maxItems": 3
+                                            }
+                                          },
+                                          "required": [
+                                            "shape",
+                                            "change",
+                                            "matrix"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
                                     "convergence": {
                                       "type": "number"
                                     },
@@ -5797,6 +5925,7 @@
                                     "axial",
                                     "mean",
                                     "matrix",
+                                    "planar",
                                     "convergence",
                                     "asymmetry",
                                     "descriptor",
@@ -6131,6 +6260,7 @@
                                             "consensus",
                                             "limited",
                                             "bounded",
+                                            "sparse",
                                             "curvature",
                                             "compact",
                                             "extended"
@@ -6190,6 +6320,16 @@
                                         },
                                         "adjustment": {
                                           "type": "number"
+                                        },
+                                        "capped": {
+                                          "type": "boolean"
+                                        },
+                                        "ceiling": {
+                                          "type": "number"
+                                        },
+                                        "priorMode": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -6216,12 +6356,23 @@
                                         "consensus",
                                         "limited",
                                         "bounded",
+                                        "sparse",
                                         "curvature",
                                         "compact",
                                         "extended"
                                       ]
                                     },
                                     "previous": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "v027": {
                                       "oneOf": [
                                         {
                                           "type": "number"
@@ -6287,6 +6438,7 @@
                                                     "consensus",
                                                     "limited",
                                                     "bounded",
+                                                    "sparse",
                                                     "curvature",
                                                     "compact",
                                                     "extended"
@@ -6339,6 +6491,7 @@
                                     "guard",
                                     "selected",
                                     "previous",
+                                    "v027",
                                     "sensitivity",
                                     "baseline"
                                   ],
@@ -6677,6 +6830,7 @@
                                             "consensus",
                                             "limited",
                                             "bounded",
+                                            "sparse",
                                             "curvature",
                                             "compact",
                                             "extended"
@@ -6736,6 +6890,16 @@
                                         },
                                         "adjustment": {
                                           "type": "number"
+                                        },
+                                        "capped": {
+                                          "type": "boolean"
+                                        },
+                                        "ceiling": {
+                                          "type": "number"
+                                        },
+                                        "priorMode": {
+                                          "type": "string",
+                                          "maxLength": 500
                                         }
                                       },
                                       "required": [
@@ -6762,12 +6926,23 @@
                                         "consensus",
                                         "limited",
                                         "bounded",
+                                        "sparse",
                                         "curvature",
                                         "compact",
                                         "extended"
                                       ]
                                     },
                                     "previous": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "v027": {
                                       "oneOf": [
                                         {
                                           "type": "number"
@@ -6833,6 +7008,7 @@
                                                     "consensus",
                                                     "limited",
                                                     "bounded",
+                                                    "sparse",
                                                     "curvature",
                                                     "compact",
                                                     "extended"
@@ -6885,6 +7061,7 @@
                                     "guard",
                                     "selected",
                                     "previous",
+                                    "v027",
                                     "sensitivity",
                                     "baseline"
                                   ],
@@ -6914,6 +7091,58 @@
                             "field": {
                               "type": "object",
                               "properties": {
+                                "momentS2": {
+                                  "type": "number"
+                                },
+                                "momentAtoms": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "k": {
+                                        "type": "string",
+                                        "enum": [
+                                          "c",
+                                          "h",
+                                          "n",
+                                          "o"
+                                        ]
+                                      },
+                                      "alpha": {
+                                        "type": "number"
+                                      },
+                                      "beta": {
+                                        "type": "number"
+                                      },
+                                      "spin": {
+                                        "type": "number"
+                                      },
+                                      "charge": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "k",
+                                      "alpha",
+                                      "beta",
+                                      "spin",
+                                      "charge"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 2,
+                                  "maxItems": 8
+                                },
+                                "tensorMean": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "method": {
                                   "type": "string",
                                   "enum": [
@@ -6953,6 +7182,14 @@
                                           "minItems": 2,
                                           "maxItems": 2
                                         },
+                                        "v027": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
                                         "weight": {
                                           "type": "number",
                                           "minimum": 0,
@@ -6963,6 +7200,7 @@
                                         "predicted",
                                         "scaled",
                                         "previous",
+                                        "v027",
                                         "weight"
                                       ],
                                       "additionalProperties": false
@@ -7035,6 +7273,9 @@
                                 }
                               },
                               "required": [
+                                "momentS2",
+                                "momentAtoms",
+                                "tensorMean",
                                 "method",
                                 "axial",
                                 "permanent",
@@ -7280,6 +7521,214 @@
                         "learning",
                         "gas",
                         "reference"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "motion": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2399
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "frame": {
+                                "type": "number"
+                              },
+                              "field": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number",
+                                  "minimum": -0.02,
+                                  "maximum": 0.02
+                                },
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "source": {
+                                "oneOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "method": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "energy": {
+                                "type": "number"
+                              },
+                              "permanentEnergy": {
+                                "type": "number"
+                              },
+                              "inducedEnergy": {
+                                "type": "number"
+                              },
+                              "permanent": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "induced": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "net": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "power": {
+                                "type": "number"
+                              },
+                              "torque": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "torqueGap": {
+                                "type": "number"
+                              },
+                              "peak": {
+                                "type": "number"
+                              },
+                              "rms": {
+                                "type": "number"
+                              },
+                              "members": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "number"
+                                    },
+                                    "k": {
+                                      "type": "string",
+                                      "enum": [
+                                        "h",
+                                        "c",
+                                        "n",
+                                        "o"
+                                      ]
+                                    },
+                                    "charge": {
+                                      "type": "number"
+                                    },
+                                    "position": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "free": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "velocity": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "freeVelocity": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "force": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "distance": {
+                                      "type": "number"
+                                    },
+                                    "pinned": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "k",
+                                    "charge",
+                                    "position",
+                                    "free",
+                                    "velocity",
+                                    "freeVelocity",
+                                    "force",
+                                    "distance",
+                                    "pinned"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "minItems": 2,
+                                "maxItems": 8
+                              }
+                            },
+                            "required": [
+                              "frame",
+                              "field",
+                              "source",
+                              "method",
+                              "energy",
+                              "permanentEnergy",
+                              "inducedEnergy",
+                              "permanent",
+                              "induced",
+                              "net",
+                              "power",
+                              "torque",
+                              "torqueGap",
+                              "peak",
+                              "rms",
+                              "members"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 2,
+                          "maxItems": 161
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "rows"
                       ],
                       "additionalProperties": false
                     }
@@ -7877,6 +8326,11 @@
                     },
                     "required": [],
                     "additionalProperties": false
+                  },
+                  "driveStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2399
                   }
                 },
                 "required": [
