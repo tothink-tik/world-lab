@@ -333,7 +333,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     timing: '同一颗球反复过门，测量方向、时间差和平均速度。',
     mass: '在相同的力和重力下，比较两球的水平速度。',
   };
-  const openStudy = new URLSearchParams(location.search).get('study');
+  const params = new URLSearchParams(location.search);
+  const openStudy = params.get('study');
+  // Links preselect a supported multiplicity. They never start an
+  // electronic calculation or rewrite the input of an existing study.
+  const spinEntry =
+    openStudy === 'electronic'
+      ? params.get('spin')
+      : !openStudy && fresh
+        ? document.body.dataset.openSpin
+        : null;
+  const openSpin = ['1', '2', '3', '4'].includes(spinEntry) ? spinEntry : '0';
   const starter =
     new URLSearchParams(location.search).get('scene') ||
     (fresh ? document.body.dataset.openScene : null);
@@ -394,6 +404,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const url = new URL(location.href);
       url.searchParams.delete('scene');
       url.searchParams.delete('study');
+      url.searchParams.delete('spin');
       url.searchParams.delete('fresh');
       history.replaceState(history.state, '', url);
     }
@@ -1362,6 +1373,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   const chemView = createChemistryView({
     openStudy,
+    openSpin,
     now,
     pg,
     tape: () => tape,

@@ -1,8 +1,17 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [新版操作手册](docs/lab-0.26.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.27.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.27 · 2026-12-27 · 单重态电子对、方向探针与跨物质复验
+
+- [CH₂ 单重态](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1)可在双基组 UMP2 和自旋纯电子对解之间切换。新增自然轨道占据、基组差值、自旋混合诊断和扩展基组 CCSD(T) 对照。角势和极化率继续按选定态计算。
+- [HCO](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=formyl&pauseAt=150&study=electronic&fresh=1)按键级设定径向约束，用两套基组联合优化。两根键长更接近振转光谱结构，平衡键角偏差从 0.00989° 增至 0.03542°。旧存档保留原来的键长约束。
+- [N₂](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1)和 [CO₂](https://tothink-tik.github.io/world-lab/?v=0.27.0&scene=carbon&pauseAt=150&study=electronic&fresh=1)可沿轴与横向加场，三维箭头标注数据来源和采样帧。两种分子的方向差均改善，CO₂ 横向误差增大。新增最近 64 帧的采样散点与导出。
+- 电学模型检查供体范围和自旋覆盖。可从当前页移除特定供体并开新页重算，另提供 [44 次重建场景](examples/World-Lab-v0.27-sensitivity.csv)与 [512 次固定几何重训](examples/World-Lab-v0.27-stability.csv)。公开两组退步记录。
+- 修复预设取样过早、弯曲后方向控件失效和调场导出信息不全。初始帧、测量帧和张量来源分别记录。支持填写夹角、方位与场强，查看反向、零场和同帧差值。`npm run check:field` 从原子初态重建 [44 次调场](examples/World-Lab-v0.27-field.csv)。
+- [HTTP 与 MCP 1.19](design/integration.md)支持 `probe.singlet`。`npm run bundle -- ../World-Lab-v0.27.html --singlet` 生成单重态离线版。[操作、来源与已知限制](docs/lab-0.27.md)
 
 ## v0.26.1 · 2026-12-27 · 逐一与成对移除训练分子
 

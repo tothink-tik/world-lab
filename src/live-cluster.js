@@ -95,41 +95,115 @@ function createLiveCluster() {
           for (let b = o; b < n; b++) denom[T(i, j, a, b)] = eps[i] + eps[j] - eps[a] - eps[b];
       }
     if (denom.some((x) => x >= -0.01)) throw Error('闭壳层轨道能隙过小');
-    const z = zeros(n2 * n2),
-      rot = zeros(n2 * n2),
+    // All dressed integrals used by the residual have at least one occupied
+    // index, except the particle-particle ladder. Store just these pair rows.
+    const rows = o * (n + v);
+    const z = zeros(rows * n2),
+      rot = zeros(rows * n2),
       f = zeros(n2),
       temp = zeros(n2);
     const W = zeros(o ** 4),
       X = zeros(singles * singles),
       Y = zeros(singles * singles);
     const u = (m, b, e, j) => ((j * o + m) * v + b - o) * v + e - o;
-    const V = (p, q, r, s) => z[(p * n + r) * n2 + q * n + s];
-    // e^(-T1) a^+ e^(T1) and its annihilation counterpart act on
-    // opposite slots. Pair transpose permits contiguous inner loops.
+    const row = (p, r) => (p < o ? p * n + r : o * n + (p - o) * o + r);
+    const V = (p, q, r, s) =>
+      p < o || r < o ? z[row(p, r) * n2 + q * n + s] : z[row(q, s) * n2 + p * n + r];
+
+    // Couple symmetric and antisymmetric virtual pairs separately. Integral
+    // permutation symmetry exchanges BOTH free indices when e,f are swapped.
+    // Assemble the bare matrices once, then transform only the two external
+    // bra indices for each iterate instead of rotating all v^4 integrals.
+    const pairs = (v * (v + 1)) / 2,
+      size = (n * (n + 1)) / 2;
+    const even = zeros(pairs * size),
+      odd = zeros(pairs * size);
+    for (let a = 0, k = 0; a < n; a++)
+      for (let b = 0; b <= a; b++) {
+        for (let e = o; e < n; e++)
+          for (let d = o; d <= e; d++, k++) {
+            const ab = ints[(a * n + e) * n2 + b * n + d],
+              ba = e === d ? 0 : ints[(a * n + d) * n2 + b * n + e];
+            even[k] = ab + ba;
+            odd[k] = ab - ba;
+          }
+      }
+    const plus = zeros(pairs),
+      minus = zeros(pairs),
+      bare = zeros(n2),
+      ladder = zeros(L);
+    function particles(x) {
+      for (let i = 0; i < o; i++)
+        for (let j = 0; j <= i; j++) {
+          let r = 0;
+          for (let e = o; e < n; e++)
+            for (let d = o; d <= e; d++, r++) {
+              const a = x[T(i, j, e, d)],
+                b = x[T(i, j, d, e)];
+              plus[r] = 0.5 * (a + b);
+              minus[r] = 0.5 * (a - b);
+            }
+          let k = 0;
+          for (let a = 0; a < n; a++)
+            for (let b = 0; b <= a; b++) {
+              let s = 0,
+                h = 0;
+              if (i === j || a === b) {
+                for (let c = 0; c < pairs; c++, k++) s += even[k] * plus[c];
+              } else {
+                for (let c = 0; c < pairs; c++, k++) {
+                  s += even[k] * plus[c];
+                  h += odd[k] * minus[c];
+                }
+              }
+              bare[a * n + b] = s + h;
+              bare[b * n + a] = s - h;
+            }
+          for (let a = o; a < n; a++)
+            for (let b = 0; b < n; b++) {
+              let s = bare[a * n + b];
+              for (let m = 0; m < o; m++) s -= x[t(m, a)] * bare[m * n + b];
+              bare[a * n + b] = s;
+            }
+          for (let a = o; a < n; a++)
+            for (let b = o; b < n; b++) {
+              let s = bare[a * n + b];
+              for (let m = 0; m < o; m++) s -= x[t(m, b)] * bare[a * n + m];
+              ladder[T(i, j, a, b)] = s;
+            }
+        }
+    }
     function dress(x) {
-      function transform(src, dst) {
-        for (let w = 0; w < n2; w++) {
-          const start = w * n2;
+      // L A R, L = I - t1, R = I + t1. L changes virtual rows, R
+      // changes occupied columns. Each pass reads a contiguous pair block.
+      function transform(src, dst, count, first) {
+        for (let w = 0; w < count; w++) {
+          const off = w * n2;
           for (let p = 0; p < n; p++) {
-            const k = start + p * n;
-            for (let r = 0; r < n; r++) temp[p * n + r] = src[k + r];
+            const width = first && p >= o ? o : n;
+            const k = off + p * n;
+            for (let j = 0; j < o; j++) {
+              let a = src[k + j];
+              for (let b = o; b < n; b++) a += x[t(j, b)] * src[k + b];
+              temp[p * n + j] = a;
+            }
+            for (let r = o; r < width; r++) temp[p * n + r] = src[k + r];
             if (p >= o)
               for (let i = 0; i < o; i++) {
                 const a = x[t(i, p)];
-                if (Math.abs(a) < 1e-15) continue;
-                for (let r = 0; r < n; r++) temp[p * n + r] -= a * src[start + i * n + r];
+                for (let r = 0; r < width; r++) temp[p * n + r] -= a * temp[i * n + r];
               }
-            for (let j = 0; j < o; j++) {
-              let sum = 0;
-              for (let a = o; a < n; a++) sum += x[t(j, a)] * temp[p * n + a];
-              temp[p * n + j] += sum;
+            if (first) {
+              for (let r = 0; r < width; r++) dst[row(p, r) * n2 + w] = temp[p * n + r];
+            } else {
+              for (let r = 0; r < n; r++) dst[k + r] = temp[p * n + r];
             }
-            for (let r = 0; r < n; r++) dst[(p * n + r) * n2 + w] = temp[p * n + r];
           }
         }
       }
-      transform(ints, rot);
-      transform(rot, z);
+      transform(ints, rot, n2, true);
+      transform(rot, z, rows, false);
+      particles(x);
       for (let p = 0; p < n; p++) {
         for (let r = 0; r < n; r++) {
           let a = h[p * n + r];
@@ -196,28 +270,41 @@ function createLiveCluster() {
             for (let e = o; e < n; e++) {
               let direct = V(m, b, e, j),
                 exchange = V(m, b, j, e);
-              for (let l = 0; l < o; l++)
+              for (let l = 0; l < o; l++) {
+                // V(m,l,e,a) is unchanged by T1. Exchange the pair and
+                // amplitude slots together to keep all four reads contiguous.
+                let i1 = (m * n + e) * n2 + l * n + o,
+                  i2 = (l * n + e) * n2 + m * n + o;
+                let t1 = T(l, j, b, o),
+                  t2 = T(j, l, b, o);
                 for (let a = o; a < n; a++) {
-                  const v1 = V(m, l, e, a),
-                    v2 = V(m, l, a, e),
-                    c = A(j, l, a, b),
-                    k = A(j, l, b, a);
+                  const v1 = ints[i1++],
+                    v2 = ints[i2++],
+                    c = x[t1++],
+                    k = x[t2++];
                   direct -= 0.5 * (v1 * (c - 2 * k) + v2 * k);
                   exchange -= 0.5 * v2 * c;
                 }
+              }
               X[u(m, b, e, j)] = direct;
               Y[u(m, b, e, j)] = exchange;
             }
       function mixed(i, j, a, b) {
         let y = 0;
-        for (let e = o; e < n; e++) {
-          y += A(i, j, a, e) * f[b * n + e];
-          for (let m = 0; m < o; m++) {
-            const k = u(m, b, e, j);
-            y += tau(i, m, a, e) * X[k] - A(i, m, a, e) * Y[k] - A(i, m, e, b) * Y[u(m, a, e, j)];
+        let q = T(i, j, a, o);
+        for (let e = o; e < n; e++) y += x[q++] * f[b * n + e];
+        for (let m = 0; m < o; m++) {
+          let k = u(m, b, o, j),
+            g = u(m, a, o, j);
+          let p = T(i, m, a, o),
+            r = T(m, i, a, o),
+            h = T(m, i, b, o);
+          for (let e = o; e < n; e++, k++) {
+            const c = x[p++];
+            y += (2 * c - x[r++]) * X[k] - c * Y[k] - x[h++] * Y[g++];
           }
+          y -= A(i, m, a, b) * f[m * n + j];
         }
-        for (let m = 0; m < o; m++) y -= A(i, m, a, b) * f[m * n + j];
         return y;
       }
       for (let i = 0; i < o; i++)
@@ -227,12 +314,7 @@ function createLiveCluster() {
               let r = V(a, b, i, j) + mixed(i, j, a, b) + mixed(j, i, b, a);
               for (let m = 0; m < o; m++)
                 for (let l = 0; l < o; l++) r += W[((m * o + l) * o + i) * o + j] * A(m, l, a, b);
-              // Particle-particle ladder.
-              let k = T(i, j, o, o);
-              for (let e = o; e < n; e++) {
-                let q = (a * n + e) * n2 + b * n + o;
-                for (let c = o; c < n; c++) r += z[q++] * x[k++];
-              }
+              r += ladder[T(i, j, a, b)];
               d[T(i, j, a, b)] = d[T(j, i, b, a)] = r;
             }
       for (let k = 0; k < L; k++) d[k] /= denom[k];
@@ -251,6 +333,24 @@ function createLiveCluster() {
     const A = (i, j, a, b) => x[o * v + (i * o + j) * v2 + (a - o) * v + b - o];
     const T = (i, a) => x[i * v + a - o];
     let energy = 0;
+    // Cache sum_d T_ij(U,d) (B d | C K). Both exchange terms use
+    // permutations of the same spatial contraction. Keep d contiguous.
+    const contracted = zeros(o ** 3 * v ** 3);
+    const index = (i, j, k, a, b, c) =>
+      ((((i * o + j) * o + k) * v + a - o) * v + b - o) * v + c - o;
+    let pos = 0;
+    for (let i = 0; i < o; i++)
+      for (let j = 0; j < o; j++)
+        for (let k = 0; k < o; k++)
+          for (let a = o; a < n; a++)
+            for (let b = o; b < n; b++)
+              for (let c = o; c < n; c++) {
+                let s = 0,
+                  d = (c * n + k) * n2 + b * n + o,
+                  q = o * v + (i * o + j) * v2 + (a - o) * v;
+                for (let r = 0; r < v; r++) s += x[q++] * ints[d++];
+                contracted[pos++] = s;
+              }
     for (let beta = 0; beta < 2; beta++) {
       const spin = [0, 0, beta];
       const oi = new Int32Array(3),
@@ -292,14 +392,13 @@ function createLiveCluster() {
                         const g = (sj === sb ? V(B, C, J, K) : 0) - (sk === sb ? V(B, C, K, J) : 0);
                         D += T(I, U) * g;
                       }
-                      if ((si === sa || sj === sa) && (sk === sc || sk === sb)) {
-                        for (let d = o; d < n; d++) {
-                          const amp =
-                            (si === sa ? A(I, J, U, d) : 0) - (sj === sa ? A(I, J, d, U) : 0);
-                          const g =
-                            (sc === sk ? V(B, C, d, K) : 0) - (sb === sk ? V(B, C, K, d) : 0);
-                          W += amp * g;
-                        }
+                      if (si === sa) {
+                        if (sc === sk) W += contracted[index(I, J, K, U, B, C)];
+                        if (sb === sk) W -= contracted[index(I, J, K, U, C, B)];
+                      }
+                      if (sj === sa) {
+                        if (sc === sk) W -= contracted[index(J, I, K, U, B, C)];
+                        if (sb === sk) W += contracted[index(J, I, K, U, C, B)];
                       }
                       if ((si === sa || si === sb) && (sk === sc || sj === sc)) {
                         for (let l = 0; l < o; l++) {
@@ -326,7 +425,8 @@ function createLiveCluster() {
       core < 0 ||
       core >= res.alpha ||
       res.alpha - core > 5 ||
-      g.n > 26
+      g.n > 43 ||
+      (g.n > 26 && res.alpha - core > 3)
     )
       throw Error('超出小型闭壳层范围');
     const active = orbitals(g, res, core);
@@ -364,7 +464,18 @@ function createLiveCluster() {
     }
     throw Error('耦合簇求解未收敛');
   }
-  return { solve };
+  function pairSpace(g, res) {
+    if (
+      res.C.length !== 1 ||
+      res.multiplicity !== 1 ||
+      res.alpha < 1 ||
+      res.alpha >= g.n ||
+      g.n > 26
+    )
+      throw Error('电子对计算需要小型受限闭壳层参考');
+    return orbitals(g, res, res.alpha - 1);
+  }
+  return { solve, pairSpace };
 }
 const LiveCluster = createLiveCluster();
 if (typeof module === 'object' && module.exports) module.exports = LiveCluster;

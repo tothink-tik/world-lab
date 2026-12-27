@@ -159,7 +159,7 @@ const LiveIsotope = (() => {
   }
   // Only save original input + request. The two fitted coefficients, reference
   // data and time series are derived again when opening an imported notebook.
-  function* prepareTask(raw, options = {}, calibration = null) {
+  function* prepareTask(raw, options = {}, calibration = null, radialModel = 'bondOrder') {
     if (calibration === null) return pair(raw, options);
     const { sample } = L.read(raw);
     if (Object.hasOwn(calibration, 'spin')) sample.settings = Q.withoutSurface(sample.settings);
@@ -178,6 +178,7 @@ const LiveIsotope = (() => {
         base.arms[0].model,
         fit.request.spin,
         input.settings.depth,
+        radialModel === 'bondOrder',
       );
       if (quantum.scan?.optimum) {
         const { site, optimum, umbrella } = quantum.scan;
@@ -209,6 +210,9 @@ const LiveIsotope = (() => {
     const { study, arms } = setup;
     study.sample = sample;
     study.calibration = fit.request;
+    // The radial restraint changes both the Hessian and the initial positions.
+    // Persist the choice of force model, never a fitted geometry or a result.
+    if (quantum) study.radialModel = radialModel;
     // Identify the same B vibration in the unmodified potential. Do not
     // assume that frequency order is invariant under changes of stiffness.
     base ??= pair(sample, study.options);
@@ -499,7 +503,20 @@ const LiveIsotope = (() => {
   // Never restore from a saved result or trust caller-provided predictions.
   function* recoverTask(study) {
     checkStudy(study);
-    const result = yield* prepareTask(study.sample, study.options, study.calibration);
+    // v0.26 pages have no model marker. Their initial state must still match
+    // the original two-restraint solve, subject to all the usual checks.
+    if (
+      Object.hasOwn(study, 'radialModel') &&
+      (!['bondOrder', 'both'].includes(study.radialModel) ||
+        !Object.hasOwn(study.calibration ?? {}, 'spin'))
+    )
+      throw Error('未知的键长约束模型');
+    const result = yield* prepareTask(
+      study.sample,
+      study.options,
+      study.calibration,
+      study.radialModel ?? 'both',
+    );
     if (Object.hasOwn(study, 'heating')) setHeating(result, study.heating);
     if (Object.hasOwn(study, 'probe')) setProbe(result, study.probe);
     if (Object.hasOwn(study, 'observedB')) setObservation(result, study.observedB);
@@ -520,6 +537,23 @@ const LiveIsotope = (() => {
       keys.every((k) => Object.hasOwn(b, k) && same(a[k], b[k]))
     );
   }
+  // Finite differences amplify the last digits of an electronic energy.
+  // On V8 builds the same dual-basis scan can differ by ~4e-7 eV in
+  // curvature. Compare only regenerated terms at their solver precision.
+  // Do not change the saved state, the global comparator, or the tolerance
+  // on coordinates, operator input, topology, or subsequent interventions.
+  function sameSurface(saved, computed, scan) {
+    if (!scan?.optimum || !saved?.settings || !computed?.settings) return same(saved, computed);
+    const epsilon = { stateAngle: 2e-7, stateK: 2e-6, umbrella: 2e-6 };
+    if (scan.joint) Object.assign(epsilon, { mixA: 5e-8, mixB: 5e-8, mixAB: 5e-8 });
+    const settings = { ...saved.settings };
+    for (const [key, limit] of Object.entries(epsilon)) {
+      const a = settings[key],
+        b = computed.settings[key];
+      if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < limit) settings[key] = b;
+    }
+    return same({ ...saved, settings }, computed);
+  }
   function recoverPage(page) {
     return complete(recoverPageTask(page));
   }
@@ -529,7 +563,8 @@ const LiveIsotope = (() => {
     if (
       start.frame !== 0 ||
       start.bodies.length !== result.w.bodies.length ||
-      ['rules', 'chem', 'bodies', 'triggers'].some((k) => !same(start[k], result.w[k]))
+      !sameSurface(start.chem, result.w.chem, result.electronic?.scan) ||
+      ['rules', 'bodies', 'triggers'].some((k) => !same(start[k], result.w[k]))
     )
       throw Error('同位素对照初态与记录不符，不能复用测量结果');
     page.isotopeStudy = result.study;

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.18.0"
+    "version": "1.19.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/isotope": {
       "post": {
         "operationId": "world_isotope",
-        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。可加 calibration.spin，0 自动比较两个自旋候选，1 至 4 指定多重度，省略沿用紧束缚。电子态使用中性小分子，最多 60 个基函数。probe.field 为三轴 V/Å，probe.data 可替换供体极化率 Å³。electronic 随 electric 返回，含同构型能量、键角扫描、永久偶极、三轴极化率与留出检验。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
+        "summary": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。可加 calibration.spin，0 自动比较两个自旋候选，1 至 4 指定多重度，省略沿用紧束缚。电子态使用中性小分子，最多 60 个基函数。probe.singlet 可选 mixed 或 pair，需要当前构型有相应单重态解。电子对只开放一对电子。线性分子 axial 按平行、垂直排列。probe.field 为三轴 V/Å，probe.data 可替换供体极化率 Å³。electronic 随 electric 返回，含同构型能量、键角扫描、永久偶极、三轴极化率与留出检验。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
         "responses": {
           "200": {
             "description": "成功",
@@ -4011,6 +4011,13 @@
                               },
                               "minItems": 0,
                               "maxItems": 10
+                            },
+                            "singlet": {
+                              "type": "string",
+                              "enum": [
+                                "mixed",
+                                "pair"
+                              ]
                             }
                           },
                           "required": [
@@ -4892,6 +4899,55 @@
                                             }
                                           ]
                                         },
+                                        "surfaces": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "basis": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "p631",
+                                                  "plus"
+                                                ]
+                                              },
+                                              "energy": {
+                                                "type": "number"
+                                              },
+                                              "s2": {
+                                                "type": "number"
+                                              },
+                                              "fixed": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "number"
+                                                  },
+                                                  {
+                                                    "type": "null"
+                                                  }
+                                                ]
+                                              },
+                                              "gradient": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                },
+                                                "minItems": 3,
+                                                "maxItems": 3
+                                              }
+                                            },
+                                            "required": [
+                                              "basis",
+                                              "energy",
+                                              "s2",
+                                              "fixed",
+                                              "gradient"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 2
+                                        },
                                         "springs": {
                                           "type": "array",
                                           "items": {
@@ -4899,6 +4955,46 @@
                                           },
                                           "minItems": 2,
                                           "maxItems": 2
+                                        },
+                                        "radial": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        "local": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        "orders": {
+                                          "oneOf": [
+                                            {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 3
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "prior": {
+                                          "type": "string",
+                                          "enum": [
+                                            "multiple",
+                                            "both"
+                                          ]
                                         },
                                         "lengths": {
                                           "type": "array",
@@ -4957,7 +5053,12 @@
                                       "required": [
                                         "fixed",
                                         "fixedSCS",
+                                        "surfaces",
                                         "springs",
+                                        "radial",
+                                        "local",
+                                        "orders",
+                                        "prior",
                                         "lengths",
                                         "coupling",
                                         "evaluations",
@@ -5233,6 +5334,89 @@
                                     }
                                   ]
                                 },
+                                "pair": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "active": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 26
+                                        },
+                                        "frozen": {
+                                          "type": "number"
+                                        },
+                                        "configurations": {
+                                          "type": "number"
+                                        },
+                                        "iterations": {
+                                          "type": "number"
+                                        },
+                                        "residual": {
+                                          "type": "number"
+                                        },
+                                        "energy": {
+                                          "type": "number"
+                                        },
+                                        "correction": {
+                                          "type": "number"
+                                        },
+                                        "s2": {
+                                          "type": "number"
+                                        },
+                                        "occupations": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 26
+                                        },
+                                        "referenceWeight": {
+                                          "type": "number"
+                                        },
+                                        "delta": {
+                                          "type": "number"
+                                        },
+                                        "drift": {
+                                          "type": "number"
+                                        },
+                                        "vector": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "magnitude": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "active",
+                                        "frozen",
+                                        "configurations",
+                                        "iterations",
+                                        "residual",
+                                        "energy",
+                                        "correction",
+                                        "s2",
+                                        "occupations",
+                                        "referenceWeight",
+                                        "delta",
+                                        "drift",
+                                        "vector",
+                                        "magnitude"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "weakIssue": {
                                   "oneOf": [
                                     {
@@ -5326,6 +5510,122 @@
                                               "type": "null"
                                             }
                                           ]
+                                        },
+                                        "expanded": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "magnitude": {
+                                                  "type": "number"
+                                                },
+                                                "vector": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "number"
+                                                  },
+                                                  "minItems": 3,
+                                                  "maxItems": 3
+                                                },
+                                                "frozen": {
+                                                  "type": "number"
+                                                },
+                                                "step": {
+                                                  "type": "number"
+                                                },
+                                                "iterations": {
+                                                  "type": "number"
+                                                },
+                                                "residual": {
+                                                  "type": "number"
+                                                },
+                                                "t1": {
+                                                  "type": "number"
+                                                },
+                                                "largest": {
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "magnitude",
+                                                "vector",
+                                                "frozen",
+                                                "step",
+                                                "iterations",
+                                                "residual",
+                                                "t1",
+                                                "largest"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "spread": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "bases": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "basis": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "response",
+                                                  "plus"
+                                                ]
+                                              },
+                                              "s2": {
+                                                "type": "number"
+                                              },
+                                              "lowering": {
+                                                "type": "number"
+                                              },
+                                              "delta": {
+                                                "type": "number"
+                                              },
+                                              "drift": {
+                                                "type": "number"
+                                              },
+                                              "hf": {
+                                                "type": "number"
+                                              },
+                                              "vector": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "number"
+                                                },
+                                                "minItems": 3,
+                                                "maxItems": 3
+                                              },
+                                              "magnitude": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "basis",
+                                              "s2",
+                                              "lowering",
+                                              "delta",
+                                              "drift",
+                                              "hf",
+                                              "vector",
+                                              "magnitude"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 2
                                         }
                                       },
                                       "required": [
@@ -5336,7 +5636,10 @@
                                         "vector",
                                         "magnitude",
                                         "hf",
-                                        "cluster"
+                                        "cluster",
+                                        "expanded",
+                                        "spread",
+                                        "bases"
                                       ],
                                       "additionalProperties": false
                                     },
@@ -5355,6 +5658,7 @@
                                 "diffuse",
                                 "diffuseMagnitude",
                                 "disagreement",
+                                "pair",
                                 "weakIssue",
                                 "weak"
                               ],
@@ -5373,6 +5677,55 @@
                                     },
                                     "linear": {
                                       "type": "boolean"
+                                    },
+                                    "axial": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "axis": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 3,
+                                              "maxItems": 3
+                                            },
+                                            "hf": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "mp2": {
+                                              "oneOf": [
+                                                {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "number"
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 2
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "axis",
+                                            "hf",
+                                            "mp2"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     },
                                     "mean": {
                                       "type": "number"
@@ -5441,6 +5794,7 @@
                                     "step",
                                     "stable",
                                     "linear",
+                                    "axial",
                                     "mean",
                                     "matrix",
                                     "convergence",
@@ -5775,7 +6129,11 @@
                                           "enum": [
                                             "none",
                                             "consensus",
-                                            "limited"
+                                            "limited",
+                                            "bounded",
+                                            "curvature",
+                                            "compact",
+                                            "extended"
                                           ]
                                         },
                                         "reason": {
@@ -5789,7 +6147,8 @@
                                                 "range",
                                                 "evidence",
                                                 "validation",
-                                                "unchanged"
+                                                "unchanged",
+                                                "spin"
                                               ]
                                             },
                                             {
@@ -5817,6 +6176,18 @@
                                             }
                                           ]
                                         },
+                                        "retain": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
                                         "adjustment": {
                                           "type": "number"
                                         }
@@ -5831,6 +6202,7 @@
                                         "reason",
                                         "center",
                                         "edge",
+                                        "retain",
                                         "adjustment"
                                       ],
                                       "additionalProperties": false
@@ -5842,7 +6214,105 @@
                                         "ridge",
                                         "combined",
                                         "consensus",
-                                        "limited"
+                                        "limited",
+                                        "bounded",
+                                        "curvature",
+                                        "compact",
+                                        "extended"
+                                      ]
+                                    },
+                                    "previous": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "sensitivity": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "runs": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 55
+                                            },
+                                            "low": {
+                                              "type": "number"
+                                            },
+                                            "high": {
+                                              "type": "number"
+                                            },
+                                            "changes": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 55
+                                            },
+                                            "worst": {
+                                              "type": "object",
+                                              "properties": {
+                                                "predicted": {
+                                                  "type": "number"
+                                                },
+                                                "omit": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "H2O",
+                                                      "CH4",
+                                                      "NH3",
+                                                      "CO2",
+                                                      "O2",
+                                                      "N2",
+                                                      "CH2O",
+                                                      "HO",
+                                                      "NH",
+                                                      "H2"
+                                                    ]
+                                                  },
+                                                  "minItems": 1,
+                                                  "maxItems": 2
+                                                },
+                                                "method": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "raw",
+                                                    "ridge",
+                                                    "combined",
+                                                    "consensus",
+                                                    "limited",
+                                                    "bounded",
+                                                    "curvature",
+                                                    "compact",
+                                                    "extended"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "predicted",
+                                                "omit",
+                                                "method"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "runs",
+                                            "low",
+                                            "high",
+                                            "changes",
+                                            "worst"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
                                       ]
                                     },
                                     "baseline": {
@@ -5868,6 +6338,8 @@
                                     "beforeGuard",
                                     "guard",
                                     "selected",
+                                    "previous",
+                                    "sensitivity",
                                     "baseline"
                                   ],
                                   "additionalProperties": false
@@ -6203,7 +6675,11 @@
                                           "enum": [
                                             "none",
                                             "consensus",
-                                            "limited"
+                                            "limited",
+                                            "bounded",
+                                            "curvature",
+                                            "compact",
+                                            "extended"
                                           ]
                                         },
                                         "reason": {
@@ -6217,7 +6693,8 @@
                                                 "range",
                                                 "evidence",
                                                 "validation",
-                                                "unchanged"
+                                                "unchanged",
+                                                "spin"
                                               ]
                                             },
                                             {
@@ -6245,6 +6722,18 @@
                                             }
                                           ]
                                         },
+                                        "retain": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
                                         "adjustment": {
                                           "type": "number"
                                         }
@@ -6259,6 +6748,7 @@
                                         "reason",
                                         "center",
                                         "edge",
+                                        "retain",
                                         "adjustment"
                                       ],
                                       "additionalProperties": false
@@ -6270,7 +6760,105 @@
                                         "ridge",
                                         "combined",
                                         "consensus",
-                                        "limited"
+                                        "limited",
+                                        "bounded",
+                                        "curvature",
+                                        "compact",
+                                        "extended"
+                                      ]
+                                    },
+                                    "previous": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "sensitivity": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "runs": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 55
+                                            },
+                                            "low": {
+                                              "type": "number"
+                                            },
+                                            "high": {
+                                              "type": "number"
+                                            },
+                                            "changes": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 55
+                                            },
+                                            "worst": {
+                                              "type": "object",
+                                              "properties": {
+                                                "predicted": {
+                                                  "type": "number"
+                                                },
+                                                "omit": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "H2O",
+                                                      "CH4",
+                                                      "NH3",
+                                                      "CO2",
+                                                      "O2",
+                                                      "N2",
+                                                      "CH2O",
+                                                      "HO",
+                                                      "NH",
+                                                      "H2"
+                                                    ]
+                                                  },
+                                                  "minItems": 1,
+                                                  "maxItems": 2
+                                                },
+                                                "method": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "raw",
+                                                    "ridge",
+                                                    "combined",
+                                                    "consensus",
+                                                    "limited",
+                                                    "bounded",
+                                                    "curvature",
+                                                    "compact",
+                                                    "extended"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "predicted",
+                                                "omit",
+                                                "method"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "runs",
+                                            "low",
+                                            "high",
+                                            "changes",
+                                            "worst"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
                                       ]
                                     },
                                     "baseline": {
@@ -6296,6 +6884,8 @@
                                     "beforeGuard",
                                     "guard",
                                     "selected",
+                                    "previous",
+                                    "sensitivity",
                                     "baseline"
                                   ],
                                   "additionalProperties": false
@@ -6324,6 +6914,64 @@
                             "field": {
                               "type": "object",
                               "properties": {
+                                "method": {
+                                  "type": "string",
+                                  "enum": [
+                                    "pair",
+                                    "dual",
+                                    "mixed",
+                                    "diffuse",
+                                    "compact"
+                                  ]
+                                },
+                                "axial": {
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "predicted": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        "scaled": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        "previous": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 2,
+                                          "maxItems": 2
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "predicted",
+                                        "scaled",
+                                        "previous",
+                                        "weight"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "permanent": {
                                   "type": "array",
                                   "items": {
@@ -6387,6 +7035,8 @@
                                 }
                               },
                               "required": [
+                                "method",
+                                "axial",
                                 "permanent",
                                 "magnitude",
                                 "tensor",
@@ -6400,6 +7050,35 @@
                                 {
                                   "type": "object",
                                   "properties": {
+                                    "axial": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "components": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "url": {
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": [
+                                            "components",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
                                     "ground": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -6559,6 +7238,7 @@
                                     }
                                   },
                                   "required": [
+                                    "axial",
                                     "ground",
                                     "matched",
                                     "url",
@@ -7186,6 +7866,13 @@
                         },
                         "minItems": 0,
                         "maxItems": 10
+                      },
+                      "singlet": {
+                        "type": "string",
+                        "enum": [
+                          "mixed",
+                          "pair"
+                        ]
                       }
                     },
                     "required": [],

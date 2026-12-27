@@ -193,6 +193,7 @@ function createElectricView(api, ui, setup) {
           field: study.probe.field,
           data,
           ...(moments.length ? { moments } : {}),
+          ...(study.probe.singlet ? { singlet: study.probe.singlet } : {}),
         });
         if (reset && setup.electronic) el('epMoments').value = '';
         if (reset) el('epData').value = '';

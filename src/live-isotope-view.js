@@ -58,8 +58,7 @@ function createIsotopeView(api, ui) {
     if (target === el('twinMetric')) draft.metric = target.value;
   }
   const config =
-    page.isotopeStudy?.options ||
-    (draft.txSpin === '0' ? { ...I.defaults, stop: 2100 } : I.defaults);
+    page.isotopeStudy?.options || (draft.txSpin ? { ...I.defaults, stop: 2100 } : I.defaults);
   const table = (a, b, parts) => `<div class="ix-grid">
     <span></span><b>A · ${a}</b><b>B · ${b}</b>
     ${parts.map(([title, x, y]) => `<span>${title}</span><span>${x}</span><span>${y}</span>`).join('')}
@@ -73,6 +72,7 @@ function createIsotopeView(api, ui) {
     lastReport = null;
   const html = () => `<div class="q-block ix-live" data-x="twin" hidden>
     <div class="q-title">${tx ? '跨物质学习' : '双样本测振'} <small data-x="step"></small><button data-run="exportTwins">导出报告</button></div>
+    ${page.isotopeStudy ? '<small>初始样本取自第 ' + page.isotopeStudy.sample.frame + ' 步 · 新页从第 0 步计算</small>' : ''}
     ${tx?.nav() ?? ''}
     <div data-x="txOriginal">
     ${calibration.panel()}
@@ -123,6 +123,7 @@ function createIsotopeView(api, ui) {
     <div class="q-title">同位素替换 <small data-x="sourceAtom"></small></div>
     <div data-x="selection"></div>
     <div data-x="prepare">
+      <small data-x="sourceTip"></small>
       ${calibration.markup()}
       <button data-run="twins" class="q-main q-restart">新页运行双样本</button>
       <p>双样本用同一套受力参数。结构迁移时，若 B 也用轻核，A 保留原受力，B 用学到的受力。两份分子各激发一次，能量相同。</p>
@@ -497,9 +498,27 @@ function createIsotopeView(api, ui) {
       api.play();
     }
   }
+  // A deep link may produce a bonded specimen before its requested
+  // pause. A deliberate manual pause always permits the current sample.
+  function sourceReady(w) {
+    if (!draft.calibrationEntry || page.isotopeStudy) return true;
+    const at = L.timedPause(w);
+    const wait = opt.playing && at > w.frame;
+    button('fitRun').disabled = wait;
+    put(
+      'sourceTip',
+      wait
+        ? '正在推演至第 ' + at + ' 步。提前暂停可用当时构型。'
+        : opt.playing
+          ? '点击时取当前构型。'
+          : '当前样本取自第 ' + w.frame + ' 步。',
+    );
+    return !wait;
+  }
   function sync(latest) {
     current = latest;
     form(latest);
+    sourceReady(latest.w);
     const setup = I.readPage(page);
     el('twin').hidden = !setup;
     if (!setup) {
@@ -555,6 +574,10 @@ function createIsotopeView(api, ui) {
             I.setProbe(setup, {
               field: prev.field,
               data: prev.data.filter(kept),
+              ...(setup.electronic?.dipole[prev.singlet === 'pair' ? 'pair' : 'weak'] &&
+              prev.singlet
+                ? { singlet: prev.singlet }
+                : {}),
               ...(setup.electronic && prev.moments ? { moments: prev.moments.filter(kept) } : {}),
             });
           }
@@ -656,6 +679,7 @@ function createIsotopeView(api, ui) {
       selection();
     }
     if (k === 'pistons') install();
+    if (k === 'fitRun' && !sourceReady(now())) return;
     if (k === 'twins' || k === 'fitRun') {
       const mode = el('pairMode').value;
       const options = {

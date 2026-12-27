@@ -14,7 +14,13 @@ const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) < t, a + ' != ' + b);
 const incline = require('../examples/World-Lab-v0.18-request.json');
 const published = require('../examples/World-Lab-v0.17-request.json');
 const electronicRequest = require('../examples/World-Lab-v0.26-request.json');
-const nitrogenRequest = { ...electronicRequest, preset: 'nitrogen', target: [14, 14], reveal: false };
+const pairRequest = require('../examples/World-Lab-v0.27-request.json');
+const nitrogenRequest = {
+  ...electronicRequest,
+  preset: 'nitrogen',
+  target: [14, 14],
+  reveal: false,
+};
 const transferRequest = require('../examples/World-Lab-v0.25-request.json');
 const isotopeRequest = require('../examples/World-Lab-v0.23-request.json');
 const calibrationRequest = require('../examples/World-Lab-v0.24-request.json');
@@ -213,6 +219,7 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_isotope', transferRequest],
     ['world_isotope', electronicRequest],
     ['world_isotope', nitrogenRequest],
+    ['world_isotope', pairRequest],
     ['world_structure', spectrumRequest],
     ['world_structure', exchangeRequest],
     ['world_chemistry', waterStretch],
@@ -237,7 +244,7 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
   const child = spawnSync(process.execPath, [join(__dirname, '../design/bridge.cjs'), '--stdio'], {
     encoding: 'utf8',
     input: lines.map((v) => JSON.stringify(v)).join('\n') + '\n',
-    // Includes the electronic angular scan and a separate N₂ field calculation.
+    // Includes the angle scan, the N₂ tensor and independent singlet solvers.
     timeout: 150000,
     maxBuffer: 4 * 1024 * 1024,
     windowsHide: true,
@@ -282,6 +289,7 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     ['isotope', transferRequest],
     ['isotope', electronicRequest],
     ['isotope', nitrogenRequest],
+    ['isotope', pairRequest],
     ['structure', spectrumRequest],
     ['structure', exchangeRequest],
     ['chemistry', waterStretch],

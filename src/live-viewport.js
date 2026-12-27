@@ -858,6 +858,19 @@ function createSpaceCanvas(canvas, api) {
       const x = centers.reduce((s, p) => s + p.x, 0) / atoms.length;
       const y =
         Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
+      const vector =
+        i === 1 && electronic && control.vector && control.vector !== 'off' && opt.level !== 'micro'
+          ? LiveElectronic.oriented(
+              w,
+              control.setup,
+              LiveIsotope.probe(control.setup),
+              control.point,
+            )
+          : null;
+      const glyph = vector ? LiveElectronic.arrow(vector, control.vector) : null;
+      const a = glyph ? proj(V(...vector.centre)) : null;
+      const b = glyph ? proj(offset(V(...vector.centre), V(...glyph.unit), glyph.length)) : null;
+      let badge = x;
       if (opt.labels || opt.level === 'atom') {
         const side = control.setup.calibration?.fit.transfer?.liveControl
           ? i
@@ -874,58 +887,106 @@ function createSpaceCanvas(canvas, api) {
         ctx.save();
         ctx.font = 'bold 14px "Segoe UI",sans-serif';
         const width = ctx.measureText(name).width + 22;
+        // Keep the name off the dipole shaft when it crosses this label.
+        if (b && b.y < y + 15 && a.y > y - 15 && a.y - b.y > 1) {
+          const hit = a.x + (b.x - a.x) * Math.min(1, Math.max(0, (a.y - y) / (a.y - b.y)));
+          if (Math.abs(hit - x) < width / 2 + 12) {
+            const candidate = hit - width / 2 - 15;
+            badge = candidate > width / 2 + 2 ? candidate : hit + width / 2 + 15;
+            badge = Math.min(W - width / 2 - 2, Math.max(width / 2 + 2, badge));
+          }
+        }
         ctx.fillStyle = 'rgba(10,22,31,0.92)';
-        ctx.fillRect(x - width / 2, y - 13, width, 26);
+        ctx.fillRect(badge - width / 2, y - 13, width, 26);
         line(
           [
-            { x: x - width / 2, y: y + 13 },
-            { x: x + width / 2, y: y + 13 },
+            { x: badge - width / 2, y: y + 13 },
+            { x: badge + width / 2, y: y + 13 },
           ],
           tint,
           2,
         );
-        text(name, { x, y }, tint, 14, 'center', true);
+        text(name, { x: badge, y }, tint, 14, 'center', true);
         ctx.restore();
       }
-      if (
-        i === 1 &&
-        electronic &&
-        control.vector &&
-        control.vector !== 'off' &&
-        opt.level !== 'micro'
-      ) {
-        const vector = LiveElectronic.oriented(
-          w,
-          control.setup,
-          LiveIsotope.probe(control.setup),
-          control.point,
-        );
-        const v = vector?.[control.vector];
-        const magnitude = v && Math.hypot(...v);
-        if (magnitude > 1e-5) {
-          const origin = V(...vector.centre);
-          const axis = times(V(...v), 1 / magnitude);
-          const a = proj(origin),
-            b = proj(offset(origin, axis, 1.42));
-          const size = Math.hypot(b.x - a.x, b.y - a.y);
-          const tint = control.vector === 'induced' ? '#ceabff' : '#8fd9ff';
-          if (size > 5 && size < 2 * Math.max(W, H)) {
-            const dx = (b.x - a.x) / size,
-              dy = (b.y - a.y) / size;
-            const wing = (s) => ({ x: b.x - 9 * dx + 4 * s * dy, y: b.y - 9 * dy - 4 * s * dx });
+      // The imposed field has a fixed-length guide. Place its chevron
+      // behind the origin so a parallel response does not cover it.
+      if (vector?.axis && control.vector === 'induced') {
+        const f = control.setup.study.probe.field;
+        const strength = Math.hypot(...f);
+        if (strength > 0) {
+          const u = V(...f.map((x) => x / strength)),
+            o = V(...vector.centre);
+          const tail = proj(offset(o, u, -1.45)),
+            tip = proj(offset(o, u, 1.85));
+          const length = Math.hypot(tip.x - tail.x, tip.y - tail.y);
+          const ink = '#ffcf76';
+          if (length > 16 && length < 2 * Math.max(W, H)) {
+            const dx = (tip.x - tail.x) / length,
+              dy = (tip.y - tail.y) / length;
+            const at = (s, t) => ({ x: tail.x + s * dx - t * dy, y: tail.y + s * dy + t * dx });
+            const mark = Math.min(length * 0.22, 22);
+            line([tail, tip], '#091823', 3.5, 0.7, [5, 5]);
+            line([tail, tip], ink, 1.55, 0.95, [5, 5]);
+            line([at(mark - 5, -3), at(mark, 0), at(mark - 5, 3)], ink, 1.9);
+            const spot = at(-10, 0);
+            dot(spot, 8, '#091823');
+            text('E', spot, ink, 11, 'center', true);
+          } else if (length <= 16) {
+            const centre = proj(o);
+            text(
+              'E ' + (tip.d < tail.d ? '⊙' : '⊗'),
+              { x: centre.x - 24, y: centre.y + 18 },
+              ink,
+              12,
+              'center',
+              true,
+            );
+          }
+        }
+      }
+      if (glyph) {
+        const size = Math.hypot(b.x - a.x, b.y - a.y);
+        const tint = control.vector === 'induced' ? '#ceabff' : '#8fd9ff';
+        if (size < 2 * Math.max(W, H) && b.x > 0 && b.x < W && b.y > 0 && b.y < H) {
+          const dx = (b.x - a.x) / Math.max(0.1, size),
+            dy = (b.y - a.y) / Math.max(0.1, size);
+          if (size > 5) {
+            const head = Math.min(9, 0.32 * size);
+            const wing = (s) => ({
+              x: b.x - head * dx + 0.46 * head * s * dy,
+              y: b.y - head * dy - 0.46 * head * s * dx,
+            });
             const pts = [wing(1), b, wing(-1)];
             line([a, b], '#061929', 5, 0.86);
             line([a, b], tint, 2.2);
             line(pts, '#061929', 5, 0.9);
             line(pts, tint, 2.5);
-            dot(a, 2.8, tint);
-            const pos = { x: b.x + 15 * dy, y: b.y - 15 * dx };
-            ctx.save();
-            ctx.fillStyle = '#07192de0';
-            ctx.fillRect(pos.x - 14, pos.y - 10, 28, 20);
-            text(control.vector === 'induced' ? 'Δμ' : 'μ', pos, tint, 13, 'center', true);
-            ctx.restore();
           }
+          dot(a, 2.8, tint);
+          // Nearly end-on arrows remain legible even if foreshortened.
+          const symbol =
+            size < 5 && Math.abs(b.d - a.d) > 0.15
+              ? (b.d < a.d ? '⊙ ' : '⊗ ') + glyph.label
+              : glyph.label;
+          const label =
+            W >= 560 ? symbol + (vector.frame == null ? ' · 平衡' : ' · #' + vector.frame) : symbol;
+          ctx.save();
+          ctx.font = '600 12px "Segoe UI",sans-serif';
+          const width = ctx.measureText(label).width + 14;
+          const right = dx >= -0.1 ? b.x + width + 10 < W : b.x < width + 10;
+          const tx = b.x + (right ? 1 : -1) * (width / 2 + 9);
+          let ty = b.y + (Math.abs(dx) > 0.45 ? (dy >= 0 ? 17 : -17) : 0);
+          if (Math.abs(ty - y) < 26 && Math.abs(tx - badge) < width / 2 + 90)
+            ty = y + (ty < y ? -29 : 29);
+          const pos = {
+            x: Math.min(W - width / 2 - 2, Math.max(width / 2 + 2, tx)),
+            y: Math.min(H - 14, Math.max(14, ty)),
+          };
+          ctx.fillStyle = '#07192de0';
+          ctx.fillRect(pos.x - width / 2, pos.y - 10, width, 20);
+          text(label, pos, tint, 12, 'center', true);
+          ctx.restore();
         }
       }
       if (edited || !control.arrows || opt.level === 'micro') continue;

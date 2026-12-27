@@ -10,6 +10,7 @@ const LiveElectronicAudit = (() => {
   const X = node ? require('./live-field-transfer.js') : LiveFieldTransfer;
   const T = node ? require('./live-transfer.js') : LiveTransfer;
   const E = node ? require('./live-electric.js') : LiveElectric;
+  const Electronic = node ? require('./live-electronic.js') : LiveElectronic;
   const scenes = {
     H2O: ['water'],
     CH4: ['methane'],
@@ -124,6 +125,13 @@ const LiveElectronicAudit = (() => {
       property: 'alpha',
       unit: 'Å³',
       items: ['H2O', 'CH4', 'NH3', 'CO2', 'O2', 'N2', 'CH2O', 'H2'],
+    },
+    stability: {
+      title: '固定几何 · 训练库删样',
+      property: 'alpha',
+      unit: 'Å³',
+      raw: true,
+      items: ['N2', 'CO2', 'H2', 'O2', 'H2O', 'CH4', 'NH3', 'CH2O'],
     },
     openMu: {
       title: '理论偶极 · 6 种',
@@ -270,6 +278,19 @@ const LiveElectronicAudit = (() => {
     const eq = property === 'angle' ? q.reference?.equilibrium : null;
     const response = property === 'alpha' ? q.alpha.response : null;
     const err = (v) => (reference == null || v == null ? null : v - reference);
+    const joint = property === 'angle' ? q.scan?.joint : null;
+    const bond = (element) => {
+      if (!joint) return null;
+      const index = q.scan.arms.findIndex((i) => setup.arms[1].model.kinds[i] === element);
+      return index >= 0 ? joint.lengths[index] : null;
+    };
+    const w = property === 'dipole' ? q.dipole.weak : null;
+    const pair = property === 'dipole' ? q.dipole.pair : null;
+    const axes = property === 'alpha' ? q.field.axial : null;
+    const diff = (v) => (v ? v[0] - v[1] : null);
+    const other = w
+      ? q.reference?.aux.find((r) => r.property === 'mu' && r.label.includes('CBS'))
+      : null;
     return {
       formula,
       property,
@@ -307,15 +328,43 @@ const LiveElectronicAudit = (() => {
       methodAfter:
         test?.property === 'angle'
           ? q.scan?.joint
-            ? test.after
+            ? q.scan.joint.surfaces.length === 2
+              ? 'dual_joint_SCS_MP2'
+              : test.after
             : 'fixed_MP2'
           : test?.property === 'dipole'
             ? q.dipole.weak
-              ? test.after
+              ? q.field.method === 'dual'
+                ? 'dual_UMP2'
+                : test.after
               : 'MP2'
             : property === 'alpha'
               ? q.alpha.response.selected
               : null,
+      design: groups[key].sweep ? 'rebuild_scene' : 'single',
+      previous: response?.previous ?? null,
+      previousError: err(response?.previous),
+      sensitivityLow: response?.sensitivity?.low ?? null,
+      sensitivityHigh: response?.sensitivity?.high ?? null,
+      sensitiveRemoval: response?.sensitivity?.worst.omit ?? null,
+      parallel: axes?.predicted[0] ?? null,
+      transverse: axes?.predicted[1] ?? null,
+      anisotropy: diff(axes?.predicted),
+      priorAnisotropy: diff(axes?.previous),
+      anisotropyW4: axes ? diff(q.reference?.axial?.components) : null,
+      axisSource: axes ? (q.reference?.axial?.url ?? null) : null,
+      CH: bond('h'),
+      CO: bond('o'),
+      referenceCH: eq?.CH ?? null,
+      referenceCO: eq?.CO ?? null,
+      singleBasisD: w?.bases[0].magnitude ?? null,
+      plusBasisD: w?.bases[1]?.magnitude ?? null,
+      spreadD: w?.spread ?? null,
+      pairD: pair?.magnitude ?? null,
+      pairS2: pair?.s2 ?? null,
+      expandedD: w?.expanded?.magnitude ?? null,
+      restrictedRefD: other?.value ?? null,
+      restrictedSource: other?.url ?? null,
       momentS2: property === 'dipole' ? (q.dipole.weak?.s2 ?? null) : null,
       clusterD: property === 'dipole' ? (q.dipole.weak?.cluster?.magnitude ?? null) : null,
       methodWarning:
@@ -326,6 +375,49 @@ const LiveElectronicAudit = (() => {
             : null,
       donors: fit?.rows.map((d) => d.formula) ?? [],
     };
+  }
+  function stability(fold, reveal = false) {
+    const { setup, formula, withheld } = fold;
+    const q = I.probe(setup, undefined, false).electronic;
+    const forecasts = Electronic.subsets(q);
+    const ref = reveal ? I.probe(setup, undefined, true).reference : null;
+    const reference = ref?.alpha ?? null;
+    const error = (v) => (reference != null && v != null ? v - reference : null);
+    return forecasts.map((r, i) => ({
+      formula,
+      property: 'alpha',
+      unit: 'Å³',
+      referenceType: 'NIST',
+      spin: q.rank.selected,
+      spatial: q.state.symmetry?.label ?? null,
+      baseline: r.previous,
+      previous: r.previous,
+      previousError: error(r.previous),
+      ridgeBaseline: r.ridge,
+      ridgeError: error(r.ridge),
+      raw: q.polar.mean,
+      estimate: r.predicted,
+      reference,
+      error: error(r.predicted),
+      rawError: error(q.polar.mean),
+      priorError: error(r.previous),
+      source: reference == null ? null : ref.alphaUrl,
+      correction: r.corrected,
+      donors: r.donors,
+      methodBefore: 'v0.26.1',
+      methodAfter: r.method,
+      excluded: withheld,
+      removed: r.omit,
+      caseId: i + 1,
+      guardReason: r.reason,
+      guardMode: r.guard.mode,
+      guardWeight: r.guard.weight,
+      guardFolds: r.guard.folds,
+      guardMAE: r.guard.mae,
+      beforeGuard: r.prior,
+      beforeGuardError: error(r.prior),
+      design: 'fixed_geometry',
+    }));
   }
   function compare(rows) {
     const paired = rows.filter((r) => r.error != null && r.priorError != null);
@@ -386,6 +478,30 @@ const LiveElectronicAudit = (() => {
       'guardWeight',
       'guardFolds',
       'guardMAE',
+      'design',
+      'previous',
+      'previousError',
+      'sensitivityLow',
+      'sensitivityHigh',
+      'sensitiveRemoval',
+      'parallel',
+      'transverse',
+      'anisotropy',
+      'priorAnisotropy',
+      'anisotropyW4',
+      'axisSource',
+      'CH',
+      'CO',
+      'referenceCH',
+      'referenceCO',
+      'singleBasisD',
+      'plusBasisD',
+      'spreadD',
+      'pairD',
+      'pairS2',
+      'expandedD',
+      'restrictedRefD',
+      'restrictedSource',
     ];
     return (
       [
@@ -396,6 +512,6 @@ const LiveElectronicAudit = (() => {
       ].join('\n') + '\n'
     );
   }
-  return { groups, settings, plan, trial, score, compare, csv };
+  return { groups, settings, plan, trial, score, stability, compare, csv };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveElectronicAudit;

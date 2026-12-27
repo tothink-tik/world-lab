@@ -7,6 +7,7 @@ function createLiveQuantum() {
   const G = node ? require('./live-gaussian.js') : LiveGaussian;
   const S = node ? require('./live-scf.js') : LiveSCF;
   const cluster = node ? require('./live-cluster.js') : LiveCluster;
+  const pair = node ? require('./live-pair.js') : LivePair;
   const symmetry = node ? require('./live-symmetry.js') : LiveSymmetry;
   const ids = [0, 1, 2];
   const radians = Math.PI / 180;
@@ -260,33 +261,72 @@ function createLiveQuantum() {
 
   // With inequivalent arms a fixed-length minimum misses stretch/bend
   // coupling. Minimize all three internal coordinates, without labels. Use
-  // the current transfer law's harmonic radial stiffness as a soft prior.
+  // a radial prior only for the additional bond order on mixed-order sites.
+  // The electronic scan already contains a sigma bond along either arm.
   function relaxPair(input, shape, fixed, progress) {
     const steps = [0.004, 0.004, 0.4],
       cache = new Map(),
       trace = [];
     const base = [...shape.lengths, fixed.optimum];
-    const springs = shape.arms.map((i) => input.springs[i]);
-    if (!springs.every((k) => Number.isFinite(k) && k > 0)) throw Error('缺少拉伸系数');
-    const sample = (point) => {
+    const radial = shape.arms.map((i) => input.springs[i]);
+    const springs = radial.slice();
+    const orders = input.orders && shape.arms.map((i) => input.orders[i]);
+    if (orders && !orders.every((v) => Number.isInteger(v) && v >= 1 && v <= 3))
+      throw Error('无效的键级');
+    if (!radial.every((k) => Number.isFinite(k) && k > 0)) throw Error('缺少拉伸系数');
+    const mixed = orders?.includes(1) && orders.some((v) => v > 1);
+    // Average *energies* at each geometry, not fitted minima. The Hessian,
+    // the descent criterion and the final profile then share one objective.
+    const bases = mixed ? ['p631', 'plus'] : ['p631'];
+    const energyAt = (point) => {
       const key = point.map((x) => x.toFixed(10)).join('/');
       if (cache.has(key)) return cache.get(key);
       const [r, s, angle] = point;
-      progress('键长与角度联合弛豫 · 第 ' + (cache.size + 1) + ' 次能量计算');
-      const g = S.setup(input.kinds, bendAt({ ...shape, lengths: [r, s] }, angle), 'p631');
-      const state = solve(g, input.multiplicity),
-        c = S.correlation(g, state);
-      // Conventional SCS-MP2 weights for opposite and same spin.
-      const energy = state.energy + 1.2 * c.opposite + c.same / 3;
-      const penalty = sum(springs.map((k, i) => 0.5 * k * (point[i] - base[i]) ** 2));
-      const row = { angle, energy, s2: state.s2, value: energy * G.hartree + penalty };
-      if (!Number.isFinite(row.value) || Math.abs(state.s2 - state.ideal) > 0.15)
-        throw Error('联合弛豫遇到不可靠的电子态');
+      const coordinates = bendAt({ ...shape, lengths: [r, s] }, angle);
+      const surfaces = bases.map((basis, i) => {
+        progress(
+          '联合弛豫 · 构型 ' + (cache.size + 1) + ' · ' + (i ? '6-31++G(d,p)' : '6-31G(d,p)'),
+        );
+        const g = S.setup(input.kinds, coordinates, basis);
+        const state = solve(g, input.multiplicity),
+          c = S.correlation(g, state);
+        // Conventional SCS-MP2 weights for opposite and same spin.
+        const energy = state.energy + 1.2 * c.opposite + c.same / 3;
+        if (!Number.isFinite(energy) || !(Math.abs(state.s2 - state.ideal) <= 0.15))
+          throw Error('联合弛豫遇到不可靠的电子态');
+        return { basis, energy, s2: state.s2 };
+      });
+      const row = {
+        angle,
+        surfaces,
+        energy: sum(surfaces.map((r) => r.energy)) / surfaces.length,
+        s2: Math.max(...surfaces.map((r) => r.s2)),
+      };
       cache.set(key, row);
       return row;
     };
     const at = (point, i, k, j = -1, l = 0) =>
       point.map((x, t) => x + steps[t] * ((i === t ? k : 0) + (j === t ? l : 0)));
+    // All curvatures are in eV/Å². Freeze these coefficients at the input
+    // geometry before any minimization so the objective has a true gradient.
+    // Never put a penalty in the cache used for bare electronic energies.
+    const local = radial.map((_, i) => {
+      const E = (sign) => energyAt(at(base, i, sign)).energy;
+      return ((E(1) + E(-1) - 2 * E(0)) * G.hartree) / steps[i] ** 2;
+    });
+    if (mixed) {
+      for (const [i, order] of orders.entries()) {
+        if (!(local[i] > 0) || !Number.isFinite(local[i])) throw Error('初始拉伸曲率无效');
+        // A model prior, not a universal law. In the absence of a separately
+        // fitted uncertainty, give equal weight to each estimate of stiffness.
+        springs[i] = ((order - 1) * (radial[i] + local[i])) / 2;
+      }
+    }
+    const restraint = (point) => sum(springs.map((k, i) => 0.5 * k * (point[i] - base[i]) ** 2));
+    const sample = (point) => {
+      const row = energyAt(point);
+      return { ...row, value: row.energy * G.hartree + restraint(point) };
+    };
     function derivatives(x, withHessian) {
       const f = sample(x).value;
       const plus = ids.map((i) => sample(at(x, i, 1)).value),
@@ -342,6 +382,23 @@ function createLiveQuantum() {
       x = trial;
     }
     if (!(residual < 0.005)) throw Error('联合弛豫未收敛');
+    // A small net force can hide disagreement between bases. Report each
+    // derivative including the same frozen restraint in eV/(Å, Å, degree).
+    const surfaces = bases.map((basis, i) => {
+      const plane = (point) => energyAt(point).surfaces[i];
+      const objective = (point) => plane(point).energy * G.hartree + restraint(point);
+      const fixedAt = (k) => {
+        const point = at(base, 2, k);
+        return { angle: point[2], energy: plane(point).energy };
+      };
+      return {
+        ...plane(x),
+        fixed: vertex(fixedAt(-1), fixedAt(0), fixedAt(1)),
+        gradient: ids.map(
+          (j) => (objective(at(x, j, 1)) - objective(at(x, j, -1))) / (2 * steps[j]),
+        ),
+      };
+    });
     const lengths = x.slice(0, 2),
       optimum = x[2];
     const curve = Array.from(
@@ -372,8 +429,13 @@ function createLiveQuantum() {
       joint: {
         fixed: fixed.optimum,
         // Hold both lengths unchanged to isolate the spin-scaling effect.
-        fixedSCS: vertex(sample(at(base, 2, -1)), sample(base), sample(at(base, 2, 1))),
+        fixedSCS: surfaces[0].fixed,
+        surfaces,
         springs,
+        radial,
+        local,
+        orders: orders || null,
+        prior: mixed ? 'multiple' : 'both',
         lengths,
         coupling,
         trace,
@@ -509,15 +571,71 @@ function createLiveQuantum() {
       cluster: null,
     };
   }
+  // Independent spin-adapted two-electron control. The paired RHF core
+  // stays doubly occupied. It is not an all-electron FCI for larger systems.
+  function pairDerivative(g, zero, body, kinds, progress) {
+    const axes = directions(kinds, body);
+    progress('单重态电子对 · 求解组态与自然占据数');
+    const ref = pair.solve(g, zero);
+    let drift = 0;
+    const energy = (r) => {
+      const solution = pair.solve(g, r);
+      drift = Math.max(drift, Math.abs(solution.referenceWeight - ref.referenceWeight));
+      if (drift > 0.05) throw Error('电子对在外场下改变组态过大');
+      return solution.energy;
+    };
+    const full = fieldDerivative(g, zero, axes, 0.001, energy);
+    const half = fieldDerivative(g, zero, axes, 0.0005, energy);
+    const delta = norm(sub(full, half));
+    if (delta > 0.005) throw Error('电子对有限场导数尚未收敛');
+    const vector = body.global(ids.map((j) => (4 * half[j] - full[j]) / 3));
+    return { ...ref, delta, drift, vector, magnitude: norm(vector) };
+  }
+  // Perturb both the valence and polarization basis while preserving the
+  // diffuse shells, spin branch, number of functions, geometry and field.
+  // Average the vectors, not their norms. The spread is a sensitivity check,
+  // not a statistical error bar or a spin projection.
+  function pairedBases(first, body, kinds, progress) {
+    const record = ({ s2, lowering, delta, drift, hf, vector, magnitude }, basis) => ({
+      basis,
+      s2,
+      lowering,
+      delta,
+      drift,
+      hf,
+      vector,
+      magnitude,
+    });
+    const coarse = record(first, 'response');
+    first.bases = [coarse];
+    first.spread = null;
+    first.expanded = null;
+    progress('双基组复算 · 6-31++G(d,p)');
+    const g = S.setup(kinds, body.local, 'plus');
+    const second = probeSpin(g, solve(g, 1), body, kinds, progress);
+    if (
+      !second ||
+      Math.abs(first.s2 - second.s2) > 0.05 ||
+      dot(first.vector, second.vector) < -1e-8
+    )
+      throw Error('两套弥散基未跟随同一低自旋分支，沿用首套基组');
+    first.bases.push(record(second, 'plus'));
+    first.spread = norm(sub(first.vector, second.vector));
+    first.vector = ids.map((i) => (first.vector[i] + second.vector[i]) / 2);
+    first.magnitude = norm(first.vector);
+  }
   // Independent restricted finite-basis channel. It never chooses a spin,
   // fits the residual model, or changes the ongoing force integration.
   function compareSinglet(g, zero, body, kinds, progress) {
     const axes = directions(kinds, body);
     const core = kinds.filter((k) => k !== 'h').length;
-    if (g.n > 26 || zero.alpha - core > 5) throw Error('限制性耦合簇对照超过小分子计算范围');
+    if (g.n > 43 || zero.alpha - core > (g.n > 26 ? 3 : 5))
+      throw Error('限制性耦合簇对照超过小分子计算范围');
     const records = [];
     const local = fieldDerivative(g, zero, axes, 0.001, (r) => {
-      progress('限制性 CCSD(T) · ' + (records.length + 1) + ' / ' + 2 * axes.length);
+      progress(
+        '限制性 CCSD(T) · ' + g.n + ' 个基函数 · ' + (records.length + 1) + ' / ' + 2 * axes.length,
+      );
       const out = cluster.solve(g, r, core);
       records.push(out);
       return out.energy + out.triples;
@@ -574,13 +692,18 @@ function createLiveQuantum() {
     }
     const full = at(h),
       half = at(h / 2);
-    let curvature = null;
+    let curvature = null,
+      directional = null;
     if (second.length === 6 && second.every(Number.isFinite)) {
       const diag = ids.map((i) => (4 * second[i + 3] - second[i]) / 3);
       const mean = sum(diag) / 3;
       const convergence = Math.max(...ids.map((i) => Math.abs(second[i + 3] - second[i])));
       const stable = diag.every((x) => x > 0) && convergence < 0.01 * mean;
       curvature = { mean, convergence, stable };
+      if (body.linear && stable) {
+        const transverse = (diag[1] + diag[2]) / 2;
+        if (Math.abs(diag[1] - diag[2]) < 0.01 * mean) directional = [diag[0], transverse];
+      }
     }
     const fieldError = issue ? null : norm(sub(small, moment));
     if (fieldError !== null && fieldError > 0.005) issue = '偶极差分减半步长后偏移超过 0.005 D';
@@ -619,6 +742,9 @@ function createLiveQuantum() {
         step: h,
         stable,
         linear: body.linear,
+        axial: body.linear
+          ? { axis: body.axes[0], hf: [matrix[0][0], matrix[1][1]], mp2: directional }
+          : null,
         mean,
         matrix: body.tensor(matrix),
         convergence,
@@ -655,15 +781,47 @@ function createLiveQuantum() {
     } catch (e) {
       issue = e.message;
     }
+    const warnings = weakIssue ? [weakIssue] : [];
+    dipole.pair = null;
+    if (compare && multiplicity === 1) {
+      try {
+        dipole.pair = pairDerivative(g, r, body, kinds, progress);
+      } catch (e) {
+        warnings.push('电子对 · ' + e.message);
+      }
+    }
+    if (weak) {
+      try {
+        pairedBases(weak, body, kinds, progress);
+      } catch (e) {
+        warnings.push(e.message);
+      }
+    }
     if (weak && !monitor) {
       try {
         weak.cluster = compareSinglet(g, r, body, kinds, progress);
       } catch (e) {
-        weakIssue = e.message;
+        warnings.push(e.message);
+      }
+      // Keep the costly aug-cc-pVDZ/6d control out of live snapshots.
+      // Limit both memory and time on larger or deformed molecules.
+      const budget = sum(kinds.map((k) => (k === 'h' ? 9 : 25)));
+      if (
+        budget <= 43 &&
+        directions(kinds, body).length === 1 &&
+        r.alpha - kinds.filter((k) => k !== 'h').length <= 3
+      ) {
+        try {
+          progress('扩展限制性对照 · aug-cc-pVDZ / 6d');
+          const large = S.setup(kinds, body.local, 'augDZ');
+          weak.expanded = compareSinglet(large, solve(large, 1), body, kinds, progress);
+        } catch (e) {
+          warnings.push('大基组对照 · ' + e.message);
+        }
       }
     }
     dipole.weak = weak;
-    dipole.weakIssue = weakIssue;
+    dipole.weakIssue = warnings.join('。') || null;
     dipole.diffuse = diffuse;
     dipole.diffuseMagnitude = diffuse ? norm(diffuse) : null;
     dipole.disagreement = diffuse ? norm(sub(diffuse, dipole.vector)) : null;

@@ -27,7 +27,7 @@ const round = (v, p = 5) => (typeof v === 'number' ? Number(v.toFixed(p)) : v);
 const near = (x, y, t = 2e-5) =>
   assert.ok(Number.isFinite(x) && Math.abs(x - y) < t, x + ' vs ' + y);
 function save(file, data) {
-  const target = path.join(root, 'World-Lab-v0.26-' + file);
+  const target = path.join(root, 'World-Lab-v0.27-' + file);
   if (write) fs.writeFileSync(target, data, 'utf8');
   const existing = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
   if (existing !== data) {
@@ -82,6 +82,10 @@ function run(scene, steps, id, spin = 0) {
     assert.equal(f.mu.rows.length, 0);
     assert.equal(f.mu.use, false);
     assert.ok(f.dipole.weak.cluster);
+    assert.ok(f.dipole.weak.expanded && f.dipole.pair);
+    assert.ok(f.dipole.weak.bases.length === 2 && f.dipole.weak.spread > 0);
+    assert.ok(f.dipole.pair.s2 < 1e-9 && f.dipole.pair.residual < 1e-10);
+    assert.equal(f.reference, null);
     assert.equal(f.dipole.weakIssue, null);
     near(f.field.magnitude, f.dipole.weak.magnitude);
   }
@@ -224,6 +228,10 @@ function run(scene, steps, id, spin = 0) {
     ),
     muSecondBasis: e.dipole.magnitude,
     singlet: e.dipole.weak,
+    pair: e.dipole.pair,
+    axial: e.field.axial,
+    axialRef: ref.axial,
+    directional: e.polar.axial,
     singletIssue: e.dipole.weakIssue,
     response: e.alpha.response,
     theory: ref.theory,
@@ -395,7 +403,8 @@ const hco = primary.find((r) => r.formula === 'CHO');
 const ch2 = all.find((r) => r.role === 'alternate');
 const alternateAngle = hco.aux.find((a) => a.property === 'angle');
 const spectral = hco.equilibrium;
-const alternateMu = ch2.aux.find((a) => a.property === 'mu');
+const alternateMu = ch2.aux.find((a) => a.property === 'mu' && a.label.includes('CBS'));
+const fciMu = ch2.aux.find((a) => a.property === 'mu' && a.label.includes('TZ2P'));
 const focus = [];
 function add(sample, what, unit, from, to, before, after, ref, source, url, limit) {
   const d0 = before - ref,
@@ -427,7 +436,7 @@ add(
   'angle',
   'deg',
   'fixed_MP2',
-  'joint_SCS_MP2',
+  'dual_joint_SCS_MP2',
   hco.angle.joint.fixed,
   hco.angle.calculated,
   hco.angle.reference,
@@ -440,13 +449,13 @@ add(
   'mu',
   'D',
   'RMP2',
-  'broken_UMP2',
+  'dual_UMP2',
   ch2.mu.raw,
   ch2.mu.estimate,
   ch2.theory.dipole,
   'Hait_CCSD(T)',
   ch2.theory.dipoleUrl,
-  0.08,
+  0.01,
 );
 for (const f of ['CO2', 'N2']) {
   const sample = primary.find((r) => r.formula === f);
@@ -469,7 +478,7 @@ add(
   'angle',
   'deg',
   'fixed_MP2',
-  'joint_SCS_MP2',
+  'dual_joint_SCS_MP2',
   hco.angle.joint.fixed,
   hco.angle.calculated,
   alternateAngle.value,
@@ -481,14 +490,27 @@ add(
   ch2,
   'mu',
   'D',
-  'RMP2',
-  'RCCSD(T)',
-  ch2.mu.raw,
+  'RCCSD(T)_6-31Gdp',
+  'RCCSD(T)_aug-cc-pVDZ_6d',
   ch2.singlet.cluster.magnitude,
+  ch2.singlet.expanded.magnitude,
   alternateMu.value,
   'Traore_CCSD(T)',
   alternateMu.url,
-  0.04,
+  0.01,
+);
+add(
+  ch2,
+  'mu',
+  'D',
+  'RMP2',
+  'pair_CI',
+  ch2.mu.raw,
+  ch2.pair.magnitude,
+  fciMu.value,
+  'TZ2P_FCI',
+  fciMu.url,
+  0.05,
 );
 // Independent spectroscopic fit, with a different structure definition.
 add(
@@ -496,7 +518,7 @@ add(
   'angle',
   'deg',
   'fixed_MP2',
-  'joint_SCS_MP2',
+  'dual_joint_SCS_MP2',
   hco.angle.joint.fixed,
   hco.angle.calculated,
   spectral.angle,
@@ -513,15 +535,75 @@ for (const key of ['CH', 'CO']) {
     key,
     'angstrom',
     'fixed_MP2',
-    'joint_SCS_MP2',
+    'dual_joint_SCS_MP2',
     old,
     calc,
     spectral[key],
     'Hirota_re',
     spectral.url,
-    key === 'CO' ? 0.004 : 0.016,
+    spectral[key + 'Uncertainty'],
   );
 }
+// Report the angle trade-off instead of silently replacing the historical
+// benchmark with the equilibrium value. The acceptance gate is simultaneous.
+const release26 = require('../examples/World-Lab-v0.26-validation.json');
+const priorHCO = release26.examples.find((r) => r.formula === 'CHO');
+const readGeometry = (r, key) =>
+  key === 'angle' ? r.angle.calculated : r.geometry.find((x) => x.key === key).value;
+const comparison = ['angle', 'CH', 'CO'].map((key) => {
+  const old = readGeometry(priorHCO, key),
+    current = readGeometry(hco, key);
+  const ref = spectral[key],
+    uncertainty = spectral[key + 'Uncertainty'];
+  return { key, old, current, ref, uncertainty, oldError: old - ref, error: current - ref };
+});
+assert.ok(Math.abs(comparison[0].oldError) < 0.05);
+assert.deepEqual(
+  hco.angle.joint.surfaces.map((x) => x.basis),
+  ['p631', 'plus'],
+);
+assert.equal(hco.angle.joint.prior, 'multiple');
+for (const j of [0, 1, 2]) {
+  const grads = hco.angle.joint.surfaces.map((t) => t.gradient[j]);
+  assert.ok(Math.abs((grads[0] + grads[1]) / 2) < (j === 2 ? 1e-6 : 1e-4));
+}
+assert.ok(Math.abs(priorHCO.angle.calculated - alternateAngle.value) < 0.2);
+assert.ok(comparison.every((r) => Math.abs(r.error) < r.uncertainty));
+assert.ok(comparison.slice(1).every((r) => Math.abs(r.error) < Math.abs(r.oldError)));
+record.formyl = comparison;
+const axes = [];
+for (const r of primary.filter((t) => t.axialRef)) {
+  assert.ok(r.axial && r.directional);
+  const diff = ([a, b]) => a - b;
+  for (const [i, part] of ['parallel', 'transverse', 'anisotropy'].entries()) {
+    const read = (a) => (i === 2 ? diff(a) : a[i]);
+    const before = read(r.axial.previous),
+      after = read(r.axial.predicted),
+      ref = read(r.axialRef.components);
+    if (i === 2 && ['N2', 'CO2'].includes(r.formula))
+      assert.ok(Math.abs(after - ref) < Math.abs(before - ref));
+    axes.push([
+      r.formula,
+      part,
+      read(r.directional.hf),
+      read(r.directional.mp2),
+      before,
+      after,
+      ref,
+      before - ref,
+      after - ref,
+      r.axialRef.url,
+    ]);
+  }
+}
+assert.equal(axes.length, 9);
+save(
+  'axes.csv',
+  csv(
+    'formula,component,HF_A3,MP2_A3,v0261_A3,estimate_A3,W4_A3,old_minus_W4,estimate_minus_W4,source',
+    axes,
+  ),
+);
 assert.ok(summary.alphaAgainstRidgeA3.current < summary.alphaAgainstRidgeA3.previous);
 const n2 = primary.find((row) => row.formula === 'N2');
 assert.equal(n2.response.selected, 'consensus');

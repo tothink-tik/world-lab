@@ -108,7 +108,15 @@ function createStructureView(api) {
         calibrationEntry,
         transferEntry,
         ...(transferEntry
-          ? { fitSource: 'transfer', txSpin: requested === 'transfer' ? '' : '0' }
+          ? {
+              fitSource: 'transfer',
+              txSpin:
+                requested === 'transfer'
+                  ? ''
+                  : requested === 'electronic' && !page.isotopeStudy && page === startPage
+                    ? (api.openSpin ?? '0')
+                    : '0',
+            }
           : {}),
       },
       test: null,

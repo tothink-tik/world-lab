@@ -5,7 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const Audit = require('../src/live-electronic-audit.js');
-const file = path.resolve(__dirname, '../examples/World-Lab-v0.26-sensitivity.csv');
+const file = path.resolve(__dirname, '../examples/World-Lab-v0.27-sensitivity.csv');
+const archived = fs
+  .readFileSync(path.resolve(__dirname, '../examples/World-Lab-v0.26-sensitivity.csv'), 'utf8')
+  .trim()
+  .split(/\r?\n/)
+  .slice(1);
 const profile = { pool: 'extended', kind: 'fundamental', vary: 'joint' };
 const tasks = Audit.plan('sweep', profile);
 const rows = [];
@@ -40,6 +45,13 @@ for (const task of tasks) {
   assert.deepEqual(Audit.score(fold, false), blind);
   if (shown.guardMode === 'consensus') assert.ok(shown.guardFolds > 0 && shown.guardMAE !== null);
   if (shown.guardMode === 'limited') assert.ok(!shown.guardFolds && shown.guardMAE === null);
+  const previous = archived[rows.length].split(',');
+  assert.equal(shown.formula, previous[0]);
+  assert.equal(shown.donors.join(' '), previous[15]);
+  assert.ok(Math.abs(shown.previous - Number(previous[8])) < 1e-6);
+  assert.equal(blind.anisotropyW4, null);
+  assert.equal(blind.previousError, null);
+  assert.ok(Number.isFinite(shown.anisotropyW4) && Number.isFinite(shown.anisotropy));
   rows.push(shown);
   console.log(
     task.caseId,
@@ -56,8 +68,10 @@ const show = (name, batch) => {
   console.log(
     name,
     batch.length,
-    'MAE (Å³) · ridge / v0.26.0 / now',
-    ...[mae(batch, 'ridgeError'), s.baseline, s.current].map((v) => v.toFixed(6)),
+    'MAE (Å³) · ridge / v0.26.0 / v0.26.1 / now',
+    ...[mae(batch, 'ridgeError'), s.baseline, mae(batch, 'previousError'), s.current].map((v) =>
+      v.toFixed(6),
+    ),
     'better / same / worse',
     s.better,
     s.count - s.better - s.worse,
@@ -79,7 +93,15 @@ for (const n of [6, 5, 4])
     rows.filter((r) => r.donors.length === n),
   );
 const results = show('All', rows);
-assert.ok(results.current < 0.02);
+assert.ok(results.current < 0.008);
+assert.ok(results.current < mae(rows, 'previousError'));
+for (const symbol of ['N2', 'CO2']) {
+  const subset = rows.filter((r) => r.formula === symbol);
+  assert.ok(mae(subset, 'error') < mae(subset, 'previousError'));
+}
+const worst = (k) => Math.max(...rows.map((x) => Math.abs(x[k])));
+assert.ok(worst('error') < 0.04 && worst('error') < worst('previousError'));
+console.log('最大偏差 v0.26.1 → now', worst('previousError'), worst('error'));
 const pairs = rows.filter((r) => r.formula === 'N2' && r.removed.includes('CH4'));
 assert.equal(pairs.length, 6);
 assert.ok(pairs.every((r) => Math.abs(r.error) < Math.abs(r.priorError)));

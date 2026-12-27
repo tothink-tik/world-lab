@@ -408,3 +408,23 @@
 #bench .eq-intro{color:#9fd5e6}
 #bench .eq .eq-plus{color:#7fe7cb}
 #bench .eq .eq-minus{color:#ffb978}
+
+/* Electronic response. Widths and ticks are computed from this solve. */
+#bench .eq .eq-verify .xl-controls{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+#bench .eq .eq-verify .xl-controls button{flex:1 1 94px;padding:6px 4px;min-width:0}
+#bench .eq .eq-model button[aria-pressed=true]{background:#154e50;color:#cbfff3;border-color:#6ddcc1}
+#bench .eq .eq-bar{display:grid;grid-template-columns:30px minmax(20px,1fr) 66px;gap:5px;align-items:center;font-size:12px;margin:6px 0}
+#bench .eq .eq-bar>span:last-child{text-align:right;color:#93f7da}
+#bench .eq .eq-span,#bench .eq .eq-track{height:6px;position:relative;border-radius:5px;background:#243d4e}
+#bench .eq .eq-track i{display:block;position:relative;height:100%;border-radius:5px;background:#6cdabc}
+#bench .eq .eq-track b{position:absolute;top:-3px;height:12px;width:2px;background:#ffc087;transform:translateX(-50%)}
+#bench .eq .eq-span{margin:11px 5px 5px;background:linear-gradient(to right,#336784,#4997a1,#336784)}
+#bench .eq .eq-span i{position:absolute;top:-3px;transform:translateX(-50%);width:8px;height:12px;background:#8df3d9;border:1px solid #0c282b;border-radius:3px}
+#bench .eq .eq-scale{display:flex;flex-wrap:wrap;gap:2px;justify-content:space-between;font-size:11px;color:#b0c9db}
+#bench .eq .eq-scale b{font-weight:500;color:#93f7da}
+#bench .eq-verify .eq-grid{grid-template-columns:repeat(4,minmax(max-content,1fr));font-size:11px;column-gap:4px;overflow-x:auto}
+#bench .eq .eq-series{display:block;width:100%;height:auto;margin:4px auto 8px}
+#bench .eq .eq-angles{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px;margin:5px 0}
+#bench .eq .eq-angles label{display:block;min-width:0;color:#a9cbdd;font-size:12px}
+#bench .eq .eq-angles input{box-sizing:border-box;padding:4px 5px;width:100%;min-width:0;display:block;margin-top:4px;color:#caf9f1;font-variant-numeric:tabular-nums}
+#bench .eq .eq-series circle:hover{stroke:#fff;stroke-width:1px}

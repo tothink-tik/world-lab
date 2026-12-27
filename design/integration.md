@@ -36,6 +36,26 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
+### 单重态永久偶极和方向分量 · 1.19 起
+
+[单重态电子对示例](../examples/World-Lab-v0.27-request.json)同时适用于 `POST /v1/isotope` 和 `world_isotope`。示例显式指定 `calibration.spin=1`。`probe.singlet` 可省略，也可填 `"mixed"` 选择低自旋近似、`"pair"` 选择自旋纯电子对解。显式指定的分支不可用时返回错误。这个参数只改变永久偶极及其相关输出，不会强行改变自旋多重度。
+
+```js
+const api = require('./design/interfaces.cjs');
+const q = require('./examples/World-Lab-v0.27-request.json');
+const predict = (singlet, reveal = false) => api.call('world_isotope', {
+  ...q, probe: { ...q.probe, singlet }, reveal
+}).electric.electronic;
+const e = predict('pair');
+console.log(e.field.method, e.field.magnitude, e.reference);
+console.log(e.dipole.pair.s2, e.dipole.pair.occupations.slice(0, 2));
+console.log(e.dipole.weak?.spread, e.dipole.weak?.expanded?.magnitude);
+```
+
+- 默认样例输出约 `pair 1.74191 null`。`field.magnitude` 是永久偶极大小，单位 D。`field.total` 为永久与诱导矢量之和。`field.method` 给出实际采用的算法，`dual` 表示两套 UMP2 矢量取平均。`dipole.weak.bases`、`dipole.pair` 和 `dipole.weak.expanded` 可用性受构型和计算预算限制，读取可选结果前先判空。
+- 线性分子的 `field.axial.predicted`、`scaled` 和 `previous` 是算法输出、等比缩放与前一版本规则的分量对，顺序为沿轴、横向，单位 Å³。`polar.axial.axis` 为分子轴。`reference.axial` 仅在揭示且有匹配来源时提供。无适用轴向数据时相关字段为空。
+- `alpha.response.previous` 在相同供体和几何上复算旧规则。`sensitivity` 给出逐一或成对移除电学供体的范围与最敏感组合。`selected` 新增 `bounded`、`compact`、`extended` 和 `curvature`，分别表示限制越界、低端回退、高端过渡和直接使用能量曲率。严格校验输出的客户端请同步 [OpenAPI](contracts/openapi.json) 或 [MCP 契约](contracts/mcp-tools.json)。[复验说明](../docs/lab-0.27.md)
+
 ### 电子态、联合弛豫与电学学习 · 1.17 起
 
 [完整示例](../examples/World-Lab-v0.26-request.json)可作为 `POST /v1/isotope` 的请求体或 MCP 工具 `world_isotope` 的 `arguments`。使用 `calibration.source="transfer"`。省略 `spin` 沿用 1.16 算法，`spin: 0` 自动比较同一初始构型的两个多重度。偶数电子可指定 1 或 3，奇数电子可指定 2 或 4。场为 V/Å，自填 `probe.moments` 的 `dipole` 使用 D，`probe.data` 的 `alpha` 使用 Å³。只能填写当前训练库内未移除的其他分子。

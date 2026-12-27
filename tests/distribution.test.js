@@ -91,7 +91,16 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
     const scripts = [...entry.matchAll(/<script src="([^"?]+)\?v=([\d.]+)" defer><\/script>/g)];
     const version = require('../package.json').version;
     assert.ok(scripts.length > 45 && scripts.every((m) => m[2] === version));
-    for (const scene of ['cascade', 'transducer', 'incline', 'drive', 'forecast', 'default']) {
+    for (const scene of [
+      'cascade',
+      'transducer',
+      'incline',
+      'drive',
+      'forecast',
+      'default',
+      'electronic',
+      'singlet',
+    ]) {
       const output = spawnSync(
         process.execPath,
         [path.join(root, 'scripts', 'bundle.cjs'), file, '--' + scene],
@@ -99,9 +108,19 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
       );
       assert.equal(output.status, 0, output.stderr);
       const html = fs.readFileSync(file, 'utf8');
-      assert.ok(
-        html.includes(scene === 'default' ? '<body>' : '<body data-open-scene="' + scene + '">'),
-      );
+      if (['electronic', 'singlet'].includes(scene)) {
+        assert.ok(
+          html.includes(
+            '<body data-open-scene="methylene" data-open-pause="150" data-open-study="electronic"',
+          ),
+        );
+        assert.equal(html.includes(' data-open-spin="1">'), scene === 'singlet');
+        assert.ok(html.includes('function createLivePair('));
+      } else {
+        assert.ok(
+          html.includes(scene === 'default' ? '<body>' : '<body data-open-scene="' + scene + '">'),
+        );
+      }
       assert.doesNotMatch(html, /<script src=|<link rel="stylesheet"/);
       const inline = [...html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)];
       assert.equal(inline.length, scripts.length);

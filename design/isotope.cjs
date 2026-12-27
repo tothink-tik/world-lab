@@ -34,8 +34,14 @@ const trainingFormula = pick(...require('../src/live-field-transfer.js').library
 const probeData = list(object({ formula: trainingFormula, alpha: bound(0, 100) }), 10);
 const probeMoments = list(object({ formula: trainingFormula, dipole: bound(0, 100) }), 10);
 const probeAxes = list(bound(-0.02, 0.02), 3, 3);
+const singletMethod = pick('mixed', 'pair');
 const probeQuery = object({});
-Object.assign(probeQuery.properties, { field: probeAxes, data: probeData, moments: probeMoments });
+Object.assign(probeQuery.properties, {
+  field: probeAxes,
+  data: probeData,
+  moments: probeMoments,
+  singlet: singletMethod,
+});
 const poolOptions = {
   spin: int(0, 4),
   pool: pick('core', 'extended'),
@@ -306,6 +312,7 @@ const electric = object({
 });
 // Optional. Older transfer requests do not run an electronic calculation.
 electric.properties.request.properties.moments = probeMoments;
+electric.properties.request.properties.singlet = singletMethod;
 const multiplicity = int(1, 4);
 const tensor = list(vec, 3, 3);
 const stateProps = {
@@ -356,6 +363,47 @@ const regression = object({
   use: bool,
   predicted: maybe,
 });
+const axisPair = list(num, 2, 2);
+const clusterCheck = nullable(
+  object({
+    magnitude: num,
+    vector: vec,
+    frozen: num,
+    step: num,
+    iterations: num,
+    residual: num,
+    t1: num,
+    largest: num,
+  }),
+);
+const pairedSolution = nullable(
+  object({
+    active: int(1, 26),
+    frozen: num,
+    configurations: num,
+    iterations: num,
+    residual: num,
+    energy: num,
+    correction: num,
+    s2: num,
+    occupations: list(num, 26, 1),
+    referenceWeight: num,
+    delta: num,
+    drift: num,
+    vector: vec,
+    magnitude: num,
+  }),
+);
+const mixedBasis = object({
+  basis: pick('response', 'plus'),
+  s2: num,
+  lowering: num,
+  delta: num,
+  drift: num,
+  hf: num,
+  vector: vec,
+  magnitude: num,
+});
 electric.properties.electronic = object({
   rank: object({
     requested: int(0, 4),
@@ -390,6 +438,7 @@ electric.properties.electronic = object({
     diffuse: nullable(vec),
     diffuseMagnitude: maybe,
     disagreement: maybe,
+    pair: pairedSolution,
     weakIssue: nullable(str),
     weak: nullable(
       object({
@@ -400,18 +449,10 @@ electric.properties.electronic = object({
         vector: vec,
         magnitude: num,
         hf: num,
-        cluster: nullable(
-          object({
-            magnitude: num,
-            vector: vec,
-            frozen: num,
-            step: num,
-            iterations: num,
-            residual: num,
-            t1: num,
-            largest: num,
-          }),
-        ),
+        cluster: clusterCheck,
+        expanded: clusterCheck,
+        spread: maybe,
+        bases: list(mixedBasis, 2, 1),
       }),
     ),
   }),
@@ -420,6 +461,7 @@ electric.properties.electronic = object({
       step: num,
       stable: bool,
       linear: bool,
+      axial: nullable(object({ axis: vec, hf: axisPair, mp2: nullable(axisPair) })),
       mean: num,
       matrix: tensor,
       convergence: num,
@@ -433,6 +475,10 @@ electric.properties.electronic = object({
   alpha: regression,
   notes: list(str, 18),
   field: object({
+    method: pick('pair', 'dual', 'mixed', 'diffuse', 'compact'),
+    axial: nullable(
+      object({ predicted: axisPair, scaled: axisPair, previous: axisPair, weight: bound(0, 1) }),
+    ),
     permanent: vec,
     magnitude: num,
     tensor: nullable(tensor),
@@ -441,6 +487,7 @@ electric.properties.electronic = object({
   }),
   reference: nullable(
     object({
+      axial: nullable(object({ components: axisPair, url: str })),
       ground: multiplicity,
       matched: bool,
       url: str,
@@ -472,7 +519,16 @@ const pair = list(num, 2, 2);
 scan.joint = object({
   fixed: num,
   fixedSCS: maybe,
+  surfaces: list(
+    object({ basis: pick('p631', 'plus'), energy: num, s2: num, fixed: maybe, gradient: vec }),
+    2,
+    1,
+  ),
   springs: pair,
+  radial: pair,
+  local: pair,
+  orders: nullable(list(int(1, 3), 2, 2)),
+  prior: pick('multiple', 'both'),
   lengths: pair,
   coupling: vec,
   evaluations: num,
@@ -485,6 +541,17 @@ Object.assign(regression.properties.rows.items.properties, {
   fraction: num,
   offset: num,
 });
+const responseMethod = pick(
+  'raw',
+  'ridge',
+  'combined',
+  'consensus',
+  'limited',
+  'bounded',
+  'curvature',
+  'compact',
+  'extended',
+);
 regression.properties.response = object({
   priorError: maybe,
   combinedError: maybe,
@@ -501,13 +568,26 @@ regression.properties.response = object({
     weight: bound(0, 1),
     folds: int(0, 10),
     mae: maybe,
-    mode: pick('none', 'consensus', 'limited'),
-    reason: nullable(pick('unavailable', 'open', 'polar', 'range', 'evidence', 'validation', 'unchanged')),
+    mode: pick('none', 'consensus', 'limited', 'bounded', 'curvature', 'compact', 'extended'),
+    reason: nullable(
+      pick('unavailable', 'open', 'polar', 'range', 'evidence', 'validation', 'unchanged', 'spin'),
+    ),
     center: maybe,
     edge: maybe,
+    retain: nullable(bound(0, 1)),
     adjustment: num,
   }),
-  selected: pick('raw', 'ridge', 'combined', 'consensus', 'limited'),
+  selected: responseMethod,
+  previous: maybe,
+  sensitivity: nullable(
+    object({
+      runs: int(1, 55),
+      low: num,
+      high: num,
+      changes: int(0, 55),
+      worst: object({ predicted: num, omit: list(trainingFormula, 2, 1), method: responseMethod }),
+    }),
+  ),
   baseline: maybe,
 });
 const inc = object({ cp: num, h: num, s: num });
@@ -683,6 +763,8 @@ function run(args) {
     throw Error('校准双缸需要 calibration');
   if (['learned', 'guarded'].includes(args.device?.source) && !learn)
     throw Error('修正频谱装缸需要 learn=true');
+  if (args.probe?.singlet && args.calibration?.spin === undefined)
+    throw Error('单重态偶极选择需要开启电子态');
   if (args.probe?.moments && args.calibration?.spin === undefined)
     throw Error('偶极训练需要启用电子态');
   if (args.probe && args.calibration?.source !== 'transfer')
@@ -739,7 +821,7 @@ function run(args) {
               : '同位素不同，A 和 B 都用迁移受力。B0 为单独积分的原参数对照。',
             ...(result.electric?.electronic
               ? [
-                  'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan 是固定键长切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。',
+                  'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。',
                 ]
               : []),
             '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献，未向场景施加电场。',

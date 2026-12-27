@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('../src/live-gaussian.js');
+const Pair = require('../src/live-pair.js');
 const Cluster = require('../src/live-cluster.js');
 const S = require('../src/live-scf.js');
 const J = require('../src/live-quantum.js');
@@ -60,6 +61,11 @@ test('H₂ · 1.4 bohr 的单电子积分、双电子积分与基态能量', () 
   const c = Cluster.solve(g, r);
   near(c.triples, 0, 1e-12);
   near(c.energy, -1.13727594, 2e-7);
+  const pair = Pair.solve(g, r);
+  near(pair.energy, c.energy, 2e-9);
+  near(pair.s2, 0, 1e-12);
+  assert.equal(pair.configurations, 3);
+  assert.throws(() => Pair.solve(g, S.solveState(g, 3)), /闭壳层/);
   assert.throws(() => Cluster.solve(g, r, 1), /闭壳层/);
   assert.throws(() => S.solveState(g, 2), /多重度/);
   assert.throws(() => S.solveState(g, 1, { field: [0, NaN, 0] }), /电场/);
@@ -232,7 +238,21 @@ test('CH₂ · 同一初态的两种自旋改变角势，揭示不改变模型�
   assert.equal(p.dipole.weakIssue, null);
   assert.equal(p.mu.rows.length, 0);
   const w = p.dipole.weak;
-  near(p.field.magnitude, 1.42096, 0.001);
+  assert.equal(p.field.method, 'dual');
+  near(w.bases[0].magnitude, 1.42096, 0.001);
+  near(w.bases[1].magnitude, 1.56166, 0.001);
+  assert.deepEqual(
+    w.bases.map((r) => r.basis),
+    ['response', 'plus'],
+  );
+  near(w.spread, 0.1407, 0.001);
+  w.vector.forEach((t, i) => near(t, (w.bases[0].vector[i] + w.bases[1].vector[i]) / 2, 1e-10));
+  near(p.field.magnitude, 1.49131, 0.001);
+  near(w.expanded.magnitude, 1.69644, 0.001);
+  near(w.expanded.magnitude, p.reference.aux.at(-1).value, 0.008);
+  assert.ok(w.expanded.residual < 5e-10);
+  assert.ok(w.bases.every((x) => x.s2 > 0.6 && x.s2 < 0.8 && x.drift < 0.05 && x.delta < 0.005));
+  assert.ok(Math.abs(w.magnitude - p.reference.theory.dipole) < 0.005);
   near(Math.hypot(...p.field.permanent), w.magnitude);
   near(w.s2, 0.71327, 0.002);
   near(w.cluster.magnitude, 1.72838, 0.001);
@@ -298,6 +318,28 @@ test('电子态角势的解析受力等于总势能的负梯度，关闭氮氧�
       assert.equal(s.arms[0].model.settings.armA, undefined);
       const cfg = arm.settings;
       const left = arm.kinds[arms[0]] === 'h' ? 0 : 1;
+      const ref = reveal(s).electric.electronic.reference.equilibrium;
+      assert.equal(s.study.radialModel, 'bondOrder');
+      assert.equal(joint.prior, 'multiple');
+      assert.equal(joint.orders[left], 1);
+      assert.equal(joint.orders[1 - left], 2);
+      near(joint.springs[left], 0);
+      near(joint.springs[1 - left], (joint.local[1 - left] + joint.radial[1 - left]) / 2);
+      near(s.electronic.scan.optimum, ref.angle, 0.05);
+      near(joint.lengths[left], ref.CH, ref.CHUncertainty);
+      near(joint.lengths[1 - left], ref.CO, ref.COUncertainty);
+      assert.deepEqual(
+        joint.surfaces.map((x) => x.basis),
+        ['p631', 'plus'],
+      );
+      const [coarse, diffuse] = joint.surfaces;
+      for (let i = 0; i < 3; i++) {
+        near((coarse.gradient[i] + diffuse.gradient[i]) / 2, 0, i === 2 ? 1e-6 : 1e-4);
+        assert.ok(Math.abs(coarse.gradient[i]) > 1e-5);
+      }
+      const low = s.electronic.scan.points.find((p) => p.angle === s.electronic.scan.optimum);
+      near(low.energy, (coarse.energy + diffuse.energy) / 2, 1e-10);
+      assert.match(X.csv(blind(s)), /derivative_plus_angle/);
       near(cfg.armA, joint.lengths[left] / lengths[left]);
       near(cfg.armB, joint.lengths[1 - left] / lengths[1 - left]);
       near(cfg.mixA, joint.coupling[left]);
@@ -305,6 +347,50 @@ test('电子态角势的解析受力等于总势能的负梯度，关闭氮氧�
         near(saved.settings[key], cfg[key]);
         for (const a of next.arms) near(a.model.settings[key], cfg[key]);
       }
+      const fresh = N.page('键级模型', s.w);
+      fresh.isotopeStudy = structuredClone(s.study);
+      fresh.structureTab = 'isotope';
+      const recovered = I.recoverPage(fresh);
+      near(recovered.electronic.scan.optimum, s.electronic.scan.optimum);
+      // Browser exports differ slightly in finite-difference curvature.
+      const moved = structuredClone(fresh);
+      const initial = moved.edits[0].state;
+      initial.chem.settings.stateK -= 3.6e-7;
+      initial.chem.settings.stateAngle += 1.8e-8;
+      initial.chem.settings.mixA += 1.3e-8;
+      const startCopy = structuredClone(initial);
+      assert.doesNotThrow(() => I.recoverPage(moved));
+      assert.deepEqual(initial, startCopy);
+      for (const change of [
+        (w) => (w.chem.settings.stateK += 0.0001),
+        (w) => (w.chem.settings.stateK = String(w.chem.settings.stateK)),
+        (w) => (w.chem.settings.mixB += 1e-6),
+        (w) => (w.chem.settings.depth += 2e-8),
+        (w) => (w.rules.gravity += 2e-8),
+        (w) => (w.bodies[0].z += 2e-8),
+        (w) => (w.bodies[1].vx += 2e-8),
+        (w) => w.chem.edges.pop(),
+      ]) {
+        const copy = structuredClone(moved);
+        change(copy.edits[0].state);
+        assert.throws(() => I.recoverPage(copy), /初态/);
+      }
+      const oldStudy = structuredClone(s.study);
+      delete oldStudy.radialModel;
+      const original = I.recover(oldStudy);
+      assert.equal(original.study.radialModel, 'both');
+      assert.deepEqual(
+        original.electronic.scan.joint.springs,
+        original.electronic.scan.joint.radial,
+      );
+      near(original.electronic.scan.optimum, 124.420114, 1e-5);
+      const prev = N.page('历史双约束', original.w);
+      prev.isotopeStudy = oldStudy;
+      prev.structureTab = 'isotope';
+      near(I.recoverPage(prev).electronic.scan.optimum, 124.420114, 1e-5);
+      prev.isotopeStudy.radialModel = 'bondOrder';
+      assert.throws(() => I.recoverPage(prev), /初态/);
+      assert.throws(() => I.recover({ ...s.study, radialModel: 'fromFile' }), /约束模型/);
       const copy = D.blank();
       L.place(copy, JSON.parse(JSON.stringify(saved)));
       near(Q.params(copy).mixAB, cfg.mixAB);
@@ -520,7 +606,13 @@ test('快照取自干预后的核坐标，改变键角不回填实验记录', ()
   assert.equal(new Set(rewound.map((r) => r.frame)).size, rewound.length);
   assert.ok(rewound.every((r) => r.frame <= 30));
   const csv = X.traceCSV(rewound).trim().split('\n');
-  assert.ok(csv.every((line) => line.split(',').length === 20));
+  assert.match(csv[0], /dipole_method,pair_mu_D,pair_S2,basis_spread_D,induced_x_D/);
+  assert.ok(csv.every((line) => line.split(',').length === 31));
+  const last = csv.at(-1).split(',').map(Number);
+  for (let j = 0; j < 3; j++) {
+    near(last[24 + j], observed.field.induced[j], 1e-10);
+    near(last[27 + j], observed.field.total[j], 1e-10);
+  }
   assert.equal(csv.length, rewound.length + 1);
   assert.ok(Math.abs(observed.field.magnitude - equilibrium.electronic.field.magnitude) > 0.04);
   for (let i = 0; i < 20; i++) tape.advance();
@@ -600,11 +692,16 @@ test('同位素 · 改用氘不挪用原分子的电子态与光谱表值', () =
 });
 
 test('接口 · 同一套输入给 HTTP 和 MCP 的契约，揭示和导出保留态信息', () => {
-  const n2=A.call('world_isotope',{...request,preset:'nitrogen',target:[14,14],reveal:false});
-  const report=n2.electric.electronic.alpha.response;
-  assert.equal(n2.electric.reference,null);
-  assert.equal(report.selected,'consensus');
-  near(n2.electric.electronic.alpha.predicted,report.beforeGuard+report.guard.adjustment);
+  const n2 = A.call('world_isotope', {
+    ...request,
+    preset: 'nitrogen',
+    target: [14, 14],
+    reveal: false,
+  });
+  const report = n2.electric.electronic.alpha.response;
+  assert.equal(n2.electric.reference, null);
+  assert.equal(report.selected, 'consensus');
+  near(n2.electric.electronic.alpha.predicted, report.beforeGuard + report.guard.adjustment);
   const out = A.call('world_isotope', request);
   assert.equal(out.electric.electronic.rank.winner, 3);
   assert.equal(out.calibration.request.spin, 0);
@@ -624,6 +721,14 @@ test('接口 · 同一套输入给 HTTP 和 MCP 的契约，揭示和导出保�
   near(forced.electric.electronic.dipole.weak.cluster.magnitude, 1.72838, 0.001);
   assert.match(X.csv(forced), /dipole_spin_mixed/);
   assert.match(X.csv(forced), /restricted_triples/);
+  const pairInput = require('../examples/World-Lab-v0.27-request.json');
+  const checked = A.call('world_isotope', pairInput);
+  assert.equal(checked.electric.electronic.field.method, 'pair');
+  near(checked.electric.electronic.field.magnitude, 1.74191, 0.001);
+  assert.deepEqual(checked.electric.gas, forced.electric.gas);
+  near(checked.B.nu, forced.B.nu, 1e-10);
+  assert.throws(() => A.call('world_isotope', { ...request, probe: { singlet: 'pair' } }));
+  assert.throws(() => A.call('world_isotope', { ...pairInput, probe: { singlet: 'raw' } }));
   const custom = A.call('world_isotope', {
     ...request,
     probe: { ...request.probe, moments: [{ formula: 'NH', dipole: 1.8 }] },
@@ -707,10 +812,10 @@ test('本轮四项 · 使用实际复验路径，揭示前隔离真值，改善�
   const profile = Audit.settings(setup().study);
   const rows = [];
   const expected = {
-    CH2: ['dipole', 'D', 1, 1.42096, 1.4942],
-    CHO: ['angle', '°', 2, 124.42011, 119.5],
+    CH2: ['dipole', 'D', 1, 1.49131, 1.4942],
+    CHO: ['angle', '°', 2, 124.46542, 119.5],
     CO2: ['alpha', 'Å³', 1, 2.50705, 2.507],
-    N2: ['alpha', 'Å³', 1, 1.71492, 1.71],
+    N2: ['alpha', 'Å³', 1, 1.70913, 1.71],
   };
   assert.deepEqual(Audit.groups.focus.items.slice().sort(), Object.keys(expected).sort());
   for (const formula of Audit.groups.focus.items) {
@@ -727,8 +832,8 @@ test('本轮四项 · 使用实际复验路径，揭示前隔离真值，改善�
     if (formula === 'CHO') {
       assert.equal(prediction.equilibriumAngle, null);
       assert.equal(prediction.equilibriumSource, null);
-      near(r.equilibriumError, -0.00989, 0.0003);
-      near(r.error, 4.92011, 0.001);
+      near(r.equilibriumError, 0.03542, 0.0003);
+      near(r.error, 4.96542, 0.001);
     }
     assert.equal(r.spin, spin);
     assert.equal(r.unit, unit);
@@ -758,7 +863,11 @@ test('本轮四项 · 使用实际复验路径，揭示前隔离真值，改善�
       if (formula === 'N2') {
         near(r.beforeGuard, 1.72767, 0.00002);
         near(guard.edge, q.polar.curvature.mean);
-        near(r.estimate, (guard.edge + guard.center) / 2);
+        near(v.previous, (guard.edge + guard.center) / 2);
+        near(v.previous, 1.71492, 0.00002);
+        assert.ok(guard.retain > 0 && guard.retain < 0.5);
+        near(r.estimate, guard.edge + (guard.center - guard.edge) * guard.retain);
+        assert.ok(Math.abs(r.error) < Math.abs(r.previousError));
       } else {
         assert.equal(guard.reason, 'unchanged');
         near(r.estimate, v.beforeGuard);
@@ -839,7 +948,8 @@ test('成组留出 · N₂ 和 CO₂ 的参考、自填数据及训练描述符�
   near(sparse.estimate, sparse.raw);
   assert.equal(double.methodAfter, 'consensus');
   near(double.beforeGuard, 1.729, 0.001);
-  near(double.estimate, 1.71558, 0.00002);
+  near(double.previous, 1.71558, 0.00002);
+  near(double.estimate, 1.709325, 0.00002);
   assert.ok(Math.abs(double.error) < Math.abs(double.priorError));
   assert.match(Audit.csv([double]), /N2 CO2/);
   const core = drain(Audit.trial('sparse', 'N2', { ...cfg, pool: 'core', omit: ['CH4'] }));
@@ -904,7 +1014,10 @@ test('去掉 CH₄ 后复算 N₂ · 谱线、偶极和极化率都不得泄漏�
   for (const k of ['reference', 'source', 'error', 'priorError', 'beforeGuardError', 'ridgeError'])
     assert.equal(hidden[k], null);
   near(hidden.beforeGuard, 1.73477, 0.00002);
-  near(hidden.estimate, (hidden.beforeGuard + g.polar.curvature.mean) / 2);
+  near(hidden.previous, (hidden.beforeGuard + g.polar.curvature.mean) / 2);
+  const guard = g.alpha.response.guard;
+  near(hidden.estimate, guard.edge + (guard.center - guard.edge) * guard.retain);
+  near(hidden.estimate, 1.70912, 0.00002);
   const shown = Audit.score(task, true);
   assert.equal(shown.estimate, hidden.estimate);
   assert.ok(Math.abs(shown.error) < Math.abs(shown.priorError));
@@ -915,8 +1028,10 @@ test('去掉 CH₄ 后复算 N₂ · 谱线、偶极和极化率都不得泄漏�
   assert.doesNotMatch(csv, /cccbdb/);
   const other = drain(Audit.trial('alpha', 'H2', {}));
   const vol = I.probe(other.setup).electronic.alpha;
-  assert.equal(vol.response.guard.reason, 'range');
-  near(vol.predicted, vol.response.beforeGuard);
+  assert.equal(vol.response.guard.mode, 'compact');
+  near(vol.response.previous, vol.response.beforeGuard);
+  near(vol.predicted, vol.response.prior);
+  near(vol.predicted, 0.77912, 0.00002);
 });
 test('恢复大量场景 · 未打开的电子态延迟求解，取消保留，篡改拒绝，普通恢复仍严格', () => {
   const setupA = setup('methylene', 1);
@@ -945,7 +1060,7 @@ test('恢复大量场景 · 未打开的电子态延迟求解，取消保留，�
   drain(N.resumeTask(waiting));
   assert.ok(!N.pending(waiting));
   assert.doesNotThrow(() => new N.Tape(waiting));
-  near(I.probe(I.readPage(waiting)).electronic.dipole.weak.magnitude, 1.42096, 0.001);
+  near(I.probe(I.readPage(waiting)).electronic.dipole.weak.magnitude, 1.49131, 0.001);
   assert.throws(() => drain(N.resumeTask(bad)), /初态/);
   assert.ok(N.pending(bad));
   assert.throws(() => new N.Tape(bad), /复算/);
@@ -959,4 +1074,404 @@ test('恢复大量场景 · 未打开的电子态延迟求解，取消保留，�
   assert.throws(() => drain(N.resumeTask(imported)), /初态/);
   assert.throws(() => new N.Tape(imported), /复算/);
   assert.equal(JSON.stringify(tampered), JSON.stringify(doc.pages[2]));
+});
+
+test('电子对 · 两电子极限与有限场闭壳层能量复核', () => {
+  // Full two-electron CI and CCSD must agree for both compressed and
+  // stretched H₂. The second case has sizable double occupation transfer.
+  for (const R of [0.62, 2]) {
+    const g = S.setup(['h', 'h'], [0, 0, 0, 0, 0, R], 'p631');
+    const r = S.solveState(g, 1),
+      v = Pair.solve(g, r);
+    assert.equal(v.frozen, 0);
+    assert.ok(v.residual < 1e-10 && v.correction < 0);
+    near(v.energy, Cluster.solve(g, r).energy, 3e-8);
+    near(
+      v.occupations.reduce((a, b) => a + b, 0),
+      2,
+      1e-10,
+    );
+    if (R > 1) assert.ok(v.occupations[1] > 0.3);
+  }
+  // Golden numbers from the slower unblocked v0.26.1 implementation.
+  // These are implementation regressions, not experimental data.
+  for (const [k, a, b, theta, Eref, Tref] of [
+    ['o', 0.96, 0.98, 104.5, -76.22903004157601, -0.002838648298140181],
+    ['c', 1.09, 1.073, 109, -39.01161793996789, -0.0029512685054769966],
+  ]) {
+    const rad = (theta * Math.PI) / 180;
+    const g = S.setup(
+      [k, 'h', 'h'],
+      [0, 0, 0, a, 0, 0, b * Math.cos(rad), b * Math.sin(rad), 0],
+      'p631',
+    );
+    const ref = S.solveState(g, 1, { field: [0.0002, 0.0008, 0.0001] });
+    const c = Cluster.solve(g, ref, 1);
+    near(c.energy, Eref, 2e-9);
+    near(c.triples, Tref, 2e-10);
+  }
+});
+
+test('CH₂ 单重态 · 切换电子对解后重算当前帧，存档与导出保留算法，旧采样不能覆盖新箭头', () => {
+  const s = setup('methylene', 1);
+  const before = I.probe(s);
+  const sample = drain(I.snapshotTask(s.w, s));
+  assert.equal(sample.field.method, 'dual');
+  const now = I.setProbe(s, { ...before.request, singlet: 'pair' });
+  const q = now.electronic;
+  assert.equal(q.field.method, 'pair');
+  const p = q.dipole.pair;
+  assert.equal(p.active, 22);
+  assert.equal(p.configurations, 253);
+  assert.ok(p.residual < 1e-10 && p.s2 < 1e-9 && p.drift < 0.05 && p.delta < 0.005);
+  near(p.occupations[0], 1.90198, 0.001);
+  near(p.occupations[1], 0.08114, 0.001);
+  near(
+    p.occupations.reduce((a, b) => a + b, 0),
+    2,
+    1e-10,
+  );
+  near(q.field.magnitude, p.magnitude);
+  assert.deepEqual(q.alpha, before.electronic.alpha);
+  assert.deepEqual(q.field.induced, before.electronic.field.induced);
+  assert.equal(X.oriented(s.w, s, now, sample).frame, null);
+  const shot = drain(I.snapshotTask(s.w, s));
+  assert.equal(shot.field.method, 'pair');
+  near(shot.field.magnitude, shot.dipole.pair.magnitude);
+  const pose = X.oriented(s.w, s, now, shot);
+  assert.equal(pose.frame, shot.frame);
+  near(Math.hypot(...pose.permanent), shot.field.magnitude);
+  const rows = X.appendReading([], shot);
+  assert.equal(rows[0].method, 'pair');
+  near(rows[0].pairS2, 0);
+  near(rows[0].pairMu, rows[0].rawMu);
+  assert.match(X.traceCSV(rows), /,pair,/);
+  assert.equal(shot.dipole.weak.expanded, null);
+  assert.ok(!X.csv(blind(s)).includes('TZ2P_FCI'));
+  const csv = X.csv(reveal(s));
+  assert.match(csv, /pair_occupation_22/);
+  assert.match(csv, /restricted_augmented/);
+  const page = N.page('自旋纯电子对', s.w);
+  page.isotopeStudy = s.study;
+  page.structureTab = 'isotope';
+  const restored = I.readPage(N.restore(JSON.parse(JSON.stringify(N.packet(new N.Tape(page))))));
+  assert.deepEqual(I.probe(restored), now);
+  assert.throws(() => I.setProbe(restored, { singlet: 'unknown' }));
+  assert.equal(I.probe(restored).electronic.field.method, 'pair');
+  const back = I.setProbe(restored, { ...restored.study.probe, singlet: 'mixed' });
+  assert.deepEqual(back.electronic.field, before.electronic.field);
+  assert.equal(X.oriented(s.w, s, back, shot).frame, null);
+  const triplet = setup('methylene', 3);
+  assert.throws(() => I.setProbe(triplet, { singlet: 'pair' }), /电子对/);
+  assert.throws(() => I.setProbe(triplet, { singlet: 'mixed' }), /低自旋/);
+});
+
+test('N₂ 与 CO₂ · 静场按当前轴投影，旋转协变、反向、各向异性与均值守恒', () => {
+  const dot = (u, v) => u.reduce((s, x, i) => s + x * v[i], 0);
+  for (const scene of ['nitrogen', 'carbon']) {
+    const s = setup(scene);
+    const read = I.probe(s);
+    const q = read.electronic;
+    assert.equal(q.reference, null);
+    const b = I.probe(s, undefined, true).electronic;
+    assert.deepEqual(q.field, b.field);
+    assert.deepEqual(q.alpha, b.alpha);
+    const { previous, predicted, weight } = q.field.axial;
+    assert.ok(weight > 0.99);
+    near((predicted[0] + 2 * predicted[1]) / 3, q.alpha.predicted, 1e-10);
+    assert.ok(predicted[0] > predicted[1] && predicted[1] > 0);
+    const delta = (r) => r[0] - r[1];
+    const target = delta(b.reference.axial.components);
+    assert.ok(Math.abs(delta(predicted) - target) < Math.abs(delta(previous) - target));
+    const w = structuredClone(s.w);
+    // A general rotation prevents accidental alignment with a global axis.
+    for (const id of s.arms[1].model.ids) {
+      const a = D.byId(w, id),
+        { x, y, z } = a;
+      Object.assign(a, {
+        x: (2 * x - 2 * y + z) / 3 + 5,
+        y: (x + 2 * y + 2 * z) / 3 - 2,
+        z: (-2 * x - y + 2 * z) / 3 + 1,
+      });
+    }
+    const frozen = structuredClone(w);
+    const axis = X.oriented(w, s, read).axis;
+    near(Math.hypot(...axis), 1);
+    for (const i of [0, 1]) {
+      const field = X.alignProbe(axis, [0.003, -0.004, 0], Boolean(i));
+      const length = Math.hypot(...field);
+      near(length, 0.005);
+      near(dot(field, axis), i === 0 ? length : 0);
+      const pose = X.oriented(w, s, I.setProbe(s, { field }));
+      const reverse = X.oriented(w, s, I.setProbe(s, { field: field.map((n) => -n) }));
+      pose.induced.forEach((x, j) => {
+        near(x, (field[j] * predicted[i] * S.debye) / (G.hartree * G.bohr ** 2), 1e-9);
+        near(x, -reverse.induced[j], 1e-12);
+      });
+      assert.deepEqual(w, frozen);
+      near(I.probe(s).gas.alpha, q.alpha.predicted);
+    }
+    assert.doesNotMatch(X.csv(blind(s)), /research-repository/);
+    assert.match(X.csv(reveal(s)), /alpha_anisotropy/);
+    assert.match(X.csv(reveal(s)), /alpha_isotropic/);
+  }
+  assert.throws(() => X.alignProbe([0, 0, 0], [1, 0, 0]));
+  near(Math.hypot(...X.alignProbe([0, 1, 0], [0, 0, 0])), 0.005);
+  near(X.alignProbe([1, 0, 0], [0.02, 0.02, 0.02])[0], 0.02);
+});
+
+test('固定构型删样 · 移除的玩家训练值与目标物都不能影响相应折', () => {
+  const config = { pool: 'extended', kind: 'fundamental', vary: 'joint' };
+  const base = drain(Audit.trial('stability', 'N2', config));
+  const hidden = Audit.stability(base);
+  const visible = Audit.stability(base, true);
+  assert.equal(hidden.length, 64);
+  assert.equal(new Set(hidden.map((r) => r.removed.join(' '))).size, 64);
+  assert.doesNotMatch(Audit.csv(hidden), /cccbdb|arxiv|research-repository/);
+  const changed = drain(
+    Audit.trial('stability', 'N2', {
+      ...config,
+      alpha: [
+        { formula: 'N2', alpha: 18 },
+        { formula: 'CH4', alpha: 4.56 },
+      ],
+    }),
+  );
+  const again = Audit.stability(changed);
+  assert.ok(!changed.setup.study.probe.data.some((d) => d.formula === 'N2'));
+  assert.ok(again.some((r, i) => Math.abs(r.estimate - hidden[i].estimate) > 1e-4));
+  for (const [i, row] of hidden.entries()) {
+    assert.ok(
+      row.error === null &&
+        row.reference === null &&
+        row.source === null &&
+        row.priorError === null,
+    );
+    assert.ok(row.donors.length >= 4 && !row.donors.includes('N2'));
+    near(row.estimate, visible[i].estimate, 1e-12);
+    assert.equal(row.previous, row.baseline);
+    assert.equal(row.previousError, null);
+    assert.equal(row.ridgeError, null);
+    assert.equal(visible[i].previousError, visible[i].priorError);
+    assert.equal(row.guardMode, visible[i].guardMode);
+    assert.ok(Number.isInteger(row.guardFolds));
+    if (row.removed.includes('CH4')) {
+      assert.deepEqual(row.donors, again[i].donors);
+      near(row.estimate, again[i].estimate, 1e-12);
+      near(row.baseline, again[i].baseline, 1e-12);
+    }
+  }
+  const q = I.probe(base.setup).electronic;
+  const s = q.alpha.response.sensitivity;
+  const subset = hidden.filter((r) => r.removed.length <= 2);
+  assert.equal(s.runs, 28);
+  near(Math.min(...subset.map((r) => r.estimate)), s.low, 1e-12);
+  near(Math.max(...subset.map((r) => r.estimate)), s.high, 1e-12);
+  near(
+    subset.find((r) => r.removed.join(' ') == s.worst.omit.join(' ')).estimate,
+    s.worst.predicted,
+  );
+});
+
+test('三维箭头 · 使用已求出的矢量，零场隐藏，放大与截短不改变数值', () => {
+  const a = { permanent: [0.3, -0.4, 0], induced: [0, 0, -0.003] };
+  const p = X.arrow(a, 'permanent');
+  near(p.length, 0.5);
+  near(p.unit[0], 0.6);
+  near(p.unit[1], -0.8);
+  assert.match(p.label, /0\.5000 D/);
+  const e = X.arrow(a, 'induced');
+  near(e.length, 1.2);
+  near(e.magnitude, 0.003);
+  near(e.unit[2], -1);
+  near(X.arrow({ induced: [0, 0, 0.006] }, 'induced').length, 2 * e.length);
+  assert.equal(X.arrow(a, 'off'), null);
+  assert.equal(X.arrow({ induced: [0, 0, 0] }, 'induced'), null);
+  assert.equal(X.arrow(null, 'induced'), null);
+  const far = X.arrow({ permanent: [0, 3, 4] }, 'permanent');
+  assert.ok(far.capped);
+  near(far.length, 2.7);
+  near(far.magnitude, 5);
+  assert.match(far.label, /↑/);
+  assert.deepEqual(a, { permanent: [0.3, -0.4, 0], induced: [0, 0, -0.003] });
+});
+
+test('斜向调场 · 沿场投影、偶极模和偏转角分别满足张量关系，保留实验室坐标', () => {
+  const s = setup('nitrogen');
+  const w = structuredClone(s.w);
+  for (const id of s.arms[1].model.ids) {
+    const a = D.byId(w, id),
+      { x, y, z } = a;
+    Object.assign(a, {
+      x: (2 * x - 2 * y + z) / 3 + 1,
+      y: (x + 2 * y + 2 * z) / 3 - 1,
+      z: (-2 * x - y + 2 * z) / 3,
+    });
+  }
+  const before = structuredClone(w);
+  const axis = X.oriented(w, s, I.probe(s)).axis;
+  const [a, b] = I.probe(s).electronic.field.axial.predicted;
+  const rows = [];
+  const strength = 0.005,
+    factor = S.debye / (G.hartree * G.bohr ** 2);
+  for (const t of [0, 0.1, 9, 15, 20, 30, 45, 59.9, 60, 86, 89.9, 90]) {
+    const field = X.angleProbe(axis, [0, strength, 0], t);
+    const next = I.setProbe(s, { field });
+    assert.ok(X.recordField(rows, w, s, next, null));
+    const r = rows.at(-1),
+      rad = (t * Math.PI) / 180;
+    const c = Math.cos(rad),
+      d = Math.sin(rad);
+    near(r.strength, strength, 1e-12);
+    near(r.angle, t, 1e-9);
+    near(r.projection, strength * factor * (a * c * c + b * d * d), 1e-11);
+    near(r.alpha, a * c * c + b * d * d, 1e-9);
+    near(r.magnitude, strength * factor * Math.hypot(a * c, b * d), 1e-11);
+    near(r.deflection, (180 / Math.PI) * Math.abs(rad - Math.atan2(b * d, a * c)), 1e-7);
+    if (t === 45) {
+      assert.ok(r.magnitude > r.projection);
+      near(r.alpha, (a + b) * 0.5, 1e-9);
+      const opposite = field.map((x) => -x);
+      const pose = X.oriented(w, s, I.setProbe(s, { field: opposite }));
+      const v = X.fieldReading(pose, opposite);
+      near(v.alpha, r.alpha, 1e-12);
+      near(v.angle, 45, 1e-9);
+      near(v.deflection, r.deflection, 1e-9);
+    }
+    assert.equal(r.source, null);
+    assert.equal(r.frame, w.frame);
+    assert.deepEqual(w, before);
+  }
+  assert.equal(rows.length, 12);
+  const saved = X.fieldCSV(rows).trim().split('\n');
+  assert.equal(saved.length, 13);
+  for (const r of saved) assert.equal(r.split(',').length, 45);
+  assert.match(saved[0], /projection_D,deflection_deg,alpha_along_field_A3/);
+  assert.match(saved[1], /equilibrium/);
+  assert.doesNotMatch(saved.join(''), /null|undefined|NaN|cccbdb|research-repository/);
+  assert.match(X.csv(blind(s)), /mu_induced_norm,N2,D,/);
+  const zero = I.setProbe(s, { field: [0, 0, 0] });
+  assert.ok(X.recordField(rows, w, s, zero));
+  const z = rows.at(-1);
+  near(z.magnitude, 0);
+  assert.deepEqual([z.angle, z.deflection, z.alpha, z.projection], [null, null, null, null]);
+  assert.equal(X.fieldCSV(rows).trim().split('\n').at(-1).split(',')[20], '');
+  const snap = drain(I.snapshotTask(w, s));
+  const other = I.setProbe(s, { field: X.angleProbe(axis, [0, 0, 0], 22) });
+  for (let i = 0; i < 70; i++)
+    assert.ok(X.recordField(rows, { ...w, frame: w.frame + i }, s, other, snap));
+  assert.equal(rows.length, 64);
+  assert.equal(rows[0].frame, w.frame + 6);
+  assert.equal(rows.at(-1).source, w.frame);
+  assert.ok(X.recordField(rows, w, s, other, snap));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source, w.frame);
+  near(rows[0].angle, 22, 1e-6);
+  assert.equal(X.recordField(rows, { ...w, chem: null }, s, other, snap), false);
+  assert.equal(rows.length, 1);
+});
+
+test('CO₂ 第 506 步弯曲构型 · 保留实验室张量，用固定端点连线调节方位与反向', () => {
+  const s = setup('carbon');
+  const w = advance(structuredClone(s.w), 506);
+  const rest = I.probe(s);
+  const shot = drain(I.snapshotTask(w, s));
+  assert.equal(shot.frame, 506);
+  assert.ok(rest.electronic.field.axial);
+  assert.ok(shot.field.tensor);
+  assert.equal(shot.field.axial, null);
+  const original = structuredClone(shot);
+  const pose = X.oriented(w, s, rest, shot);
+  assert.equal(pose.frame, 506);
+  assert.match(pose.line.from, /^O/);
+  assert.match(pose.line.to, /^O/);
+  const dot = (u, v) => u.reduce((q, x, i) => q + x * v[i], 0);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++) near(pose.tensor[i][j], shot.field.tensor[i][j], 1e-9);
+  const testRows = [];
+  const add = (field) => {
+    const next = I.setProbe(s, { field });
+    assert.ok(X.recordField(testRows, w, s, next, shot));
+    const r = testRows.at(-1);
+    assert.equal(r.source, 506);
+    assert.deepEqual(r.axial, [null, null]);
+    for (let i = 0; i < 3; i++) {
+      near(
+        r.induced[i],
+        (dot(shot.field.tensor[i], field) * S.debye) / (G.hartree * G.bohr ** 2),
+        1e-11,
+      );
+      near(r.total[i], r.permanent[i] + r.induced[i], 1e-13);
+    }
+    return r;
+  };
+  const adjust = (t, phi) => add(X.angleProbe(pose.axis, [0, 0, 0], t, phi, 0.006));
+  const lat = adjust(90, 0),
+    normal = adjust(90, 90);
+  assert.ok(Math.abs(lat.alpha - normal.alpha) > 1e-6);
+  for (const phi of [0, 45, 90, 125.4, 205, 359, 360]) {
+    const result = adjust(34.5, phi),
+      reverse = add(result.field.map((x) => -x));
+    near(result.angle, 34.5, 1e-8);
+    near(result.azimuth, phi % 360, 1e-7);
+    near(result.strength, 0.006, 1e-12);
+    near(reverse.alpha, result.alpha, 1e-11);
+    assert.equal(result.direction, 1);
+    assert.equal(reverse.direction, -1);
+    for (let j = 0; j < 3; j++) near(result.induced[j], -reverse.induced[j]);
+  }
+  const zero = add([0, 0, 0]);
+  assert.equal(zero.alpha, null);
+  assert.equal(zero.azimuth, null);
+  assert.deepEqual(shot, original);
+  const table = X.fieldCSV(testRows).trim().split('\n');
+  assert.match(table[1], /,,+atom_pair,O\d+,O\d+,/);
+  assert.equal(table.length, testRows.length + 1);
+  for (const row of table) assert.equal(row.split(',').length, 45);
+  assert.doesNotMatch(table.join(''), /NaN|undefined|null/);
+  const t = structuredClone(w);
+  for (const id of s.arms[1].model.ids) {
+    const a = D.byId(t, id);
+    [a.x, a.y, a.z] = [a.z + 1, a.x - 3, a.y + 2];
+  }
+  const rotated = X.oriented(t, s, I.setProbe(s, { field: [0.003, 0.004, 0.001] }), shot);
+  assert.equal(rotated.frame, 506);
+  assert.equal(rotated.line.from, pose.line.from);
+  for (let i = 0; i < 3; i++) {
+    near(rotated.axis[(i + 1) % 3], pose.axis[i], 1e-6);
+    for (let j = 0; j < 3; j++)
+      near(rotated.tensor[(i + 1) % 3][(j + 1) % 3], pose.tensor[i][j], 1e-6);
+  }
+});
+test('精确调场 · 零场不自动替换，拒绝越界角度、强度和非数值', () => {
+  const seed = [0, 0, 0],
+    axis = [2, -1, 1];
+  near(Math.hypot(...X.angleProbe(axis, seed, 0, 0, 0)), 0);
+  near(Math.hypot(...X.angleProbe(axis, seed, 90, 0)), 0.005);
+  for (const phi of [Infinity, null, '25', -1, 360.1, NaN])
+    assert.throws(() => X.angleProbe(axis, seed, 25, phi), /方位/);
+  for (const force of [Infinity, null, '0.01', -1, 0.035, NaN])
+    assert.throws(() => X.angleProbe(axis, seed, 25, 0, force), /场强/);
+});
+
+test('调场输入 · 端点、强度上限与退化数据', () => {
+  const axis = [1, 2, -3],
+    seed = [0.02, -0.02, 0.02];
+  for (const a of [0, 1, 10, 50, 89, 90]) {
+    const field = X.angleProbe(axis, seed, a);
+    assert.ok(field.every((x) => Math.abs(x) <= 0.02));
+    near(Math.max(...field.map(Math.abs)), 0.02);
+    near(X.fieldReading({ axis, induced: field }, field).angle, a);
+  }
+  for (const a of [null, NaN, Infinity, 90.1, -1, '20'])
+    assert.throws(() => X.angleProbe(axis, seed, a));
+  for (const bad of [null, [0, 1], Array(3), [0, NaN, 0], [0, Infinity, 0]]) {
+    assert.throws(() => X.angleProbe(bad, seed, 1));
+    assert.throws(() => X.angleProbe(axis, bad, 1));
+  }
+  assert.equal(X.fieldReading(null, seed), null);
+  assert.equal(X.fieldReading({ axis, induced: null }, seed), null);
+  assert.equal(X.fieldReading({ axis: null, induced: seed }, seed), null);
+  assert.deepEqual(X.angleProbe(axis, seed, 0), X.alignProbe(axis, seed));
+  assert.deepEqual(X.angleProbe(axis, seed, 90), X.alignProbe(axis, seed, true));
 });

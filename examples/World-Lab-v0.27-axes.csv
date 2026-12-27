@@ -1,0 +1,10 @@
+formula,component,HF_A3,MP2_A3,v0261_A3,estimate_A3,W4_A3,old_minus_W4,estimate_minus_W4,source
+CO2,parallel,3.50459,4.09833,3.81746,3.8541,3.9432,-0.12573,-0.0891,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+CO2,transverse,1.70007,1.86171,1.85185,1.83353,1.88936,-0.03751,-0.05582,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+CO2,anisotropy,1.80451,2.23662,1.96562,2.02057,2.05384,-0.08822,-0.03327,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+N2,parallel,2.17777,2.09849,2.2344,2.16045,2.18128,0.05312,-0.02083,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+N2,transverse,1.4183,1.504,1.45517,1.48347,1.50556,-0.05038,-0.02209,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+N2,anisotropy,0.75948,0.59449,0.77922,0.67698,0.67572,0.1035,0.00126,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+CO,parallel,2.22709,2.47236,2.38336,2.38336,2.28501,0.09835,0.09835,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+CO,transverse,1.6733,1.82121,1.79071,1.79071,1.75006,0.04065,0.04065,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
+CO,anisotropy,0.55379,0.65115,0.59265,0.59265,0.53495,0.0577,0.0577,https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/9219610/1.3489113.pdf#page=15
