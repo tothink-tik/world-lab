@@ -76,7 +76,7 @@ const LiveCalibration = (() => {
             'kind',
             'vary',
             'bands',
-            ...(opts.source === 'transfer' ? ['pool', 'omit', 'data'] : []),
+            ...(opts.source === 'transfer' ? ['pool', 'omit', 'data', 'spin'] : []),
           ].includes(k),
       )
     )
@@ -88,6 +88,8 @@ const LiveCalibration = (() => {
       !['depth', 'bend', 'joint'].includes(cfg.vary)
     )
       throw Error('光谱校准选项无效');
+    if (Object.hasOwn(cfg, 'spin') && (!Number.isInteger(cfg.spin) || cfg.spin < 0 || cfg.spin > 4))
+      throw Error('自旋输入为 0 自动选择或指定多重度 1 至 4');
     if (cfg.source === 'custom') {
       cfg.bands = measured(cfg.bands);
     } else if (Object.hasOwn(cfg, 'bands')) throw Error('只有自填光谱可以传入波数');

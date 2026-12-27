@@ -175,7 +175,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  </div><dialog id="ws-dialog" aria-labelledby="ws-dialog-title" aria-describedby="ws-dialog-info">
  <form method="dialog"><strong id="ws-dialog-title"></strong><p id="ws-dialog-info" hidden></p>
  <input maxlength="28" aria-label="页名称" required/>
- <div><button type="button" id="ws-dialog-cancel">取消</button><button type="submit" value="ok">确认</button></div></form></dialog>`;
+ <div><button type="button" id="ws-dialog-cancel">取消</button><button type="submit" value="ok">确认</button></div></form></dialog>
+ <dialog id="ws-recovery" aria-labelledby="ws-recovery-title" aria-describedby="ws-recovery-status">
+ <strong id="ws-recovery-title">复算已保存的电子态</strong>
+ <p id="ws-recovery-name"></p><p id="ws-recovery-status" role="status"></p>
+ <button id="ws-cancel-recovery" type="button">取消复算</button></dialog>`;
   const key = 'world-lab.live.v1';
   const structureKey = 'world-lab.structures.v1';
   let structures = [],
@@ -271,6 +275,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       setItem: (k, v) => localStorage.setItem(k, v),
     },
     key,
+    { deferElectronic: true },
   );
   ({ pages, index, serial } = loaded);
   let fresh = !pages.length;
@@ -300,8 +305,10 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     mass: ['轻重球对照', LiveControls.massScene],
   };
   const tips = {
-    amino: '选「同位素」中的结构迁移。排除目标分子，推演 NH₂ 的弯曲、热容与定压吸热。自由基按固定组成近似。',
-    formyl: '甲酰自由基含两种键。比较它从其他分子借用受力参数前后的每条谱线，化学式按元素顺序记作 CHO。',
+    amino:
+      '选「同位素」中的结构迁移。排除目标分子，推演 NH₂ 的弯曲、热容与定压吸热。自由基按固定组成近似。',
+    formyl:
+      '甲酰自由基含两种键。比较它从其他分子借用受力参数前后的每条谱线，化学式按元素顺序记作 CHO。',
     monoxide: '当前模型用通用的 C–O 通道近似 CO。观察价态简化时的谱线偏差和热容误差。',
     methylene: '从两个 C–H 键推演亚甲基。请检查碳的默认角度与真实分子几何的差异。',
     methyl: '把氢原子增至三个，检验同一模型对甲基自由基的平面外振动和热容推演。',
@@ -613,6 +620,98 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   function clearPairs(w, id) {
     for (const k of Object.keys(w.pairs)) if (k.split('/').includes(String(id))) delete w.pairs[k];
   }
+  // Stored electronic tabs are validated on first use. Never start a
+  // timeline before its regenerated initial conditions have been checked.
+  let recovering = null,
+    pendingEnter = false;
+  function readyIndex(list) {
+    const i = list.findIndex((p) => !N.pending(p));
+    if (i >= 0) return i;
+    return list.push(N.page(nextName())) - 1;
+  }
+  function verifyStudy(page) {
+    if (recovering) return Promise.resolve('另一页正在复算');
+    const box = $('recovery'),
+      status = $('recovery-status');
+    $('recovery-name').textContent = page.name;
+    status.textContent = '正在核对存档和初始条件…';
+    const job = N.resumeTask(page);
+    return new Promise((resolve) => {
+      let stop, frame;
+      const tell = (s) => {
+        status.textContent = s;
+      };
+      const fail = (e) => finish('复算失败，原存档已保留 · ' + e.message);
+      function finish(message = '') {
+        if (recovering !== cancel) return;
+        recovering = null;
+        cancelAnimationFrame(frame);
+        stop?.();
+        job.return();
+        box.oncancel = null;
+        $('cancel-recovery').onclick = null;
+        if (box.open) box.close();
+        resolve(message);
+      }
+      function cancel(e) {
+        e?.preventDefault();
+        finish('已取消复算，原存档已保留');
+      }
+      function next() {
+        if (recovering !== cancel) return;
+        try {
+          const until = performance.now() + 9;
+          do {
+            const part = job.next();
+            if (part.done) return finish();
+            const step = part.value;
+            if (step.stage === 'electronic') {
+              stop = step.run(
+                tell,
+                () => {
+                  stop = null;
+                  if (recovering === cancel) frame = requestAnimationFrame(next);
+                },
+                fail,
+              );
+              return;
+            }
+            tell(
+              '重建训练与受力参数' +
+                (step.formula ? ' · ' + step.formula : '') +
+                (step.step ? ' · 第 ' + step.step + ' 步' : ''),
+            );
+          } while (performance.now() < until);
+          frame = requestAnimationFrame(next);
+        } catch (e) {
+          fail(e);
+        }
+      }
+      recovering = cancel;
+      box.oncancel = cancel;
+      $('cancel-recovery').onclick = cancel;
+      box.showModal();
+      frame = requestAnimationFrame(next);
+    });
+  }
+  async function selectPage(i) {
+    const target = pages[i];
+    if (!target || recovering) return;
+    if (N.pending(target)) {
+      const wasPlaying = playing;
+      pause();
+      desk.holdAuto(true);
+      const message = await verifyStudy(target);
+      desk.holdAuto(false);
+      if (message || !pages.includes(target) || hidden) {
+        pageHeader();
+        if (message) flash(message);
+        if (wasPlaying && !playing && !hidden) control();
+        return;
+      }
+    }
+    open(pages.indexOf(target));
+  }
   function pageHeader() {
     const picker = $('scene-picker');
     picker.replaceChildren(
@@ -620,7 +719,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     );
     picker.onchange = () => {
       const i = picker.selectedIndex;
-      if (i >= 0 && i !== index) open(i);
+      if (i >= 0 && i !== index) selectPage(i);
     };
     $('pages').innerHTML = pages
       .map(
@@ -635,7 +734,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       .querySelectorAll('[data-sheet]')
       .forEach((b) => {
         b.onclick = () => {
-          if (+b.dataset.sheet !== index) open(+b.dataset.sheet);
+          if (+b.dataset.sheet !== index) selectPage(+b.dataset.sheet);
         };
         b.ondblclick = () => rename();
       });
@@ -3014,7 +3113,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                 : '可检验双样本波数和热容'
             : pg().structureTab === 'isotope'
               ? document.querySelector('[data-x="fitSource"]')?.value === 'transfer'
-                ? '点「新页学习并推演」比较原参数与跨物质预测'
+                ? document.querySelector('[data-x="txSpin"]')?.value
+                  ? '点「计算电子态并运行」看自旋、键角和电响应'
+                  : '点「新页学习并推演」比较原参数与跨物质预测'
                 : '可逐个换质量或点「新页校准并运行」'
               : w.chem?.gauge
                 ? '可对比瞬时应力与线性估计'
@@ -3115,12 +3216,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     field.value = target.name;
     box.querySelector('[value="ok"]').textContent = deleting ? '删除此页' : '保存名称';
     box.returnValue = '';
-    box.onclose = () => {
+    box.onclose = async () => {
       box.onclose = null;
       let deleted = false;
       if (box.returnValue === 'ok' && pages.includes(target)) {
         if (deleting) {
           const result = N.removePage(pages, index, target, nextName);
+          if (current === target && N.pending(result.pages[result.index])) {
+            const problem = await verifyStudy(result.pages[result.index]);
+            if (problem) result.index = readyIndex(result.pages);
+          }
           pages = result.pages;
           index = result.index;
           removedPage = result.removed;
@@ -3156,11 +3261,15 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     $('menu').hidden = true;
     const restored = N.restorePage(pages, removedPage);
     pages = restored.pages;
+    index = pages.indexOf(tape.page);
     removedPage = null;
     // Show the recovered frame before resuming any simulation.
     pages[restored.index].running = false;
-    open(restored.index);
-    flash(failed ? '已恢复到当前会话，请导出备份' : '已恢复「' + pg().name + '」及时间轴');
+    const title = pages[restored.index].name;
+    pageHeader();
+    persist();
+    selectPage(restored.index);
+    flash(failed ? '已恢复到当前会话，请导出备份' : '已恢复「' + title + '」及时间轴');
   };
   function showSuggestions(show) {
     $('trials').hidden = !show;
@@ -3292,7 +3401,20 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     try {
       if (f.size > 48000000) throw Error('场景文件超过 48 MB');
       const data = JSON.parse(await f.text());
-      const p = N.restore(data);
+      const p = N.restore(data, { deferElectronic: true });
+      if (N.pending(p)) {
+        const wasPlaying = playing;
+        pause();
+        desk.holdAuto(true);
+        const message = await verifyStudy(p);
+        desk.holdAuto(false);
+        if (message) {
+          if (wasPlaying && !playing && !hidden) control();
+          flash(message);
+          $('file').value = '';
+          return;
+        }
+      }
       delete p.learningId;
       let imported = null,
         warning = '';
@@ -3672,7 +3794,18 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (tape && !hidden) monitor();
   }).observe($('scope'));
   function enter() {
-    if (!hidden) return;
+    if (!hidden || recovering) return;
+    if (!tape && N.pending(pg())) {
+      pendingEnter = true;
+      verifyStudy(pg()).then((message) => {
+        if (!pendingEnter) return;
+        pendingEnter = false;
+        if (message) index = readyIndex(pages);
+        enter();
+        if (message) flash(message);
+      });
+      return;
+    }
     hidden = false;
     if (!tape) {
       open(index);
@@ -3693,6 +3826,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     loop = requestAnimationFrame(tick);
   }
   function leave() {
+    pendingEnter = false;
+    recovering?.();
+    if (!tape) return;
     view.finishInput();
     desk.activate(false);
     pg().running = playing;

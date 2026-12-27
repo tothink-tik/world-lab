@@ -452,8 +452,10 @@ function createChemistryView(api) {
               `<label class="q-field">${label}<input type="number" data-param="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"><small>${unit}</small></label>`,
           )
           .join('')}
+        <label class="q-field">N–O 有效键<select aria-label="氮氧相互作用" data-nitrogen-oxygen><option value="off">关</option><option value="on" ${s.nitrogenOxygen ? 'selected' : ''}>开</option></select></label>
+        ${s.site ? `<p>局部角势 ${s.site.toUpperCase()} · ${s.stateAngle.toFixed(2)}°。恢复默认值会清除此角势。</p>` : ''}
         <div class="q-flex"><button data-act="apply" class="q-main">应用本页</button><button data-act="reset">恢复默认值</button></div>
-        <p>仅影响新增中性原子键。势阱深度为 0 时解除连接。平衡键长决定作用范围，耗散将相对运动能量传给隐式环境。</p>
+        <p>关闭 N–O 相互作用会解除本页已有的氮氧连接，位置和速度保持不变。势阱深度为 0 时解除连接。平衡键长决定作用范围，耗散将相对运动能量传给隐式环境。</p>
         </div>
       </details>
       <details data-box="events"><summary>形成与断开记录</summary><div class="q-block" data-history></div></details>
@@ -862,7 +864,12 @@ function createChemistryView(api) {
           }
           case 'reset':
           case 'apply': {
-            const patch = { ...Q.defaults };
+            const patch = {
+              ...Q.defaults,
+              nitrogenOxygen:
+                b.act === 'apply' && box.querySelector('[data-nitrogen-oxygen]').value === 'on',
+            };
+            if (b.act === 'reset') patch.site = null;
             if (b.act === 'apply')
               for (const input of box.querySelectorAll('[data-param]')) {
                 if (!input.value.trim()) throw Error('请填写全部成键参数');

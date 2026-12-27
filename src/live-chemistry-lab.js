@@ -28,6 +28,8 @@ const LiveChemistryLab = (() => {
     methylidyne: '次甲基自由基 CH · 留出',
     methylene: '亚甲基 CH₂ · 新样本',
     methyl: '甲基自由基 CH₃ · 新样本',
+    nitric: '一氧化氮 NO · 库外自由基',
+    nitro: '二氧化氮 NO₂ · 库外自由基',
   };
   const references = {
     H2O: ['水', 7732185, 'ho', 2, 0.958, 104.4776],
@@ -78,6 +80,8 @@ const LiveChemistryLab = (() => {
         CH: 'ch',
         CH2: 'ch,ch',
         CH3: 'ch,ch,ch',
+        NO: 'no',
+        NO2: 'no,no',
       }[g.formula] ===
         g.bonds
           .map((p) => p.type)
@@ -472,6 +476,11 @@ const LiveChemistryLab = (() => {
           seed(k, a.x, a.y, a.z, b.x, b.y, b.z);
         }
       }
+    } else if (name === 'nitric' || name === 'nitro') {
+      Q.configure(w, { nitrogenOxygen: true });
+      seed('n', 0, 0, 0);
+      if (name === 'nitric') seed('o', 1.28, 0, 0, -0.012);
+      else for (const side of [-1, 1]) seed('o', 0.68, side * 1.02, 0, -0.006, -side * 0.01);
     } else if (name === 'amino') {
       seed('n', 0, 0, 0);
       for (const side of [-1, 1]) seed('h', 0.64, side * 0.86, 0, -0.006, -side * 0.012);
@@ -710,6 +719,17 @@ const LiveChemistryLab = (() => {
       throw Error('放入逐原子 H₂ 前，请在「多体换键」中应用多体规则');
     if (!copy.chem && sample.reaction) Q.react(copy, sample.reaction);
     else Q.configure(copy);
+    if (sample.settings.nitrogenOxygen && !copy.chem.settings.nitrogenOxygen)
+      Q.configure(copy, { nitrogenOxygen: true });
+    if (!w.bodies.some(Q.isAtom) && sample.settings.site && !copy.chem.settings.site) {
+      const { site, stateAngle, stateK, umbrella } = sample.settings;
+      const joint = Object.fromEntries(
+        Q.jointTerms
+          .filter((k) => Object.hasOwn(sample.settings, k))
+          .map((k) => [k, sample.settings[k]]),
+      );
+      Q.configure(copy, { site, stateAngle, stateK, umbrella, ...joint });
+    }
     const added = sample.edges.map((e) => ({
       a: Math.min(map.get(e.a), map.get(e.b)),
       b: Math.max(map.get(e.a), map.get(e.b)),

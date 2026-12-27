@@ -25,6 +25,9 @@ const LiveChemistry = (() => {
     ch: { order: 1, r0: 1.09, depth: 4.3, alpha: 1.93 },
     hn: { order: 1, r0: 1.01, depth: 4.1, alpha: 2.03 },
     co: { order: 2, r0: 1.16, depth: 7.6, alpha: 2.25 },
+    // Optional N–O link for the nitrogen-oxide experiments. Effective single
+    // connection, with mixed N–N and O–O parameters. No electronic bond-order claim.
+    no: { order: 1, r0: (1.1 + 1.21) / 2, depth: Math.sqrt(9.7 * 5.1), alpha: (2.65 + 2.35) / 2 },
     oo: { order: 2, r0: 1.21, depth: 5.1, alpha: 2.35 },
     nn: { order: 3, r0: 1.1, depth: 9.7, alpha: 2.65 },
     cc: { order: 1, r0: 1.54, depth: 3.6, alpha: 1.85 },
@@ -59,7 +62,8 @@ const LiveChemistry = (() => {
     if (!c) return s;
     const inside = ids.filter((id) => c.ids.includes(id)).length;
     if (!inside) return s;
-    if (inside === ids.length) return { ...s, depth: c.depth, bend: c.bend };
+    if (inside === ids.length)
+      return { ...(c.savedSurface ? s : withoutSurface(s)), depth: c.depth, bend: c.bend };
     if (uniform) throw Error('该分子跨越两种受力参数，请先在测振面板统一参数');
     return s;
   }
@@ -68,26 +72,78 @@ const LiveChemistry = (() => {
     if (w.chem.gauge?.ids.some((id) => w.chem.control.ids.includes(id))) delete w.chem.gauge;
     delete w.chem.control;
   }
+  // An angular surface is addressed by the centre and its entire first shell.
+  // A different coordination (e.g. another H has attached) uses the generic law.
+  const jointTerms = ['armA', 'armB', 'mixA', 'mixB', 'mixAB'];
+  function withoutSurface(s) {
+    const { site, stateAngle, stateK, umbrella, armA, armB, mixA, mixB, mixAB, ...rest } = s;
+    return rest;
+  }
+  function siteOf(center, atoms) {
+    return (
+      center.k +
+      atoms
+        .map((a) => a.k)
+        .sort()
+        .join('')
+    );
+  }
   function validSettings(v) {
     return (
-      schema(v, Object.keys(fields)) &&
+      schema(v, [
+        ...Object.keys(fields),
+        ...(v?.nitrogenOxygen === true ? ['nitrogenOxygen'] : []),
+        ...(typeof v?.site === 'string' ? ['site', 'stateAngle', 'stateK', 'umbrella'] : []),
+        ...(v?.armA !== undefined ? jointTerms : []),
+      ]) &&
+      (v.armA === undefined ||
+        (typeof v.site === 'string' &&
+          v.site.length === 3 &&
+          v.site[1] < v.site[2] &&
+          [v.armA, v.armB].every((t) => Number.isFinite(t) && Math.abs(t - 1) <= 0.081) &&
+          [v.mixA, v.mixB, v.mixAB].every((t) => Number.isFinite(t) && Math.abs(t) <= 0.45))) &&
+      (v.site === undefined ||
+        (/^[cn][chno]{2,3}$/.test(v.site) &&
+          Number.isFinite(v.stateAngle) &&
+          v.stateAngle >= 60 &&
+          v.stateAngle <= (v.site.length === 4 ? 120 : 175) &&
+          Number.isFinite(v.stateK) &&
+          v.stateK > 0 &&
+          v.stateK <= 120 &&
+          Number.isFinite(v.umbrella) &&
+          v.umbrella >= 0 &&
+          v.umbrella <= 30 &&
+          (v.umbrella === 0 || (v.site.length === 4 && v.stateAngle === 120)))) &&
       Object.entries(fields).every(
         ([k, [, , min, max]]) => Number.isFinite(v[k]) && v[k] >= min && v[k] <= max,
       )
     );
   }
   function configure(w, patch = {}) {
-    const settings = { ...params(w), ...patch };
+    let settings = { ...params(w), ...patch };
+    if (patch.site === null) settings = withoutSurface(settings);
+    if (patch.site !== undefined && patch.armA === undefined)
+      for (const k of jointTerms) delete settings[k];
+    if (patch.nitrogenOxygen === false) delete settings.nitrogenOxygen;
     if (!validSettings(settings)) throw Error('成键参数超出范围');
     if (
       w.chem?.gauge &&
-      Object.keys(settings).some(
+      Object.keys({ ...params(w), ...settings }).some(
         (k) => !['drag', 'dwell'].includes(k) && params(w)[k] !== settings[k],
       )
     )
       delete w.chem.gauge;
     if (settings.depth !== params(w).depth || settings.bend !== params(w).bend) clearControl(w);
-    w.chem = { ...w.chem, settings, edges: w.chem?.edges || [], pending: w.chem?.pending || [] };
+    let { edges = [], pending = [] } = w.chem || {};
+    if (params(w).nitrogenOxygen && !settings.nitrogenOxygen) {
+      // Remove the disabled links atomically. Other bonds and the nuclear
+      // positions and velocities stay intact. Undo is a normal tape edit.
+      const byId = new Map(w.bodies.map((p) => [p.id, p]));
+      const keep = (e) => kind(byId.get(e.a), byId.get(e.b)) !== 'no';
+      edges = edges.filter(keep);
+      pending = pending.filter(keep);
+    }
+    w.chem = { ...w.chem, settings, edges, pending };
   }
   const key = (a, b) => (a.id < b.id ? a.id + '/' + b.id : b.id + '/' + a.id);
   const kind = (a, b) => (a.k < b.k ? a.k + b.k : b.k + a.k);
@@ -123,7 +179,12 @@ const LiveChemistry = (() => {
     if (g.control !== undefined) {
       const c = g.control;
       if (
-        !schema(c, ['ids', 'depth', 'bend']) ||
+        !schema(c, [
+          'ids',
+          'depth',
+          'bend',
+          ...(c.savedSurface === true ? ['savedSurface'] : []),
+        ]) ||
         !Array.isArray(c.ids) ||
         c.ids.length < 2 ||
         c.ids.length > 12 ||
@@ -153,6 +214,7 @@ const LiveChemistry = (() => {
           !isAtom(b) ||
           (!g.reaction && compactPair(a, b)) ||
           !channels[kind(a, b)] ||
+          (kind(a, b) === 'no' && !g.settings.nitrogenOxygen) ||
           seen.has(key(a, b))
         )
           return false;
@@ -212,7 +274,51 @@ const LiveChemistry = (() => {
       reduced,
     };
   }
-  function angle(a, center, b, s) {
+  // Apply only to this complete two-arm shell. Keep the base pair channel,
+  // binding rules and every other molecule intact. Fade the energy AND its
+  // gradient together outside the neighborhood of the equilibrium bonds.
+  function stretchBend(a, center, b, s, la, lb, u, v, k, err) {
+    const left = a.k < b.k;
+    function arm(atom, r, first) {
+      const ch = channels[kind(atom, center)];
+      const ratio = first ? s.armA : s.armB;
+      const base = well(ch, r, s),
+        shifted = well(ch, r, { ...s, scale: s.scale * ratio });
+      const near = 1.1 * base.r0,
+        span = 0.4 * base.r0;
+      const t = Math.max(0, Math.min(1, (r - near) / span));
+      const stiffness = 2 * ch.depth * s.depth * ch.alpha ** 2;
+      return {
+        x: r - shifted.r0,
+        d: shifted.gradient - base.gradient,
+        energy: shifted.V - base.V,
+        stiffness,
+        mix: (first ? s.mixA : s.mixB) * Math.sqrt(stiffness * k),
+        w: 1 - t * t * (3 - 2 * t),
+        dw: (-6 * t * (1 - t)) / span,
+      };
+    }
+    const p = arm(a, la, left),
+      q = arm(b, lb, !left);
+    const pq = s.mixAB * Math.sqrt(p.stiffness * q.stiffness);
+    const slope = p.x * p.mix + q.x * q.mix,
+      w = p.w * q.w;
+    const e = p.energy + q.energy + slope * err + pq * p.x * q.x;
+    const radialA = w * (p.d + p.mix * err + pq * q.x) + p.dw * q.w * e;
+    const radialB = w * (q.d + q.mix * err + pq * p.x) + q.dw * p.w * e;
+    const g = times(u, radialA),
+      h = times(v, radialB);
+    return {
+      e: e * w,
+      slope: slope * w,
+      gradients: [
+        [a, g],
+        [b, h],
+        [center, times(offset(g, h), -1)],
+      ],
+    };
+  }
+  function angle(a, center, b, s, shell = [a, b]) {
     const l = diff(a, center),
       r = diff(b, center),
       la = norm(l),
@@ -221,8 +327,10 @@ const LiveChemistry = (() => {
     const u = times(l, 1 / la),
       v = times(r, 1 / lb),
       cos = Math.max(-1, Math.min(1, inner(u, v)));
-    const target =
-      center.k === 'o'
+    const local = s.site && s.site === siteOf(center, shell);
+    const target = local
+      ? s.stateAngle
+      : center.k === 'o'
         ? s.waterAngle
         : center.k === 'n'
           ? 106.7
@@ -236,15 +344,18 @@ const LiveChemistry = (() => {
     const da = times(offset(v, u, -cos), 1 / la),
       db = times(offset(u, v, -cos), 1 / lb),
       dc = times(offset(da, db), -1);
-    const k = s.bend * s.depth * (linear ? 7 : 6);
+    const k = s.bend * s.depth * (local ? s.stateK : linear ? 7 : 6);
+    const extra =
+      local && s.armA !== undefined ? stretchBend(a, center, b, s, la, lb, u, v, k, err) : null;
     return {
       a,
       b,
       center,
       target,
       theta: (Math.acos(cos) * 180) / Math.PI,
-      V: k * (linear ? err : 0.5 * err * err),
-      slope: k * (linear ? 1 : err),
+      V: k * (linear ? err : 0.5 * err * err) + (extra?.e ?? 0),
+      slope: k * (linear ? 1 : err) + (extra?.slope ?? 0),
+      ...(extra ? { radial: extra.gradients } : {}),
       vectors: [
         [a, da],
         [b, db],
@@ -261,15 +372,19 @@ const LiveChemistry = (() => {
       for (let j = i + 1; j < arms.length; j++)
         for (let k = j + 1; k < arms.length; k++) {
           const group = [arms[i], arms[j], arms[k]];
-          if (group.reduce((q, p) => q + p.order, 0) !== 4) continue;
           const atoms = group.map((p) => (p.a === center ? p.b : p.a));
+          const law = local ? local(center, ...atoms) : s;
+          const spring =
+            arms.length === 3 && law.umbrella && law.site === siteOf(center, atoms)
+              ? law.umbrella
+              : 0;
+          if (!spring && group.reduce((q, p) => q + p.order, 0) !== 4) continue;
           const r = atoms.map((a) => diff(a, center));
           if (r.some((v) => norm(v) < 1e-6)) continue;
           const u = r.map((v) => times(v, 1 / norm(v)));
           const d = inner(u[0], P.cross(u[1], u[2]));
           const weight = group.reduce((v, p) => v * (p.weight ?? 1), 1);
-          const law = local ? local(center, ...atoms) : s;
-          const fixed = 4 * law.depth * law.bend;
+          const fixed = (spring || 4) * law.depth * law.bend;
           energy += 0.5 * fixed * d * d * weight;
           for (let m = 0; m < 3; m++) {
             const v = P.cross(u[(m + 1) % 3], u[(m + 2) % 3]);
@@ -388,11 +503,18 @@ const LiveChemistry = (() => {
           const a = other(p, center),
             b = other(q, center),
             law = local ? local(a, center, b) : s;
-          const t = angle(a, center, b, law);
+          const t = angle(
+            a,
+            center,
+            b,
+            law,
+            law.site ? active.map((r) => other(r, center)) : undefined,
+          );
           if (!t) continue;
           const weight = p.weight * q.weight;
           p.response += t.V * q.weight;
           q.response += t.V * p.weight;
+          if (t.radial) for (const [o, g] of t.radial) apply(o, g, -weight);
           t.V *= weight;
           t.slope *= weight;
           angular.push(t);
@@ -491,7 +613,10 @@ const LiveChemistry = (() => {
       for (let j = i + 1; j < atoms.length; j++) {
         const a = atoms[i],
           b = atoms[j],
-          c = !w.chem?.reaction && compactPair(a, b) ? null : channels[kind(a, b)];
+          c =
+            (!w.chem?.reaction && compactPair(a, b)) || (!s.nitrogenOxygen && kind(a, b) === 'no')
+              ? null
+              : channels[kind(a, b)];
         if (blocked(a, b)) continue;
         const law = local ? local(a, b) : s;
         if (!c || !law.depth || norm(diff(a, b)) >= 2.12 * c.r0 * s.scale) {
@@ -548,9 +673,10 @@ const LiveChemistry = (() => {
       for (let i = 0; i < ns.length; i++)
         for (let j = i + 1; j < ns.length; j++) {
           const law = local ? local(ns[i], center, ns[j]) : s;
-          const t = angle(ns[i], center, ns[j], law);
+          const t = angle(ns[i], center, ns[j], law, ns);
           if (!t) continue;
           angles.push(t);
+          if (t.radial) for (const [o, g] of t.radial) apply(o, g, -1);
           // Damping along grad(cos θ) conserves total linear and angular momentum.
           let rate = 0,
             inertia = 0;
@@ -769,6 +895,9 @@ const LiveChemistry = (() => {
     active,
     params,
     settingsFor,
+    withoutSurface,
+    jointTerms,
+    siteOf,
     clearControl,
     validSettings,
     configure,

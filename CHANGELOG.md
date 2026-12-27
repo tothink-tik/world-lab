@@ -1,8 +1,20 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=amino&pauseAt=150&study=transfer&fresh=1) · [新版操作手册](docs/lab-0.25.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [新版操作手册](docs/lab-0.26.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.26 · 2026-12-27 · 自由基电子态、可干预键角和电响应
+
+- 从小分子的原子种类和核坐标计算候选自旋、轨道布居和空间对称性。对适用的中心原子做固定键长能量扫描，推得的局部角势直接参与运动。
+- HCO 可联合调整两根键与夹角，保存耦合势和迭代轨迹。指定 CH₂ 单重态时，若发现较低的破缺对称解，另列自旋混合程度、有限场 UMP2 偶极与限制性 CCSD(T) 对照。
+- 极化率增加能量曲率校正。比较两种回归与未校正响应，逐种移除均重做模型选择。支持同组排除 CO₂ 和 N₂、自填标签隔离以及极性供体不足时回退。[四项复验](examples/World-Lab-v0.26-focus.csv) · [成组复验](examples/World-Lab-v0.26-withheld.csv)
+- 增加 NO 与 NO₂ 初态，并在「调整成键规则」提供可选的 N–O 有效键。历史初态默认关闭。
+- 按三轴正负电场求永久偶极与极化率，加入双步长、互易性、正定性和 MP2 能量曲率核对。支持从其他分子的电学数据学习、自填数据、整种移除和保留未校正值。
+- 支持拖动角度后释放、按当前核坐标复算、运行中后台采样、三维方向箭头与 CSV、JSON 导出。目标参考数据只用于揭示和评分。
+- 重开多页工作区时，电子态按页复算，可查看进度、取消和重试。导入场景也会复核初态与训练参数。
+- `world_isotope` 和 `POST /v1/isotope` 增加可选 `calibration.spin`、`probe.moments`。不传自旋参数时，仍可复现 v0.25 的对照。
+- [操作与方法](docs/lab-0.26.md) · [逐例核对](examples/World-Lab-v0.26-validation.json) · [独立理论对照](examples/World-Lab-v0.26-open-shell.csv) · [填写稿](docs/submission-0.26.md)
 
 ## v0.25 · 2026-12-26 · 跨物质学习、定压推演与弱场探针
 

@@ -13,7 +13,10 @@ function createCalorimetryView(api, ui) {
   // Bind controls to the resulting study, not the pre-validation object.
   const study = I.readPage(page).study;
   const electric = createElectricView(api, ui, I.readPage(page));
+  const electronic =
+    study.calibration.spin === undefined ? null : createElectronicView(api, ui, I.readPage(page));
   const tabs = {
+    ...(electronic ? { state: '电子态' } : {}),
     heat: '定压推演',
     electric: '电学探针',
     sources: '训练依据',
@@ -26,10 +29,13 @@ function createCalorimetryView(api, ui) {
     `<label><span>${name} · ${unit}</span><input type="number" aria-label="${name}" data-h="${key}" min="${lo}" max="${hi}" step="any"></label>`;
   const input = (k) => el('txBody').querySelector('[data-h="' + k + '"]');
   const nav = () =>
-    `<div class="tx-nav" aria-label="结构迁移实验">${Object.entries(tabs)
+    `<div class="tx-nav${electronic ? ' tx-state-nav' : ''}" aria-label="结构迁移实验">${Object.entries(
+      tabs,
+    )
       .map(([k, name]) => `<button data-run="tx-${k}" aria-pressed="false">${name}</button>`)
       .join('')}</div>`;
   const body = () => `<div data-x="txBody" class="tx">
+   ${electronic?.html() ?? ''}
    <section data-x="txHeat">
     <div class="xl-controls"><select aria-label="定压推演路径" data-x="txRoute">${['field', 'learned', 'raw'].map((k) => choice(k, routes[k])).join('')}</select>
     <button data-run="tx-invert" title="以当前路径的预测值作为新输入">反向求解</button></div>
@@ -92,6 +98,11 @@ function createCalorimetryView(api, ui) {
     draft.thermalTab = key;
     for (const k of Object.keys(tabs))
       button('tx-' + k).setAttribute('aria-pressed', String(k === key));
+    if (electronic) {
+      el('txState').hidden = key !== 'state';
+      if (key === 'state') electronic.refresh();
+      else electronic.halt();
+    }
     el('txHeat').hidden = key !== 'heat';
     el('txSources').hidden = key !== 'sources';
     el('txElectric').hidden = key !== 'electric';
@@ -315,6 +326,7 @@ function createCalorimetryView(api, ui) {
   }
   function mount() {
     electric.mount();
+    electronic?.mount();
     assign(study.heating);
     el('txMetric').value = draft.txMetric || 'cp';
     el('txRoute').value = draft.txRoute || I.heating(I.readPage(page)).meta.recommended;
@@ -339,16 +351,26 @@ function createCalorimetryView(api, ui) {
         display(current);
       }
     };
-    select(draft.thermalTab || 'heat');
+    select(draft.thermalTab || (electronic ? 'state' : 'heat'));
   }
   function details(report) {
     current = report.heating;
     display(current);
     trend(current);
     evidence(report);
+    if (electronic && !el('txState').hidden) electronic.refresh();
     electric.refresh();
   }
   function click(k, start) {
+    if (k === 'eq-go' || k === 'eq-train') {
+      select('electric');
+      if (k === 'eq-train') {
+        el('epTrain').open = true;
+        el('epTrain').scrollIntoView({ block: 'nearest' });
+      }
+      return true;
+    }
+    if (electronic?.click(k, start)) return true;
     if (electric.click(k)) return true;
     if (!k?.startsWith('tx-')) return false;
     const id = k.slice(3);
@@ -416,5 +438,16 @@ function createCalorimetryView(api, ui) {
     }
     return true;
   }
-  return { nav, body, mount, click, details, stop, live: electric.live };
+  return {
+    nav,
+    body,
+    mount,
+    click,
+    details,
+    stop,
+    live: (w) => {
+      electric.live(w);
+      electronic?.live(w);
+    },
+  };
 }

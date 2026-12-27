@@ -11,6 +11,7 @@ const LiveIsotope = (() => {
   const C = node ? require('./live-calibration.js') : LiveCalibration;
   const Heat = node ? require('./live-calorimetry.js') : LiveCalorimetry;
   const E = node ? require('./live-electric.js') : LiveElectric;
+  const Electronic = node ? require('./live-electronic.js') : LiveElectronic;
   const Q = D.chemistry,
     Nu = Q.Nu,
     F = Q.Fiber;
@@ -161,6 +162,7 @@ const LiveIsotope = (() => {
   function* prepareTask(raw, options = {}, calibration = null) {
     if (calibration === null) return pair(raw, options);
     const { sample } = L.read(raw);
+    if (Object.hasOwn(calibration, 'spin')) sample.settings = Q.withoutSurface(sample.settings);
     const cfg = controls(options);
     validate(sample.atoms, cfg.target === undefined ? suggest(sample.atoms) : cfg.target);
     const fit = yield* C.fitTask(sample, calibration);
@@ -168,13 +170,48 @@ const LiveIsotope = (() => {
     const target = cfg.target ?? suggest(sample.atoms);
     const split = !!fit.transfer && target.every((n, i) => n === Nu.light(sample.atoms[i].k));
     if (fit.transfer) fit.transfer.liveControl = split;
-    const setup = pair(input, cfg, split ? fit.original : null);
+    let base, quantum;
+    if (fit.request.spin !== undefined) {
+      base = pair(sample, cfg);
+      quantum = yield* Electronic.surface(
+        sample,
+        base.arms[0].model,
+        fit.request.spin,
+        input.settings.depth,
+      );
+      if (quantum.scan?.optimum) {
+        const { site, optimum, umbrella } = quantum.scan;
+        const { joint, arms, lengths } = quantum.scan;
+        if (joint) {
+          const first = sample.atoms[arms[0]].k < sample.atoms[arms[1]].k ? 0 : 1;
+          const scale = (i) => joint.lengths[i] / lengths[i];
+          Object.assign(input.settings, {
+            armA: scale(first),
+            armB: scale(1 - first),
+            mixA: joint.coupling[first],
+            mixB: joint.coupling[1 - first],
+            mixAB: joint.coupling[2],
+          });
+        }
+        Object.assign(input.settings, {
+          site,
+          stateAngle: optimum,
+          stateK: quantum.scan.stiffness ?? 6,
+          umbrella,
+        });
+      }
+    }
+    const control = split
+      ? { ...fit.original, ...(sample.settings.site ? { savedSurface: true } : {}) }
+      : null;
+    const setup = pair(input, cfg, control);
+    if (quantum) setup.electronic = yield* Electronic.atRest(quantum, setup.arms[1].model);
     const { study, arms } = setup;
     study.sample = sample;
     study.calibration = fit.request;
     // Identify the same B vibration in the unmodified potential. Do not
     // assume that frequency order is invariant under changes of stiffness.
-    let base = pair(sample, study.options);
+    base ??= pair(sample, study.options);
     const modes = match(arms[1].model.modes, base.arms[1].model.modes);
     const mapping = modes[arms[1].index];
     if (mapping.j !== base.arms[1].index) {
@@ -209,7 +246,7 @@ const LiveIsotope = (() => {
         let without = current;
         if (p.depth !== fit.params.depth || p.bend !== fit.params.bend) {
           const f = D.blank();
-          Q.configure(f, { ...sample.settings, ...p, drag: 0 });
+          Q.configure(f, { ...input.settings, ...p, drag: 0 });
           if (sample.reaction) Q.react(f, sample.reaction);
           const atoms = sample.atoms.map((a, i) => ({
             ...a,
@@ -246,14 +283,28 @@ const LiveIsotope = (() => {
     const input = E.controls(
       query,
       p.model.basis.map((x) => x.formula),
+      !!setup.electronic,
     );
     const key = JSON.stringify([input, !!show]);
     if (key !== p.key || p.heat !== heat) {
-      p.result = E.predict(p.model, input, heat, show);
+      const legacy = E.predict(
+        p.model,
+        input,
+        heat,
+        Electronic.allowed(setup, show),
+        !!setup.electronic,
+      );
+      p.result = setup.electronic
+        ? Electronic.predict(p.model, setup.electronic, legacy, show)
+        : legacy;
       p.key = key;
       p.heat = heat;
     }
     return p.result;
+  }
+  function snapshotTask(w, setup) {
+    if (!setup.electronic) throw Error('请先开启电子态分析');
+    return Electronic.snapshotTask(w, setup, probes.get(setup).model, probe(setup));
   }
   function setProbe(setup, query) {
     const result = probe(setup, query);
@@ -262,6 +313,7 @@ const LiveIsotope = (() => {
   }
   const heaters = new WeakMap();
   function heating(setup, query = setup.study.heating, show = setup.study.revealed) {
+    show = Electronic.allowed(setup, show);
     let heat = heaters.get(setup);
     if (!heat || heat.fit !== setup.fit) {
       heat = { model: Heat.prepare(setup), fit: setup.fit };
@@ -281,7 +333,9 @@ const LiveIsotope = (() => {
     return value;
   }
   function prepare(raw, options = {}, calibration = null) {
-    const it = prepareTask(raw, options, calibration);
+    return complete(prepareTask(raw, options, calibration));
+  }
+  function complete(it) {
     let result;
     do {
       result = it.next();
@@ -430,7 +484,7 @@ const LiveIsotope = (() => {
   const cache = new WeakMap();
   // Pages keep inputs only. Imported labels and measurements cannot replace
   // either the force calculation or the observed trace.
-  function recover(study) {
+  function checkStudy(study) {
     if (
       study?.format !== format ||
       typeof study.revealed !== 'boolean' ||
@@ -440,13 +494,21 @@ const LiveIsotope = (() => {
       !Number.isInteger(study.options.mode)
     )
       throw Error('同位素实验记录格式无效');
-    const result = prepare(study.sample, study.options, study.calibration);
+  }
+  // The browser may yield to the same Worker used when creating a study.
+  // Never restore from a saved result or trust caller-provided predictions.
+  function* recoverTask(study) {
+    checkStudy(study);
+    const result = yield* prepareTask(study.sample, study.options, study.calibration);
     if (Object.hasOwn(study, 'heating')) setHeating(result, study.heating);
     if (Object.hasOwn(study, 'probe')) setProbe(result, study.probe);
     if (Object.hasOwn(study, 'observedB')) setObservation(result, study.observedB);
     result.study.revealed = study.revealed;
     result.study.trained = study.trained;
     return result;
+  }
+  function recover(study) {
+    return complete(recoverTask(study));
   }
   function same(a, b) {
     if (a === b) return true;
@@ -459,7 +521,10 @@ const LiveIsotope = (() => {
     );
   }
   function recoverPage(page) {
-    const result = recover(page.isotopeStudy);
+    return complete(recoverPageTask(page));
+  }
+  function* recoverPageTask(page) {
+    const result = yield* recoverTask(page.isotopeStudy);
     const start = page.edits[0].state;
     if (
       start.frame !== 0 ||
@@ -769,6 +834,7 @@ const LiveIsotope = (() => {
   }
   function summarize(setup, observation, show = setup.study.revealed) {
     const { study, arms, matched } = setup;
+    const ground = Electronic.allowed(setup, show);
     const { T, pressure, mode } = study.options;
     const data = arms.map(({ model: m, index, axis }, i) => {
       const nu = m.spectrum[index];
@@ -793,7 +859,7 @@ const LiveIsotope = (() => {
         gas,
         axis,
         solid,
-        reference: show ? compare(m, study.calibration?.kind) : null,
+        reference: ground ? compare(m, study.calibration?.kind) : null,
       };
     });
     const [a, b] = data;
@@ -802,7 +868,7 @@ const LiveIsotope = (() => {
       options: study.options,
       sourceFrame: study.sample.frame,
       ...(setup.calibration
-        ? { calibration: calibrationSummary(setup, observation.rows, b, show) }
+        ? { calibration: calibrationSummary(setup, observation.rows, b, ground) }
         : {}),
       ...(study.heating ? { heating: heating(setup, study.heating, show) } : {}),
       ...(study.probe ? { electric: probe(setup, study.probe, show) } : {}),
@@ -831,6 +897,7 @@ const LiveIsotope = (() => {
   // labels with explicit isotope matches and within the common 500–1000 K grid.
   const cpReference = Heat.reference;
   function learn(setup, fit = null, show = setup.study.revealed) {
+    show = Electronic.allowed(setup, show);
     const { T, pressure } = setup.study.options;
     // Parallel estimates. The thermal learner was trained on original
     // potentials. Stacking that correction on a fitted field would count
@@ -963,13 +1030,14 @@ const LiveIsotope = (() => {
     const { measurement: m, learning: l, reference: r, gas: g } = e;
     const show = (v, units) => (v == null ? '暂无可靠值' : v.toFixed(5) + ' ' + units);
     return [
-      '弱场探针固定 B 的平衡几何，零场偶极矩 ' +
+      ...Electronic.describe(e),
+      '紧束缚探针固定 B 的平衡几何，零场偶极矩 ' +
         show(e.field?.dipole, 'D') +
         '，当前场诱导分量 ' +
         show(e.field?.magnitude, 'D') +
         '。' +
         (e.field?.open ? '存在部分占据轨道。' : ''),
-      '平均极化率体积，原始 ' +
+      '紧束缚平均极化率体积，原始 ' +
         show(m?.alpha, 'Å³') +
         '，用 ' +
         l.rows.length +
@@ -979,7 +1047,8 @@ const LiveIsotope = (() => {
         (r
           ? '可匹配的表值为 ' + show(r.alpha, 'Å³') + '，永久偶极矩为 ' + show(r.dipole, 'D') + '。'
           : '未使用目标表值。'),
-      '定压过程的相对介电常数只估计诱导电子贡献，' +
+      (e.electronic ? '定压过程采用电子态面板的极化率。' : '') +
+        '定压过程的相对介电常数只估计诱导电子贡献，' +
         (g.initial != null && g.final != null
           ? g.initial.toFixed(8) + ' → ' + g.final.toFixed(8)
           : '缺少适用的极化率') +
@@ -1244,6 +1313,7 @@ const LiveIsotope = (() => {
     setHeating,
     probe,
     setProbe,
+    snapshotTask,
     controls,
     suggest,
     substitute,
@@ -1256,7 +1326,9 @@ const LiveIsotope = (() => {
     point,
     samplePoint,
     measure,
+    checkStudy,
     recover,
+    recoverPageTask,
     recoverPage,
     readPage,
     trace,

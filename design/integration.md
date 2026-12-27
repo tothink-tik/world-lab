@@ -36,6 +36,27 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
+### 电子态、联合弛豫与电学学习 · 1.17 起
+
+[完整示例](../examples/World-Lab-v0.26-request.json)可作为 `POST /v1/isotope` 的请求体或 MCP 工具 `world_isotope` 的 `arguments`。使用 `calibration.source="transfer"`。省略 `spin` 沿用 1.16 算法，`spin: 0` 自动比较同一初始构型的两个多重度。偶数电子可指定 1 或 3，奇数电子可指定 2 或 4。场为 V/Å，自填 `probe.moments` 的 `dipole` 使用 D，`probe.data` 的 `alpha` 使用 Å³。只能填写当前训练库内未移除的其他分子。
+
+```js
+const api = require('./design/interfaces.cjs');
+const q = require('./examples/World-Lab-v0.26-request.json');
+const run = (spin, reveal) => api.call('world_isotope', {
+  ...q, calibration: { ...q.calibration, spin }, reveal
+}).electric.electronic;
+const blind = run(1, false);
+const scored = run(1, true);
+console.log(blind.field.magnitude, blind.reference, scored.reference.theory.dipole);
+console.log(scored.dipole.weak?.s2, scored.dipole.weak?.cluster?.magnitude);
+```
+
+- `rank` 给出候选和选定多重度，`state` 保留选定态的布居、空间对称性和自旋诊断。`scan.joint` 仅适用于两臂不同且联合求解通过的中心，带两根键的平衡长度、混合曲率和下降历史，顺序见 `scan.arms`。角度单位为度。`scan.fallback` 记录拒绝原因。
+- `dipole.weak` 单列低自旋破缺对称分支。`state.s2` 是原行列式，`dipole.weak.s2` 是替代分支，两者不可混用。`weak.cluster` 为独立的有限基限制性 CCSD(T) 结果。`field.permanent` 和 `field.tensor` 是实际使用的矢量与张量。
+- `alpha.response` 包含原残差回归、联合校正、内层误差与最后采用的方案。`alpha.rows[].without` 每次都移除一整种供体后重新选模型。`calibration.omit` 可排除多种供体，当前目标默认排除，勿重复填写。以 CO₂ 为目标时加 `omit: ["N2"]`，以 N₂ 为目标时加 `omit: ["CO2"]`。
+- 未揭示时，目标参考为空。揭示后，已知基态与选定态不匹配时仍隔离基态数据。`electronic.reference.theory` 和 `aux` 是分开的理论及目录对照，`equilibrium` 单列匹配的 HCO 光谱平衡结构，均不写回训练。复验用 `npm run check:electronic`。
+
 ### 跨物质学习与性质推演 · 1.16 起
 
 在 [NH₂ 请求](../examples/World-Lab-v0.25-request.json)中设置 `calibration.source="transfer"`。复用 `POST /v1/isotope` 或 `world_isotope`。前者沿用本机服务的鉴权方式，后者把相同 JSON 放进 `arguments`。下例直接在进程内调用同一实现，先存预测，再揭示参考。

@@ -24,6 +24,7 @@ const settings = optional(
     Object.entries(D.chemistry.fields).map(([k, [, , min, max]]) => [k, limit(min, max)]),
   ),
 );
+settings.properties.nitrogenOxygen = flag;
 const input = optional(
   { steps: int(1, 1200) },
   {

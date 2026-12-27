@@ -23,11 +23,18 @@ function createElectricView(api, ui, setup) {
    <details class="xl-source"><summary>训练依据与逐种移除</summary><div data-x="epLearn"></div>
     <button data-run="ep-save">导出电学训练 CSV</button>
    </details>
-   <details class="xl-source"><summary>用自己的其他物质数据训练</summary>
+   <details class="xl-source" data-x="epTrain"><summary>用自己的其他物质数据训练</summary>
     <p>每行写分子式和极化率体积 Å³。覆盖对应训练值，目标及已移除物质不可用。自填数据未经核实。</p>
     <p data-x="epAllowed"></p>
     <textarea aria-label="其他物质极化率" data-x="epData" maxlength="1024" rows="3" placeholder="H2O,1.501"></textarea>
-    <div class="xl-controls"><button data-run="ep-fit">更新极化率学习</button><button data-run="ep-reset">恢复参考训练</button></div>
+    ${
+      setup.electronic
+        ? `<p>也可填写其他物质的永久偶极大小，单位 D。每行一组，用逗号隔开。内层复验改善时才采用比例校正。</p>
+     <p data-x="epMomentAllowed"></p>
+     <textarea aria-label="其他物质永久偶极" data-x="epMoments" maxlength="1024" rows="3" placeholder="H2O,1.857"></textarea>`
+        : ''
+    }
+     <div class="xl-controls"><button data-run="ep-fit">${setup.electronic ? '更新两项学习' : '更新极化率学习'}</button><button data-run="ep-reset">恢复参考训练</button></div>
     <p data-x="epFitStatus" role="status"></p>
    </details>
    <div data-x="epGas"></div>
@@ -43,6 +50,13 @@ function createElectricView(api, ui, setup) {
       (f) => f !== setup.arms[1].model.formula && !req.omit.includes(f),
     );
     el('epAllowed').textContent = '可用分子式 ' + labels.join('、');
+    if (setup.electronic) {
+      el('epMomentAllowed').textContent =
+        '可用分子式 ' + (E.momentDonors(labels).join('、') || '无');
+      el('epMoments').value = (study.probe.moments ?? [])
+        .map((d) => d.formula + ',' + d.dipole)
+        .join('\n');
+    }
     for (let i = 0; i < 3; i++) {
       box(i).oninput = () => edit(false);
       box(i).onchange = () => edit(true);
@@ -70,7 +84,7 @@ function createElectricView(api, ui, setup) {
       .join('');
     put(
       'epNow',
-      `<div class="ep-heading">实时 · 第 ${w.frame} 步 <small>电荷变化 Δq / e</small></div>${label}` +
+      `<div class="ep-heading">紧束缚 · 第 ${w.frame} 步 <small>电荷变化 Δq / e</small></div>${label}` +
         row('诱导偶极 |Δμ|', value(f.magnitude, 7) + ' D') +
         row('瞬时零场 |μ|', value(f.dipole, 6) + ' D'),
     );
@@ -87,7 +101,23 @@ function createElectricView(api, ui, setup) {
         : '对照值随实验一起揭示。';
     put(
       'epPrediction',
-      row('零场偶极矩 · D', value(f?.dipole)) +
+      (r.electronic
+        ? row('电子态 · 永久偶极 D', value(r.electronic.field.magnitude)) +
+          row(
+            '电子态 · 诱导偶极 D',
+            value(r.electronic.field.induced ? Math.hypot(...r.electronic.field.induced) : null, 7),
+          ) +
+          row(
+            '诱导 XYZ · D',
+            r.electronic.field.induced?.map((x) => signed(x, 6)).join(' / ') ?? '—',
+          ) +
+          row('电子态 · 平均 αᵥ Å³', value(r.gas.alpha)) +
+          (ref?.alpha != null && r.gas.alpha != null
+            ? row('电子态偏差 · Å³', signed(r.gas.alpha - ref.alpha, 4))
+            : '') +
+          '<div class="ep-heading">紧束缚基线 · 同一构型</div>'
+        : '') +
+        row('零场偶极矩 · D', value(f?.dipole)) +
         (ref?.dipole != null ? row(link(ref.dipoleUrl, '偶极矩参考 · D'), value(ref.dipole)) : '') +
         row('三轴平均 αᵥ · Å³', value(m?.alpha)) +
         row('跨物质学习 · Å³', value(t?.predicted)) +
@@ -95,7 +125,7 @@ function createElectricView(api, ui, setup) {
         (ref?.alpha != null && t
           ? row('预测 − 参考 · Å³', signed(t.predicted - ref.alpha, 4))
           : '') +
-        `<p>${note} ${f?.open ? '部分占据轨道，未求解自旋。' : ''}${m?.stable ? '' : '三轴响应不可用或差分未收敛。'}${!t ? '训练不足、元素缺失或响应无效，暂停学习修正。' : ''}</p>`,
+        `<p>${note} ${f?.open ? '紧束缚基线有部分占据轨道，不分辨自旋。' : ''}${m?.stable ? '' : '三轴响应不可用或差分未收敛。'}${!t ? '训练不足、元素缺失或响应无效，暂停学习修正。' : ''}</p>`,
     );
     const matrix = m?.tensor;
     put(
@@ -124,7 +154,12 @@ function createElectricView(api, ui, setup) {
     put(
       'epGas',
       `<div class="ep-heading">气体电子响应 <small>${value(g.pressure, 2)} kPa</small></div>` +
-        row('αᵥ 来源', { raw: '三轴平均', learned: '跨物质学习', none: '未推演' }[g.source]) +
+        row(
+          'αᵥ 来源',
+          { electronic: '电子态面板', raw: '三轴平均', learned: '跨物质学习', none: '未推演' }[
+            g.source
+          ],
+        ) +
         row('εᵣ · ' + value(g.start, 2) + ' K', value(g.initial, 8)) +
         row('εᵣ · ' + value(g.end, 2) + ' K', value(g.final, 8)),
     );
@@ -153,13 +188,31 @@ function createElectricView(api, ui, setup) {
       const reset = k === 'ep-reset';
       try {
         const data = reset ? [] : E.parse(el('epData').value);
-        const r = I.setProbe(setup, { field: study.probe.field, data });
+        const moments = setup.electronic && !reset ? E.parse(el('epMoments').value, true) : [];
+        const r = I.setProbe(setup, {
+          field: study.probe.field,
+          data,
+          ...(moments.length ? { moments } : {}),
+        });
+        if (reset && setup.electronic) el('epMoments').value = '';
         if (reset) el('epData').value = '';
         el('epFitStatus').textContent =
-          (reset ? '恢复参考训练。' : '已用 ' + data.length + ' 行自填数据重新训练。') +
+          (reset
+            ? '恢复参考训练。'
+            : '已用 ' + (data.length + moments.length) + ' 行自填数据重新训练。') +
           'B 的 αᵥ 为 ' +
-          value(r.learning.trained?.predicted) +
-          ' Å³。';
+          value(r.electronic ? r.gas.alpha : r.learning.trained?.predicted) +
+          ' Å³。' +
+          (r.electronic
+            ? '永久偶极为 ' +
+              value(r.electronic.field.magnitude) +
+              ' D，' +
+              (r.electronic.dipole.weak
+                ? '低自旋分支使用直接计算值。'
+                : r.electronic.mu.use
+                  ? '采用校正。'
+                  : '内层复验未支持校正，保留直接计算值。')
+            : '');
         api.persist();
         refresh();
       } catch (err) {

@@ -1,7 +1,7 @@
 'use strict';
 // Orthogonal valence-only tight binding. All energies including the effective H site
 // are illustrative on-site / hopping parameters, not measured orbital energies.
-const LiveValence = (() => {
+function createLiveValence() {
   const sites = {
     h: { n: 1, s: -11.5 },
     c: { n: 4, s: -19, p: -10.2 },
@@ -346,5 +346,6 @@ const LiveValence = (() => {
     return value;
   }
   return { sites, orbitals, limit, diagonalize, solve, probe, components, correction, amplitude };
-})();
+}
+const LiveValence = createLiveValence();
 if (typeof module !== 'undefined' && module.exports) module.exports = LiveValence;

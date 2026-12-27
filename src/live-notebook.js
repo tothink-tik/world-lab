@@ -28,7 +28,9 @@ const LiveNotebook = (() => {
         ? {
             chem: {
               settings: { ...w.chem.settings },
-              ...(w.chem.control ? { control: { ...w.chem.control, ids: [...w.chem.control.ids] } } : {}),
+              ...(w.chem.control
+                ? { control: { ...w.chem.control, ids: [...w.chem.control.ids] } }
+                : {}),
               ...(w.chem.gauge ? { gauge: { ...w.chem.gauge, ids: [...w.chem.gauge.ids] } } : {}),
               ...(w.chem.reaction ? { reaction: { ...w.chem.reaction } } : {}),
               edges: w.chem.edges.map((e) => ({ ...e })),
@@ -90,8 +92,18 @@ const LiveNotebook = (() => {
   function lookup(page, o) {
     return o?.origin || page.refs[stamp(o?.born, o?.id)];
   }
+  // Defer only the expensive electronic solve on local UI loads. The
+  // pending marker lives outside the notebook and cannot be serialized.
+  const pendingStudies = new WeakSet();
+  const pending = (page) => pendingStudies.has(page);
+  function* resumeTask(page) {
+    if (!pending(page)) return;
+    yield* isotope().recoverPageTask(page);
+    pendingStudies.delete(page);
+  }
   class Tape {
     constructor(p) {
+      if (pending(p)) throw Error('请先完成电子态存档复算');
       this.page = p;
       this.states = [];
       this.recent = new Set();
@@ -416,7 +428,7 @@ const LiveNotebook = (() => {
       ...(o.k === 'm' ? { bond: o.bond, rv: o.rv, a: o.a, ry: o.ry, angular: o.angular } : {}),
     };
   }
-  function validate(p) {
+  function validate(p, defer = null) {
     const fail = () => {
       throw Error('场景数据不完整或格式不符');
     };
@@ -673,7 +685,16 @@ const LiveNotebook = (() => {
       )
     )
       delete p.structureTab;
-    if (p.isotopeStudy != null) isotope().recoverPage(p);
+    if (p.isotopeStudy != null) {
+      const cfg = p.isotopeStudy.calibration;
+      if (defer === pendingStudies && cfg?.source === 'transfer' && Object.hasOwn(cfg, 'spin')) {
+        isotope().checkStudy(p.isotopeStudy);
+        pendingStudies.add(p);
+      } else {
+        isotope().recoverPage(p);
+        pendingStudies.delete(p);
+      }
+    }
     if (p.materialStudy != null) p.materialStudy = thermal().restore(p.materialStudy, p.end);
     if (p.bondStudy != null) p.bondStudy = stretch().restore(p);
     if (p.impact != null) p.impact = Impact.restore(p.impact);
@@ -686,7 +707,7 @@ const LiveNotebook = (() => {
   }
   // A bad page should not replace a whole workspace on the first autosave.
   // Keep the original JSON before continuing, or stay in session-only mode.
-  function loadWorkspace(storage, key) {
+  function loadWorkspace(storage, key, { deferElectronic = false } = {}) {
     const result = { pages: [], index: 0, serial: 1, skipped: 0, protected: false };
     let raw;
     try {
@@ -700,7 +721,7 @@ const LiveNotebook = (() => {
       if (!Array.isArray(data.pages)) throw Error();
       for (const [at, p] of data.pages.entries()) {
         try {
-          const page = validate(p);
+          const page = validate(p, deferElectronic ? pendingStudies : null);
           if (at === data.index) result.index = result.pages.length;
           result.pages.push(page);
         } catch {
@@ -1368,15 +1389,17 @@ const LiveNotebook = (() => {
         : null,
     };
   }
-  function restore(bundle) {
+  function restore(bundle, { deferElectronic = false } = {}) {
     if (bundle?.version !== version) throw Error('请打开世界实验室导出的场景 JSON');
-    return validate(structuredClone(bundle.page));
+    return validate(structuredClone(bundle.page), deferElectronic ? pendingStudies : null);
   }
   return {
     version,
     snapshot,
     initialPage,
     loadWorkspace,
+    pending,
+    resumeTask,
     contactFork,
     stamp,
     lookup,

@@ -843,9 +843,13 @@ function createSpaceCanvas(canvas, api) {
       !control ||
       control.page !== tape.page ||
       !tape.page.isotopeStudy ||
-      tape.page.edits.some((e) => e.state.frame > 0 && e.state.frame <= w.frame)
+      (!control.setup.electronic &&
+        tape.page.edits.some((e) => e.state.frame > 0 && e.state.frame <= w.frame))
     )
       return false;
+    const electronic = control.setup.electronic;
+    const edited =
+      electronic && tape.page.edits.some((e) => e.state.frame > 0 && e.state.frame <= w.frame);
     for (const [i, { model, ref }] of control.setup.arms.entries()) {
       const atoms = model.ids.map((id) => D.byId(w, id));
       if (!atoms.every(Boolean) || atoms.some((a) => omitted.has(a.id))) return false;
@@ -855,8 +859,18 @@ function createSpaceCanvas(canvas, api) {
       const y =
         Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
       if (opt.labels || opt.level === 'atom') {
-        const side=control.setup.calibration?.fit.transfer?.liveControl ? (i?'B · 迁移  ':'A · 原参数  '):(i?'B   ':'A   ');
-        const name = side + model.label;
+        const side = control.setup.calibration?.fit.transfer?.liveControl
+          ? i
+            ? 'B · 迁移  '
+            : 'A · 原参数  '
+          : i
+            ? 'B   '
+            : 'A   ';
+        const angle = electronic?.scan && LiveElectronic.liveAngle(w, model, electronic.scan);
+        const name =
+          (edited ? (i ? 'B · ' : 'A · ') : side) +
+          model.label +
+          (angle != null && W > 480 ? '  ' + angle.toFixed(1) + '°' : '');
         ctx.save();
         ctx.font = 'bold 14px "Segoe UI",sans-serif';
         const width = ctx.measureText(name).width + 22;
@@ -873,7 +887,48 @@ function createSpaceCanvas(canvas, api) {
         text(name, { x, y }, tint, 14, 'center', true);
         ctx.restore();
       }
-      if (!control.arrows || opt.level === 'micro') continue;
+      if (
+        i === 1 &&
+        electronic &&
+        control.vector &&
+        control.vector !== 'off' &&
+        opt.level !== 'micro'
+      ) {
+        const vector = LiveElectronic.oriented(
+          w,
+          control.setup,
+          LiveIsotope.probe(control.setup),
+          control.point,
+        );
+        const v = vector?.[control.vector];
+        const magnitude = v && Math.hypot(...v);
+        if (magnitude > 1e-5) {
+          const origin = V(...vector.centre);
+          const axis = times(V(...v), 1 / magnitude);
+          const a = proj(origin),
+            b = proj(offset(origin, axis, 1.42));
+          const size = Math.hypot(b.x - a.x, b.y - a.y);
+          const tint = control.vector === 'induced' ? '#ceabff' : '#8fd9ff';
+          if (size > 5 && size < 2 * Math.max(W, H)) {
+            const dx = (b.x - a.x) / size,
+              dy = (b.y - a.y) / size;
+            const wing = (s) => ({ x: b.x - 9 * dx + 4 * s * dy, y: b.y - 9 * dy - 4 * s * dx });
+            const pts = [wing(1), b, wing(-1)];
+            line([a, b], '#061929', 5, 0.86);
+            line([a, b], tint, 2.2);
+            line(pts, '#061929', 5, 0.9);
+            line(pts, tint, 2.5);
+            dot(a, 2.8, tint);
+            const pos = { x: b.x + 15 * dy, y: b.y - 15 * dx };
+            ctx.save();
+            ctx.fillStyle = '#07192de0';
+            ctx.fillRect(pos.x - 14, pos.y - 10, 28, 20);
+            text(control.vector === 'induced' ? 'Δμ' : 'μ', pos, tint, 13, 'center', true);
+            ctx.restore();
+          }
+        }
+      }
+      if (edited || !control.arrows || opt.level === 'micro') continue;
       for (const [j, atom] of atoms.entries()) {
         const base = V(...ref.slice(3 * j, 3 * j + 3)),
           from = proj(base);
@@ -1512,7 +1567,7 @@ function createSpaceCanvas(canvas, api) {
       if (
         D.chemistry.isAtom(o) &&
         D.chemistry.active(w) &&
-        (W < 510 || H < 290 || (twins && !sel)) &&
+        (W < 510 || H < 290 || (twins && (!sel || opt.twinMotion?.setup.electronic))) &&
         opt.level === 'atom'
       )
         continue;

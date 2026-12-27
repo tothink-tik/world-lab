@@ -1,0 +1,5 @@
+formula,property,unit,referenceType,spin,spatial,baseline,raw,estimate,reference,error,rawError,priorError,source,correction,donors,methodBefore,methodAfter,excluded,momentS2,clusterD,methodWarning,equilibriumAngle,equilibriumError,equilibriumSource
+N2,alpha,Å³,NIST,1,Σg⁺,1.73328,1.671454,1.728999,1.71,0.018999,-0.038546,0.02328,https://cccbdb.nist.gov/pollistx.asp,true,H2O CH4 NH3 O2 CH2O H2,HF_ridge,combined,N2 CO2,,,,,,
+CO2,alpha,Å³,NIST,1,Σg⁺,2.386711,2.301577,2.512509,2.507,0.005509,-0.205423,-0.120289,https://cccbdb.nist.gov/pollistx.asp,true,H2O CH4 NH3 O2 CH2O H2,HF_ridge,combined,N2 CO2,,,,,,
+N2,alpha,Å³,NIST,1,Σg⁺,1.671454,1.671454,1.671454,1.71,-0.038546,-0.038546,-0.038546,https://cccbdb.nist.gov/pollistx.asp,false,H2O NH3 CH2O,HF_ridge,raw,N2 CO2 CH4 O2 H2,,,,,,
+CO2,alpha,Å³,NIST,1,Σg⁺,2.301577,2.301577,2.301577,2.507,-0.205423,-0.205423,-0.205423,https://cccbdb.nist.gov/pollistx.asp,false,H2O NH3 CH2O,HF_ridge,raw,N2 CO2 CH4 O2 H2,,,,,,

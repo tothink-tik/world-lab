@@ -57,7 +57,9 @@ function createIsotopeView(api, ui) {
     if (target === el('source')) draft.source = target.value;
     if (target === el('twinMetric')) draft.metric = target.value;
   }
-  const config = page.isotopeStudy?.options || I.defaults;
+  const config =
+    page.isotopeStudy?.options ||
+    (draft.txSpin === '0' ? { ...I.defaults, stop: 2100 } : I.defaults);
   const table = (a, b, parts) => `<div class="ix-grid">
     <span></span><b>A · ${a}</b><b>B · ${b}</b>
     ${parts.map(([title, x, y]) => `<span>${title}</span><span>${x}</span><span>${y}</span>`).join('')}
@@ -505,7 +507,13 @@ function createIsotopeView(api, ui) {
       return;
     }
     const arrows = button('arrows').getAttribute('aria-pressed') === 'true';
-    opt.twinMotion = { page, setup, arrows };
+    opt.twinMotion = {
+      page,
+      setup,
+      arrows,
+      point: draft.singlePoint,
+      vector: draft.vector ?? 'permanent',
+    };
     if (split) button('unify').hidden = !latest.w.chem?.control;
     button('learnTwin').textContent = running
       ? '取消训练'
@@ -540,14 +548,14 @@ function createIsotopeView(api, ui) {
           if (setup.study.probe && page.isotopeStudy?.probe) {
             const prev = page.isotopeStudy.probe,
               allowed = LiveFieldTransfer.names(setup.study.calibration.pool);
+            const kept = (d) =>
+              allowed.includes(d.formula) &&
+              !setup.study.calibration.omit.includes(d.formula) &&
+              d.formula !== setup.arms[1].model.formula;
             I.setProbe(setup, {
               field: prev.field,
-              data: prev.data.filter(
-                (d) =>
-                  allowed.includes(d.formula) &&
-                  !setup.study.calibration.omit.includes(d.formula) &&
-                  d.formula !== setup.arms[1].model.formula,
-              ),
+              data: prev.data.filter(kept),
+              ...(setup.electronic && prev.moments ? { moments: prev.moments.filter(kept) } : {}),
             });
           }
           launch(setup, name);

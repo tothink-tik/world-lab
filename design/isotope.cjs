@@ -32,10 +32,12 @@ const calibrationProps = {
 const customBands = list(bound(1, 20000), 19, 1);
 const trainingFormula = pick(...require('../src/live-field-transfer.js').library);
 const probeData = list(object({ formula: trainingFormula, alpha: bound(0, 100) }), 10);
+const probeMoments = list(object({ formula: trainingFormula, dipole: bound(0, 100) }), 10);
 const probeAxes = list(bound(-0.02, 0.02), 3, 3);
 const probeQuery = object({});
-Object.assign(probeQuery.properties, { field: probeAxes, data: probeData });
+Object.assign(probeQuery.properties, { field: probeAxes, data: probeData, moments: probeMoments });
 const poolOptions = {
+  spin: int(0, 4),
   pool: pick('core', 'extended'),
   omit: list(trainingFormula, 10),
   data: list(object({ formula: trainingFormula, bands: customBands }), 10),
@@ -290,7 +292,7 @@ const electric = object({
   }),
   gas: object({
     alpha: maybe,
-    source: pick('learned', 'raw', 'none'),
+    source: pick('learned', 'raw', 'none', 'electronic'),
     route: pick('field', 'learned'),
     pressure: num,
     start: num,
@@ -301,6 +303,198 @@ const electric = object({
   reference: nullable(
     object({ alpha: maybe, dipole: maybe, alphaUrl: nullable(str), dipoleUrl: nullable(str) }),
   ),
+});
+// Optional. Older transfer requests do not run an electronic calculation.
+electric.properties.request.properties.moments = probeMoments;
+const multiplicity = int(1, 4);
+const tensor = list(vec, 3, 3);
+const stateProps = {
+  multiplicity,
+  alpha: num,
+  beta: num,
+  energy: num,
+  total: num,
+  s2: num,
+  ideal: num,
+  iterations: num,
+  error: num,
+  atoms: list(
+    object({ k: pick('c', 'h', 'n', 'o'), alpha: num, beta: num, spin: num, charge: num }),
+    8,
+    2,
+  ),
+  symmetry: nullable(
+    object({
+      group: str,
+      label: nullable(str),
+      residual: num,
+      probes: list(object({ operation: str, overlap: num }), 10),
+    }),
+  ),
+  levels: list(object({ homo: maybe, lumo: maybe }), 2, 1),
+};
+const regression = object({
+  weights: nullable(list(num, 2, 2)),
+  rows: list(
+    object({
+      formula: trainingFormula,
+      raw: num,
+      feature: num,
+      target: num,
+      custom: bool,
+      prior: maybe,
+      combined: maybe,
+      inner: maybe,
+      without: maybe,
+      usedWithout: bool,
+    }),
+    10,
+  ),
+  rawError: maybe,
+  trainedError: maybe,
+  candidate: maybe,
+  use: bool,
+  predicted: maybe,
+});
+electric.properties.electronic = object({
+  rank: object({
+    requested: int(0, 4),
+    electrons: num,
+    selected: multiplicity,
+    winner: nullable(multiplicity),
+    hfWinner: nullable(multiplicity),
+    gap: maybe,
+    failed: list(object({ multiplicity, reason: str }), 1),
+    candidates: list(object({ ...stateProps, correlation: num, minDenominator: maybe }), 2, 1),
+  }),
+  scan: nullable(
+    object({
+      site: str,
+      center: int(0, 7),
+      arms: list(int(0, 7), 3, 2),
+      lengths: list(num, 3, 2),
+      initial: num,
+      optimum: maybe,
+      umbrella: num,
+      stiffness: maybe,
+      points: list(object({ angle: num, energy: num, s2: num, above: num }), 12, 1),
+    }),
+  ),
+  state: object(stateProps),
+  dipole: object({
+    step: num,
+    vector: vec,
+    magnitude: num,
+    hf: vec,
+    hfMagnitude: num,
+    diffuse: nullable(vec),
+    diffuseMagnitude: maybe,
+    disagreement: maybe,
+    weakIssue: nullable(str),
+    weak: nullable(
+      object({
+        s2: num,
+        lowering: num,
+        drift: num,
+        delta: num,
+        vector: vec,
+        magnitude: num,
+        hf: num,
+        cluster: nullable(
+          object({
+            magnitude: num,
+            vector: vec,
+            frozen: num,
+            step: num,
+            iterations: num,
+            residual: num,
+            t1: num,
+            largest: num,
+          }),
+        ),
+      }),
+    ),
+  }),
+  polar: nullable(
+    object({
+      step: num,
+      stable: bool,
+      linear: bool,
+      mean: num,
+      matrix: tensor,
+      convergence: num,
+      asymmetry: num,
+      descriptor: num,
+      fieldError: maybe,
+      curvature: nullable(object({ mean: num, convergence: num, stable: bool })),
+    }),
+  ),
+  mu: regression,
+  alpha: regression,
+  notes: list(str, 18),
+  field: object({
+    permanent: vec,
+    magnitude: num,
+    tensor: nullable(tensor),
+    induced: nullable(vec),
+    total: nullable(vec),
+  }),
+  reference: nullable(
+    object({
+      ground: multiplicity,
+      matched: bool,
+      url: str,
+      symmetry: str,
+      agreement: nullable(bool),
+      conflict: bool,
+      symmetryUrl: str,
+      theory: object({ dipole: maybe, alpha: maybe, dipoleUrl: str, alphaUrl: str }),
+      equilibrium: nullable(
+        object({
+          angle: num,
+          angleUncertainty: num,
+          CH: num,
+          CHUncertainty: num,
+          CO: num,
+          COUncertainty: num,
+          url: str,
+          methodUrl: str,
+        }),
+      ),
+      aux: list(object({ property: pick('angle', 'mu'), label: str, value: num, url: str }), 4),
+    }),
+  ),
+});
+// Optional fields only occur for unlike arms or for the response regression.
+const electronic = electric.properties.electronic.properties;
+const scan = electronic.scan.oneOf[0].properties;
+const pair = list(num, 2, 2);
+scan.joint = object({
+  fixed: num,
+  fixedSCS: maybe,
+  springs: pair,
+  lengths: pair,
+  coupling: vec,
+  evaluations: num,
+  trace: list(object({ lengths: pair, angle: num, drop: num, residual: num }), 12, 1),
+});
+scan.fallback = str;
+Object.assign(regression.properties.rows.items.properties, {
+  spin: multiplicity,
+  curvature: maybe,
+  fraction: num,
+  offset: num,
+});
+regression.properties.response = object({
+  priorError: maybe,
+  combinedError: maybe,
+  prior: maybe,
+  combined: maybe,
+  alternateWeights: nullable(pair),
+  fraction: maybe,
+  offset: maybe,
+  selected: pick('raw', 'ridge', 'combined'),
+  baseline: maybe,
 });
 const inc = object({ cp: num, h: num, s: num });
 const accuracy = object({ count: int(1, 6), raw: num, field: num, learned: num });
@@ -432,7 +626,7 @@ const output = object({
     }),
   ),
   devices: list(twin, 1),
-  notes: list(str, 9),
+  notes: list(str, 10),
 });
 output.properties.calibration = fitResult;
 output.properties.heating = heating;
@@ -475,6 +669,8 @@ function run(args) {
     throw Error('校准双缸需要 calibration');
   if (['learned', 'guarded'].includes(args.device?.source) && !learn)
     throw Error('修正频谱装缸需要 learn=true');
+  if (args.probe?.moments && args.calibration?.spin === undefined)
+    throw Error('偶极训练需要启用电子态');
   if (args.probe && args.calibration?.source !== 'transfer')
     throw Error('电场探针需要 calibration.source=transfer');
   if (args.heating && args.calibration?.source !== 'transfer')
@@ -527,7 +723,12 @@ function run(args) {
             result.calibration.transfer.liveControl
               ? '同质量，A 原受力，B 迁移受力。B0 使用 A 的逐步投影。'
               : '同位素不同，A 和 B 都用迁移受力。B0 为单独积分的原参数对照。',
-            '电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献，未向场景施加电场。',
+            ...(result.electric?.electronic
+              ? [
+                  'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan 是固定键长切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。',
+                ]
+              : []),
+            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献，未向场景施加电场。',
             '定压推演仅使用取样 B，heat、work、deltaU 为 J，deltaH 为 J/mol，deltaS 和热容为 J/(mol·K)，体积 L。rows 的焓变和熵变相对 500 K，end 相对指定初温。联合估计单独使用热容学习，learn 控制旧版详细输出。',
           ]
         : []),

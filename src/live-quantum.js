@@ -1,0 +1,687 @@
+'use strict';
+// Label-free electronic calculations. Inputs are the nuclear species,
+// Cartesian coordinates in angstrom, local connectivity and spin control.
+// The browser worker and the synchronous Node/offline path share these functions.
+function createLiveQuantum() {
+  const node = typeof module === 'object' && module.exports;
+  const G = node ? require('./live-gaussian.js') : LiveGaussian;
+  const S = node ? require('./live-scf.js') : LiveSCF;
+  const cluster = node ? require('./live-cluster.js') : LiveCluster;
+  const symmetry = node ? require('./live-symmetry.js') : LiveSymmetry;
+  const ids = [0, 1, 2];
+  const radians = Math.PI / 180;
+  const norm = (x) => Math.hypot(...x);
+  const unit = (x) => x.map((t) => t / norm(x));
+  const dot = (a, b) => a.reduce((s, v, j) => s + v * b[j], 0);
+  const sub = (x, y) => x.map((v, j) => v - y[j]);
+  const vec = (points, i) => points.slice(3 * i, 3 * i + 3);
+  const sum = (x) => x.reduce((s, v) => s + v, 0);
+  const cross = (x, y) =>
+    ids.map((i) => x[(i + 1) % 3] * y[(i + 2) % 3] - x[(i + 2) % 3] * y[(i + 1) % 3]);
+  const mul = (a, b) => a.map((x) => x * b);
+  const atomicNumber = (k) => {
+    if (typeof k !== 'string' || !Object.hasOwn(G.charge, k))
+      throw Error('电子态仅支持中性 H、C、N、O 组合');
+    return G.charge[k];
+  };
+  function spins(kinds) {
+    if (!Array.isArray(kinds) || kinds.length < 2 || kinds.length > 10)
+      throw Error('电子态分析需要一个小分子');
+    const zs = Array.from(kinds, atomicNumber);
+    if (sum(zs.map((z) => (z === 1 ? 6 : 19))) > 60)
+      throw Error('电场响应超过 60 个基函数，请选较小分子或关闭电子态');
+    return sum(zs) % 2 ? [2, 4] : [1, 3];
+  }
+  // An orthonormal body frame. Choose a deterministic plane for a linear
+  // rotor. For a degenerate pi pair, report the azimuthal ensemble, not a
+  // preferred transverse direction from the eigensolver.
+  function frame(points) {
+    const vectors = [];
+    for (let i = 1; i < points.length / 3; i++) vectors.push(sub(vec(points, i), vec(points, 0)));
+    const longest = (list) => list.reduce((a, b) => (norm(a) >= norm(b) ? a : b));
+    const axis = unit(longest(vectors));
+    let normal = longest(vectors.map((v) => cross(axis, v)));
+    const linear = norm(normal) < 1e-6;
+    if (linear)
+      normal = longest(
+        ids.map((i) =>
+          cross(
+            axis,
+            ids.map((j) => +(i === j)),
+          ),
+        ),
+      );
+    normal = unit(normal);
+    const axes = [axis, cross(normal, axis), normal];
+    const local = [0, 0, 0, ...vectors.flatMap((v) => axes.map((a) => dot(v, a)))];
+    const plane = !linear && vectors.every((v) => Math.abs(dot(v, normal)) < 1e-7);
+    const global = (x) => ids.map((i) => sum(axes.map((a, j) => x[j] * a[i])));
+    const tensor = (m) =>
+      ids.map((i) => ids.map((j) => sum(m.map((row, k) => global(row)[j] * axes[k][i]))));
+    return { axes, local, global, tensor, linear, rank: linear ? 1 : plane ? 2 : 3 };
+  }
+  function details(r, g) {
+    const { multiplicity, alpha, beta, energy, s2, ideal, iterations, error, atoms } = r;
+    const levels = r.orbitals.map((e, i) => {
+      const n = i ? beta : alpha;
+      return {
+        homo: n ? e[n - 1] * G.hartree : null,
+        lumo: n < e.length ? e[n] * G.hartree : null,
+      };
+    });
+    return {
+      multiplicity,
+      alpha,
+      beta,
+      energy,
+      s2,
+      ideal,
+      iterations,
+      error,
+      atoms,
+      levels,
+      symmetry: symmetry.classify(g, r),
+    };
+  }
+  function solve(g, m) {
+    try {
+      return S.solveState(g, m);
+    } catch {
+      return S.solveState(g, m, { guess: 'core', steps: 96 });
+    }
+  }
+  function rank({ kinds, points, spin }, progress) {
+    const options = spins(kinds);
+    if (spin !== 0 && !options.includes(spin))
+      throw Error('电子数与自旋不匹配，可选多重度 ' + options.join('、'));
+    const g = S.setup(kinds, frame(points).local, 'p631');
+    const candidates = [],
+      failed = [];
+    for (const m of options) {
+      progress('同一构型求解 · 多重度 ' + m);
+      try {
+        const r = solve(g, m),
+          corr = S.correlation(g, r);
+        candidates.push({
+          ...details(r, g),
+          total: corr.energy,
+          correlation: corr.correction,
+          minDenominator: corr.gap,
+        });
+      } catch (e) {
+        failed.push({ multiplicity: m, reason: e.message });
+      }
+    }
+    if (!candidates.length || (spin && !candidates.some((c) => c.multiplicity === spin)))
+      throw Error('所需电子态求解失败 · ' + failed.map((x) => x.reason).join(' / '));
+    const lower = (key) => candidates.reduce((a, b) => (a[key] <= b[key] ? a : b)).multiplicity;
+    const ranked = failed.length === 0;
+    const gap = ranked ? Math.abs(candidates[1].total - candidates[0].total) * G.hartree : null;
+    const winner = ranked ? lower('total') : null;
+    return {
+      requested: spin,
+      electrons: g.total,
+      candidates,
+      failed,
+      winner,
+      hfWinner: ranked ? lower('energy') : null,
+      gap,
+      selected: spin || lower('total'),
+    };
+  }
+  // One independent angle in an under-coordinated star, with fixed arm
+  // lengths. A pyramidal star is scanned only for three equivalent H arms.
+  function site({ kinds, points, bonds }) {
+    if (![3, 4].includes(kinds.length) || bonds.length !== kinds.length - 1) return null;
+    const center = kinds.findIndex((k, i) => bonds.every((b) => b.includes(i)));
+    if (center < 0 || !['c', 'n'].includes(kinds[center])) return null;
+    const arms = kinds.map((k, i) => i).filter((i) => i !== center);
+    const key =
+      kinds[center] +
+      arms
+        .map((i) => kinds[i])
+        .sort()
+        .join('');
+    if (arms.length === 3 && key !== 'chhh') return null;
+    if (key === 'coo') return null;
+    const vectors = arms.map((i) => sub(vec(points, i), vec(points, center)));
+    const lengths = vectors.map(norm);
+    if (arms.length === 3 && Math.max(...lengths) - Math.min(...lengths) > 1e-4) return null;
+    const angle =
+      Math.acos(Math.min(1, Math.max(-1, dot(unit(vectors[0]), unit(vectors[1]))))) / radians;
+    return { key, center, arms, lengths, angle };
+  }
+  function bendAt(shape, angle) {
+    const { arms, lengths } = shape;
+    const x = Array(3 * (arms.length + 1)).fill(0);
+    const c = Math.cos(angle * radians);
+    if (arms.length === 2) {
+      x[3 * arms[0]] = lengths[0];
+      x[3 * arms[1]] = lengths[1] * c;
+      x[3 * arms[1] + 1] = lengths[1] * Math.sin(angle * radians);
+    } else {
+      const z = angle === 120 ? 0 : Math.sqrt((1 + 2 * c) / 3),
+        v = Math.sqrt(1 - z * z);
+      arms.forEach((i, t) => {
+        const a = (2 * Math.PI * t) / 3;
+        x.splice(3 * i, 3, ...mul([v * Math.cos(a), v * Math.sin(a), z], lengths[t]));
+      });
+    }
+    return x;
+  }
+  // Quadratic interpolation stays inside a bracket. It can never turn a
+  // monotone scan or a failed electronic calculation into a minimum.
+  function vertex(left, mid, right) {
+    const a = left.angle - mid.angle,
+      b = right.angle - mid.angle;
+    const x = (left.energy - mid.energy) / a,
+      y = (right.energy - mid.energy) / b;
+    const k = (x - y) / (a - b);
+    if (k < 1e-10) return null;
+    const shift = 0.5 * (a - x / k);
+    return shift > a && shift < b ? mid.angle + shift : null;
+  }
+  function scanAngle(input, progress) {
+    const shape = site(input);
+    if (!shape) return null;
+    const trig = shape.arms.length === 3;
+    const rows = [];
+    const sample = (angle) => {
+      const old = rows.find((r) => Math.abs(r.angle - angle) < 1e-5);
+      if (old) return old;
+      progress('固定键长扫描 · ' + angle.toFixed(1) + '°');
+      const g = S.setup(input.kinds, bendAt(shape, angle), 'p631');
+      const r = solve(g, input.multiplicity);
+      const energy = S.correlation(g, r).energy;
+      const row = { angle, energy, s2: r.s2 };
+      rows.push(row);
+      return row;
+    };
+    const grid = (trig ? [94, 102, 110, 116, 119, 120] : [75, 95, 115, 135, 155, 170]).map(sample);
+    const mid = grid.reduce((a, b) => (a.energy < b.energy ? a : b));
+    const index = grid.indexOf(mid);
+    let best = null,
+      umbrella = 0;
+    if (trig && mid.angle === 120) {
+      best = mid;
+      // The triple product squared of the three arm unit vectors is
+      // det(Gram). Match the local energy increase near the flat limit.
+      const near = sample(119.8),
+        c = Math.cos(near.angle * radians);
+      umbrella = (2 * (near.energy - mid.energy) * G.hartree) / ((1 + 2 * c) * (1 - c) ** 2);
+      if (!(umbrella > 0 && umbrella <= 30)) best = null;
+    } else if (index > 0 && index < grid.length - 1) {
+      const x = vertex(grid[index - 1], mid, grid[index + 1]);
+      if (x !== null) {
+        const step = Math.min(3, x - grid[0].angle, grid.at(-1).angle - x);
+        if (step > 0.05) {
+          const centre = sample(x),
+            a = sample(x - step),
+            b = sample(x + step);
+          const refined = vertex(a, centre, b);
+          if (refined !== null) {
+            const result = sample(refined);
+            if (result.energy <= Math.min(...rows.map((r) => r.energy)) + 1e-8) best = result;
+          }
+        }
+      }
+    }
+    rows.sort((a, b) => a.angle - b.angle);
+    const min = Math.min(...rows.map((r) => r.energy));
+    // V(cos theta) = k/2 (cos theta - cos theta0)^2. At the minimum
+    // d²V/dtheta² = k sin²(theta0). Use nearby scan points on both sides.
+    // The umbrella coordinate in a three-arm scan is not an in-plane bend.
+    let stiffness = null;
+    if (best && !trig) {
+      const i = rows.indexOf(best),
+        a = rows[i - 1],
+        b = rows[i + 1];
+      if (a && b) {
+        const left = (a.energy - best.energy) / (best.angle - a.angle);
+        const right = (b.energy - best.energy) / (b.angle - best.angle);
+        const k =
+          (2 * G.hartree * (left + right)) /
+          ((b.angle - a.angle) * (Math.sin(best.angle * radians) * radians) ** 2);
+        if (k > 0.01 && k <= 120) stiffness = k;
+      }
+    }
+    return {
+      site: shape.key,
+      stiffness,
+      center: shape.center,
+      arms: shape.arms,
+      lengths: shape.lengths,
+      initial: shape.angle,
+      optimum: best?.angle ?? null,
+      umbrella: best ? umbrella : 0,
+      points: rows.map((r) => ({ ...r, above: (r.energy - min) * G.hartree })),
+    };
+  }
+
+  // With inequivalent arms a fixed-length minimum misses stretch/bend
+  // coupling. Minimize all three internal coordinates, without labels. Use
+  // the current transfer law's harmonic radial stiffness as a soft prior.
+  function relaxPair(input, shape, fixed, progress) {
+    const steps = [0.004, 0.004, 0.4],
+      cache = new Map(),
+      trace = [];
+    const base = [...shape.lengths, fixed.optimum];
+    const springs = shape.arms.map((i) => input.springs[i]);
+    if (!springs.every((k) => Number.isFinite(k) && k > 0)) throw Error('缺少拉伸系数');
+    const sample = (point) => {
+      const key = point.map((x) => x.toFixed(10)).join('/');
+      if (cache.has(key)) return cache.get(key);
+      const [r, s, angle] = point;
+      progress('键长与角度联合弛豫 · 第 ' + (cache.size + 1) + ' 次能量计算');
+      const g = S.setup(input.kinds, bendAt({ ...shape, lengths: [r, s] }, angle), 'p631');
+      const state = solve(g, input.multiplicity),
+        c = S.correlation(g, state);
+      // Conventional SCS-MP2 weights for opposite and same spin.
+      const energy = state.energy + 1.2 * c.opposite + c.same / 3;
+      const penalty = sum(springs.map((k, i) => 0.5 * k * (point[i] - base[i]) ** 2));
+      const row = { angle, energy, s2: state.s2, value: energy * G.hartree + penalty };
+      if (!Number.isFinite(row.value) || Math.abs(state.s2 - state.ideal) > 0.15)
+        throw Error('联合弛豫遇到不可靠的电子态');
+      cache.set(key, row);
+      return row;
+    };
+    const at = (point, i, k, j = -1, l = 0) =>
+      point.map((x, t) => x + steps[t] * ((i === t ? k : 0) + (j === t ? l : 0)));
+    function derivatives(x, withHessian) {
+      const f = sample(x).value;
+      const plus = ids.map((i) => sample(at(x, i, 1)).value),
+        minus = ids.map((i) => sample(at(x, i, -1)).value);
+      const gradient = ids.map((i) => (plus[i] - minus[i]) / (2 * steps[i]));
+      if (!withHessian) return { gradient };
+      const matrix = ids.map(() => [0, 0, 0]);
+      for (let i = 0; i < 3; i++) {
+        matrix[i][i] = (plus[i] + minus[i] - 2 * f) / steps[i] ** 2;
+        for (let j = 0; j < i; j++) {
+          const d = sample(at(x, i, 1, j, 1)).value + sample(at(x, i, -1, j, -1)).value;
+          matrix[i][j] = matrix[j][i] =
+            (d - plus[i] - minus[i] - plus[j] - minus[j] + 2 * f) / (2 * steps[i] * steps[j]);
+        }
+      }
+      return { gradient, matrix };
+    }
+    // Reuse the locally estimated Hessian while it is positive definite.
+    // A rejected step never replaces the fixed-length trajectory.
+    let x = base,
+      H,
+      residual;
+    for (let iter = 0; iter <= 5; iter++) {
+      const { gradient, matrix } = derivatives(x, iter === 0 || iter === 2);
+      if (matrix) H = matrix;
+      const area = H[0][0] * H[1][1] - H[1][0] ** 2;
+      const det = dot(H[0], cross(H[1], H[2]));
+      if (!(H[0][0] > 0 && area > 0 && det > 1e-10)) throw Error('联合弛豫未找到正定曲率');
+      const step = ids.map((i) => dot(cross(H[(i + 1) % 3], H[(i + 2) % 3]), gradient) / det);
+      residual = Math.max(...step.map((a, i) => Math.abs(a) / steps[i]));
+      trace.push({
+        lengths: x.slice(0, 2),
+        angle: x[2],
+        drop: sample(base).value - sample(x).value,
+        residual,
+      });
+      if (residual < 0.005) break;
+      let trial;
+      for (const gain of [1, 0.5, 0.25, 0.125]) {
+        const p = x.map((a, i) => a - step[i] * gain);
+        if (
+          p[2] < 80 ||
+          p[2] > 165 ||
+          p.slice(0, 2).some((v, i) => Math.abs(v / base[i] - 1) > 0.08)
+        )
+          continue;
+        if (sample(p).value < sample(x).value) {
+          trial = p;
+          break;
+        }
+      }
+      if (!trial) throw Error('联合弛豫没有下降方向');
+      x = trial;
+    }
+    if (!(residual < 0.005)) throw Error('联合弛豫未收敛');
+    const lengths = x.slice(0, 2),
+      optimum = x[2];
+    const curve = Array.from(
+      new Set([75, 95, 115, 135, 155, 170, optimum - steps[2], optimum, optimum + steps[2]]),
+    )
+      .sort((a, b) => a - b)
+      .map((a) => sample([...lengths, a]));
+    const best = sample(x);
+    if (curve.some((p) => p.value < best.value - 1e-7)) throw Error('化学键弛豫后存在更低的候选');
+    const k = sample(at(x, 2, -1)).value + sample(at(x, 2, 1)).value - 2 * best.value;
+    const stiffness = k / (steps[2] * Math.sin(optimum * radians) * radians) ** 2;
+    if (!(stiffness > 0.01 && stiffness <= 120)) throw Error('角度曲率异常');
+    // The simulator expresses bending in cos(theta), hence the minus signs.
+    const corr = (i, j) => H[i][j] / Math.sqrt(H[i][i] * H[j][j]);
+    const coupling = [-corr(0, 2), -corr(1, 2), corr(0, 1)];
+    if (coupling.some((r) => !Number.isFinite(r) || Math.abs(r) > 0.45))
+      throw Error('拉伸与弯曲耦合超出局部模型');
+    return {
+      ...fixed,
+      optimum,
+      stiffness,
+      points: curve.map(({ angle, energy, s2, value }) => ({
+        angle,
+        energy,
+        s2,
+        above: value - best.value,
+      })),
+      joint: {
+        fixed: fixed.optimum,
+        // Hold both lengths unchanged to isolate the spin-scaling effect.
+        fixedSCS: vertex(sample(at(base, 2, -1)), sample(base), sample(at(base, 2, 1))),
+        springs,
+        lengths,
+        coupling,
+        trace,
+        evaluations: cache.size,
+      },
+    };
+  }
+  function bend(input, progress) {
+    const fixed = scanAngle(input, progress),
+      shape = site(input);
+    if (
+      !fixed?.optimum ||
+      shape.arms.length !== 2 ||
+      !input.springs ||
+      input.kinds[shape.arms[0]] === input.kinds[shape.arms[1]]
+    )
+      return fixed;
+    try {
+      return relaxPair(input, shape, fixed, progress);
+    } catch (e) {
+      return { ...fixed, fallback: e.message };
+    }
+  }
+
+  function mirror(kinds, local, axis) {
+    // A mirror perpendicular to an axis forbids that component of the
+    // permanent moment. Centre the operation at the nuclear centroid.
+    const n = kinds.length;
+    const mid = sum(kinds.map((_, i) => local[3 * i + axis])) / n;
+    return kinds.every((k, i) =>
+      kinds.some(
+        (other, j) =>
+          k === other &&
+          ids.every(
+            (a) =>
+              Math.abs(
+                (a === axis ? 2 * mid - local[3 * i + a] : local[3 * i + a]) - local[3 * j + a],
+              ) < 1e-7,
+          ),
+      ),
+    );
+  }
+  function finite(g, zero, j, h) {
+    const state = (sign) =>
+      S.solveState(g, zero.multiplicity, {
+        start: zero.C,
+        field: ids.map((i) => (i === j ? sign * h : 0)),
+        tolerance: 2e-10,
+      });
+    return [state(1), state(-1)];
+  }
+  // Differentiate total MP2 energies. An unrelaxed HF density alone
+  // lacks the correlation contribution, important for e.g. carbon monoxide.
+  function permanent(g, zero, body, kinds, progress) {
+    const h = 0.001;
+    const components = ids.map((j) => {
+      if (j >= body.rank || mirror(kinds, body.local, j)) return 0;
+      progress('永久偶极 · MP2 正负场 ' + (j + 1) + ' / ' + body.rank);
+      const [p, n] = finite(g, zero, j, h).map((e) => S.correlation(g, e).energy);
+      return (-(p - n) * S.debye) / (2 * h);
+    });
+    const hf = body.global(zero.vector);
+    return {
+      step: h,
+      vector: body.global(components),
+      magnitude: norm(components),
+      hf,
+      hfMagnitude: norm(hf),
+    };
+  }
+  // Symmetry axes for the permanent dipole only. Use the bisector for
+  // equivalent arms. Keep vector-valued derivatives on deformed structures.
+  function directions(kinds, body) {
+    if (kinds.length === 3 && body.rank === 2) {
+      const i = kinds.findIndex((k, i) => kinds.indexOf(k) === i && kinds.lastIndexOf(k) === i);
+      if (i >= 0) {
+        const arms = ids.filter((j) => j !== i);
+        const [u, v] = arms.map((j) => sub(vec(body.local, j), vec(body.local, i)));
+        if (kinds[arms[0]] === kinds[arms[1]] && Math.abs(norm(u) - norm(v)) < 1e-6) {
+          return [unit(ids.map((j) => u[j] + v[j]))];
+        }
+      }
+    }
+    return ids
+      .filter((j) => j < body.rank && !mirror(kinds, body.local, j))
+      .map((j) => ids.map((i) => +(i === j)));
+  }
+  function fieldDerivative(g, state, axes, step, evaluate) {
+    const moment = [0, 0, 0];
+    for (const axis of axes) {
+      const [p, n] = [1, -1].map((sign) =>
+        evaluate(
+          S.solveState(g, 1, {
+            field: mul(axis, sign * step),
+            start: state.C,
+            steps: 96,
+            tolerance: 2e-10,
+          }),
+        ),
+      );
+      for (const j of ids) moment[j] -= (axis[j] * S.debye * (p - n)) / (2 * step);
+    }
+    if (!moment.every(Number.isFinite)) throw Error('有限场导数无效');
+    return moment;
+  }
+  function probeSpin(g, zero, body, kinds, progress) {
+    const axes = directions(kinds, body);
+    if (!axes.length) return null;
+    progress('单重态稳定性 · 反向旋转前线轨道');
+    const low = S.brokenSinglet(g, zero);
+    if (!low) return null;
+    if (low.s2 > 1.05) throw Error('破缺对称解的自旋混合超出双态近似');
+    let drift = 0;
+    function energy(r) {
+      drift = Math.max(drift, Math.abs(r.s2 - low.s2));
+      if (drift > 0.05) throw Error('正负场下未能跟随同一低自旋分支');
+      return S.correlation(g, r).energy;
+    }
+    progress('低自旋分支 · 双步长有限场 UMP2');
+    const full = fieldDerivative(g, low, axes, 0.001, energy);
+    const half = fieldDerivative(g, low, axes, 0.0005, energy);
+    const delta = norm(sub(full, half));
+    if (delta > 0.005) throw Error('低自旋分支的双步长差超过 0.005 D');
+    const vector = body.global(ids.map((j) => (4 * half[j] - full[j]) / 3));
+    return {
+      s2: low.s2,
+      lowering: (zero.energy - low.energy) * G.hartree,
+      drift,
+      delta,
+      vector,
+      magnitude: norm(vector),
+      hf: low.dipole,
+      cluster: null,
+    };
+  }
+  // Independent restricted finite-basis channel. It never chooses a spin,
+  // fits the residual model, or changes the ongoing force integration.
+  function compareSinglet(g, zero, body, kinds, progress) {
+    const axes = directions(kinds, body);
+    const core = kinds.filter((k) => k !== 'h').length;
+    if (g.n > 26 || zero.alpha - core > 5) throw Error('限制性耦合簇对照超过小分子计算范围');
+    const records = [];
+    const local = fieldDerivative(g, zero, axes, 0.001, (r) => {
+      progress('限制性 CCSD(T) · ' + (records.length + 1) + ' / ' + 2 * axes.length);
+      const out = cluster.solve(g, r, core);
+      records.push(out);
+      return out.energy + out.triples;
+    });
+    const max = (f) => Math.max(...records.map(f));
+    return {
+      magnitude: norm(local),
+      vector: body.global(local),
+      frozen: core,
+      step: 0.001,
+      iterations: max((r) => r.iterations),
+      residual: max((r) => r.error),
+      t1: max((r) => r.t1),
+      largest: max((r) => r.max),
+    };
+  }
+  function susceptibility(kinds, body, multiplicity, progress, compare) {
+    const g = S.setup(kinds, body.local, 'response');
+    const state = solve(g, multiplicity);
+    const h = 0.001;
+    // Reuse the full-step SCF determinants for an independent MP2 moment.
+    // A near-degenerate perturbation must not invalidate the HF response.
+    let issue = null;
+    const moment = [0, 0, 0],
+      small = [0, 0, 0];
+    // An independent response estimate from the curvature of the MP2
+    // energy. Stable curvature can inform the response fit without target labels.
+    const second = [];
+    let baseline = null;
+    try {
+      baseline = S.correlation(g, state).energy;
+    } catch {
+      /* keep HF available */
+    }
+    function at(d) {
+      const columns = ids.map((j) => {
+        progress('电子极化 · ' + (d === h ? '全' : '半') + '步正负场 ' + (j + 1) + ' / 3');
+        const [p, n] = finite(g, state, j, d);
+        const relevant = j < body.rank && !mirror(kinds, body.local, j);
+        try {
+          const plus = S.correlation(g, p).energy,
+            minus = S.correlation(g, n).energy;
+          if (relevant) (d === h ? moment : small)[j] = (-(plus - minus) * S.debye) / (2 * d);
+          if (baseline !== null)
+            second.push((-(plus + minus - 2 * baseline) * G.bohr ** 3) / (d * d));
+        } catch (e) {
+          // A symmetry-forbidden component is exactly zero. Failure in
+          // its energy curvature need not discard the allowed components.
+          if (relevant) issue = e.message;
+        }
+        return mul(sub(p.au, n.au), G.bohr ** 3 / (2 * d));
+      });
+      return ids.map((i) => columns.map((c) => c[i]));
+    }
+    const full = at(h),
+      half = at(h / 2);
+    let curvature = null;
+    if (second.length === 6 && second.every(Number.isFinite)) {
+      const diag = ids.map((i) => (4 * second[i + 3] - second[i]) / 3);
+      const mean = sum(diag) / 3;
+      const convergence = Math.max(...ids.map((i) => Math.abs(second[i + 3] - second[i])));
+      const stable = diag.every((x) => x > 0) && convergence < 0.01 * mean;
+      curvature = { mean, convergence, stable };
+    }
+    const fieldError = issue ? null : norm(sub(small, moment));
+    if (fieldError !== null && fieldError > 0.005) issue = '偶极差分减半步长后偏移超过 0.005 D';
+    const rich = ids.map((i) => ids.map((j) => (4 * half[i][j] - full[i][j]) / 3));
+    const asymmetry = Math.max(
+      ...ids.flatMap((i) => ids.map((j) => Math.abs(rich[i][j] - rich[j][i]))),
+    );
+    const convergence = Math.max(...sub(full.flat(), half.flat()).map(Math.abs));
+    let matrix = ids.map((i) => ids.map((j) => (rich[i][j] + rich[j][i]) / 2));
+    if (body.linear) {
+      const transverse = (matrix[1][1] + matrix[2][2]) / 2;
+      matrix = [
+        [matrix[0][0], 0, 0],
+        [0, transverse, 0],
+        [0, 0, transverse],
+      ];
+    }
+    const mean = sum(matrix.map((r, i) => r[i])) / 3;
+    const minor = matrix[0][0] * matrix[1][1] - matrix[0][1] ** 2;
+    const positive =
+      matrix[0][0] > 0 && minor > 0 && dot(matrix[0], cross(matrix[1], matrix[2])) > 0;
+    const stable = positive && convergence < 0.01 * mean && asymmetry < 0.01 * mean;
+    let weak = null,
+      weakIssue = null;
+    if (compare && multiplicity === 1) {
+      try {
+        weak = probeSpin(g, state, body, kinds, progress);
+      } catch (e) {
+        weakIssue = e.message;
+      }
+    }
+    return {
+      weak,
+      weakIssue,
+      polar: {
+        step: h,
+        stable,
+        linear: body.linear,
+        mean,
+        matrix: body.tensor(matrix),
+        convergence,
+        asymmetry,
+        descriptor: state.dipole,
+        curvature,
+        fieldError,
+      },
+      diffuse: issue ? null : body.global(moment),
+      issue,
+    };
+  }
+  function properties({ kinds, points, multiplicity, compare = false, monitor = false }, progress) {
+    if (!spins(kinds).includes(multiplicity)) throw Error('电子态多重度无效');
+    const body = frame(points);
+    const g = S.setup(kinds, body.local, 'p631');
+    progress('在弛豫后的 B 上重新求解电子态');
+    const r = solve(g, multiplicity);
+    const correlated = S.correlation(g, r);
+    const dipole = permanent(g, r, body, kinds, progress);
+    let weak = null,
+      weakIssue = null,
+      polar = null,
+      issue = null,
+      diffuse = null;
+    try {
+      ({ polar, diffuse, issue, weak, weakIssue } = susceptibility(
+        kinds,
+        body,
+        multiplicity,
+        progress,
+        compare,
+      ));
+    } catch (e) {
+      issue = e.message;
+    }
+    if (weak && !monitor) {
+      try {
+        weak.cluster = compareSinglet(g, r, body, kinds, progress);
+      } catch (e) {
+        weakIssue = e.message;
+      }
+    }
+    dipole.weak = weak;
+    dipole.weakIssue = weakIssue;
+    dipole.diffuse = diffuse;
+    dipole.diffuseMagnitude = diffuse ? norm(diffuse) : null;
+    dipole.disagreement = diffuse ? norm(sub(diffuse, dipole.vector)) : null;
+    return { state: { ...details(r, g), total: correlated.energy }, dipole, polar, issue };
+  }
+  function execute(input, progress = () => {}) {
+    switch (input.job) {
+      case 'rank':
+        return rank(input, progress);
+      case 'bend':
+        return bend(input, progress);
+      case 'properties':
+        return properties(input, progress);
+      default:
+        throw Error('未知电子计算任务');
+    }
+  }
+  return { spins, execute, frame, site };
+}
+const LiveQuantum = createLiveQuantum();
+if (typeof module === 'object' && module.exports) module.exports = LiveQuantum;

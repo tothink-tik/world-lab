@@ -26,7 +26,16 @@ const version = require('../package.json').version.replace(/\.0$/, '');
 const flags = args.filter((a) => a.startsWith('--'));
 const names = args.filter((a) => !a.startsWith('--'));
 const scene = (flags[0] || '--cascade').slice(2);
-const targets = ['amino', 'formyl', 'monoxide', 'methylidyne', 'methylene', 'methyl'];
+const targets = [
+  'nitric',
+  'nitro',
+  'amino',
+  'formyl',
+  'monoxide',
+  'methylidyne',
+  'methylene',
+  'methyl',
+];
 if (
   names.length > 1 ||
   flags.length > 1 ||
@@ -42,6 +51,7 @@ if (
     'isotope',
     'calibrate',
     'transfer',
+    'electronic',
     ...targets,
     'carbon',
     'ammonia',
@@ -77,19 +87,26 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'transfer' || targets.includes(scene)
+    : ['electronic', 'nitric', 'nitro'].includes(scene)
       ? page.replace(
           '<body>',
-          `<body data-open-scene="${scene === 'transfer' ? 'amino' : scene}" data-open-pause="150" data-open-study="transfer">`,
+          `<body data-open-scene="${scene === 'electronic' ? 'methylene' : scene}" data-open-pause="150" data-open-study="electronic">`,
         )
-      : ['material', 'isotope', 'calibrate'].includes(scene)
+      : scene === 'transfer' || targets.includes(scene)
         ? page.replace(
             '<body>',
-            '<body data-open-scene="water" data-open-pause="150" data-open-study="' + scene + '">',
+            `<body data-open-scene="${scene === 'transfer' ? 'amino' : scene}" data-open-pause="150" data-open-study="transfer">`,
           )
-        : scene === 'default'
-          ? page
-          : page.replace('<body>', '<body data-open-scene="' + scene + '">');
+        : ['material', 'isotope', 'calibrate'].includes(scene)
+          ? page.replace(
+              '<body>',
+              '<body data-open-scene="water" data-open-pause="150" data-open-study="' +
+                scene +
+                '">',
+            )
+          : scene === 'default'
+            ? page
+            : page.replace('<body>', '<body data-open-scene="' + scene + '">');
 if (!html.includes('<body')) throw new Error('页面缺少正文');
 fs.writeFileSync(target, html, 'utf8');
 console.log('文档含 ' + scripts.length + ' 份内嵌脚本，共 ' + Buffer.byteLength(html) + ' 字节');

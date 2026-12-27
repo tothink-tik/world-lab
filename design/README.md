@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.25　｜　接口版本 1.16　｜　本机离线运行**
+**集成 Demo v0.26　｜　接口版本 1.17　｜　本机离线运行**
+
+[电子态实验](../docs/lab-0.26.md)由三部分构成。[量子求解器](../src/live-quantum.js)只接收核种类、坐标、连接、力常数和自旋设置，浏览器可放到 Worker 后台执行。[迁移模型](../src/live-electronic.js)根据其他分子的响应、能量曲率及内层留出误差选择是否校正。只有揭示时才接入目标参考。[实验与复验](../src/live-electronic-audit.js)重新生成初态，连同同位素和自填值一起留出。HCO 的局部伸缩与弯曲项由[积分器](../src/live-chemistry.js)实时计算，独立的[限制性耦合簇](../src/live-cluster.js)只作单重态偶极核对。`npm run check:electronic` 可从头复算。[请求与返回](integration.md)
 
 [结构迁移](../src/live-field-transfer.js)分别估计径向和弯曲受力。目标分子及其同位素整组留出。相同质量的 A、B 在同一场景中以两套参数积分。[定压量热](../src/live-calorimetry.js)从振动与独立热容学习推演升降温，[电学探针](../src/live-electric.js)计算三轴电子响应。浏览器与 [HTTP、MCP](integration.md) 使用同一内核。用 `npm run check:transfer` 重做 32 组对照，含保存预测后才接入参考的两种新物质。见[复验手册](../docs/lab-0.25.md)与[已知反例](../examples/World-Lab-v0.25-holdout.json)。
 

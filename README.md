@@ -1,12 +1,46 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[跨物质学习](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=amino&pauseAt=150&study=transfer&fresh=1) · [光谱校准实验](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.25.0) · [操作手册](docs/lab-0.25.md) · [本周进度](docs/progress.md)
+**世界模拟工具与 AI 学习环境**　[自由基电子态](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [跨物质学习](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=amino&pauseAt=150&study=transfer&fresh=1) · [光谱校准实验](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=water&pauseAt=150&study=calibrate&fresh=1) · [同位素与双缸](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=water&pauseAt=150&study=isotope&fresh=1) · [分子与双缸](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=water&pauseAt=150&study=material&fresh=1) · [三体换键](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=exchange&pauseAt=280&fresh=1) · [电子与轨道](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=dihydrogen&pauseAt=150&fresh=1) · [轴向加载](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=water&pauseAt=150&study=fiber&fresh=1) · [自由搭建](https://tothink-tik.github.io/world-lab/?v=0.26.0) · [操作手册](docs/lab-0.26.md) · [本周进度](docs/progress.md)
 
 ## 项目说明
 
-World Lab 是供玩家搭建实验、也供 AI 学习规律的三维世界模拟工具。只看合成结果，很难判断哪条规则起了作用，也很难知道模型换一种物质后还能否预测。玩家可以移动原子、修改受力参数、保存分子，从同一时刻另开一页只改一个条件。程序用 JavaScript、Canvas 和数值积分实时计算三维运动，保留状态、输入和干预记录。当前版本能先排除目标物质及其同位素，从其他分子的光谱和热容学习，再推演目标的振动、热容、定压终温和电场响应。玩家能删掉单个训练样本重算，揭示现实参考值，查看误差和适用范围。实验可在本机离线运行，也可经 HTTP 或 MCP 复验。
+World Lab 是供玩家搭建实验、供 AI 从干预中学习的三维世界模拟工具。只看合成结果，很难知道改变哪个条件会得到另一种结果，也难以判断模型换一种物质后还能否预测。玩家可摆放粒子、设置受力和边界、保存分子，另开一页只改一个条件。程序用 JavaScript、Canvas 和数值积分实时更新运动，在本机后台求解小分子的电子结构。学习时排除目标物质及其同位素，用其他物质的数据估计受力参数并检验电学修正。当前可以比较亚甲基的单重态和三重态，拉开键角后追踪运动和偶极变化，再揭示实验数据与独立理论基准，保存样本和误差记录。相同输入可从浏览器、HTTP 或 MCP 复验。
 
-## 一分钟上手 · 隔离目标后，还能预测 NH₂ 吗？
+## 一分钟上手 · 同样的 CH₂，改自旋会发生什么？
+
+1. 打开 [CH₂ 电子态实验](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1)。初态到第 150 步暂停，点 **计算电子态并运行**。程序先在同一构型求两种自旋态的能量，再扫描键角，随后两份样本各自运动。
+2. A 保留原受力，B 使用迁移参数和局部角势。打开 **揭示参考值**，查看三重态的预测角 **130.78°**、参考角 **135.50°**。曲线上的两条彩色竖线跟随实际原子坐标。
+3. 拖动 **干预 B**，点 **按此角度释放 B**。点 **边运行边采样** 或 **重算当前帧**，可查看改变坐标后的偶极与极化率。导出 CSV 只记录算完的帧。
+4. 保留原条件，在 **复验多重度** 选择单重态，点 **新页复验**。同一批原子的预测角变为 **101.94°**。程序隔离三重态的参考数据，单列单重态的实验平衡角和理论偶极。
+
+### 重算这次的四项偏差
+
+在「电子态」展开 **多物质留出复验**，选「本轮四项 · 偏差复核」并点「开始复验」。四个场景分别求解，结束后再揭示参考。切换到「CO₂ 和 N₂ · 同时留出」能检查两者移出训练集后的表现。每组可单独导出。
+
+| 单项实验 | 本次改进前的算法 | 本次预测 | 对照口径 |
+| --- | ---: | ---: | --- |
+| [HCO 键角](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=formyl&pauseAt=150&study=electronic&fresh=1) | 固定键长 MP2 124.925° | 124.420° | NIST 历史条目 119.5°，[光谱平衡角 124.43(25)°](https://pubs.acs.org/jpcafh/article-supplement/868844/pdf/jp103789x_si_001/#page=2)，理论平衡角 124.6° |
+| [CH₂ 单重态永久偶极](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) | 受限 MP2 1.98340 D | 1.42096 D | CCSD(T) 理论值 1.4942 D |
+| [CO₂ 平均极化率体积](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=carbon&pauseAt=150&study=electronic&fresh=1) | 原残差回归 2.38003 Å³ | 2.50705 Å³ | NIST 表列 2.507 Å³ |
+| [N₂ 平均极化率体积](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) | 原残差回归 1.76238 Å³ | 1.72767 Å³ | NIST 表列 1.710 Å³ |
+
+改进前一列来自本轮可复算的对照算法。公开版 v0.25 的 HCO 预设角为 120°，更接近 NIST 历史条目。新算法相对光谱平衡角差 −0.0099°，C–H、C–O 键长仍偏差 −0.01464 和 +0.00285 Å。单重态偶极取低自旋破缺对称解，〈S²〉约 0.713，存在自旋混合。独立限制性 CCSD(T) 通道得到 1.72838 D。小数位用于核对计算，未表明具有同样的测量精度。[逐项误差和来源](examples/World-Lab-v0.26-focus.csv) · [同时留出与稀疏训练](examples/World-Lab-v0.26-withheld.csv)
+
+| 同批样本的平均绝对误差 | v0.25 | v0.26 | 采用的参考 |
+| --- | ---: | ---: | --- |
+| 4 种开壳层分子的键角 | 10.09° | 2.43° | NIST CCCBDB |
+| 6 种非零永久偶极 | 1.2543 D | 0.0923 D | NIST CCCBDB |
+| 8 种极化率体积 | 0.13965 Å³ | 0.02755 Å³ | NIST CCCBDB |
+| 6 种开壳层分子的永久偶极 | 0.8213 D | 0.0819 D | 独立 CCSD(T) 计算 |
+| 7 种开壳层分子的极化率体积 | 0.2529 Å³ | 0.0863 Å³ | 独立 CCSD(T) 计算 |
+
+以上是回顾性复验，不同表行的样本有重合。默认永久偶极的进步来自电子结构计算，训练校正在内层留出中没有稳定获益。极化率使用其他分子学习修正。相对本轮原残差回归，八种分子的平均绝对误差从 0.05380 降至 0.02755 Å³，H₂ 的单项误差从 0.00788 增至 0.02390 Å³。仅支持小型中性 H、C、N、O 分子，不据此推断反应安全性、寿命或材料适用性。
+
+**本机复现**　直接打开 `index.html`，或用 Node.js 18 及以上执行 `npm start`。无需第三方依赖。`npm run check:electronic` 会从初态重算全部样本。`npm run bundle -- ../World-Lab-v0.26.html --electronic` 生成单文件。
+
+[可操作手册与数据来源](docs/lab-0.26.md) · [实测逐例对照](examples/World-Lab-v0.26-validation.csv) · [独立理论对照](examples/World-Lab-v0.26-open-shell.csv) · [核坐标的角度记录](examples/World-Lab-v0.26-angles.csv) · [API 与 MCP](design/integration.md) · [参赛填写稿](docs/submission-0.26.md)
+
+## v0.25 复验 · 隔离目标后，还能预测 NH₂ 吗？
 
 1. [打开 NH₂ 实验](https://tothink-tik.github.io/world-lab/?v=0.25.0&scene=amino&pauseAt=150&study=transfer&fresh=1)。第 150 步暂停后，在右侧点 **新页学习并推演**。两组原子的质量相同，A 组保留原受力，B 组采用从其他物质学到的参数。
 2. 切到 **电学探针**，点 **换轴** 和 **反向**，查看每个原子的电荷变化。切回 **定压推演**，保持 700 K、20 mmol 和 150 J，结构路径得到 **889.54 K**。可以改热量，也可用 **反向求解** 指定终温。
@@ -92,7 +126,7 @@ npm run check:isotope
 npm run check:structure
 npm run check:chemistry
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.25.html --transfer
+npm run bundle -- ../World-Lab-v0.26.html --electronic
 ```
 
 ## 一分钟上手 · 用一半数据学到的重力可靠吗？
@@ -144,7 +178,7 @@ npm run bundle -- ../World-Lab-v0.25.html --transfer
 
 [![两米学习和三米独立模拟对照](docs/rebound.svg)](docs/verification-0.17.md)
 
-**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.25.html --transfer` 生成离线单文件。
+**本地运行**　用桌面浏览器打开 [index.html](index.html)，或使用 Node.js 18 及以上版本，在仓库根目录执行 `npm start`，打开 [本机实验台](http://127.0.0.1:4173/)。无需第三方依赖、账户或 API 密钥。用 `npm test` 回归，`npm run check:lab` 从头核对示例，`npm run bundle -- ../World-Lab-v0.26.html --electronic` 生成离线单文件。
 
 **结果范围**　这里的 AI 是在本机拟合观测数据的数值模型。新高度验证使用独立运行的同一模拟器。接触假设由程序提供，重力加速度和恢复系数由读数估计。另有氢气热容的参考表留出验证。两者均不能代替实物测量。
 
@@ -226,6 +260,8 @@ npm run bundle -- ../World-Lab-v0.25.html --transfer
 **三维实验**　已能从一颗电子和一颗质子出发，保存氢原子及其制备状态，验证两个氢原子的束缚情况。收录氢分子后，可以按可调数量生成气样，构建宏观气室，推演等温变容、气液平衡和理想膜扩散。「物质与数据」能按来源回看样本、物性检查、推理记录、训练批次和留出误差。当前只打通氢体系的示范路线，尚未实现任意物质生成。
 
 ## 本周进度
+
+**2026 年 12 月 27 日 · v0.26**　新增自旋和空间对称性、键角受力、偶极与极化率复算、分子留出和采样导出。[复验说明](docs/lab-0.26.md) · [对照脚本](scripts/check-electronic.cjs) · [完整数值](examples/World-Lab-v0.26-validation.json)
 
 **2026 年 12 月 26 日 · v0.25**　从其他分子的光谱、热容和电响应训练。新增同质量受力对照、定压双向求解、三轴电学探针与两份先固定再评分的预测。[手册](docs/lab-0.25.md) · [复验脚本](scripts/check-transfer.cjs)
 
@@ -388,6 +424,8 @@ npm run bundle -- ../World-Lab-v0.25.html --transfer
 
 ## 模型边界与下一步
 
+电子态实验对小分子的固定核构型做近似求解。经典电子轨迹、紧束缚电荷、后台求解的电子态是三种不同的观测。轨迹每步积分，电子态在制备时、连续采样或手动复算时更新。详见[电子态模型边界](docs/lab-0.26.md)。
+
 双氢实验将学习到的径向加速度与已知的边界、耗散规则组合，逐步预测两个原子的位置和速度。参考模拟独立使用 Morse 势，预测步长为 0.1 fs，参考步长为 0.02 fs。最后 8 fs 内的所有采样同时满足核间距小于 1.9 Å、相对能量低于 −0.01 eV，才标为持续束缚。该判据仅适用于当前双体近似模型。隔离平面阻断跨面作用，反射由几何规则处理。
 
 模型使用 48 条合成轨迹的 63,896 个速度差分样本，拟合 40 个径向基函数的系数。在另外 48 组无隔离墙的初态上，每个时刻先平均两个核的位置欧氏误差，再对所有时刻和场景平均，结果约为 **0.00973 Å**。匀速外推约为 1.60348 Å。该测试衡量对同一套简化动力学的复现能力，未做现实精度验证。模型输入超出训练间距范围时应谨慎解读。
@@ -412,9 +450,9 @@ node scripts/verify-research.cjs examples/World-Lab-v0.3-simulation.json
 node scripts/verify-research.cjs examples/World-Lab-v0.4-research.json
 node scripts/training-data.cjs examples/World-Lab-v0.4-research.json exported.csv
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.25.html --transfer
+npm run bundle -- ../World-Lab-v0.26.html --electronic
 ```
 
-执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入 NH₂ 的跨物质学习页。打包时也可选 `--calibrate`、 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。
+执行 `node scripts/casebook.cjs` 将重算并覆盖 `examples` 下的四份 v0.5 默认示例，不读取玩家存档。可在命令后加一个目录名另存结果。以上命令生成的单文件首次打开进入 CH₂ 电子态实验。打包时也可选 `--transfer`、 `--calibrate`、 `--transducer`、`--incline`、`--drive`、`--forecast`、`--piston`、`--spin`、`--cart`、`--duel`、`--cases`。使用 `--default` 保留普通入口。
 
 如需从头拟合，执行 `npm run train`（即 `node scripts/train.js`）将重新生成 `src/weights.js`。网页已包含训练权重。测试覆盖碰撞、光路、双氢对照、能量漂移、训练复现、留出目标隔离、受限公式、提议检查、粒子档案、现实对应、组合扫描、HTTP 和 MCP。

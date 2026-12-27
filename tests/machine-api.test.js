@@ -13,6 +13,7 @@ const { buildScene } = require('../design/machines.cjs');
 const near = (a, b, t = 1e-9) => assert.ok(Math.abs(a - b) < t, a + ' != ' + b);
 const incline = require('../examples/World-Lab-v0.18-request.json');
 const published = require('../examples/World-Lab-v0.17-request.json');
+const electronicRequest = require('../examples/World-Lab-v0.26-request.json');
 const transferRequest = require('../examples/World-Lab-v0.25-request.json');
 const isotopeRequest = require('../examples/World-Lab-v0.23-request.json');
 const calibrationRequest = require('../examples/World-Lab-v0.24-request.json');
@@ -209,6 +210,7 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_isotope', isotopeRequest],
     ['world_isotope', calibrationRequest],
     ['world_isotope', transferRequest],
+    ['world_isotope', electronicRequest],
     ['world_structure', spectrumRequest],
     ['world_structure', exchangeRequest],
     ['world_chemistry', waterStretch],
@@ -233,7 +235,8 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
   const child = spawnSync(process.execPath, [join(__dirname, '../design/bridge.cjs'), '--stdio'], {
     encoding: 'utf8',
     input: lines.map((v) => JSON.stringify(v)).join('\n') + '\n',
-    timeout: 30000,
+    // The electronic request includes both spin solutions and an angular scan.
+    timeout: 90000,
     maxBuffer: 4 * 1024 * 1024,
     windowsHide: true,
   });
@@ -275,6 +278,7 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     ['isotope', isotopeRequest],
     ['isotope', calibrationRequest],
     ['isotope', transferRequest],
+    ['isotope', electronicRequest],
     ['structure', spectrumRequest],
     ['structure', exchangeRequest],
     ['chemistry', waterStretch],
@@ -308,5 +312,10 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     assert.deepEqual(await response.json(), clean(call('world_' + path, args)));
   }
   assert.equal((await post('chemistry', { ...oxygenStretch, steps: 181 })).status, 422);
+  const contaminated = {
+    ...electronicRequest,
+    probe: { moments: [{ formula: 'CH2', dipole: 1 }] },
+  };
+  assert.ok((await post('isotope', contaminated)).status >= 400);
   assert.ok((await post('discover', { kind: 'gas', scene: {} })).status >= 400);
 });

@@ -11,7 +11,9 @@ function createCalibrationView(api, ui) {
     saved = page.isotopeStudy?.calibration;
   const split =
     saved?.source === 'transfer' && I.readPage(page).calibration.fit.transfer.liveControl;
-  let pending = null;
+  let pending = null,
+    abort = null;
+  const spinNames = ['自动比较自旋态', '单重态 · 1', '双重态 · 2', '三重态 · 3', '四重态 · 4'];
   const kinds = { fundamental: '基频 · 等效校准', harmonic: '谐振常数' };
   const sources = {
     light: '仅用轻样本 A',
@@ -39,6 +41,10 @@ function createCalibrationView(api, ui) {
       <select data-x="fitVary" aria-label="拟合参数">${opts(knobs)}</select>
     </div>
     <div data-x="txControls" hidden>
+      <label class="ix-mode">电子态<select data-x="txSpin" aria-label="指定电子态">
+        <option value="">关闭 · 仅紧束缚</option>
+        ${spinNames.map((s, i) => choice(String(i), s)).join('')}</select></label>
+      <p class="eq-intro" data-x="txSpinHint" hidden></p>
       <label class="ix-mode">训练库<select data-x="txPool" aria-label="结构训练库">
         <option value="extended">扩展 · 10 种</option><option value="core">基础 · 6 种</option></select></label>
       <details class="ix-custom xl-source"><summary>自定训练样本</summary>
@@ -96,7 +102,18 @@ function createCalibrationView(api, ui) {
     const source = el('fitSource').value;
     el('fitPaste').hidden = source !== 'custom';
     el('txControls').hidden = source !== 'transfer';
-    button('fitRun').textContent = source === 'transfer' ? '新页学习并推演' : '新页校准并运行';
+    const active = source === 'transfer' && el('txSpin').value !== '';
+    el('txSpinHint').hidden = !active;
+    put(
+      'txSpinHint',
+      '从当前原子坐标比较两种多重度，扫描适用的键角并复算电响应。计算在本机进行，可随时取消。',
+    );
+    if (!pending)
+      button('fitRun').textContent = active
+        ? '计算电子态并运行'
+        : source === 'transfer'
+          ? '新页学习并推演'
+          : '新页校准并运行';
     const about = {
       light: '只拟合 A。B 的参考值等你揭示。',
       transfer: '模型只用其他分子训练。相同质量比较受力，替换同位素比较质量。',
@@ -112,6 +129,7 @@ function createCalibrationView(api, ui) {
   function mount() {
     const start = saved || C.defaults('');
     el('fitSource').value = draft.fitSource ?? start.source;
+    el('txSpin').value = draft.txSpin ?? (start.spin === undefined ? '' : String(start.spin));
     el('txPool').value = draft.txPool ?? start.pool ?? 'extended';
     el('txExclude').value = draft.txExclude ?? start.omit?.join(', ') ?? '';
     el('txInput').value =
@@ -125,9 +143,16 @@ function createCalibrationView(api, ui) {
   function remember(o) {
     const key = o.dataset.x;
     if (
-      !['fitSource', 'fitKind', 'fitVary', 'fitBands', 'txPool', 'txExclude', 'txInput'].includes(
-        key,
-      )
+      ![
+        'fitSource',
+        'fitKind',
+        'fitVary',
+        'fitBands',
+        'txSpin',
+        'txPool',
+        'txExclude',
+        'txInput',
+      ].includes(key)
     )
       return;
     draft[key] = o.value;
@@ -136,6 +161,13 @@ function createCalibrationView(api, ui) {
   function form(group, count) {
     el('fitControls').hidden = !group?.bonds.length || count > 12;
     if (!group) return;
+    const electrons = Object.entries(group.counts).reduce(
+      (s, [k, v]) => s + v * LiveGaussian.charge[k.toLowerCase()],
+      0,
+    );
+    for (const opt of el('txSpin').options)
+      opt.disabled = Number(opt.value) > 0 && (Number(opt.value) - 1 + electrons) % 2 === 1;
+    if (el('txSpin').selectedOptions[0]?.disabled) el('txSpin').value = '0';
     if (!draft.fitKind && !saved) el('fitKind').value = C.defaults(group.formula).kind;
     hint();
   }
@@ -151,6 +183,7 @@ function createCalibrationView(api, ui) {
       vary: el('fitVary').value,
       ...(source === 'transfer'
         ? {
+            ...(el('txSpin').value !== '' ? { spin: Number(el('txSpin').value) } : {}),
             pool: el('txPool').value,
             omit: el('txExclude')
               .value.split(/[,，\s]+/)
@@ -164,6 +197,7 @@ function createCalibrationView(api, ui) {
     const token = button('fitRun'),
       task = I.prepareTask(sample, options, cfg);
     pending = task;
+    if (button('eq-run')) button('eq-run').textContent = '取消计算';
     token.textContent = '取消校准';
     for (const e of el('fitControls').querySelectorAll('select,textarea')) e.disabled = true;
     if (button('fitOther')) button('fitOther').textContent = '取消校准';
@@ -171,6 +205,7 @@ function createCalibrationView(api, ui) {
       put('fitHint', text);
       put('refitStatus', text);
       put('txNotice', text);
+      put('eqPending', text);
     };
     progress('正在准备独立的训练样本…');
     function step() {
@@ -187,6 +222,22 @@ function createCalibrationView(api, ui) {
             return;
           }
           const p = state.value;
+          if (p.stage === 'electronic') {
+            progress('电子态 · 生成基组与积分…');
+            abort = p.run(
+              progress,
+              () => {
+                abort = null;
+                requestAnimationFrame(step);
+              },
+              (err) => {
+                if (pending !== task || !token.isConnected || pg() !== page) return;
+                cancel();
+                displayError(err);
+              },
+            );
+            return;
+          }
           if (p.stage === 'electric') progress('复算三轴电响应 · ' + L.sub(p.formula));
           if (p.stage === 'thermal') progress('热容留出训练 · ' + L.sub(p.formula || p.omit));
           if (p.stage === 'sensitivity')
@@ -210,7 +261,11 @@ function createCalibrationView(api, ui) {
     requestAnimationFrame(step);
   }
   function cancel() {
+    abort?.();
+    abort = null;
     pending = null;
+    put('eqPending', '');
+    if (button('eq-run')) button('eq-run').textContent = '新页复验';
     const token = button('fitRun');
     if (!token) return;
     token.textContent = '新页校准并运行';

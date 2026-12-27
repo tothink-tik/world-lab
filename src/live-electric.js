@@ -31,6 +31,8 @@ const LiveElectric = (() => {
     CH2O: 2.77,
     CH4: 2.448,
     CO: 1.953,
+    NO: 1.698,
+    NO2: 2.91,
   });
   const dipoleTable = Object.freeze({
     H2: 0,
@@ -45,6 +47,8 @@ const LiveElectric = (() => {
     HO: 1.668,
     CH: 1.46,
     CO: 0.112,
+    NO: 0.159,
+    NO2: 0.316,
   });
   const read = (table, f) => (Object.hasOwn(table, f) ? table[f] : null);
   function reference(m) {
@@ -60,12 +64,42 @@ const LiveElectric = (() => {
     };
   }
   const defaults = () => ({ field: [0.005, 0, 0], data: [] });
-  function controls(input, allowed) {
+  const momentDonors = (allowed) => allowed.filter((f) => read(dipoleTable, f) !== 0);
+  function samples(data, allowed, moment) {
+    const label = moment ? '永久偶极' : '极化率';
+    const key = moment ? 'dipole' : 'alpha';
+    if (!Array.isArray(data) || data.length > allowed.length) throw Error(label + '训练行超出范围');
+    const seen = new Set();
+    return Array.from(data, (d) => {
+      if (
+        !d ||
+        typeof d !== 'object' ||
+        Array.isArray(d) ||
+        Object.keys(d).length !== 2 ||
+        !Object.hasOwn(d, key) ||
+        !Object.hasOwn(d, 'formula') ||
+        !allowed.includes(d.formula) ||
+        seen.has(d.formula)
+      )
+        throw Error(label + '训练行只能用库内其他物质，不能包含目标、移除项或重复项');
+      if (moment && read(dipoleTable, d.formula) === 0)
+        throw Error('对称性强制零偶极的物质不能用于偶极比例校正');
+      if (moment && (!Number.isFinite(d.dipole) || d.dipole < 0 || d.dipole > 100))
+        throw Error('永久偶极大小须为 0 至 100 D');
+      if (!moment && (!Number.isFinite(d.alpha) || d.alpha <= 0 || d.alpha > 100))
+        throw Error('极化率体积必须大于零，且不超过 100 Å³');
+      seen.add(d.formula);
+      return { formula: d.formula, [key]: d[key] };
+    });
+  }
+  function controls(input, allowed, electronic = false) {
     if (
       !input ||
       typeof input !== 'object' ||
       Array.isArray(input) ||
-      Object.keys(input).some((k) => !['field', 'data'].includes(k))
+      Object.keys(input).some(
+        (k) => !['field', 'data'].includes(k) && !(electronic && k === 'moments'),
+      )
     )
       throw Error('电学探针只接受三轴电场与训练数据');
     const { field, data } = { ...defaults(), ...input };
@@ -75,29 +109,14 @@ const LiveElectric = (() => {
       Array.from(field).some((x) => !Number.isFinite(x) || Math.abs(x) > 0.02)
     )
       throw Error('各方向探针电场需在 ±0.02 V/Å 内');
-    if (!Array.isArray(data) || data.length > allowed.length) throw Error('极化率训练行超出范围');
-    const seen = new Set();
-    const rows = Array.from(data, (d) => {
-      if (
-        !d ||
-        typeof d !== 'object' ||
-        Array.isArray(d) ||
-        Object.keys(d).length !== 2 ||
-        !Object.hasOwn(d, 'alpha') ||
-        !Object.hasOwn(d, 'formula') ||
-        !allowed.includes(d.formula) ||
-        seen.has(d.formula)
-      )
-        throw Error('极化率训练行只能用库内其他物质，不能包含目标、移除项或重复项');
-      if (!Number.isFinite(d.alpha) || d.alpha <= 0 || d.alpha > 100)
-        throw Error('极化率体积必须大于零，且不超过 100 Å³');
-      seen.add(d.formula);
-      return { formula: d.formula, alpha: d.alpha };
-    });
-    return { field: field.slice(), data: rows };
+    const request = { field: field.slice(), data: samples(data, allowed, false) };
+    if (electronic && Object.hasOwn(input, 'moments'))
+      request.moments = samples(input.moments, allowed, true);
+    return request;
   }
-  function parse(text) {
-    if (typeof text !== 'string' || text.length > 1024) throw Error('请逐行填写分子式和极化率');
+  function parse(text, moment = false) {
+    const label = moment ? '永久偶极' : '极化率';
+    if (typeof text !== 'string' || text.length > 1024) throw Error('请逐行填写分子式和' + label);
     if (!text.trim()) return [];
     return text
       .trim()
@@ -105,8 +124,8 @@ const LiveElectric = (() => {
       .filter((x) => x.trim())
       .map((s, i) => {
         const m = /^([A-Za-z0-9]+)\s*[,，\t]\s*(\d+(?:\.\d*)?|\.\d+)(?:\s*)$/.exec(s.trim());
-        if (!m) throw Error('第 ' + (i + 1) + ' 行应为分子式、逗号和极化率数值');
-        return { formula: m[1], alpha: Number(m[2]) };
+        if (!m) throw Error('第 ' + (i + 1) + ' 行应为分子式、逗号和' + label + '数值');
+        return { formula: m[1], [moment ? 'dipole' : 'alpha']: Number(m[2]) };
       });
   }
   // Reconstruct only the relaxed coordinates. No reference value, mass or
@@ -316,11 +335,12 @@ const LiveElectric = (() => {
     return x >= 0 && x < 1 ? (1 + 2 * x) / (1 - x) : null;
   }
   const models = new WeakMap();
-  function predict(context, input, heat, reveal = false) {
+  function predict(context, input, heat, reveal = false, electronic = false) {
     if (!context) throw Error('电场探针仅适用于结构迁移实验');
     const request = controls(
       input,
       context.basis.map((d) => d.formula),
+      electronic,
     );
     const { material, probe, measurement, basis } = context;
     const key = JSON.stringify(request.data);
@@ -388,6 +408,7 @@ const LiveElectric = (() => {
   return {
     defaults,
     controls,
+    momentDonors,
     parse,
     geometry,
     response,
@@ -397,6 +418,7 @@ const LiveElectric = (() => {
     fit,
     dielectric,
     reference,
+    donor: (f) => ({ alpha: read(alphaTable, f), dipole: read(dipoleTable, f) }),
     predict,
     csv,
   };
