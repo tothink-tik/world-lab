@@ -366,6 +366,10 @@
 #bench .eq-heading strong{font-size:16px;color:#8df3d9}
 #bench .eq-heading b{font-size:14px;color:#bde3fc}
 #bench .eq-heading small{display:block;margin-top:3px}
+#bench .eq-sweep{display:grid;grid-template-columns:minmax(6em,1.4fr) repeat(2,1fr);max-height:236px;overflow:auto;overscroll-behavior:contain;font-size:11px;font-variant-numeric:tabular-nums}
+#bench .eq-sweep span{padding:5px 2px;border-bottom:1px solid #28404d;text-align:right;white-space:nowrap}
+#bench .eq-sweep span:nth-child(3n+1){text-align:left;color:#abc3d5}
+#bench .eq-sweep span:nth-child(-n+3){position:sticky;top:0;background:#142632;color:#aae5dd}
 #bench .eq-grid{display:grid;grid-template-columns:1.25fr 1fr 1fr .86fr;
   font-size:11px;overflow-x:auto;line-height:1.65;font-variant-numeric:tabular-nums}
 #bench .eq-grid span{border-bottom:1px solid #243747;white-space:nowrap;text-align:right;padding:3px 1px}

@@ -660,7 +660,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.17.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.18.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

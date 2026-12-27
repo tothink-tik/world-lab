@@ -7,6 +7,9 @@ const LiveElectronicAudit = (() => {
   const L = node ? require('./live-chemistry-lab.js') : LiveChemistryLab;
   const I = node ? require('./live-isotope.js') : LiveIsotope;
   const C = node ? require('./live-calibration.js') : LiveCalibration;
+  const X = node ? require('./live-field-transfer.js') : LiveFieldTransfer;
+  const T = node ? require('./live-transfer.js') : LiveTransfer;
+  const E = node ? require('./live-electric.js') : LiveElectric;
   const scenes = {
     H2O: ['water'],
     CH4: ['methane'],
@@ -54,6 +57,23 @@ const LiveElectronicAudit = (() => {
       unit: 'Å³',
       items: ['N2', 'CO2'],
       exclude: ['N2', 'CO2'],
+    },
+    methaneOut: {
+      title: '再移除 CH₄ · 两种目标',
+      property: 'alpha',
+      unit: 'Å³',
+      items: ['N2', 'CO2'],
+      exclude: ['N2', 'CO2', 'CH4'],
+      guardTest: true,
+    },
+    sweep: {
+      title: '训练集敏感性 · 移除供体',
+      property: 'alpha',
+      unit: 'Å³',
+      items: ['N2', 'CO2'],
+      exclude: ['N2', 'CO2'],
+      guardTest: true,
+      sweep: true,
     },
     sparse: {
       title: '仅保留极性供体 · 2 种目标',
@@ -132,7 +152,32 @@ const LiveElectronicAudit = (() => {
     const { data: alpha, moments = [] } = study.probe;
     return structuredClone({ kind, vary, pool, omit, data, alpha, moments });
   }
-  function* trial(key, formula, profile) {
+  // Enumerate only eligible donors from this session. Extra omissions are
+  // applied identically to spectra, force training, dipoles and volumes.
+  function plan(key, profile) {
+    const group = Object.hasOwn(groups, key) && groups[key];
+    if (!group) throw Error('不支持的复验组');
+    if (!group.sweep) return group.items.map((formula) => ({ formula }));
+    const available = X.names(profile.pool ?? 'extended').filter(
+      (f) =>
+        !group.exclude.includes(f) &&
+        !(profile.omit ?? []).includes(f) &&
+        ((profile.data ?? []).some((row) => row.formula === f) ||
+          T.bands(f, profile.kind ?? 'fundamental')),
+    );
+    const donors = available.filter(
+      (f) => (profile.alpha ?? []).some((row) => row.formula === f) || E.donor(f).alpha !== null,
+    );
+    const cases = [[]];
+    for (const f of donors) cases.push([f]);
+    for (const [i, f] of donors.entries()) for (const g of donors.slice(0, i)) cases.push([g, f]);
+    return cases
+      .filter((extra) => extra.length < available.length)
+      .flatMap((extra, i) =>
+        group.items.map((formula) => ({ formula, extra: [...extra], caseId: i + 1 })),
+      );
+  }
+  function* trial(key, formula, profile, { extra = [], caseId = null } = {}) {
     const group = Object.hasOwn(groups, key) && groups[key];
     if (!group || !group.items.includes(formula)) throw Error('不支持的复验样本');
     const [scene, n = 150, id = 1] = scenes[formula],
@@ -145,15 +190,17 @@ const LiveElectronicAudit = (() => {
     if (L.read(sample).group.formula !== formula) throw Error('初态没有形成指定分子');
     const options = { mode: 0, target: sample.atoms.map((a) => D.chemistry.Nu.light(a.k)) };
     const { pool = 'extended', kind = 'fundamental', vary = 'joint' } = profile;
-    const withheld = group.exclude ?? [formula];
-    const drop = withheld.filter((f) => profile.pool !== 'core' || f !== 'H2');
+    const withheld = [
+      ...new Set([...(group.exclude ?? [formula]), ...(profile.omit ?? []), ...extra]),
+    ];
+    const drop = withheld.filter((f) => X.names(pool).includes(f));
     const held = (rows) => (rows ?? []).filter((d) => !withheld.includes(d.formula));
     const cfg = {
       source: 'transfer',
       kind,
       vary,
       pool,
-      omit: [...new Set([...(profile.omit ?? []), ...drop])].filter((f) => f !== formula),
+      omit: drop.filter((f) => f !== formula),
       data: held(profile.data),
     };
     const probe = { data: held(profile.alpha) };
@@ -178,7 +225,8 @@ const LiveElectronicAudit = (() => {
     if (group.property === 'angle') baseline = e.scan?.initial ?? null;
     if (group.property === 'spin') baseline = e.rank.hfWinner;
     if (group.raw) baseline = e.polar?.stable ? e.polar.mean : null;
-    if (group.exclude) baseline = e.alpha.response.baseline;
+    if (group.exclude)
+      baseline = group.guardTest ? e.alpha.response.beforeGuard : e.alpha.response.baseline;
     if (test)
       baseline =
         test.property === 'angle'
@@ -186,9 +234,9 @@ const LiveElectronicAudit = (() => {
           : test.property === 'dipole'
             ? e.dipole.diffuseMagnitude
             : e.alpha.response.baseline;
-    return { key, formula, baseline, setup };
+    return { key, formula, baseline, setup, withheld, extra, caseId };
   }
-  function score({ key, formula, baseline, setup }, reveal = false) {
+  function score({ key, formula, baseline, setup, withheld, extra, caseId }, reveal = false) {
     const test = key === 'focus' ? focus[formula] : null;
     const { property, theory, unit } = test ?? groups[key];
     const reading = I.probe(setup, undefined, reveal);
@@ -220,6 +268,7 @@ const LiveElectronicAudit = (() => {
           ? (q.dipole.diffuseMagnitude ?? q.dipole.magnitude)
           : null;
     const eq = property === 'angle' ? q.reference?.equilibrium : null;
+    const response = property === 'alpha' ? q.alpha.response : null;
     const err = (v) => (reference == null || v == null ? null : v - reference);
     return {
       formula,
@@ -240,8 +289,21 @@ const LiveElectronicAudit = (() => {
       equilibriumSource: eq?.url ?? null,
       source,
       correction: fit?.use ?? null,
-      methodBefore: test?.before ?? (groups[key].exclude ? 'HF_ridge' : null),
-      excluded: groups[key].exclude ?? [formula],
+      methodBefore:
+        test?.before ??
+        (groups[key].guardTest ? response.baseMethod : groups[key].exclude ? 'HF_ridge' : null),
+      excluded: withheld,
+      caseId,
+      removed: extra,
+      ridgeBaseline: response?.baseline ?? null,
+      ridgeError: err(response?.baseline),
+      beforeGuard: response?.beforeGuard ?? null,
+      beforeGuardError: err(response?.beforeGuard),
+      guardMode: response?.guard.mode ?? null,
+      guardReason: response?.guard.reason ?? null,
+      guardWeight: response?.guard.weight ?? null,
+      guardFolds: response?.guard.folds ?? null,
+      guardMAE: response?.guard.mae ?? null,
       methodAfter:
         test?.property === 'angle'
           ? q.scan?.joint
@@ -313,6 +375,17 @@ const LiveElectronicAudit = (() => {
       'equilibriumAngle',
       'equilibriumError',
       'equilibriumSource',
+      'caseId',
+      'removed',
+      'ridgeBaseline',
+      'ridgeError',
+      'beforeGuard',
+      'beforeGuardError',
+      'guardMode',
+      'guardReason',
+      'guardWeight',
+      'guardFolds',
+      'guardMAE',
     ];
     return (
       [
@@ -323,6 +396,6 @@ const LiveElectronicAudit = (() => {
       ].join('\n') + '\n'
     );
   }
-  return { groups, settings, trial, score, compare, csv };
+  return { groups, settings, plan, trial, score, compare, csv };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveElectronicAudit;

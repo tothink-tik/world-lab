@@ -493,7 +493,21 @@ regression.properties.response = object({
   alternateWeights: nullable(pair),
   fraction: maybe,
   offset: maybe,
-  selected: pick('raw', 'ridge', 'combined'),
+  baseMethod: pick('raw', 'ridge', 'combined'),
+  beforeGuard: maybe,
+  guard: object({
+    low: maybe,
+    high: maybe,
+    weight: bound(0, 1),
+    folds: int(0, 10),
+    mae: maybe,
+    mode: pick('none', 'consensus', 'limited'),
+    reason: nullable(pick('unavailable', 'open', 'polar', 'range', 'evidence', 'validation', 'unchanged')),
+    center: maybe,
+    edge: maybe,
+    adjustment: num,
+  }),
+  selected: pick('raw', 'ridge', 'combined', 'consensus', 'limited'),
   baseline: maybe,
 });
 const inc = object({ cp: num, h: num, s: num });

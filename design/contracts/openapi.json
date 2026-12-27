@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.17.0"
+    "version": "1.18.0"
   },
   "servers": [
     {
@@ -5709,12 +5709,140 @@
                                         }
                                       ]
                                     },
-                                    "selected": {
+                                    "baseMethod": {
                                       "type": "string",
                                       "enum": [
                                         "raw",
                                         "ridge",
                                         "combined"
+                                      ]
+                                    },
+                                    "beforeGuard": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "guard": {
+                                      "type": "object",
+                                      "properties": {
+                                        "low": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "high": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "folds": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        },
+                                        "mae": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "mode": {
+                                          "type": "string",
+                                          "enum": [
+                                            "none",
+                                            "consensus",
+                                            "limited"
+                                          ]
+                                        },
+                                        "reason": {
+                                          "oneOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "unavailable",
+                                                "open",
+                                                "polar",
+                                                "range",
+                                                "evidence",
+                                                "validation",
+                                                "unchanged"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "center": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "edge": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "adjustment": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "low",
+                                        "high",
+                                        "weight",
+                                        "folds",
+                                        "mae",
+                                        "mode",
+                                        "reason",
+                                        "center",
+                                        "edge",
+                                        "adjustment"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "selected": {
+                                      "type": "string",
+                                      "enum": [
+                                        "raw",
+                                        "ridge",
+                                        "combined",
+                                        "consensus",
+                                        "limited"
                                       ]
                                     },
                                     "baseline": {
@@ -5736,6 +5864,9 @@
                                     "alternateWeights",
                                     "fraction",
                                     "offset",
+                                    "baseMethod",
+                                    "beforeGuard",
+                                    "guard",
                                     "selected",
                                     "baseline"
                                   ],
@@ -6006,12 +6137,140 @@
                                         }
                                       ]
                                     },
-                                    "selected": {
+                                    "baseMethod": {
                                       "type": "string",
                                       "enum": [
                                         "raw",
                                         "ridge",
                                         "combined"
+                                      ]
+                                    },
+                                    "beforeGuard": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "guard": {
+                                      "type": "object",
+                                      "properties": {
+                                        "low": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "high": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "weight": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "folds": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        },
+                                        "mae": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "mode": {
+                                          "type": "string",
+                                          "enum": [
+                                            "none",
+                                            "consensus",
+                                            "limited"
+                                          ]
+                                        },
+                                        "reason": {
+                                          "oneOf": [
+                                            {
+                                              "type": "string",
+                                              "enum": [
+                                                "unavailable",
+                                                "open",
+                                                "polar",
+                                                "range",
+                                                "evidence",
+                                                "validation",
+                                                "unchanged"
+                                              ]
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "center": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "edge": {
+                                          "oneOf": [
+                                            {
+                                              "type": "number"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "adjustment": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "low",
+                                        "high",
+                                        "weight",
+                                        "folds",
+                                        "mae",
+                                        "mode",
+                                        "reason",
+                                        "center",
+                                        "edge",
+                                        "adjustment"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "selected": {
+                                      "type": "string",
+                                      "enum": [
+                                        "raw",
+                                        "ridge",
+                                        "combined",
+                                        "consensus",
+                                        "limited"
                                       ]
                                     },
                                     "baseline": {
@@ -6033,6 +6292,9 @@
                                     "alternateWeights",
                                     "fraction",
                                     "offset",
+                                    "baseMethod",
+                                    "beforeGuard",
+                                    "guard",
                                     "selected",
                                     "baseline"
                                   ],

@@ -1,6 +1,6 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.26　｜　接口版本 1.17　｜　本机离线运行**
+**集成 Demo v0.26.1　｜　接口版本 1.18　｜　本机离线运行**
 
 [电子态实验](../docs/lab-0.26.md)由三部分构成。[量子求解器](../src/live-quantum.js)只接收核种类、坐标、连接、力常数和自旋设置，浏览器可放到 Worker 后台执行。[迁移模型](../src/live-electronic.js)根据其他分子的响应、能量曲率及内层留出误差选择是否校正。只有揭示时才接入目标参考。[实验与复验](../src/live-electronic-audit.js)重新生成初态，连同同位素和自填值一起留出。HCO 的局部伸缩与弯曲项由[积分器](../src/live-chemistry.js)实时计算，独立的[限制性耦合簇](../src/live-cluster.js)只作单重态偶极核对。`npm run check:electronic` 可从头复算。[请求与返回](integration.md)
 

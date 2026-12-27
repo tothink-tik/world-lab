@@ -47,21 +47,21 @@
       "count": 8,
       "previous": 0.0538,
       "raw": 0.16594,
-      "current": 0.02755,
+      "current": 0.02594,
       "better": 6
     },
     "alphaCoreA3": {
       "count": 8,
       "previous": 0.13965,
       "raw": 0.16594,
-      "current": 0.02755,
+      "current": 0.02594,
       "better": 8
     },
     "alphaAllA3": {
       "count": 9,
       "previous": 0.16438,
       "raw": 0.15807,
-      "current": 0.02841,
+      "current": 0.02697,
       "better": 9
     },
     "noxMuD": {
@@ -172,6 +172,20 @@
         ],
         "fraction": 0.00011,
         "offset": 0.00001,
+        "baseMethod": "combined",
+        "beforeGuard": 1.48631,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.03502,
+          "mode": "none",
+          "reason": "polar",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.48631
       },
@@ -287,7 +301,21 @@
         ],
         "fraction": 1,
         "offset": 0.05175,
-        "selected": "combined",
+        "baseMethod": "combined",
+        "beforeGuard": 2.45076,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0.11826,
+          "folds": 2,
+          "mae": 0.03038,
+          "mode": "consensus",
+          "reason": null,
+          "center": 2.45076,
+          "edge": 2.44809,
+          "adjustment": -0.00016
+        },
+        "selected": "consensus",
         "baseline": 2.46663
       },
       "theory": {
@@ -301,9 +329,9 @@
       "alpha": {
         "previous": 2.81136,
         "raw": 2.34459,
-        "estimate": 2.45076,
+        "estimate": 2.4506,
         "reference": 2.448,
-        "error": 0.00276,
+        "error": 0.0026,
         "corrected": true,
         "donors": [
           "H2O",
@@ -405,6 +433,20 @@
         ],
         "fraction": 0.00036,
         "offset": 0.00004,
+        "baseMethod": "combined",
+        "beforeGuard": 2.13094,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02529,
+          "mode": "none",
+          "reason": "polar",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.13094
       },
@@ -516,6 +558,20 @@
         ],
         "fraction": 1,
         "offset": 0.15284,
+        "baseMethod": "combined",
+        "beforeGuard": 2.50705,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 1,
+          "folds": 2,
+          "mae": 0.02866,
+          "mode": "none",
+          "reason": "unchanged",
+          "center": 2.50705,
+          "edge": 2.50705,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.38003
       },
@@ -647,6 +703,20 @@
         ],
         "fraction": 1,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 1.61175,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02751,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.66028
       },
@@ -778,7 +848,21 @@
         ],
         "fraction": 1,
         "offset": 0.01536,
-        "selected": "combined",
+        "baseMethod": "combined",
+        "beforeGuard": 1.72767,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 1,
+          "folds": 2,
+          "mae": 0.03134,
+          "mode": "consensus",
+          "reason": null,
+          "center": 1.72767,
+          "edge": 1.70216,
+          "adjustment": -0.01275
+        },
+        "selected": "consensus",
         "baseline": 1.76238
       },
       "theory": {
@@ -792,9 +876,9 @@
       "alpha": {
         "previous": 1.74042,
         "raw": 1.67145,
-        "estimate": 1.72767,
+        "estimate": 1.71492,
         "reference": 1.71,
-        "error": 0.01767,
+        "error": 0.00492,
         "corrected": true,
         "donors": [
           "H2O",
@@ -908,6 +992,20 @@
         ],
         "fraction": 0.00023,
         "offset": 0.00002,
+        "baseMethod": "combined",
+        "beforeGuard": 2.68634,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34459,
+          "weight": 0,
+          "folds": 2,
+          "mae": 0.02396,
+          "mode": "none",
+          "reason": "polar",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.68634
       },
@@ -1022,6 +1120,20 @@
         ],
         "fraction": 0.00008,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 1.13214,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.13214
       },
@@ -1146,6 +1258,20 @@
         ],
         "fraction": 0.00018,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 1.54282,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.54282
       },
@@ -1274,6 +1400,20 @@
         ],
         "fraction": 1,
         "offset": 0.00438,
+        "baseMethod": "combined",
+        "beforeGuard": 0.7631,
+        "guard": {
+          "low": 1.23253,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02595,
+          "mode": "none",
+          "reason": "range",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 0.77912
       },
@@ -1423,6 +1563,20 @@
         ],
         "fraction": 0.0002,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 1.87847,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.87847
       },
@@ -1619,6 +1773,20 @@
         ],
         "fraction": 0.00034,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 2.67089,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.67089
       },
@@ -1774,6 +1942,20 @@
         ],
         "fraction": 0.0068,
         "offset": 0.00061,
+        "baseMethod": "combined",
+        "beforeGuard": 1.98826,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "polar",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.98854
       },
@@ -1902,6 +2084,20 @@
         ],
         "fraction": 0.00041,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 2.28332,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.28332
       },
@@ -2044,6 +2240,20 @@
         ],
         "fraction": 0.0032,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 2.09353,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.09365
       },
@@ -2193,6 +2403,20 @@
         ],
         "fraction": 1,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 2.23541,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.29409
       },
@@ -2309,6 +2533,20 @@
         ],
         "fraction": 0.01374,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 1.67843,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 1.67895
       },
@@ -2451,6 +2689,20 @@
         ],
         "fraction": 0.0045,
         "offset": 0,
+        "baseMethod": "combined",
+        "beforeGuard": 2.67827,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "open",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.67851
       },
@@ -2606,6 +2858,20 @@
         ],
         "fraction": 0.00036,
         "offset": 0.00003,
+        "baseMethod": "combined",
+        "beforeGuard": 2.57605,
+        "guard": {
+          "low": 0.74326,
+          "high": 2.34736,
+          "weight": 0,
+          "folds": 3,
+          "mae": 0.02583,
+          "mode": "none",
+          "reason": "polar",
+          "center": null,
+          "edge": null,
+          "adjustment": 0
+        },
         "selected": "combined",
         "baseline": 2.57606
       },
@@ -2689,7 +2955,7 @@
     "double": {
       "count": 2,
       "baseline": 0.07178,
-      "current": 0.01225,
+      "current": 0.00555,
       "raw": 0.12198,
       "hits": 0,
       "priorHits": 0,

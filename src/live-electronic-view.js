@@ -110,7 +110,16 @@ function createElectronicView(api, ui, setup) {
     mark('eqMark', angle);
   }
   function mount() {
-    el('eqBatchGroup').onchange = () => resetAudit();
+    el('eqBatchGroup').onchange = () => {
+      const sweep = groupKey() === 'sweep';
+      resetAudit(
+        sweep
+          ? '共 ' +
+              Audit.plan('sweep', Audit.settings(study)).length +
+              ' 次推演，可能需要数分钟。可随时取消并导出当前结果。'
+          : '',
+      );
+    };
     el('eqVector').value = ui.draft.vector ?? 'permanent';
     el('eqVector').onchange = () => {
       const k = (ui.draft.vector = el('eqVector').value);
@@ -174,7 +183,44 @@ function createElectronicView(api, ui, setup) {
           sign(max.without - d.predicted, 5),
         );
   }
-  const responseName = { raw: '原始响应', ridge: '残差回归', combined: '联合校正' };
+  const responseName = {
+    raw: '原始响应',
+    ridge: '残差回归',
+    combined: '联合校正',
+    consensus: '中位数复核',
+    limited: '减弱外推',
+  };
+  function correction(v, after) {
+    const g = v.guard;
+    const note = {
+      unavailable: '曲率未通过稳定性检查。',
+      open: '开壳层沿用原有求解。',
+      polar: '永久偶极主导，沿用回归验证结果。',
+      range: '原始响应不在训练范围内，保留原方案。',
+      evidence: '两种回归未同时通过复验，保留原方案。',
+      validation: '修正增加了训练集内层误差，保留原方案。',
+      unchanged: '复核未改变本次估值。',
+      consensus: '用两个回归值和 MP2 的中位数，再减弱超出 HF 与 MP2 之间的部分。',
+      limited: '内层缺少同类样本，只减弱超出 HF 与 MP2 之间的部分。',
+    }[g.reason ?? g.mode];
+    const trace =
+      g.mode === 'none'
+        ? ''
+        : row('复核前 → 复核后 · Å³', value(v.beforeGuard, 5) + ' → ' + value(after, 5));
+    return (
+      trace +
+      row('训练范围 · Å³', g.low == null ? '—' : value(g.low, 4) + ' – ' + value(g.high, 4)) +
+      row('适用权重 / 可比折数', value(g.weight, 3) + ' / ' + g.folds) +
+      (g.center == null
+        ? ''
+        : row('中心 / 区间投影 · Å³', value(g.center, 5) + ' / ' + value(g.edge, 5))) +
+      (g.mae == null ? '' : row('复核方案内层 MAE · Å³', value(g.mae, 5))) +
+      '<p>' +
+      note +
+      '</p>'
+    );
+  }
+
   function review(q, actual, angle) {
     const v = q.alpha.response,
       w = q.dipole.weak,
@@ -268,7 +314,8 @@ function createElectronicView(api, ui, setup) {
       responseName[v.selected] +
       '</small></div>' +
       show('原模型 → 现值 · Å³', v.baseline, q.alpha.predicted, actual?.alpha, 5) +
-      row('内层 MAE · Å³', value(v.priorError, 5) + ' → ' + value(v.combinedError, 5)) +
+      (v.guard.mode === 'none' ? '' : row('本次调整 · Å³', sign(v.guard.adjustment, 5))) +
+      row('内层 MAE · 原回归 / 联合', value(v.priorError, 5) + ' / ' + value(v.combinedError, 5)) +
       '<details><summary>校正由哪些量决定</summary>' +
       row(
         'HF / MP2 曲率 · Å³',
@@ -276,6 +323,7 @@ function createElectronicView(api, ui, setup) {
       ) +
       row('响应权重 / 偏移 Å³', value(v.fraction, 5) + ' / ' + value(v.offset, 5)) +
       row('原回归 / 联合 · Å³', value(v.prior, 5) + ' / ' + value(v.combined, 5)) +
+      correction(v, q.alpha.predicted) +
       '<p>用其他分子轮流留出，比较原回归与联合校正。若两者均未降低内层平均绝对误差，则保留 HF 值。探针电场大小不影响选取。</p></details></div>'
     );
   }
@@ -483,7 +531,76 @@ function createElectronicView(api, ui, setup) {
     profile = null,
     trials = [];
   const groupKey = () => el('eqBatchGroup').value;
-  const rowsForAudit = () => trials.map((f) => Audit.score(f, study.revealed));
+  const scores = new WeakMap();
+  const rowsForAudit = () =>
+    trials.map((f) => {
+      if (!scores.has(f)) scores.set(f, {});
+      const pair = scores.get(f);
+      return (pair[study.revealed ? 'shown' : 'blind'] ??= Audit.score(f, study.revealed));
+    });
+  // Show the same material across different training sets. Avoid pooling two
+  // rows of a partly completed case or interpreting them as new substances.
+  function renderSweep(rows) {
+    const groups = new Map();
+    for (const r of rows) {
+      if (!groups.has(r.caseId)) groups.set(r.caseId, { removed: r.removed });
+      groups.get(r.caseId)[r.formula] = r;
+    }
+    const shown = study.revealed;
+    const changes = rows.filter((r) => r.guardMode !== 'none').length;
+    const number = (x) => value(x, 5);
+    const name = (extra) =>
+      extra.length ? extra.map((f) => LiveChemistryLab.sub(f)).join(' + ') : '不再移除';
+    const targets = ['N2', 'CO2'];
+    const summary = targets
+      .map((f) => {
+        const subset = rows.filter((r) => r.formula === f);
+        if (!subset.length) return '';
+        const predicted = subset.map((r) => r.estimate);
+        const title = LiveChemistryLab.sub(f) + ' · ' + subset.length + ' 次';
+        if (!shown)
+          return row(
+            title,
+            number(Math.min(...predicted)) + ' – ' + number(Math.max(...predicted)),
+          );
+        const s = Audit.compare(subset);
+        if (!s.count) return row(title, '缺少参考');
+        const worst = subset
+          .filter((r) => r.error != null)
+          .reduce((a, b) => (Math.abs(a.error) >= Math.abs(b.error) ? a : b));
+        return (
+          row(link(worst.source, title), number(s.baseline) + ' → ' + number(s.current)) +
+          row(
+            '改善 / 持平 / 退步',
+            s.better + ' / ' + (s.count - s.better - s.worse) + ' / ' + s.worse,
+          ) +
+          row('最大偏差 · ' + name(worst.removed), sign(worst.error, 5))
+        );
+      })
+      .join('');
+    const read = (r) => {
+      if (!r) return '—';
+      const delta =
+        r.error == null || r.priorError == null ? 0 : Math.abs(r.priorError) - Math.abs(r.error);
+      return (
+        number(r.estimate) +
+        (delta > 0 ? '<b class="eq-plus"> ↓</b>' : delta < 0 ? '<b class="eq-minus"> ↑</b>' : '')
+      );
+    };
+    const total = Audit.plan('sweep', profile).length;
+    const table = [...groups.values()]
+      .map((entry) => cells(name(entry.removed), ...targets.map((f) => read(entry[f]))))
+      .join('');
+    const s = Audit.compare(rows);
+    return `<div class="eq-verify"><div class="ep-heading">训练集敏感性 <small>${rows.length} / ${total} 次</small></div>
+    <p>两种目标始终排除。再从当前库移除零至两种有极化率标签的供体。同一物质多次测量，单位 Å³。</p>
+    ${row('调整 / 已算', changes + ' / ' + rows.length)}
+    ${shown && s.count ? row('总体 MAE · 复核前 → 后', number(s.baseline) + ' → ' + number(s.current)) : '<p>当前为预测范围。揭示参考值后显示复核前后的平均绝对误差。</p>'}
+    ${summary}</div>
+    <div class="eq-sweep">${cells('额外移除', 'N₂', 'CO₂') + table}</div>
+    <p>${shown ? '↓ 绝对误差减小，↑ 增大。' : ''}导出 CSV 可查看每次的供体、旧值和修正依据。</p>`;
+  }
+
   const batchMessage = (message) => (el('eqBatchProgress').textContent = message);
   function renderAudit() {
     if (profile && JSON.stringify(Audit.settings(study)) !== JSON.stringify(profile)) {
@@ -496,7 +613,14 @@ function createElectronicView(api, ui, setup) {
       put('eqComparison', '');
       return;
     }
-    const { unit, property, theory, raw, items, exclude } = Audit.groups[groupKey()];
+    const { unit, property, theory, raw, items, exclude, guardTest, sweep } =
+      Audit.groups[groupKey()];
+    if (sweep) {
+      const before = el('eqComparison').querySelector('.eq-sweep')?.scrollTop;
+      put('eqComparison', renderSweep(rows));
+      if (before) el('eqComparison').querySelector('.eq-sweep').scrollTop = before;
+      return;
+    }
     const mixed = property === 'mixed';
     const spin = property === 'spin';
     const decimals = spin ? 0 : property === 'angle' ? 2 : 4;
@@ -504,15 +628,17 @@ function createElectronicView(api, ui, setup) {
     const stats = Audit.compare(rows);
     const kind = mixed
       ? '改前'
-      : exclude
-        ? '原回归'
-        : spin
-          ? 'HF'
-          : raw
-            ? '原值'
-            : property === 'angle'
-              ? '初始角'
-              : '旧模型';
+      : guardTest
+        ? '复核前'
+        : exclude
+          ? '原回归'
+          : spin
+            ? 'HF'
+            : raw
+              ? '原值'
+              : property === 'angle'
+                ? '初始角'
+                : '旧模型';
     const symbol = spin ? 'MP2' : property === 'angle' ? '弛豫角' : '推演';
     const count = stats.count;
     const head = mixed ? '本轮四项' : theory ? 'CCSD(T)' : spin ? '多重度' : 'NIST';
@@ -582,9 +708,13 @@ function createElectronicView(api, ui, setup) {
     halt();
     pause();
     resetAudit();
-    const key = groupKey(),
-      items = Audit.groups[key].items;
+    const key = groupKey();
     profile = Audit.settings(study);
+    const jobs = Audit.plan(key, profile),
+      items = jobs.map((j) => j.formula);
+    if (!jobs.length) return resetAudit('可用供体不足，请恢复部分训练数据。');
+    if (profile.vary === 'bend' && Audit.groups[key].exclude)
+      return resetAudit('双原子没有弯曲自由度，请切换到联合校准后再复验。');
     const ticket = (batch = { button: button('eq-batch') });
     ticket.button.textContent = '取消复验';
     el('eqBatchGroup').disabled = true;
@@ -601,6 +731,11 @@ function createElectronicView(api, ui, setup) {
           ' / ' +
           items.length +
           ' · ' +
+          (jobs[trials.length]?.extra?.length
+            ? '移除 ' +
+              jobs[trials.length].extra.map((f) => LiveChemistryLab.sub(f)).join('、') +
+              ' · '
+            : '') +
           (items[trials.length] === 'CHO' ? 'HCO' : LiveChemistryLab.sub(items[trials.length])) +
           ' · ' +
           msg,
@@ -613,7 +748,7 @@ function createElectronicView(api, ui, setup) {
       if (!alive()) return;
       try {
         if (!solver) {
-          solver = Audit.trial(key, items[trials.length], profile);
+          solver = Audit.trial(key, items[trials.length], profile, jobs[trials.length]);
           progress('生成样本与逐种留出训练…');
         }
         const until = performance.now() + 9;
@@ -624,7 +759,13 @@ function createElectronicView(api, ui, setup) {
             solver = null;
             renderAudit();
             if (trials.length === items.length) {
-              stopBatch('已完成 ' + trials.length + ' 种物质的独立复验。');
+              stopBatch(
+                '已完成 ' +
+                  trials.length +
+                  (Audit.groups[key].sweep
+                    ? ' 次预测，覆盖 ' + trials.length / 2 + ' 种训练组合。'
+                    : ' 种物质的独立复验。'),
+              );
               return;
             }
             break;

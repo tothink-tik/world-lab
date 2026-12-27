@@ -147,6 +147,89 @@ const LiveElectronic = (() => {
     if (rows.length < 2) return null;
     return [sum(rows, (r) => (r.target - r.raw) * r.raw) / (1 + sum(rows, (r) => r.raw ** 2)), 0];
   }
+  // A calibrated electronic volume is not required to lie between HF and MP2.
+  // This is a soft extrapolation penalty. It is used only inside the training
+  // range, for a closed shell with a reproducible, weak permanent dipole.
+  function support(pool, r) {
+    const low = pool.length ? Math.min(...pool.map((d) => d.raw)) : null;
+    const high = pool.length ? Math.max(...pool.map((d) => d.raw)) : null;
+    let reason = null;
+    if (!r || !(r.raw > 0) || !(r.curvature > 0)) reason = 'unavailable';
+    else if (r.spin !== 1) reason = 'open';
+    else if (!(r.fraction > 0.5)) reason = 'polar';
+    else if (!(low != null && r.raw > low && r.raw < high)) reason = 'range';
+    // Taper to zero within one percent of a boundary to avoid a jump
+    // during the live geometry scan. The diagnostic field stays fixed.
+    const weight = reason
+      ? 0
+      : Math.min(1, (r.raw - low) / (0.01 * r.raw), (high - r.raw) / (0.01 * r.raw)) *
+        (2 * r.fraction - 1);
+    return { low, high, weight, reason };
+  }
+  function damp(r, current, weight, consensus) {
+    const middle = (a, b, c) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+    const center = consensus ? middle(r.prior, r.combined, r.curvature) : current;
+    const edge = middle(r.raw, r.curvature, center);
+    const predicted = current + weight * ((center + edge) / 2 - current);
+    return { center, edge, predicted };
+  }
+  function checkResponse(rows, query, forecast, before, risks) {
+    const { priorError, combinedError, rawError, trainedError, use } = risks;
+    const { low, high, weight, reason } = support(rows, query);
+    const report = {
+      low,
+      high,
+      weight,
+      folds: 0,
+      mae: null,
+      mode: 'none',
+      reason,
+      center: null,
+      edge: null,
+      adjustment: 0,
+    };
+    // Each inner row has its OWN two predictions and support, with the
+    // corresponding donor removed. Do not use the outer test molecule here.
+    const valid = (r) => r.prior > 0 && r.combined > 0 && Number.isFinite(r.prior + r.combined);
+    if (
+      !use ||
+      !(priorError < rawError && combinedError < rawError) ||
+      !valid(forecast) ||
+      !rows.every(valid)
+    ) {
+      report.reason = 'evidence';
+      return report;
+    }
+    let error = 0;
+    for (const [i, r] of rows.entries()) {
+      const others = rows.filter((_, j) => j !== i);
+      const w = support(others, r).weight;
+      if (w > 0) report.folds++;
+      const value = w > 0 ? damp(r, r.inner, w, true).predicted : r.inner;
+      error += Math.abs(value - r.target);
+    }
+    if (report.folds) report.mae = error / rows.length;
+    if (reason) return report;
+    if (report.mae != null && report.mae > trainedError + 1e-12) {
+      report.reason = 'validation';
+      return report;
+    }
+    // Without an eligible inner example only shrink excess beyond the
+    // electronic interval. Do not replace the chosen fit with the median.
+    const useMedian = report.folds > 0;
+    const { center, edge, predicted } = damp({ ...query, ...forecast }, before, weight, useMedian);
+    report.center = center;
+    report.edge = edge;
+    if (!(predicted > 0) || !Number.isFinite(predicted)) {
+      report.reason = 'unavailable';
+    } else if (Math.abs(predicted - before) < 1e-12) {
+      report.reason = 'unchanged';
+    } else {
+      report.adjustment = predicted - before;
+      report.mode = useMedian ? 'consensus' : 'limited';
+    }
+    return report;
+  }
   function estimate(rows, query, method) {
     function fit(pool) {
       const weights = method(pool);
@@ -177,11 +260,27 @@ const LiveElectronic = (() => {
     const pick = (r) => (alternate ? r.combined : r.prior);
     const trainedError = alternate ? combinedError : priorError;
     const forecast = predict(model, query);
-    const candidate = pick(forecast);
+    const baseCandidate = pick(forecast);
     for (const r of checks) r.inner = pick(r);
     // Choose between both regressions and no correction on the same donors.
     const use =
-      Number.isFinite(candidate) && candidate > 0 && usable.length >= 3 && trainedError < rawError;
+      Number.isFinite(baseCandidate) &&
+      baseCandidate > 0 &&
+      usable.length >= 3 &&
+      trainedError < rawError;
+    const baseMethod = use ? (alternate ? 'combined' : 'ridge') : 'raw';
+    const beforeGuard = use ? baseCandidate : (query?.raw ?? null);
+    const guard =
+      method === alphaFit
+        ? checkResponse(checks, query, forecast, beforeGuard, {
+            priorError,
+            combinedError,
+            rawError,
+            trainedError,
+            use,
+          })
+        : null;
+    const candidate = guard?.adjustment ? baseCandidate + guard.adjustment : baseCandidate;
     return {
       weights: model?.weights ?? null,
       rows: checks,
@@ -199,7 +298,10 @@ const LiveElectronic = (() => {
               alternateWeights: model?.alternate ?? null,
               fraction: query?.fraction ?? null,
               offset: query?.offset ?? null,
-              selected: use ? (alternate ? 'combined' : 'ridge') : 'raw',
+              baseMethod,
+              beforeGuard,
+              guard,
+              selected: guard.mode !== 'none' ? guard.mode : baseMethod,
               baseline:
                 forecast.prior > 0 && usable.length >= 3 && priorError < rawError
                   ? forecast.prior
@@ -618,6 +720,8 @@ const LiveElectronic = (() => {
                 raw: '保留 HF 响应',
                 ridge: '使用原残差模型',
                 combined: '采用能量曲率与响应的联合校正',
+                consensus: '用两项回归和 MP2 的中位数复核，并减弱区间外偏移',
+                limited: '因内层缺少可比样本，只减弱超出 HF 和 MP2 区间的偏移',
               }[alpha.response.selected] +
               '。',
           ]
@@ -829,6 +933,23 @@ const LiveElectronic = (() => {
         ],
         ['alpha_fraction', f, '1', null, v.fraction, null, null, 'fixed_diagnostic_field'],
         ['alpha_offset', f, 'A^3', null, v.offset, null, null, 'curvature_prior'],
+      );
+      const g = v.guard;
+      rows.push(
+        [
+          'alpha_adjustment',
+          f,
+          'A^3',
+          v.beforeGuard,
+          q.alpha.predicted,
+          e.reference?.alpha,
+          g.adjustment,
+          g.reason ?? g.mode,
+        ],
+        ['alpha_support', f, 'A^3', g.low, q.polar?.mean, null, g.high, 'training_range'],
+        ['alpha_guard_weight', f, '1', null, g.weight, null, g.folds, 'eligible_inner_folds'],
+        ['alpha_guard_MAE', f, 'A^3', q.alpha.trainedError, g.mae, null, null, 'inner_only'],
+        ['alpha_guard_center', f, 'A^3', g.center, g.edge, null, null, g.mode],
       );
       for (const d of q.alpha.rows)
         rows.push([

@@ -1,8 +1,8 @@
-# World Lab v0.26 · 从分子运动复核电子性质
+# World Lab v0.26.1 · 从分子运动复核电子性质
 
 从同一组核坐标出发，改变自旋、键角、探针电场或训练库。观察哪些变化会改变原子运动，哪些只改变测量读数。每次揭示都把参考值与已算好的结果并排展示。
 
-[CH₂ 两种自旋](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [甲酰自由基 HCO](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=formyl&pauseAt=150&study=electronic&fresh=1) · [CO₂](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [四项偏差 CSV](../examples/World-Lab-v0.26-focus.csv) · [成组留出 CSV](../examples/World-Lab-v0.26-withheld.csv)
+[CH₂ 两种自旋](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [甲酰自由基 HCO](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=formyl&pauseAt=150&study=electronic&fresh=1) · [CO₂](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=carbon&pauseAt=150&study=electronic&fresh=1) · [N₂](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [四项偏差 CSV](../examples/World-Lab-v0.26-focus.csv) · [成组留出 CSV](../examples/World-Lab-v0.26-withheld.csv)
 
 ## 从零复验
 
@@ -24,7 +24,7 @@
 | 同一个 HCO 预测，单列光谱平衡角 | 124.92535° | 124.42011° | [124.43(25)°](https://pubs.acs.org/jpcafh/article-supplement/868844/pdf/jp103789x_si_001/#page=2) | +0.49535° → −0.00989° |
 | CH₂ 单重态的永久偶极 | 1.98340 D | 1.42096 D | [理论 1.4942 D](https://arxiv.org/pdf/1709.05075#page=8) | +0.48920 D → −0.07324 D |
 | CO₂ 平均极化率体积 | 2.38003 Å³ | 2.50705 Å³ | [NIST 2.507 Å³](https://cccbdb.nist.gov/pollistx.asp) | −0.12697 → +0.00005 Å³ |
-| N₂ 平均极化率体积 | 1.76238 Å³ | 1.72767 Å³ | [NIST 1.710 Å³](https://cccbdb.nist.gov/pollistx.asp) | +0.05238 → +0.01767 Å³ |
+| N₂ 平均极化率体积 | 1.76238 Å³ | 1.71492 Å³ | [NIST 1.710 Å³](https://cccbdb.nist.gov/pollistx.asp) | +0.05238 → +0.00492 Å³ |
 
 ### HCO · 怎样区分参考口径与力学误差
 
@@ -70,19 +70,52 @@
 | 训练方式 | CO₂ 预测 / Å³ | N₂ 预测 / Å³ | 两者 MAE / Å³ |
 | --- | ---: | ---: | ---: |
 | 各自留出，原残差模型 | 2.38003 | 1.76238 | 0.08967 |
-| 各自留出，联合校正 | 2.50705 | 1.72767 | 0.00886 |
+| 各自留出，v0.26.0 | 2.50705 | 1.72767 | 0.00886 |
+| 各自留出，v0.26.1 | 2.50705 | 1.71492 | 约 0.0025 |
 | 同时移除两者，原残差模型 | 2.38671 | 1.73328 | 0.07178 |
-| 同时移除两者，联合校正 | 2.51251 | 1.72900 | 0.01225 |
+| 同时移除两者，v0.26.0 | 2.51251 | 1.72900 | 0.01225 |
+| 同时移除两者，v0.26.1 | 2.51251 | 1.71558 | 0.00555 |
 | 再移除 CH₄、O₂ 和 H₂，只保留三个带标签的极性供体 | 2.30158 | 1.67145 | 0.12198 |
 
 同组移除时，六个带标签的供体是 H₂O、CH₄、NH₃、O₂、CH₂O 和 H₂。最后一行只剩 H₂O、NH₃ 和 CH₂O，两个目标均回退到 HF。[逐行结果](../examples/World-Lab-v0.26-withheld.csv)列出供体、移除物质、采用方案和误差。CO₂ 默认预测接近表值，但变化训练集后误差随之增大，不能用最接近的一次代表未知物质的精度。
+
+## 训练库改变时，预测可靠吗？
+
+[氮分子现场复验](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=nitrogen&pauseAt=150&study=electronic&fresh=1) · [44 行预测与偏差](../examples/World-Lab-v0.26-sensitivity.csv) · [复算脚本](../scripts/check-sensitivity.cjs) · [复核前的源码](https://github.com/tothink-tik/world-lab/tree/acc98bcf9335d25d7cc77bfcafc1c206c812ba08)
+
+点 **计算电子态并运行**，在 **极化率复核 → 校正由哪些量决定** 里查看响应范围和校正依据。展开 **多物质留出复验**，选择 **再移除 CH₄**，可以复现容易出错的一组。选择 **训练集敏感性**，点 **开始复验**，等待数分钟或中途取消。揭示前显示预测范围。点 **揭示参考值** 后可查两种目标各自的误差和最差组合。**导出复验 CSV** 只保存已经算完的行。
+
+**问题是怎样暴露的？** v0.26.0 里，单看两个目标的总误差，校正有利。把每种目标单列后，N₂ 在 22 个组合里的平均误差由原回归 0.02578 升至 0.02660 Å³。五次退步都涉及移除 CH₄。只去掉 O₂ 时，内层验证还会改选原回归。模型选择由剩余供体决定，缺少有代表性的供体时，真实误差可能增大。
+
+**v0.26.1 的复核步骤**
+
+1. 为同一训练集分别计算原回归和联合校正。两者都要给出正值，在同一批内层留出上的平均绝对误差都小于 HF。沿用两者中内层误差较小的方案作为复核前预测 `s`。
+2. 只考虑 MP2 曲率稳定、闭壳层、诊断场诱导偶极大于永久偶极的样本。HF 均值 `a` 必须落在其他供体的 HF 均值范围 `(L,H)` 内。范围外保留原方案。令 `t = max(0,2w−1) × min(1,(a−L)/(0.01a),(H−a)/(0.01a))`。靠近边缘时逐渐减弱复核。这里的 1% 仅用于平滑过渡。
+3. 对每个适用的内层样本，重新排除它本身再计算范围、两种回归和权重。取两项回归和 MP2 曲率的中位数 `m`，再把 `m` 投影到 HF 和 MP2 界定的区间，得 `c`。更新为 `s + t × ((m+c)/2 − s)`。没有适用权重的行仍取 `s`。若所有行的平均绝对误差增大，放弃这项复核。
+4. 若内层没有一条适用样本，只令 `m=s`，因此仅减弱区间外的偏移。面板和 CSV 将其标为 `limited`，留空复核平均误差。上述区间是正则化的参考范围，不代表真实值的上下界或置信区间。
+5. 当前目标逐种移除训练数据时，重新进行以上选择。预测参与三轴张量缩放、诱导偶极和气体介电估计。单独修改探针场强不改变模型选择。
+
+例如，N₂ 单独留出时，两项回归为 1.76238 和 1.72767 Å³，MP2 为 1.70216 Å³。中位数为 1.72767 Å³，投影为 1.70216 Å³，权重为 1，最终结果约 1.71492 Å³。CO₂ 的中位数已在区间内，维持 2.50705 Å³。H₂ 在训练范围之外，保留 0.76310 Å³。对这一项，最初回归仍有优势。
+
+**把两个目标从全部训练通道移除后，再从其余六种带标签的供体中，移除零种、一种或两种。** 默认共有 1 + 6 + 15 = 22 个组合，每个组合都重建两份场景。调整训练库或自填值后，界面按当前可用供体重新列出组合。以下误差单位均为 Å³。
+
+| 不同分组口径 | 预测次数 | 原残差回归 | v0.26.0 | v0.26.1 | 相对 v0.26.0 改善 / 持平 / 退步 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| N₂ | 22 | 0.02578 | 0.02660 | 0.00839 | 22 / 0 / 0 |
+| CO₂ | 22 | 0.11685 | 0.02827 | 0.01666 | 4 / 18 / 0 |
+| 6 种供体 | 2 | 0.07178 | 0.01225 | 0.00555 | 1 / 1 / 0 |
+| 5 种供体 | 12 | 0.07163 | 0.02169 | 0.00805 | 7 / 5 / 0 |
+| 4 种供体 | 30 | 0.07116 | 0.03075 | 0.01478 | 18 / 12 / 0 |
+| 总计 | 44 | 0.07131 | 0.02743 | 0.01252 | 26 / 18 / 0 |
+
+前两行按目标分，后三个分组按供体数量分。两种分法覆盖相同的 44 次预测。移除 CH₄ 和 O₂ 时，N₂ 偏高 0.02776 Å³。移除 O₂ 和 CH₂O 时，CO₂ 偏低 0.09688 Å³，这是两种目标各自的最大绝对偏差。以原残差回归作对照，仍有 2 次退步。这里针对已发现的误差比较过多种校正方案，属于回顾性检验。只有两个待测分子，不能据此预测未知物质的精度。
 
 ## 验收与限制
 
 [全量 JSON](../examples/World-Lab-v0.26-validation.json) · [逐例 CSV](../examples/World-Lab-v0.26-validation.csv) · [势能切片](../examples/World-Lab-v0.26-scan.csv) · [积分角度](../examples/World-Lab-v0.26-angles.csv) · [开壳层理论核对](../examples/World-Lab-v0.26-open-shell.csv)
 
 - 共 18 个默认样本和一个指定单重态。相同构型下按 HF 能量排序与表列基态多重度一致 17/18，加入 MP2 后为 18/18。只测试每个分子的两个最低候选多重度。空间对称性按所能比较的项为 17/17。[CH₃ 在 CCCBDB 的标注](https://cccbdb.nist.gov/exp2x.asp?casno=2229074&charge=0)与 [NIST 热力学附录](https://www.nist.gov/system/files/documents/mml/csd/informatics_research/app_b2_rev.pdf#page=10)有差异，单列并排除出对称性统计。没有求解精细结构或全部激发态。
-- 四种原有开壳层分子的键角 MAE 从 10.09° 降至 2.433°，仍按 NIST 历史条目算 HCO。六个有非零[实验偶极](https://cccbdb.nist.gov/diplistx.asp)的原有样本从 1.25434 降至 0.09229 D。八个[实验极化率](https://cccbdb.nist.gov/pollistx.asp)留出样本从 v0.25 的 0.13965 降至 0.02755 Å³，本轮原回归为 0.05380 Å³。NO、NO₂ 不进入训练库，单独评分。
+- 四种原有开壳层分子的键角 MAE 从 10.09° 降至 2.433°，仍按 NIST 历史条目算 HCO。六个有非零[实验偶极](https://cccbdb.nist.gov/diplistx.asp)的原有样本从 1.25434 降至 0.09229 D。八个[实验极化率](https://cccbdb.nist.gov/pollistx.asp)留出样本从 v0.25 的 0.13965 降至 0.02594 Å³，本轮原回归为 0.05380 Å³，v0.26.0 为 0.02755 Å³。NO、NO₂ 不进入训练库，单独评分。
 - 另与独立理论数据比较。六个有共同基线的开壳层偶极 MAE 为 0.08194 D，七个[理论极化率](https://escholarship.org/content/qt5gc590cq/qt5gc590cq.pdf#page=6)为 0.08627 Å³。两个集合有重叠，不能按独立样本相加。
 - 反例也保留。H₂ 极化率从原回归 0.77912 变为 0.76310 Å³，偏离表列 0.787 的幅度增大。HCO 的极化率从首轮 2.62243 变为 2.67089 Å³，与独立理论值 2.485 的差距扩大。CH₃ 的面外振动在默认激发下与局部谐振值差约 12.86%，降低激发能至 0.00001 eV 后差约 0.055%。小振幅一致性只检查积分与局部势是否相容。
 - 这次针对已知问题开发并回顾复验，不能视为对全新数据的前瞻盲测。未使用目标标签拟合或按目标误差选分支。程序内的「揭示」仅控制评分和显示。对未匹配的物质、同位素或电子态不套用基态实测值。
@@ -97,7 +130,8 @@ npm test
 node scripts/train-electronic.cjs
 npm run check:electronic
 npm run check:lab
-npm run bundle -- ../World-Lab-v0.26.html --electronic
+npm run check:sensitivity
+npm run bundle -- ../World-Lab-v0.26.1.html --electronic
 ```
 
 `npm start` 仅用于本地开发，独立终端运行或按 Ctrl+C 停止再继续。默认检查命令重新计算并比较文件，未请求写入时不更新基准。主动重建时先执行 `npm run train:electronic`，再执行 `node scripts/check-electronic.cjs --write`，逐项检查差异。JSON 和 CSV 为展示做舍入。使用 API 获取完整精度或独立复核，[接口示例](../design/integration.md)和[请求文件](../examples/World-Lab-v0.26-request.json)对应 `world_isotope` 与 `POST /v1/isotope`。

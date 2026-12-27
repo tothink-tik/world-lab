@@ -461,7 +461,7 @@ for (const f of ['CO2', 'N2']) {
     sample.alpha.reference,
     'NIST',
     record.reference.alpha,
-    f === 'CO2' ? 0.01 : 0.02,
+    0.01,
   );
 }
 add(
@@ -523,6 +523,10 @@ for (const key of ['CH', 'CO']) {
   );
 }
 assert.ok(summary.alphaAgainstRidgeA3.current < summary.alphaAgainstRidgeA3.previous);
+const n2 = primary.find((row) => row.formula === 'N2');
+assert.equal(n2.response.selected, 'consensus');
+assert.ok(n2.response.guard.folds > 0 && n2.response.guard.mae <= n2.alpha.innerFit + 1e-12);
+assert.ok(Math.abs(n2.alpha.error) < Math.abs(n2.response.beforeGuard - n2.alpha.reference));
 save(
   'focus.csv',
   csv(

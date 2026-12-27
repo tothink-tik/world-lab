@@ -600,6 +600,11 @@ test('同位素 · 改用氘不挪用原分子的电子态与光谱表值', () =
 });
 
 test('接口 · 同一套输入给 HTTP 和 MCP 的契约，揭示和导出保留态信息', () => {
+  const n2=A.call('world_isotope',{...request,preset:'nitrogen',target:[14,14],reveal:false});
+  const report=n2.electric.electronic.alpha.response;
+  assert.equal(n2.electric.reference,null);
+  assert.equal(report.selected,'consensus');
+  near(n2.electric.electronic.alpha.predicted,report.beforeGuard+report.guard.adjustment);
   const out = A.call('world_isotope', request);
   assert.equal(out.electric.electronic.rank.winner, 3);
   assert.equal(out.calibration.request.spin, 0);
@@ -705,7 +710,7 @@ test('本轮四项 · 使用实际复验路径，揭示前隔离真值，改善�
     CH2: ['dipole', 'D', 1, 1.42096, 1.4942],
     CHO: ['angle', '°', 2, 124.42011, 119.5],
     CO2: ['alpha', 'Å³', 1, 2.50705, 2.507],
-    N2: ['alpha', 'Å³', 1, 1.72767, 1.71],
+    N2: ['alpha', 'Å³', 1, 1.71492, 1.71],
   };
   assert.deepEqual(Audit.groups.focus.items.slice().sort(), Object.keys(expected).sort());
   for (const formula of Audit.groups.focus.items) {
@@ -740,7 +745,24 @@ test('本轮四项 · 使用实际复验路径，揭示前隔离真值，改善�
     }
     if (property === 'alpha') {
       const q = I.probe(fold.setup).electronic;
-      assert.equal(r.methodAfter, 'combined');
+      assert.equal(r.methodAfter, formula === 'N2' ? 'consensus' : 'combined');
+      const v = q.alpha.response;
+      assert.equal(v.baseMethod, 'combined');
+      const guard = v.guard;
+      assert.ok(guard.folds > 0);
+      assert.ok(guard.mae <= q.alpha.trainedError + 1e-12);
+      assert.ok(guard.low < q.polar.mean && guard.high > q.polar.mean);
+      assert.equal(guard.weight, 1);
+      near(r.beforeGuard, v.combined);
+      near(v.beforeGuard + guard.adjustment, r.estimate);
+      if (formula === 'N2') {
+        near(r.beforeGuard, 1.72767, 0.00002);
+        near(guard.edge, q.polar.curvature.mean);
+        near(r.estimate, (guard.edge + guard.center) / 2);
+      } else {
+        assert.equal(guard.reason, 'unchanged');
+        near(r.estimate, v.beforeGuard);
+      }
       near(r.baseline, q.alpha.response.prior);
       near(q.alpha.response.offset, (q.polar.curvature.mean - q.polar.mean) / 2);
       assert.ok(q.alpha.response.combinedError < q.alpha.response.priorError);
@@ -815,14 +837,87 @@ test('成组留出 · N₂ 和 CO₂ 的参考、自填数据及训练描述符�
   assert.equal(sparse.donors.length, 3);
   assert.equal(sparse.methodAfter, 'raw');
   near(sparse.estimate, sparse.raw);
-  assert.equal(double.methodAfter, 'combined');
-  near(double.estimate, 1.729, 0.001);
+  assert.equal(double.methodAfter, 'consensus');
+  near(double.beforeGuard, 1.729, 0.001);
+  near(double.estimate, 1.71558, 0.00002);
   assert.ok(Math.abs(double.error) < Math.abs(double.priorError));
   assert.match(Audit.csv([double]), /N2 CO2/);
   const core = drain(Audit.trial('sparse', 'N2', { ...cfg, pool: 'core', omit: ['CH4'] }));
   assert.equal(Audit.score(core).donors.length, 2);
 });
 
+test('逐种和成对移除 · 同一批训练物质配对，去除无谱线或手动排除项，支持新增自填值', () => {
+  const all = Audit.plan('sweep', { pool: 'extended' });
+  assert.equal(all.length, 44);
+  const cases = new Set();
+  for (let i = 0; i < all.length; i += 2) {
+    const [a, b] = all.slice(i, i + 2);
+    assert.equal(a.formula, 'N2');
+    assert.equal(b.formula, 'CO2');
+    assert.equal(a.caseId, 1 + i / 2);
+    assert.equal(a.caseId, b.caseId);
+    assert.deepEqual(a.extra, b.extra);
+    assert.ok(a.extra.length <= 2 && a.extra.every((f) => !['CO2', 'N2', 'NH', 'HO'].includes(f)));
+    cases.add(a.extra.slice().sort().join('/'));
+  }
+  assert.equal(cases.size, 22);
+  const custom = Audit.plan('sweep', {
+    omit: ['CH4'],
+    alpha: [
+      { formula: 'NH', alpha: 1.2 },
+      { formula: 'N2', alpha: 20 },
+    ],
+  });
+  assert.equal(custom.length, 44);
+  assert.ok(custom.some((r) => r.extra.includes('NH')));
+  assert.ok(custom.every((r) => !r.extra.some((f) => ['CH4', 'N2', 'CO2'].includes(f))));
+  assert.equal(Audit.plan('sweep', { pool: 'core' }).length, 22);
+  assert.equal(Audit.plan('sweep', { pool: 'core', omit: ['CH4', 'H2O', 'NH3', 'O2'] }).length, 0);
+  assert.throws(() => Audit.plan('constructor', {}));
+});
+test('去掉 CH₄ 后复算 N₂ · 谱线、偶极和极化率都不得泄漏，缺少可比折只减弱区间外预测', () => {
+  const restricted = ['CH4', 'N2', 'CO2'];
+  const profile = {
+    alpha: restricted.map((formula) => ({ formula, alpha: 14 })),
+    moments: restricted.map((formula) => ({ formula, dipole: 8 })),
+    data: restricted.map((formula) => ({ formula, bands: [400] })),
+  };
+  const job = Audit.plan('sweep', profile).find(
+    (x) => x.formula === 'N2' && x.extra.length === 1 && x.extra[0] === 'CH4',
+  );
+  const task = drain(Audit.trial('sweep', 'N2', profile, job));
+  const hidden = Audit.score(task);
+  const g = I.probe(task.setup).electronic;
+  assert.equal(hidden.guardMode, 'limited');
+  assert.equal(hidden.guardMAE, null);
+  assert.equal(hidden.guardFolds, 0);
+  assert.equal(hidden.guardWeight, 1);
+  assert.equal(hidden.methodAfter, 'limited');
+  assert.deepEqual(hidden.removed, ['CH4']);
+  assert.deepEqual(hidden.excluded, ['N2', 'CO2', 'CH4']);
+  assert.equal(hidden.donors.length, 5);
+  assert.ok(
+    [g.mu.rows, g.alpha.rows, task.setup.calibration.fit.transfer.donors].every((d) =>
+      d.every((x) => !restricted.includes(x.formula)),
+    ),
+  );
+  for (const k of ['reference', 'source', 'error', 'priorError', 'beforeGuardError', 'ridgeError'])
+    assert.equal(hidden[k], null);
+  near(hidden.beforeGuard, 1.73477, 0.00002);
+  near(hidden.estimate, (hidden.beforeGuard + g.polar.curvature.mean) / 2);
+  const shown = Audit.score(task, true);
+  assert.equal(shown.estimate, hidden.estimate);
+  assert.ok(Math.abs(shown.error) < Math.abs(shown.priorError));
+  const small = Audit.score(drain(Audit.trial('methaneOut', 'N2', profile)), true);
+  near(small.estimate, shown.estimate);
+  const csv = Audit.csv([hidden]);
+  assert.match(csv, /guardMode/);
+  assert.doesNotMatch(csv, /cccbdb/);
+  const other = drain(Audit.trial('alpha', 'H2', {}));
+  const vol = I.probe(other.setup).electronic.alpha;
+  assert.equal(vol.response.guard.reason, 'range');
+  near(vol.predicted, vol.response.beforeGuard);
+});
 test('恢复大量场景 · 未打开的电子态延迟求解，取消保留，篡改拒绝，普通恢复仍严格', () => {
   const setupA = setup('methylene', 1);
   const p = N.page('低自旋电子态', setupA.w);

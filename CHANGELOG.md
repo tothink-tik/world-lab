@@ -1,8 +1,14 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.26.0&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [新版操作手册](docs/lab-0.26.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.26.1&scene=methylene&pauseAt=150&study=electronic&fresh=1) · [新版操作手册](docs/lab-0.26.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.26.1 · 2026-12-27 · 逐一与成对移除训练分子
+
+- N₂ 可查看两种回归值、MP2 曲率、可比训练样本数与校正幅度。证据不足时，预测保留原方案或只减弱区间外的偏移。
+- 「多物质留出复验」增加「再移除 CH₄」和「训练集敏感性」，支持中止、揭示、分目标汇总与导出。默认运行 22 种训练组合，验收脚本为 `npm run check:sensitivity`。[逐组结果](examples/World-Lab-v0.26-sensitivity.csv) · [方法与限制](docs/lab-0.26.md)
+- HTTP 和 MCP 1.18 输出极化率复核条件，增加 N₂ 的实际请求和响应核对。使用枚举校验的客户端需要更新输出定义。
 
 ## v0.26 · 2026-12-27 · 自由基电子态、可干预键角和电响应
 
