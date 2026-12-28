@@ -768,9 +768,9 @@ const LiveDynamics = (() => {
         };
       });
   }
-  function kick(parts, sides, rules, dt, predict, chemWorld) {
+  function kick(parts, sides, rules, dt, predict, chemWorld, frame) {
     const engaged =
-      chemWorld && chemistry.kick(chemWorld, parts, (a, b) => separated(sides, a, b), dt);
+      chemWorld && chemistry.kick(chemWorld, parts, (a, b) => separated(sides, a, b), dt, frame);
     // v0.8 replay keeps its sequential damping. All new scenes evaluate each
     // charge pair from the same velocities, including when cross is set to zero.
     const initial = rules.cross !== undefined && parts.length > 2 ? [] : null;
@@ -1395,7 +1395,7 @@ const LiveDynamics = (() => {
     const relative = () => diff(vel(e.state), vel(p.state));
     for (let i = 0; i < sub; i++) {
       const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
-      kick(parts, sides, w.rules, dt / 2, predict, chemWorld);
+      kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + i / sub);
       if (record) record.halfV = relative();
       for (const o of parts) travel(w, o, sides, dt);
       for (let j = 0; j < parts.length; j++)
@@ -1408,7 +1408,7 @@ const LiveDynamics = (() => {
           )
             bump(w, a, b);
         }
-      kick(parts, sides, w.rules, dt / 2, predict, chemWorld);
+      kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + (i + 1) / sub);
       if (record) trace.steps.push({ ...record, r1: diff(e.state, p.state), v1: relative() });
     }
     const field = internalField(w.rules);

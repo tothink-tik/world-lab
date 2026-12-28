@@ -1,0 +1,242 @@
+.lr-panel {
+  --lr-accent: #82ead2;
+  font-variant-numeric: tabular-nums;
+}
+.lr-panel .q-title small {
+  margin-left: auto;
+  color: var(--lr-accent);
+}
+.lr-head,
+.lr-metrics,
+.lr-switch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.lr-head select {
+  min-width: 0;
+  width: 100%;
+}
+.lr-metrics {
+  padding: 10px 0 8px;
+  font-size: 11px;
+  color: #aec6d8;
+  text-align: center;
+}
+.lr-metrics span + span {
+  border-left: 1px solid #304a5c;
+}
+.lr-metrics b {
+  display: block;
+  margin-top: 4px;
+  color: var(--lr-accent);
+  font:
+    600 14px ui-monospace,
+    Consolas,
+    monospace;
+}
+.lr-metrics span:last-child b {
+  color: #d6c2ff;
+}
+.lr-plot,
+.lr-empty {
+  background: #0b1c2b;
+  border: 1px solid #283f50;
+  border-radius: 5px;
+  height: 75px;
+  padding: 1px 7px 4px;
+}
+.lr-empty {
+  display: grid;
+  place-items: center;
+  color: #a8c4d9;
+  font-size: 12px;
+}
+.lr-plot svg {
+  display: block;
+  height: 50px;
+  width: 100%;
+}
+.lr-plot > div,
+.lr-title,
+.lr-title > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+.lr-plot > div {
+  font-size: 11px;
+  color: #8eaabd;
+}
+.lr-title {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: #c6e1f2;
+}
+.lr-panel .lr-title button,
+.lr-switch button {
+  padding: 4px 7px;
+  min-height: 26px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+#bench .q-view .lr-control {
+  display: grid;
+  grid-template-columns: 39px minmax(44px, 1fr) 81px;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  font-size: 12px;
+  color: #b9cedd;
+}
+#bench .q-view .lr-control input[type='range'],
+#bench .q-view .lr-control input[type='number'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--lr-accent);
+}
+#bench .q-view .lr-control input[type='number'] {
+  height: 26px;
+  text-align: right;
+  padding: 2px 3px;
+  font:
+    12px ui-monospace,
+    Consolas,
+    monospace;
+}
+.lr-switch {
+  margin: 6px 0 2px;
+}
+.lr-phase:not(:empty) {
+  display: grid;
+  grid-template-columns: auto 1fr 54px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: #ffcc85;
+  text-align: right;
+  margin-bottom: 8px;
+}
+.lr-track {
+  position: relative;
+  height: 4px;
+  border-radius: 4px;
+  background: #304558;
+}
+.lr-track::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  background: #d8e2ed;
+  width: 1px;
+  height: 10px;
+  top: -3px;
+}
+.lr-track i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: #ffcc85;
+}
+.lr-program {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
+}
+.lr-program select {
+  flex: 1;
+  min-width: 95px;
+}
+.lr-program label:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+#bench .q-view .lr-program input[type='number'] {
+  width: 57px;
+  padding: 4px;
+  margin: 0;
+}
+#bench .lr-program [hidden] {
+  display: none;
+}
+.lr-panel [data-x='lrSignal']:not(:empty) {
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.lr-evolution span:first-child {
+  color: #ffcc85;
+}
+.lr-evolution span:last-child {
+  color: #c5a4ff;
+}
+.lr-evolution polyline:last-child {
+  stroke-dasharray: 4 3;
+}
+#bench .lr-panel [data-run='lr-density'][aria-pressed='true'] {
+  border-color: #75e3c9;
+  color: #75e3c9;
+}
+#bench .lr-panel [data-x='lrChange'] {
+  color: #b5c8d8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.lr-quick button {
+  color: #95e2d0;
+}
+.lr-panel details {
+  margin: 7px 0;
+}
+.lr-panel summary {
+  font-size: 12px;
+  cursor: pointer;
+  color: #bfd8e6;
+}
+.lr-holdout {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font:
+    11px ui-monospace,
+    Consolas,
+    monospace;
+}
+.lr-holdout th,
+.lr-holdout td {
+  padding: 5px 0;
+  border-bottom: 1px solid #304658;
+}
+.lr-holdout td:first-child {
+  color: #ffcc85;
+}
+.lr-holdout td:last-child {
+  color: #82ead2;
+}
+.lr-panel [data-x='lrFoot'] {
+  margin: 7px 0;
+}
+.lr-warn {
+  color: #ffce85;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.lr-panel .lr-tip {
+  color: #99b4c5;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.lr-panel a {
+  color: var(--lr-accent);
+}
+.lr-panel button:focus-visible,
+.lr-panel input:focus-visible {
+  outline: 2px solid var(--lr-accent);
+}

@@ -178,6 +178,7 @@ const LiveElectronicAudit = (() => {
       alpha,
       moments,
       ...(study.probe.refine ? { refine: true } : {}),
+      ...(study.probe.adaptive ? { adaptive: true } : {}),
     });
   }
   // Enumerate only eligible donors from this session. Extra omissions are
@@ -288,7 +289,18 @@ const LiveElectronicAudit = (() => {
       )
         throw Error('当前核间距未得到有效的单重态响应');
       const composite = profile.refine ? yield* Electronic.compositeTask(sample) : null;
-      return { key, formula, caseId, sample, withheld, composite };
+      // Keep the entire-species blind calculation untouched. Only the
+      // separate distance experiment consults the fitted N2 surface.
+      const r = Math.hypot(...sample.positions[0].map((x, i) => x - sample.positions[1][i]));
+      return {
+        key,
+        formula,
+        caseId,
+        sample,
+        withheld,
+        composite,
+        ...(profile.adaptive ? { geometry: D.chemistry.Motion.Response.nitrogen(r) } : {}),
+      };
     }
     if (group.property === 'angle') baseline = e.scan?.initial ?? null;
     if (group.property === 'spin') baseline = e.rank.hfWinner;
@@ -304,7 +316,7 @@ const LiveElectronicAudit = (() => {
             : e.alpha.response.baseline;
     return { key, formula, baseline, setup, withheld, extra, caseId };
   }
-  function scoreDistance({ sample, caseId, withheld, composite: c }, reveal) {
+  function scoreDistance({ sample, caseId, withheld, composite: c, geometry }, reveal) {
     // Lang et al., JCP 165 (2026), DOI 10.1063/5.0353670. Table I,
     // fixed-nuclei totals, expanded uncertainty k=2. Values are in a.u.
     const fixed = reveal
@@ -325,6 +337,17 @@ const LiveElectronicAudit = (() => {
       formula: sample.formula,
       spin: sample.spin,
       property: 'fixedAlpha',
+      ...(geometry
+        ? {
+            calibration: 'N2_R_24_other_positions',
+            calibrated: geometry.mean,
+            calibratedParallel: geometry.parallel,
+            calibratedTransverse: geometry.transverse,
+            derivative: geometry.derivative,
+            calibratedError: error(geometry.mean),
+            calibratedWithin: fixed ? Math.abs(error(geometry.mean)) <= uncertainty : null,
+          }
+        : {}),
       unit: 'Å³',
       caseId,
       design: 'fixed_nuclei',
@@ -636,6 +659,17 @@ const LiveElectronicAudit = (() => {
             'caseId',
             'bohr',
             'distance',
+            ...(rows[0].calibration
+              ? [
+                  'calibration',
+                  'calibrated',
+                  'calibratedParallel',
+                  'calibratedTransverse',
+                  'derivative',
+                  'calibratedError',
+                  'calibratedWithin',
+                ]
+              : []),
             'estimate',
             'reference',
             'uncertainty',

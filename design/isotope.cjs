@@ -42,6 +42,7 @@ Object.assign(probeQuery.properties, {
   moments: probeMoments,
   singlet: singletMethod,
   refine: bool,
+  adaptive: bool,
 });
 const poolOptions = {
   spin: int(0, 4),
@@ -89,6 +90,7 @@ Object.assign(
     probe: probeQuery,
     driveStart: int(0, 2399),
     driveTarget: pick('B', 'A', 'both', 'opposed'),
+    driveWave: object({ kind: pick('cosine', 'pulse'), durationFs: bound(2, 200) }),
   },
 );
 const wave = list(num, 19, 1);
@@ -317,6 +319,7 @@ const electric = object({
 electric.properties.request.properties.moments = probeMoments;
 electric.properties.request.properties.singlet = singletMethod;
 electric.properties.request.properties.refine = bool;
+electric.properties.request.properties.adaptive = bool;
 const multiplicity = int(1, 4);
 const tensor = list(vec, 3, 3);
 const stateProps = {
@@ -540,6 +543,67 @@ electric.properties.electronic = object({
 });
 // Optional fields only occur for unlike arms or for the response regression.
 const electronic = electric.properties.electronic.properties;
+// Only the response-law identifier is stored on a drive. Density, levels
+// and moments are current-frame outputs, never accepted as user input.
+const surface = object({ type: pick('n2', 'ch2', 'local'), within: bool });
+surface.properties.insideTrainingRange = bool;
+for (const key of [
+  'bohr',
+  'distance',
+  'mean',
+  'derivative',
+  'parallel',
+  'transverse',
+  'dParallel',
+  'dTransverse',
+  'radial',
+  'r1',
+  'r2',
+  'angle',
+  'bisector',
+  'lateral',
+  'weight',
+  'ratio',
+  'baseline',
+])
+  surface.properties[key] = num;
+const liveState = object({
+  model: pick('adiabatic-1'),
+  spin: int(1, 4),
+  hopping: bound(0, 2),
+  bondScale: bound(0.75, 1.35),
+  tensor,
+  tensorMean: num,
+  surface,
+  charges: list(num, 8, 2),
+  local: vec,
+  electrons: int(1, 64),
+  gap: maybe,
+  bandEnergy: num,
+  rawDipole: vec,
+  populations: list(
+    object({
+      id: num,
+      k: pick('h', 'c', 'n', 'o'),
+      neutral: num,
+      population: num,
+      charge: num,
+      occupancies: list(num, 4, 1),
+    }),
+    8,
+    2,
+  ),
+  bonds: list(object({ id: str, index: num }), 16, 1),
+  levels: list(object({ energy: num, occupation: num, alpha: num, beta: num }), 32, 2),
+});
+electronic.field.properties.live = liveState;
+electronic.field.properties.fixed = object({
+  permanent: vec,
+  magnitude: num,
+  tensor,
+  tensorMean: num,
+  axial: electronic.field.properties.axial,
+});
 const directionProps = electronic.polar.oneOf[0];
 directionProps.properties.second = structuredClone(directionProps);
 directionProps.properties.secondIssue = str;
@@ -829,6 +893,17 @@ output.properties.motion = object({
   ),
 });
 const fieldRow = output.properties.motion.properties.rows.items;
+fieldRow.properties.electronic = liveState;
+fieldRow.properties.wave = object({
+  kind: pick('cosine', 'pulse'),
+  origin: int(0, 2399),
+  duration: bound(2, 200),
+  peak: probeAxes,
+  factor: bound(-1, 1),
+  field: probeAxes,
+  rate: vec,
+  power: num,
+});
 fieldRow.properties.partner = structuredClone(fieldRow);
 fieldRow.properties.target = pick('A', 'both', 'opposed');
 function compact({ axis, solid: { modulus, density, sound, period, unit }, ...other }) {
@@ -845,6 +920,11 @@ function run(args) {
   if (Math.ceil(stop / every) > 160) throw Error('请增大 every，最多 160 个输出区间');
   if (args.driveTarget !== undefined && args.driveStart === undefined)
     throw Error('driveTarget 必须同时指定 driveStart');
+  if (args.driveWave) {
+    if (args.driveStart === undefined) throw Error('driveWave 必须同时指定 driveStart');
+    const ticks = args.driveWave.durationFs * 10;
+    if (Math.abs(ticks - Math.round(ticks)) > 1e-9) throw Error('调场时长须为 0.1 fs 的整数倍');
+  }
   if (
     args.driveStart !== undefined &&
     (args.calibration?.spin === undefined || args.driveStart >= stop)
@@ -878,6 +958,8 @@ function run(args) {
     throw Error('修正频谱装缸需要 learn=true');
   if (args.probe?.refine !== undefined && args.calibration?.spin === undefined)
     throw Error('refine 需要启用电子态');
+  if (args.probe?.adaptive !== undefined && args.calibration?.spin === undefined)
+    throw Error('adaptive 需要启用电子态');
   if (args.probe?.singlet && args.calibration?.spin === undefined)
     throw Error('单重态偶极选择需要开启电子态');
   if (args.probe?.moments && args.calibration?.spin === undefined)
@@ -906,6 +988,7 @@ function run(args) {
     args.probe,
     args.driveStart,
     args.driveTarget,
+    args.driveWave,
   );
   const { version, sourceFrame, until, options, matched, revealed, A, B, shift, rows, learning } =
     result;
@@ -948,10 +1031,16 @@ function run(args) {
               : '同位素不同，A 和 B 都用迁移受力。B0 为单独积分的原参数对照。',
             ...(result.electric?.electronic
               ? [
-                  'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。',
+                  'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。' +
+                    (args.probe?.adaptive
+                      ? 'motion.rows 中的 electronic 随坐标和电场更新。levels 为价轨道近似。CH₂、N₂ 使用几何响应面，local 为局部尺度估计。N₂ 用同物质另外 24 个间距校准均值。'
+                      : ''),
                 ]
               : []),
-            '紧束缚电场探针固定 B 平衡几何，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献。driveStart 开启施力，driveTarget 选 A、B（默认）、both（同向）或 opposed（A 反向）。双组时 motion.rows 每行给 B 和 partner 内的 A，原 rows 保留无场基准。',
+            '电场探针在 B 平衡几何上比较，场 V/Å，偶极 D，电荷 e，极化率体积 Å³。回归系数按 H、C、N、O、原始极化率排列。相对介电常数限诱导电子贡献。driveStart 开启施力，driveTarget 选 A、B（默认）、both（同向）或 opposed（A 反向）。双组时 motion.rows 每行给 B 和 partner 内的 A，原 rows 保留无场基准。' +
+              (args.driveWave
+                ? 'driveWave 以 driveStart 为起点，probe.field 为峰值。cosine 为余弦交变场，pulse 为单次正弦平方脉冲，时长以 fs 计。field 为瞬时场，wave.rate 为时间导数，wave.power 为调场功率，power 为对核运动的功率，单位 eV/fs。'
+                : ''),
             '定压推演仅使用取样 B，heat、work、deltaU 为 J，deltaH 为 J/mol，deltaS 和热容为 J/(mol·K)，体积 L。rows 的焓变和熵变相对 500 K，end 相对指定初温。联合估计单独使用热容学习，learn 控制旧版详细输出。',
           ]
         : []),

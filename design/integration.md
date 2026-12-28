@@ -36,6 +36,25 @@
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
 
+### 实时电子响应 · 1.22 起
+
+向 `POST /v1/isotope` 或 `world_isotope` 传入[完整请求](../examples/World-Lab-v0.30-request.json)。`calibration.source` 取 `transfer`，显式指定 `calibration.spin`。`probe.adaptive=true` 启用实时响应。单重态 CH₂ 还需 `spin=1`、`probe.refine=true` 和 `probe.singlet="cluster"`。N₂ 可采用 `preset="nitrogen"` 和 `target=[14,14]`，移除 `probe.singlet`。`driveStart` 指定实际施力的起点。只比较平衡构型时，一并省略 `driveStart`、`driveWave`、`driveTarget`。省略 `adaptive` 时保留旧行为。
+
+需要调场时一并填写 `driveStart` 和 `driveWave`。示例中 `"driveWave": {"kind":"cosine","durationFs":12}` 从第 20 步开始，`probe.field` 表示各轴峰值，第 50 步过零，第 80 步反向到峰值。`kind` 还可选 `pulse`，仅在 0 到脉宽间施加一次正弦平方脉冲。`durationFs` 可取 2 到 200，步进 0.1。省略 `driveWave` 则持续施加恒定场。`driveTarget="opposed"` 时两区始终反向。`every` 改变输出密度，所有力仍在子步端点计算。
+
+| 结果路径 | 含义 |
+| --- | --- |
+| `electric.electronic.field.live` | B 平衡构型的快速电子响应。`fixed` 保留原平衡求解结果供复核 |
+| `motion.rows[i].electronic` | 当前组的瞬时价轨道能级、占据、布居、键指标、有效电荷、局域偶极、张量及迹均值 |
+| `motion.rows[i].partner.electronic` | 双组实验中的 A，保留自己的位置和电场 |
+| `motion.rows[i].wave` | 仅在启用波形时返回。`origin` 为触发步，`duration` 为 fs，`peak` 和 `field` 为峰值和瞬时三轴场，`factor` 为当前倍率，`rate` 为 V/(Å·fs) |
+| `motion.rows[i].wave.power` 与 `motion.rows[i].power` | 调场功率与外场对原子做功的功率，均为 eV/fs。每个区域单独记录 |
+| `electronic.bondScale` | 世界规则中的平衡键长倍率。各键的轨道跃迁长度按元素对和倍率确定，重新连接保持同一标尺 |
+| `electronic.surface` | `ch2` 单重态局部模型、`n2` 固定核距离模型或 `local` 局部近似。`within` 表示是否在支持范围，氮分子另有 `insideTrainingRange` 标记 |
+| `electronic.charges` 与 `electronic.local` | 每个原子的中性有效电荷与剩余的分子局域偶极。位置与电荷的一阶矩乘 4.803204713 后加上 local 即总偶极，单位 D |
+
+`levels` 使用 eV，`populations` 是紧束缚价电子布居。`tensor` 和 `tensorMean` 使用 Å³。`every` 只抽取返回的时间点，不跳过积分步。数据不含每步高阶波函数。固定核校准值与跨物质气体回归值分别报告。
+
 ### 双组施力与精算 · 1.21 起
 
 浏览器默认对新电子态场景启用精算。接口保留旧请求的计算方式。使用[双组三轴场请求](../examples/World-Lab-v0.29-request.json)调用 `POST /v1/isotope` 或 `world_isotope`。下列命令可直接从仓库根目录运行。

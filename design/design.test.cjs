@@ -243,8 +243,11 @@ test('MCP 真实标准输入输出只返回 JSON-RPC，和内核一致', () => {
   const out = spawnSync(process.execPath, [join(__dirname, 'bridge.cjs'), '--stdio'], {
     input: input.map((v) => JSON.stringify(v)).join('\n') + '\n',
     encoding: 'utf8',
-    timeout: 5000,
+    // Bound the complete child startup and JSON-RPC round trip. This is
+    // a protocol test and can run beside the CPU-heavy electronic solver.
+    timeout: 30000,
   });
+  assert.ifError(out.error);
   assert.equal(out.status, 0, out.stderr);
   const lines = out.stdout
     .trim()

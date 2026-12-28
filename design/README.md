@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.29　｜　接口版本 1.21　｜　本机离线运行**
+**集成 Demo v0.30　｜　接口版本 1.22　｜　本机离线运行**
+
+[实时响应](../docs/lab-0.30.md)在 [场力内核](../src/live-field-motion.js)中按当前构型求解。存档保存版本、初始参数、所选分子和外场，每步重建取向、张量、永久与诱导偶极，再将同一响应能的梯度加入各核受力。[响应面](../src/live-response.js)与[离线训练输入](../scripts/response/README.md)分离。价电子密度差用于观测和可视化。HTTP 与 MCP 用同一份[请求样例](../examples/World-Lab-v0.30-request.json)，保持缺省兼容。
 
 [电子态实验](../docs/lab-0.29.md)使用[量子求解器](../src/live-quantum.js)按坐标、连接、力常数与自旋计算。混合键级的局部势传给[实时积分器](../src/live-chemistry.js)。[电子对解](../src/live-pair.js)为单重态永久偶极和布居提供自旋纯路径，[限制性耦合簇](../src/live-cluster.js)用于符合条件的单重态偶极和固定核间距复核。[迁移模型](../src/live-electronic.js)在供体内部校验校正规则，再按分子轴向变换电学响应。浏览器通过 Worker 运行。[多物质复验](../src/live-electronic-audit.js)分别支持重建整个实验与固定构型重训，揭示时才接入参考值。[HTTP 与 MCP](integration.md)与浏览器复用求解内核。
 

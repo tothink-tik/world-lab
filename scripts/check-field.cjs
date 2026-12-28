@@ -156,7 +156,11 @@ function snapshot(s) {
     same(b.step, a.step / 2, '半步长', 1e-12);
     same(s.dipole.refined.delta, hypot(...a.vector.map((x, i) => x - b.vector[i])), '步长差');
     for (const j of [0, 1, 2])
-      same(permanent[j], (4 * b.vector[j] - a.vector[j]) / 3, '永久偶极外推');
+      same(
+        (s.field.fixed?.permanent ?? permanent)[j],
+        (4 * b.vector[j] - a.vector[j]) / 3,
+        '永久偶极外推',
+      );
   }
   if ('momentS2' in s.field && s.field.method === 'pair') {
     same(s.field.momentS2, 0, '单重态自旋', 1e-9);
@@ -176,6 +180,26 @@ function snapshot(s) {
   }
   checkResponse(s.probe.field, permanent, induced, total, tensor);
   same(s.field.tensorMean ?? s.alpha.predicted, traceMean(tensor), '平均极化率');
+  if (s.probe.adaptive) {
+    const e = s.field.live;
+    assert.equal(e.model, 'adiabatic-1');
+    same(e.tensorMean, traceMean(tensor), '瞬时平均极化率');
+    assert.deepEqual(e.tensor, tensor);
+    const list = e.charges;
+    same(
+      list.reduce((a, b) => a + b, 0),
+      0,
+      '瞬时净电荷',
+      1e-10,
+    );
+    for (const j of [0, 1, 2])
+      same(
+        total[j],
+        list.reduce((v, q, i) => v + q * s.positions[i][j] * 4.803204713, e.local[j]),
+        '布居与局域偶极',
+        1e-8,
+      );
+  }
 }
 function prepared(rows) {
   const values = new Map(rows.map((r) => [r.property, r.predicted]));
@@ -238,6 +262,21 @@ function prepared(rows) {
   checkResponse(f, p, read('mu_induced'), read('mu_total'), T);
   if (values.has('field_tensor_mean'))
     same(values.get('field_tensor_mean'), traceMean(T), '电子态张量均值');
+  const live = values.has('instant_trace');
+  if (live) {
+    same(values.get('instant_trace'), traceMean(T), '瞬时迹');
+    same(values.get('instant_dipole'), hypot(...p), '瞬时永久偶极');
+    same(values.get('active_moment'), hypot(...p), '实时响应选定偶极');
+    if (
+      values.has('cluster_richardson') &&
+      rows.some((r) => r.property === 'active_moment_S2' && r.source === 'cluster')
+    )
+      same(
+        rows.find((a) => a.property === 'instant_dipole').raw,
+        +values.get('cluster_richardson'),
+        '原固定参考偶极',
+      );
+  }
   if (values.has('dual_tensor')) {
     const row = rows.find((r) => r.property === 'dual_tensor');
     const curv = rows.find((r) => r.property === 'dual_curvature');
@@ -246,16 +285,20 @@ function prepared(rows) {
     const prior = num(row.raw, '原张量均值');
     const target = (prior + num(curv.raw, '第一曲率') + num(curv.predicted, '第二曲率')) / 3;
     same(row.predicted, prior + weight * (target - prior), '双基组均值');
-    same(traceMean(T), +row.predicted, '双基组张量');
+    const frozen = live
+      ? num(rows.find((a) => a.property === 'instant_trace').raw, '原始迹')
+      : traceMean(T);
+    same(frozen, +row.predicted, '双基组张量');
     if (values.has('dual_parallel')) {
       const a = num(values.get('dual_parallel'), '沿轴分量');
       const b = num(values.get('dual_transverse'), '横向分量');
-      same(traceMean(T), (a + 2 * b) / 3, '沿轴与横向分量');
-      same(
-        T.flat().reduce((s, x) => s + x * x, 0),
-        a * a + 2 * b * b,
-        '张量二次不变量',
-      );
+      same(frozen, (a + 2 * b) / 3, '沿轴与横向分量');
+      if (!live)
+        same(
+          T.flat().reduce((s, x) => s + x * x, 0),
+          a * a + 2 * b * b,
+          '张量二次不变量',
+        );
     }
   }
   if (
@@ -287,6 +330,158 @@ function parseCSV(text) {
 }
 // This reader deliberately does not import the motion model. Independently
 // cross-check the per-atom rows against the laboratory energy and torque.
+// Reconstruct the field response and electronic invariants using only the
+// supplied CSV. No simulator, training data or trajectory is needed.
+function verifyLive(group, field, mu, induced) {
+  const r = group[0];
+  assert.equal(r.response_model, 'adiabatic-1', '实时响应版本');
+  assert.ok(['ch2', 'n2', 'local'].includes(r.surface), '响应面');
+  assert.ok(['0', '1'].includes(r.in_domain ?? r.in_fit_box), '适用域标志');
+  const n = group.reduce((s, a) => s + { h: 1, c: 4, n: 5, o: 6 }[a.element], 0);
+  const size = group.reduce((s, a) => s + (a.element === 'h' ? 1 : 4), 0);
+  same(r.valence_e, n, '价电子总数', 0);
+  const spin = num(r.multiplicity, '多重度');
+  assert.ok([1, 2, 3, 4].includes(spin), '多重度');
+  assert.ok(num(r.hopping, '跃迁倍率') >= 0 && +r.hopping <= 2, '跃迁倍率');
+  const scale = num(r.bond_scale ?? '1', '平衡键长倍率');
+  assert.ok(scale >= 0.75 && scale <= 1.35, '平衡键长倍率');
+  const numberList = (k) => {
+    const v = r[k].split('|').map((s) => num(s, k));
+    assert.equal(v.length, size, '轨道数');
+    return v;
+  };
+  const orbital = numberList('orbital_eV'),
+    alpha = numberList('alpha_occupation'),
+    beta = numberList('beta_occupation');
+  const sum = (a) => a.reduce((s, v) => s + v, 0);
+  const occ = alpha.map((a, i) => a + beta[i]);
+  same(sum(occ), n, '自旋占据总数', 1e-10);
+  same(sum(alpha) - sum(beta), spin - 1, '自旋占据差', 1e-10);
+  same(r.band_energy_eV, sum(orbital.map((v, i) => v * occ[i])), '单电子能之和', 1e-10);
+  let hi = -1,
+    lo = -1;
+  for (let i = 0; i < size; i++) {
+    assert.ok(alpha[i] >= beta[i] && beta[i] >= 0 && alpha[i] <= 1, '轨道部分占据');
+    if (i) assert.ok(orbital[i] >= orbital[i - 1], '轨道能序');
+    if (occ[i] > 1e-9) hi = i;
+    if (lo < 0 && occ[i] < 2 - 1e-9) lo = i;
+  }
+  if (lo < 0 || hi < 0) assert.equal(r.gap_eV, '');
+  else same(r.gap_eV, Math.max(0, orbital[lo] - orbital[hi]), '前沿能隙', 1e-10);
+  const ids = new Set(group.map((a) => a.atom_id)),
+    links = new Set();
+  for (const item of r.bond_indices.split('|')) {
+    const [pair, v, ...extra] = item.split('='),
+      [a, b, ...rest] = pair.split('/');
+    assert.ok(
+      !extra.length &&
+        !rest.length &&
+        ids.has(a) &&
+        ids.has(b) &&
+        a !== b &&
+        !links.has(pair) &&
+        num(v, '键指标') >= 0,
+      '键指标项',
+    );
+    links.add(pair);
+  }
+  assert.ok(links.size >= group.length - 1, '键指标数量');
+  const T = dim.map((i) => dim.map((j) => num(r['alpha_' + i + j + '_A3'], '极化率')));
+  const total = mu.map((v, i) => v + induced[i]);
+  checkResponse(field, mu, induced, total, T);
+  same(r.alpha_mean_A3, traceMean(T), '瞬时平均极化率', 1e-10);
+  const local = vector(r, 'local');
+  for (const a of group) {
+    for (const k of Object.keys(r).slice(Object.keys(r).indexOf('response_model')))
+      if (!['population_e', 'valence_charge_e'].includes(k))
+        assert.equal(a[k], r[k], k + ' 跨原子不一致');
+    same(
+      num(a.population_e, '原子布居') + num(a.valence_charge_e, '价轨道电荷'),
+      { h: 1, c: 4, n: 5, o: 6 }[a.element],
+      '布居恒等式',
+      1e-10,
+    );
+    const pos = vector(a, 'position', '_A');
+    for (const j of [0, 1, 2])
+      local[j] += 4.803204713 * pos[j] * num(a.effective_charge_e, '实时有效电荷');
+  }
+  same(sum(group.map((a) => +a.effective_charge_e)), 0, '实时中性', 1e-9);
+  same(sum(group.map((a) => +a.population_e)), n, '总布居', 1e-9);
+  for (const j of [0, 1, 2]) same(local[j], total[j], '布居与局域偶极', 1e-8);
+  if (r.surface === 'n2') {
+    assert.ok(group.length === 2 && group.every((a) => a.element === 'n') && spin === 1, 'N₂ 组成');
+    same(hypot(...mu), 0, 'N₂ 无永久偶极', 1e-10);
+    const delta = dim.map((k) => group[1]['position_' + k + '_A'] - r['position_' + k + '_A']);
+    const R = hypot(...delta) / 0.529177210544;
+    assert.equal(
+      +(r.in_domain ?? r.in_fit_box),
+      +(R >= 1.75 - 1e-10 && R <= 2.6 + 1e-10),
+      '核间距范围',
+    );
+    const axis = delta.map((v) => v / hypot(...delta)),
+      axial = dot(
+        axis,
+        T.map((row) => dot(row, axis)),
+      ),
+      ortho = (3 * traceMean(T) - axial) / 2;
+    for (const j of [0, 1, 2])
+      for (const k of [0, 1, 2])
+        same(T[j][k], Number(j === k) * ortho + (axial - ortho) * axis[j] * axis[k], '分子轴响应');
+  } else if (r.surface === 'ch2') {
+    assert.ok(
+      group
+        .map((a) => a.element)
+        .sort()
+        .join('') === 'chh' && spin === 1,
+      'CH₂ 组成',
+    );
+  }
+}
+// Reconstruct the applied time profile without the simulator, using only
+// the experiment clock and declared peak. For a pulse, both value and
+// derivative are zero at and after the end of the interval.
+function checkWave(first, start) {
+  const cols = Object.keys(first).filter((k) =>
+    /^(wave|peak_[xyz]_V_A|field_rate_|duration_fs)/.test(k),
+  );
+  if (!cols.length) {
+    const fixed = vector(first, 'field', '_V_A');
+    assert.ok(
+      fixed.every((v) => Math.abs(v) <= 0.02),
+      '电场越界',
+    );
+    return { keys: [], alwaysOff: !fixed.some(Boolean), sample: () => fixed };
+  }
+  const kind = first.waveform;
+  assert.ok(cols.length === 10 && ['cosine', 'pulse'].includes(kind), '调场数据无效');
+  const origin = num(first.wave_origin, '调场起点');
+  const fs = num(first.duration_fs, '周期或脉宽');
+  const ticks = Math.round(10 * fs);
+  assert.ok(Number.isSafeInteger(origin) && origin >= 0 && origin <= start, '调场起点无效');
+  assert.ok(ticks >= 20 && ticks <= 2000 && abs(fs * 10 - ticks) < 1e-8, '调场时长无效');
+  const peak = vector(first, 'peak', '_V_A');
+  assert.ok(
+    peak.every((v) => abs(v) <= 0.02),
+    '峰值越界',
+  );
+  return {
+    alwaysOff: !peak.some(Boolean) || (kind === 'pulse' && start >= origin + ticks),
+    keys: ['waveform', 'wave_origin', 'duration_fs', ...dim.map((k) => 'peak_' + k + '_V_A')],
+    shared: [...dim.map((k) => 'field_rate_' + k + '_V_A_fs'), 'wave_power_eV_fs'],
+    sample(row, total) {
+      const t = num(row.frame, '帧号') - origin;
+      const pulse = kind === 'pulse';
+      const phase = (PI * (t % ticks)) / ticks;
+      const amplitude = pulse ? (t < ticks ? Math.sin(phase) ** 2 : 0) : Math.cos(2 * phase);
+      const derivative =
+        pulse && t >= ticks ? 0 : ((pulse ? 1 : -2) * PI * Math.sin(2 * phase)) / fs;
+      const rate = vector(row, 'field_rate', '_V_A_fs');
+      rate.forEach((v, i) => same(v, peak[i] * derivative, '电场时间导数', 1e-12));
+      same(row.wave_power_eV_fs, -dot(total, rate) / 4.803204713, '显式调场功率', 1e-11);
+      return peak.map((v) => (Math.abs(amplitude) < 1e-14 ? 0 : v * amplitude));
+    },
+  };
+}
 function checkMotion(rows) {
   const first = rows[0],
     N = num(first.atom_count, '原子数'),
@@ -304,7 +499,9 @@ function checkMotion(rows) {
   assert.equal(rows.length, N * (end - start + 1), '轨迹行数不符');
   const x = first.tensor_source;
   assert.ok(
-    x === 'equilibrium' || (Number.isSafeInteger(num(x, '来源')) && +x >= 0 && +x <= start),
+    x === 'instantaneous' ||
+      x === 'equilibrium' ||
+      (Number.isSafeInteger(num(x, '来源')) && +x >= 0 && +x <= start),
     '张量来源无效',
   );
   assert.ok(
@@ -324,7 +521,9 @@ function checkMotion(rows) {
     'atom_count',
     'atom_id',
     'element',
-    'effective_charge_e',
+    ...(x === 'instantaneous'
+      ? ['response_model', 'surface', 'multiplicity', 'hopping', 'bond_scale', 'valence_e']
+      : ['effective_charge_e']),
   ];
   const shared = [
     'field_energy_eV',
@@ -335,11 +534,9 @@ function checkMotion(rows) {
     'torque_residual_eV',
     'rms_A',
   ];
-  const field = vector(first, 'field', '_V_A');
-  assert.ok(
-    field.every((v) => Math.abs(v) <= 0.02),
-    '电场越界',
-  );
+  const wave = checkWave(first, start);
+  keys.push(...wave.keys);
+  shared.push(...(wave.shared ?? []));
   const ids = new Set();
   for (const row of rows.slice(0, N)) {
     const id = num(row.atom_id, '原子编号');
@@ -363,6 +560,9 @@ function checkMotion(rows) {
       m = vector(r, 'permanent'),
       p = vector(r, 'induced');
     const torque = vector(r, 'torque', '_eV');
+    const field = wave.sample(r, add(m, p));
+    if (x === 'instantaneous') verifyLive(rows.slice(i, i + N), field, m, p);
+    else assert.ok(!('response_model' in r), '固定参数轨迹混入实时列');
     const target = cross(scale(add(m, p), 1 / 4.803204713), field);
     const U = -dot(m, field) / 4.803204713,
       V = -dot(p, field) / (2 * 4.803204713);
@@ -401,7 +601,12 @@ function checkMotion(rows) {
       }
       if (!nrm(field)) {
         same(nrm(force), 0, '零场力', 1e-12);
-        same(distance, 0, '零场对照', 1e-12);
+        // A pulse can leave both a displacement and a velocity offset.
+        // Only an unforced control interval must coincide throughout.
+        if (wave.alwaysOff) {
+          same(distance, 0, '零场对照', 1e-12);
+          same(nrm(sub(vel, base)), 0, '零场速度', 1e-12);
+        }
       }
       same(a.distance_A, distance, '逐原子位移', 1e-11);
       rms += distance ** 2;
@@ -436,12 +641,115 @@ function checkRegions(rows) {
   for (const [i, b] of B.entries()) {
     const a = A[i];
     assert.ok(!ids.has(+b.atom_id), '两组原子不能重叠');
-    for (const key of ['frame', 'tensor_source', 'dipole_method', 'element', 'effective_charge_e'])
+    for (const key of [
+      'frame',
+      'tensor_source',
+      'dipole_method',
+      'element',
+      'waveform',
+      'wave_origin',
+      'duration_fs',
+      ...(b.tensor_source === 'instantaneous'
+        ? ['response_model', 'surface', 'multiplicity', 'hopping', 'bond_scale', 'valence_e']
+        : ['effective_charge_e']),
+    ])
       assert.equal(a[key], b[key], '两组参数或帧号不一致');
-    for (const k of ['field_x_V_A', 'field_y_V_A', 'field_z_V_A'])
+    for (const k of [
+      'field_x_V_A',
+      'field_y_V_A',
+      'field_z_V_A',
+      ...(b.waveform
+        ? dim.flatMap((axis) => ['peak_' + axis + '_V_A', 'field_rate_' + axis + '_V_A_fs'])
+        : []),
+    ])
       same(a[k], (target === 'opposed' ? -1 : 1) * +b[k], '两组场方向不匹配', 1e-14);
   }
   return { kind: '双组受力轨迹', count: result.count, target };
+}
+function checkSweep(rows) {
+  const first = rows[0];
+  const n = first.model === 'n2';
+  assert.ok(n || first.model === 'ch2', '未知扫描模型');
+  assert.equal(rows.length, n ? 86 : 61, '扫描点数');
+  const field = vector(first, 'field', '_V_A');
+  const refs = [
+    [1.75, 9.82554, 0.00796],
+    [2.07, 11.6419, 0.0117],
+    [2.6, 14.8561, 0.04],
+  ];
+  const radialSlope = (i, k) => (rows[i + 1][k] - rows[i - 1][k]) / (0.02 * 0.529177210544);
+  for (const [i, r] of rows.entries()) {
+    assert.equal(r.model, first.model);
+    same(r.frame, +first.frame, '扫描源帧', 0);
+    same(r.step, i, '扫描序号', 0);
+    const mu = vector(r, 'permanent'),
+      d = vector(r, 'induced');
+    const tensor = dim.map((a) => dim.map((b) => num(r['alpha_' + a + b + '_A3'], '张量')));
+    vector(r, 'field', '_V_A').forEach((v, j) => same(v, field[j], '固定场', 0));
+    checkResponse(
+      field,
+      mu,
+      d,
+      mu.map((v, j) => v + d[j]),
+      tensor,
+    );
+    same(r.permanent_D, hypot(...mu), '永久偶极模');
+    same(r.induced_D, hypot(...d), '诱导偶极模');
+    same(r.energy_eV, -(dot(mu, field) + 0.5 * dot(d, field)) / 4.803204713, '外场能', 1e-11);
+    same(r.alpha_A3, traceMean(tensor), '平均极化率', 1e-10);
+    assert.ok(num(r.peak_force_eV_A, '场力') >= 0 && num(r.gap_eV, '能隙') >= 0);
+    if (n) {
+      same(r.R_bohr, (175 + i) / 100, '核间距', 1e-10);
+      same(r.R_A, 0.529177210544 * r.R_bohr, '核间距单位', 1e-10);
+      same(r.permanent_D, 0, '同核双原子永久偶极');
+      same(
+        r.alpha_A3,
+        (num(r.parallel_A3, '沿轴') + 2 * num(r.transverse_A3, '横向')) / 3,
+        '迹均值',
+      );
+      const slope = num(r.derivative_A2, '极化率导数');
+      const radial = num(r.radial_force_eV_A, '沿键投影');
+      assert.equal(r.in_domain, '1', 'N₂ 范围');
+      if ('d_parallel_A2' in r || 'reference_A3' in r) {
+        same(r.in_training_range, +(+r.R_bohr >= 1.8 && +r.R_bohr <= 2.55), '训练区间', 0);
+        const ref = refs.find(([x]) => x === +r.R_bohr);
+        if (ref) {
+          same(r.reference_A3, ref[1] * 0.529177210544 ** 3, '留出文献均值', 1e-11);
+          same(r.k2_A3, ref[2] * 0.529177210544 ** 3, '扩展不确定度', 1e-11);
+          same(r.error_A3, r.alpha_A3 - r.reference_A3, '留出差值', 1e-11);
+        } else
+          for (const k of ['reference_A3', 'k2_A3', 'error_A3'])
+            assert.equal(r[k], '', '非留出点不得冒充对照');
+        const da = num(r.d_parallel_A2, '沿轴导数'),
+          db = num(r.d_transverse_A2, '横向导数');
+        same((da + 2 * db) / 3, slope, '均值导数', 1e-9);
+        if (i > 0 && i < rows.length - 1) {
+          same(da, radialSlope(i, 'parallel_A3'), '沿轴差分', 0.00018);
+          same(db, radialSlope(i, 'transverse_A3'), '横向差分', 0.00018);
+        }
+      }
+      if (i > 0 && i < rows.length - 1) {
+        same(slope, radialSlope(i, 'alpha_A3'), '核间距导数', 0.0001);
+        same(radial, -radialSlope(i, 'energy_eV'), '径向力', 1e-8);
+      }
+    } else {
+      same(r.angle_deg, 96 + i / 5, '键角');
+      same(r.r1_A, +first.r1_A, '第一键长', 1e-10);
+      same(r.r2_A, +first.r2_A, '第二键长', 1e-10);
+      const inside =
+        abs((+r.r1_A + +r.r2_A) * 0.5 - 1.105) <= 0.045 + 4.5e-12 &&
+        abs(r.r1_A - r.r2_A) <= 0.07 + 7e-12;
+      same(r.in_domain, +inside, 'CH₂ 键长范围', 0);
+      if ('bend_torque_eV_rad' in r) {
+        const bend = num(r.bend_torque_eV_rad, '开角力矩');
+        if (i > 0 && i < rows.length - 1) {
+          const h = (0.4 * PI) / 180;
+          same(bend, (rows[i - 1].energy_eV - rows[i + 1].energy_eV) / h, '角向能量导数', 1e-7);
+        }
+      }
+    }
+  }
+  return { kind: n ? 'N₂ 核间距扫描' : 'CH₂ 键角扫描', count: rows.length };
 }
 function verify(text) {
   text = text.replace(/^\uFEFF/, '');
@@ -451,6 +759,7 @@ function verify(text) {
   }
   const rows = parseCSV(text);
   const first = rows[0];
+  if ('step' in first && 'in_domain' in first && 'model' in first) return checkSweep(rows);
   if ('control_start' in first)
     return 'drive_target' in first || 'specimen' in first ? checkRegions(rows) : checkMotion(rows);
   if ('property' in first) {

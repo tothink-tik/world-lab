@@ -1,8 +1,18 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.29.1&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [新版操作手册](docs/lab-0.29.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.30.0&scene=methylene&study=live&fresh=1) · [新版操作手册](docs/lab-0.30.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.30 · 2026-12-28 · 随构型和电场重算电子响应
+
+- **时变电场**　[交变场实验](https://tothink-tik.github.io/world-lab/?v=0.30.0&scene=methylene&study=live&wave=cosine&fresh=1)支持余弦场、单脉冲和恒定场。每个积分子步用起止时刻的电场更新受力。双组反向实验可共用时钟。外场过零后保留运动历史。网页、轨迹 CSV、HTTP 和 MCP 均能读取瞬时场和功率。
+- **复验修正**　轨道基准键长跟随世界规则，断开再连接不再重设跃迁长度。CH₂ 增加开角力矩与能量导数核对。N₂ 扫描表标出三个留出位置，并导出方向导数、平均值偏差和文献不确定度。
+
+- **价电子**　新增[单重态 CH₂](https://tothink-tik.github.io/world-lab/?v=0.30.0&scene=methylene&study=live&fresh=1)和 [N₂](https://tothink-tik.github.io/world-lab/?v=0.30.0&scene=nitrogen&study=live&fresh=1)现场实验。对已有分子也可直接连接外场。逐步求解能级、布居及键指标，可在同一坐标对照零场，显示有正负之分的三维密度差。
+- **受力**　电子响应能对核坐标求导，包含键长、键角和分子方向的变化。保留 v0.29 的固定参数模式。自定义外场可反向、清零、导出。断开后保留原分子。
+- **校验**　CH₂ 使用独立有限场计算的局部偶极和张量。N₂ 均值用另外 24 个核间距拟合。三点留出与整种物质留出各自计分。详见[复验范围](docs/lab-0.30.md)与[数据出处](scripts/response/README.md)。
+- **复现**　新增核间距与键角扫描、受力和轨道 CSV 校验、初态文件、`npm run check:adiabatic` 和 API/MCP 1.22。旧存档和未开启 `probe.adaptive` 的请求沿用原计算路径。
 
 ## v0.29.1 · 2026-12-28 · 双组实验报告
 

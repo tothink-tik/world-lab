@@ -9,3 +9,7 @@ Thumbs.db
 .idea/
 /World-Lab-v*.html
 /World-Lab-v*.zip
+__pycache__/
+*.pyc
+/.venv/
+/response-samples/

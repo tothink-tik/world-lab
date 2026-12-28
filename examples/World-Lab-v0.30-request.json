@@ -1,0 +1,36 @@
+{
+  "preset": "methylene",
+  "steps": 150,
+  "atom": 1,
+  "mode": 0,
+  "target": [
+    12,
+    1,
+    1
+  ],
+  "work": 0.003,
+  "stop": 150,
+  "every": 10,
+  "calibration": {
+    "source": "transfer",
+    "kind": "fundamental",
+    "vary": "joint",
+    "pool": "extended",
+    "spin": 1
+  },
+  "probe": {
+    "field": [
+      0.015,
+      0.019,
+      0.012
+    ],
+    "refine": true,
+    "singlet": "cluster",
+    "adaptive": true
+  },
+  "driveStart": 20,
+  "driveWave": { "kind": "cosine", "durationFs": 12 },
+  "learn": false,
+  "reveal": false,
+  "driveTarget": "opposed"
+}

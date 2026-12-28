@@ -1006,7 +1006,7 @@ const LiveElectronic = (() => {
     }
     return { tensor, tensorMean, axial, trial };
   }
-  function predict(context, props, reading, show) {
+  function predict(context, props, reading, show, coordinates = null) {
     const { rank, scan, state, dipole, polar, issue } = props;
     const { request, gas } = reading;
     const selected = request.singlet ?? (request.refine && dipole.refined ? 'cluster' : undefined);
@@ -1061,15 +1061,17 @@ const LiveElectronic = (() => {
       notes.push(
         '对照用的低自旋 UHF 行列式混有其他自旋成分。' +
           (method === 'cluster'
-            ? '采用限制性 CCSD(T) 双步长能量导数。自旋读数指受限参考行列式。施力用电子对布居并按所选偶极约束。'
+            ? '单点对照采用限制性 CCSD(T) 双步长能量导数。自旋读数指受限参考行列式。'
             : method === 'pair'
-              ? '永久偶极与施力用的布居取自自旋纯电子对解。'
+              ? '参考偶极和初始布居取自自旋纯电子对解。'
               : method === 'dual'
                 ? '永久偶极取两套 UMP2 矢量的均值，仍有自旋混合。'
                 : method === 'mixed'
                   ? '永久偶极使用单套 UMP2。'
                   : '电子对解不可用，永久偶极退回受限计算。') +
-          '角势与极化率保持原选定态的受限计算。',
+          (request.adaptive && tensor
+            ? '实时场力取当前构型的响应能梯度。角势单独计算。'
+            : '固定模式保留参考构型的电荷与极化率参数。'),
       );
     if (dipole.pair) notes.push('电子对解只开放最高占据轨道与全部虚轨道，其余电子对保持双占据。');
     if ((dipole.weak?.spread ?? 0) > 0.1)
@@ -1120,6 +1122,49 @@ const LiveElectronic = (() => {
         total,
       },
     };
+    if (request.adaptive && tensor) {
+      const f = electronic.field;
+      const fixed = {
+        permanent: f.permanent,
+        magnitude: f.magnitude,
+        tensor: f.tensor,
+        tensorMean: f.tensorMean,
+        axial: f.axial,
+      };
+      const m = context.material;
+      const ref = coordinates ?? equilibrium(m);
+      const d = adaptiveInput(m, ref, context.links, request.field, electronic);
+      if (!chemistry.Motion.Response.supported(d))
+        throw Error('实时求解需要有效的多重度且最多支持 32 个价轨道');
+      const result = chemistry.Motion.response(
+        d,
+        ref,
+        m.reaction?.hopping ?? 1,
+        m.settings?.scale ?? 1,
+      );
+      const state = result.electronic;
+      const permanent = mul(result.permanent, chemistry.Motion.debye);
+      const induced = mul(result.induced, chemistry.Motion.debye);
+      Object.assign(f, {
+        fixed,
+        live: state,
+        tensor: state.tensor,
+        tensorMean: state.tensorMean,
+        permanent,
+        magnitude: norm(permanent),
+        induced,
+        total: plus(permanent, induced),
+      });
+      if (state.surface.type === 'n2' && f.axial)
+        f.axial = { ...f.axial, predicted: [state.surface.parallel, state.surface.transverse] };
+      notes.push(
+        state.surface.type === 'n2'
+          ? '当前张量均值由 N₂ 的 24 个固定核间距拟合。三处留出检验与气体回归、整种物质留出分别报告。'
+          : state.surface.type === 'ch2'
+            ? '单重态的永久偶极和极化张量随两根键长和键角更新。超出适用范围后过渡到局部近似。'
+            : '实时张量使用局部尺度近似。',
+      );
+    }
     return {
       ...reading,
       electronic,
@@ -1585,7 +1630,7 @@ const LiveElectronic = (() => {
       q.field.magnitude,
       e.reference?.dipole,
       null,
-      q.field.method,
+      q.field.live ? 'adiabatic_' + q.field.live.surface.type : q.field.method,
     ]);
     rows.push([
       'active_moment_S2',
@@ -1636,6 +1681,32 @@ const LiveElectronic = (() => {
       null,
       'directional_response',
     ]);
+    if (q.field.live) {
+      const t = q.field.live;
+      rows.push(
+        [
+          'instant_trace',
+          f,
+          'A^3',
+          q.field.fixed.tensorMean,
+          t.tensorMean,
+          null,
+          +t.surface.within,
+          t.surface.type,
+        ],
+        [
+          'instant_dipole',
+          f,
+          'D',
+          q.field.fixed.magnitude,
+          q.field.magnitude,
+          null,
+          null,
+          t.surface.type,
+        ],
+        ['instant_gap', f, 'eV', null, t.gap, null, null, 'valence_sp'],
+      );
+    }
     if (q.field.axial) {
       const iso = (a) => (a ? (a[0] + 2 * a[1]) / 3 : null);
       rows.push([
@@ -1694,7 +1765,7 @@ const LiveElectronic = (() => {
               f,
               'A^3',
               trial.previousMean,
-              q.field.tensorMean,
+              q.field.fixed?.tensorMean ?? q.field.tensorMean,
               null,
               trial.weight,
               'interval_weight',
@@ -1707,7 +1778,7 @@ const LiveElectronic = (() => {
                 f,
                 'A^3',
                 trial.previousAxes[i],
-                q.field.axial.predicted[i],
+                (q.field.fixed?.axial ?? q.field.axial).predicted[i],
                 q.reference?.axial?.components[i],
                 second.axial.mp2[i],
                 'augDZ_6d',
@@ -2008,6 +2079,30 @@ const LiveElectronic = (() => {
     const id = (i) => model.kinds[i].toUpperCase() + model.ids[i];
     return { axis: mul(v, 1 / size), from: id(a), to: id(b) };
   }
+  const equilibrium = (m) => m.kinds.map((_, i) => m.minimum.x.slice(3 * i, 3 * i + 3));
+  function adaptiveInput(m, reference, links, field, e) {
+    const fixed = e.field.fixed ?? e.field;
+    const ref = reference.map((x) =>
+      x.map((v, j) => v - sum(reference, (p) => p[j]) / reference.length),
+    );
+    return {
+      ids: m.ids,
+      kinds: m.kinds,
+      links,
+      ref,
+      field,
+      spin: e.rank.selected,
+      method: e.field.method,
+      response: 'adiabatic-1',
+      tensor: fixed.tensor,
+      permanent: fixed.permanent,
+      q: chemistry.Motion.effective(
+        ref,
+        fixed.permanent,
+        e.field.momentAtoms.map((a) => a.charge),
+      ),
+    };
+  }
   function oriented(w, setup, electric, snapshot = null) {
     const positions = current(w, setup);
     if (!positions) return null;
@@ -2017,8 +2112,10 @@ const LiveElectronic = (() => {
     const sameFit = (a, b) =>
       (a.singlet ?? null) === (b.singlet ?? null) &&
       !!a.refine === !!b.refine &&
+      !!a.adaptive === !!b.adaptive &&
       ['data', 'moments'].every((k) => JSON.stringify(a[k] ?? []) === JSON.stringify(b[k] ?? []));
     const valid =
+      !electric.request.adaptive &&
       snapshot &&
       snapshot.frame <= w.frame &&
       snapshot.spin === setup.electronic.rank.selected &&
@@ -2038,6 +2135,31 @@ const LiveElectronic = (() => {
     // Its atom pair defines the control coordinates only. Keep all nine
     // entries of the actual tensor in the lab frame: T_lab = R T R^t.
     const line = principal ? null : measuringLine(model, positions);
+    if (electric.request.adaptive && tensor) {
+      const links = w.chem.edges
+        .filter((e) => model.ids.includes(e.a) && model.ids.includes(e.b))
+        .map((e) => e.a + '/' + e.b)
+        .sort();
+      const d = adaptiveInput(model, ref, links, electric.request.field, electric.electronic);
+      const v = chemistry.Motion.response(
+        d,
+        positions,
+        w.chem?.reaction?.hopping ?? 1,
+        w.chem?.settings?.scale ?? 1,
+      );
+      return {
+        centre,
+        rmsd,
+        frame: null,
+        liveStep: w.frame,
+        axis: principal ? apply(principal) : (line?.axis ?? null),
+        line,
+        tensor: v.electronic.tensor,
+        permanent: mul(v.permanent, chemistry.Motion.debye),
+        induced: mul(v.induced, chemistry.Motion.debye),
+        electronic: v.electronic,
+      };
+    }
     const basis = tensor
       ? [
           [1, 0, 0],
@@ -2163,6 +2285,7 @@ const LiveElectronic = (() => {
       source = pose?.frame ?? null,
       e = source == null ? electric.electronic : sample;
     if (!e?.field.tensor) throw Error('需要有效的极化张量');
+    const fixed = e.field.fixed ?? e.field;
     if (needsA && (a.ids.length !== m.ids.length || m.kinds.some((k, i) => k !== a.kinds[i])))
       throw Error('两组原子种类或顺序不匹配');
     // Field parameters are transferred between isotopologues at fixed
@@ -2181,8 +2304,10 @@ const LiveElectronic = (() => {
         ref: reference,
         source,
         q: e.field.momentAtoms.map((a) => a.charge),
-        permanent: e.field.permanent,
-        tensor: e.field.tensor,
+        permanent: fixed.permanent,
+        tensor: fixed.tensor,
+        ...(electric.request.adaptive ? { response: 'adiabatic-1' } : {}),
+        ...(w.chem?.drive?.wave ? { wave: w.chem.drive.wave } : {}),
         field: electric.request.field,
         spin: setup.electronic.rank.selected,
         method: e.field.method,
@@ -2216,7 +2341,7 @@ const LiveElectronic = (() => {
       return {
         id: a.id,
         k: a.k,
-        charge: drive.q[i],
+        charge: read.electronic?.charges[i] ?? drive.q[i],
         position: xyz(a),
         free: xyz(b),
         velocity: vel(a),
@@ -2230,9 +2355,11 @@ const LiveElectronic = (() => {
     const rms = Math.sqrt(sum(members, (a) => a.distance ** 2) / members.length);
     return {
       frame: w.frame,
-      field: drive.field.slice(),
+      field: (read.wave?.field ?? drive.field).slice(),
+      ...(read.wave ? { wave: read.wave } : {}),
       source: drive.source,
       method: drive.method,
+      ...(read.electronic ? { electronic: read.electronic } : {}),
       energy,
       permanentEnergy,
       inducedEnergy,
@@ -2299,6 +2426,7 @@ const LiveElectronic = (() => {
     const trace = driveTrace(tape);
     if (!trace) throw Error('请先施加电场并完成有效测量');
     const names = (label, unit) => axes.map((k) => label + '_' + k + '_' + unit);
+    const live = !!trace.last.electronic;
     const records = [
       [
         'control_start',
@@ -2329,18 +2457,53 @@ const LiveElectronic = (() => {
         ...names('induced', 'D'),
         'net_force_eV_A',
         'torque_residual_eV',
+        ...(live
+          ? [
+              'response_model',
+              'surface',
+              'in_domain',
+              'multiplicity',
+              'hopping',
+              'bond_scale',
+              'valence_e',
+              'population_e',
+              'valence_charge_e',
+              'local_x_D',
+              'local_y_D',
+              'local_z_D',
+              'alpha_mean_A3',
+              ...axes.flatMap((i) => axes.map((j) => 'alpha_' + i + j + '_A3')),
+              'band_energy_eV',
+              'gap_eV',
+              'orbital_eV',
+              'alpha_occupation',
+              'beta_occupation',
+              'bond_indices',
+            ]
+          : []),
+        ...(trace.last.wave
+          ? [
+              'waveform',
+              'wave_origin',
+              'duration_fs',
+              ...names('peak', 'V_A'),
+              ...names('field_rate', 'V_A_fs'),
+              'wave_power_eV_fs',
+            ]
+          : []),
         ...(trace.last.target ? ['specimen', 'drive_target'] : []),
       ],
     ];
     const record = (r, arm) => {
-      for (const a of r.members)
+      const e = r.electronic;
+      for (const [i, a] of r.members.entries())
         records.push([
           trace.first,
           trace.last.frame,
           r.members.length,
           r.frame,
           (r.frame - trace.first) * D.DT,
-          r.source ?? 'equilibrium',
+          live ? 'instantaneous' : (r.source ?? 'equilibrium'),
           r.method,
           a.id,
           a.k,
@@ -2363,6 +2526,36 @@ const LiveElectronic = (() => {
           ...r.induced,
           norm(r.net),
           r.torqueGap,
+          ...(live
+            ? [
+                e.model,
+                e.surface.type,
+                +e.surface.within,
+                e.spin,
+                e.hopping,
+                e.bondScale,
+                e.electrons,
+                e.populations[i].population,
+                e.populations[i].charge,
+                ...e.local,
+                e.tensorMean,
+                ...e.tensor.flat(),
+                e.bandEnergy,
+                e.gap ?? '',
+                ...['energy', 'alpha', 'beta'].map((k) => e.levels.map((l) => l[k]).join('|')),
+                e.bonds.map((b) => b.id + '=' + b.index).join('|'),
+              ]
+            : []),
+          ...(r.wave
+            ? [
+                r.wave.kind,
+                r.wave.origin,
+                r.wave.duration,
+                ...r.wave.peak,
+                ...r.wave.rate,
+                r.wave.power,
+              ]
+            : []),
           ...(trace.last.target ? [arm, trace.last.target] : []),
         ]);
     };
@@ -2383,10 +2576,10 @@ const LiveElectronic = (() => {
       frame: w.frame,
       formula,
       spin: setup.electronic.rank.selected,
-      source: pose.frame,
+      source: pose.liveStep ?? pose.frame,
       specimen: setup.study.sample.frame,
       rmsd: pose.rmsd,
-      method: current.alpha.response.selected,
+      method: pose.electronic?.surface.type ?? current.alpha.response.selected,
       ...reading,
       field: field.slice(),
       axis: pose.axis,
@@ -2395,12 +2588,22 @@ const LiveElectronic = (() => {
       permanent: pose.permanent,
       total: plus(pose.permanent, pose.induced),
       induced: pose.induced,
-      axial: current.field.axial?.predicted.slice() ?? [null, null],
+      axial:
+        pose.electronic && !pose.line
+          ? axialAt(pose.tensor, pose.axis)
+          : (current.field.axial?.predicted.slice() ?? [null, null]),
     };
     while (rows.length && rows.at(-1).frame > w.frame) rows.pop();
     rows.push(record);
     if (rows.length > 64) rows.splice(0, rows.length - 64);
     return true;
+  }
+  function axialAt(tensor, n) {
+    const along = dot(
+      n,
+      tensor.map((row) => dot(row, n)),
+    );
+    return [along, (sum(tensor, (row, j) => row[j]) - along) / 2];
   }
   function fieldCSV(rows) {
     const header =
@@ -2472,7 +2675,13 @@ const LiveElectronic = (() => {
       true,
       probe.refine ?? probe.singlet === 'cluster',
     );
-    const { electronic: e } = predict(context, result, { request: probe, gas: reading.gas }, false);
+    const { electronic: e } = predict(
+      context,
+      result,
+      { request: probe, gas: reading.gas },
+      false,
+      positions,
+    );
     return {
       version: 'world-lab/electronic-frame-1',
       sourceFrame: setup.study.sample.frame,

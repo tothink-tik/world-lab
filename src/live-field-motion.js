@@ -2,10 +2,16 @@
 // Quasistatic, spatially uniform field within each neutral specimen.
 // A and B can have opposite fields in separate experimental regions.
 // Å, V/Å, e, D, Å³, eV. Only the held input is stored in the time line.
-// No reference data, progress callbacks or electronic solver in the integrator.
+// Versioned adaptive drives recompute the electronic response per force
+// evaluation. Only the inputs, never an electronic trajectory, are saved.
 const LiveFieldMotion = (() => {
   const V =
     typeof module === 'object' && module.exports ? require('./live-valence.js') : LiveValence;
+  const Response =
+    typeof module === 'object' && module.exports ? require('./live-response.js') : LiveResponse;
+  const frameFs = (
+    typeof module === 'object' && module.exports ? require('./atomic-scale.js') : AtomicScale
+  ).mechanics.constants.frame;
   const axes = [0, 1, 2];
   const debye = 4.803204713;
   const volume = 1 / (27.211386245981 * 0.529177210544);
@@ -69,7 +75,10 @@ const LiveFieldMotion = (() => {
       !d ||
       typeof d !== 'object' ||
       Array.isArray(d) ||
-      Object.keys(d).length !== keys.length ||
+      Object.keys(d).length !==
+        keys.length + Number(Object.hasOwn(d, 'response')) + Number(Object.hasOwn(d, 'wave')) ||
+      (Object.hasOwn(d, 'response') && d.response !== 'adiabatic-1') ||
+      (Object.hasOwn(d, 'wave') && !validWave(d.wave, d.start)) ||
       !keys.every((k) => Object.hasOwn(d, k))
     )
       return false;
@@ -99,7 +108,8 @@ const LiveFieldMotion = (() => {
           (Number.isSafeInteger(d.source) && d.source >= 0 && d.source <= d.start)) &&
         [1, 2, 3, 4].includes(d.spin) &&
         ['pair', 'compact', 'diffuse', 'dual', 'mixed', 'cluster'].includes(d.method) &&
-        attached(w, d)
+        attached(w, d) &&
+        (!d.response || Response.supported(d))
       )
     )
       return false;
@@ -134,7 +144,8 @@ const LiveFieldMotion = (() => {
       ['kinds', 'q', 'ref', 'tensor', 'permanent'].every(
         (k) => JSON.stringify(partner[k]) === JSON.stringify(d[k]),
       ) &&
-      ['start', 'source', 'method', 'spin'].every((k) => partner[k] === d[k]) &&
+      ['start', 'source', 'method', 'spin', 'response'].every((k) => partner[k] === d[k]) &&
+      ['kind', 'origin', 'ticks'].every((k) => partner.wave?.[k] === d.wave?.[k]) &&
       partner.field.every((x, i) => x === s * d.field[i])
     );
   }
@@ -230,6 +241,74 @@ const LiveFieldMotion = (() => {
       };
     w.chem.drive = next;
   }
+  // Each arm stores only the signed field amplitude, waveform,
+  // start tick and length. Fractional ticks are the two endpoints of
+  // each Verlet substep, independent of rendering and playback speed.
+  function validWave(wave, start) {
+    return (
+      !!wave &&
+      typeof wave === 'object' &&
+      !Array.isArray(wave) &&
+      Object.keys(wave).length === 3 &&
+      ['kind', 'origin', 'ticks'].every((k) => Object.hasOwn(wave, k)) &&
+      ['cosine', 'pulse'].includes(wave.kind) &&
+      Number.isSafeInteger(wave.origin) &&
+      wave.origin >= 0 &&
+      wave.origin <= start &&
+      Number.isSafeInteger(wave.ticks) &&
+      wave.ticks >= 20 &&
+      wave.ticks <= 2000
+    );
+  }
+  function program(w, kind, durationFs = 12) {
+    const d = w.chem?.drive;
+    if (!d) throw Error('请先对当前分子加场');
+    const next = { ...d, start: w.frame };
+    if (kind === 'constant') delete next.wave;
+    else {
+      const ticks = Math.round(durationFs / frameFs);
+      next.wave = { kind, origin: w.frame, ticks };
+      if (
+        !Number.isFinite(durationFs) ||
+        Math.abs(ticks * frameFs - durationFs) > 1e-9 ||
+        !validWave(next.wave, w.frame)
+      )
+        throw Error('请选择波形并填写 2 至 200 fs，精确到 0.1 fs');
+    }
+    if (d.partner) {
+      next.partner = { ...d.partner, start: w.frame };
+      if (next.wave) next.partner.wave = { ...next.wave };
+      else delete next.partner.wave;
+    }
+    if (!valid(w, next)) throw Error('当前分子的外场已失效');
+    w.chem.drive = next;
+  }
+  function signal(d, frame) {
+    const wave = d.wave;
+    if (!wave) return null;
+    const { kind, origin, ticks } = wave;
+    const t = frame - origin;
+    const pulse = kind === 'pulse';
+    const active = t >= 0 && (!pulse || t < ticks);
+    const phase = (t % ticks) * ((2 * Math.PI) / ticks);
+    const cosine = Math.cos(phase);
+    const gain = !active ? 0 : pulse ? (1 - cosine) / 2 : cosine;
+    const factor = Math.abs(gain) < 1e-14 ? 0 : gain;
+    const duration = ticks * frameFs;
+    const slope =
+      !active || Math.abs(Math.sin(phase)) < 1e-14
+        ? 0
+        : (((pulse ? 1 : -2) * Math.PI) / duration) * Math.sin(phase);
+    return {
+      kind,
+      origin,
+      duration,
+      peak: d.field.slice(),
+      factor,
+      field: mul(d.field, factor),
+      rate: mul(d.field, slope),
+    };
+  }
   // U = -mu_perm . E - 1/2 E . alpha E. The half is ONLY in the
   // induction energy. dU/d(angle) uses the full induced moment.
   // Differentiating the best-fit rotation's stationarity condition
@@ -305,12 +384,34 @@ const LiveFieldMotion = (() => {
     );
     return { forces, induced, permanent };
   }
-  function evaluate(w, d = w.chem?.drive) {
+  function response(d, points, hopping = 1, scale = 1) {
+    const { apply, current: P, rmsd, centre: origin } = rotate(d.ref, points);
+    const base = (input, bendOnly = false) =>
+      bendResponse(input, P) ?? (bendOnly ? null : rigidResponse(input, P, apply));
+    const layer = d.response ? Response.field(d, P, apply, base) : base(d);
+    const { forces, permanent, induced } = layer;
+    return {
+      origin,
+      P,
+      rmsd,
+      forces,
+      permanent,
+      induced,
+      ...(d.response ? { electronic: Response.inspect(d, P, hopping, layer, solve, scale) } : {}),
+    };
+  }
+  function evaluate(w, d = w.chem?.drive, frame = w.frame) {
     if (!attached(w, d)) return null;
+    const wave = signal(d, frame);
+    if (wave) d = { ...d, field: wave.field };
     const atoms = d.ids.map((id) => w.bodies.find((a) => a.id === id));
-    const { apply, current: P, rmsd, centre: origin } = rotate(d.ref, atoms.map(coords));
+    const { P, rmsd, origin, forces, induced, permanent, electronic } = response(
+      d,
+      atoms.map(coords),
+      w.chem?.reaction?.hopping ?? 1,
+      w.chem?.settings?.scale ?? 1,
+    );
     const F = d.field;
-    const { forces, induced, permanent } = bendResponse(d, P) ?? rigidResponse(d, P, apply);
     const torque = cross(plus(permanent, induced), F);
     const total = forces.reduce(plus, [0, 0, 0]);
     const actual = P.map((p, i) => cross(p, forces[i])).reduce(plus, [0, 0, 0]);
@@ -332,13 +433,17 @@ const LiveFieldMotion = (() => {
       inducedEnergy,
       energy: permanentEnergy + inducedEnergy,
       power,
+      // Explicit time derivative of the interaction at fixed coordinates.
+      // power above is the separate mechanical power delivered to the nuclei.
+      ...(wave ? { wave: { ...wave, power: -dot(plus(permanent, induced), wave.rate) } } : {}),
+      ...(electronic ? { electronic } : {}),
     };
   }
-  function apply(w, out) {
+  function apply(w, out, frame = w.frame) {
     const d = w.chem?.drive;
-    if (!d || !d.field.some(Boolean)) return out;
-    const primary = evaluate(w, d);
-    const parts = d.partner ? [primary, evaluate(w, d.partner)] : [primary];
+    if (!d || (!d.response && !d.field.some(Boolean))) return out;
+    const primary = evaluate(w, d, frame);
+    const parts = d.partner ? [primary, evaluate(w, d.partner, frame)] : [primary];
     if (parts.some((r) => !r || !r.atoms.every((a) => out.forces.has(a)))) return out;
     for (const r of parts)
       for (const [i, a] of r.atoms.entries()) {
@@ -357,8 +462,13 @@ const LiveFieldMotion = (() => {
     return out;
   }
   return {
+    response,
+    effective,
+    Response,
     configure,
     retune,
+    program,
+    signal,
     valid,
     bound,
     evaluate,

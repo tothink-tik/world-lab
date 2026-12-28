@@ -588,6 +588,7 @@ function createIsotopeView(api, ui) {
               field: prev.field,
               data: prev.data.filter(kept),
               ...(setup.study.probe.refine ? { refine: true } : {}),
+              ...(setup.study.probe.adaptive ? { adaptive: true } : {}),
               ...(setup.electronic?.dipole[
                 prev.singlet === 'cluster' ? 'refined' : prev.singlet === 'pair' ? 'pair' : 'weak'
               ] && prev.singlet

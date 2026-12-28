@@ -100,7 +100,7 @@ const LiveElectric = (() => {
       Object.keys(input).some(
         (k) =>
           !['field', 'data'].includes(k) &&
-          !(electronic && ['moments', 'singlet', 'refine'].includes(k)),
+          !(electronic && ['moments', 'singlet', 'refine', 'adaptive'].includes(k)),
       )
     )
       throw Error('电学探针只接受三轴电场、训练数据和已启用的电子态选项');
@@ -122,6 +122,10 @@ const LiveElectric = (() => {
     if (electronic && Object.hasOwn(input, 'refine')) {
       if (typeof input.refine !== 'boolean') throw Error('精算开关必须为布尔值');
       request.refine = input.refine;
+    }
+    if (electronic && Object.hasOwn(input, 'adaptive')) {
+      if (typeof input.adaptive !== 'boolean') throw Error('实时响应开关必须为布尔值');
+      request.adaptive = input.adaptive;
     }
     if (request.singlet === 'cluster' && request.refine === false)
       throw Error('扩展耦合簇需要启用精算');
@@ -263,7 +267,11 @@ const LiveElectric = (() => {
       if (cache.has(formula)) basis.push(structuredClone(cache.get(formula)));
     }
     const probe = geometry(material);
-    return { material, probe, measurement: measure(probe), basis };
+    const links = setup.w.chem.edges
+      .filter((e) => material.ids.includes(e.a) && material.ids.includes(e.b))
+      .map((e) => e.a + '/' + e.b)
+      .sort();
+    return { material, probe, measurement: measure(probe), basis, links };
   }
   // Non-negative additive atom coefficients and a bounded contribution from
   // the finite-field calculation. Unit ridge penalty, common per-atom prior

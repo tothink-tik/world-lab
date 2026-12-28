@@ -872,6 +872,32 @@ const LiveNotebook = (() => {
     if (!atom || !D.chemistry.isAtom(atom)) return null;
     return D.chemistry.valence(w, D.inspectChem(w), atom.id);
   }
+  function responseAt(w) {
+    const d = w.chem?.drive;
+    if (!d?.response || d.partner) return null;
+    const s = D.chemistry.Motion.evaluate(w, d);
+    if (!s) return null;
+    return {
+      frame: w.frame,
+      field: s.wave?.field ?? d.field,
+      ...(s.wave ? { wave: s.wave } : {}),
+      ids: d.ids,
+      permanent: s.permanent,
+      induced: s.induced,
+      forces: s.forces,
+      energy: s.energy,
+      net: s.net,
+      torque: s.torque,
+      ...s.electronic,
+      units: {
+        field: 'V/angstrom',
+        force: 'eV/angstrom',
+        energy: 'eV',
+        dipole: 'D',
+        alpha: 'angstrom^3',
+      },
+    };
+  }
   function summarize(tape, forecast = null, chainResult = null) {
     const w = tape.now;
     const fmt = (x, n = 4) => Number(x.toFixed(n));
@@ -884,6 +910,30 @@ const LiveNotebook = (() => {
       );
     }
     const rows = D.chemistry.active(w) || w.bodies.some((o) => o.batch) ? chemLab().summary(w) : [];
+    const state = !tape.page.isotopeStudy && responseAt(w);
+    if (state)
+      rows.unshift(
+        '电子响应 · 第 ' +
+          w.frame +
+          ' 步，永久偶极 ' +
+          fmt(Math.hypot(...state.permanent), 6) +
+          ' D，诱导偶极 ' +
+          fmt(Math.hypot(...state.induced), 6) +
+          ' D，平均极化率 ' +
+          fmt(state.tensorMean, 6) +
+          ' Å³。外场能量 ' +
+          state.energy.toExponential(5) +
+          ' eV。' +
+          (state.wave
+            ? (state.wave.kind === 'cosine' ? '交变场' : '单脉冲') +
+              '，当前场强 ' +
+              fmt(Math.hypot(...state.field), 6) +
+              ' V/Å，调场功率 ' +
+              state.wave.power.toExponential(4) +
+              ' eV/fs。'
+            : '') +
+          (state.surface.within ? '' : '本帧使用局部近似或拟合域外延伸。'),
+      );
     const level = selectedElectrons(tape);
     if (level)
       rows.push(
@@ -896,11 +946,15 @@ const LiveNotebook = (() => {
             level.dimension +
             ' 个价轨道，净电荷 ' +
             fmt(level.net, 6) +
-            ' e，偶极矩大小 ' +
+            ' e，紧束缚估计偶极矩大小 ' +
             fmt(level.dipoleEA, 5) +
             ' e·Å。' +
             (level.gap != null ? '模型轨道能隙 ' + fmt(level.gap, 5) + ' eV。' : '') +
-            (level.open ? '存在部分占据，未区分自旋多重度。' : ''),
+            (level.spin
+              ? '指定多重度 ' + level.spin + '。'
+              : level.open
+                ? '存在部分占据，未区分自旋多重度。'
+                : ''),
       );
     if (tape.page.isotopeStudy) rows.push(...isotope().describe(tape));
     if (tape.page.materialStudy?.sample.frame <= w.frame) {
@@ -1363,6 +1417,9 @@ const LiveNotebook = (() => {
       version,
       page: structuredClone(page),
       summary: summarize(tape, prediction, chainCheck),
+      ...(!page.isotopeStudy && tape.now.chem?.drive?.response
+        ? { electronicResponse: responseAt(tape.now) }
+        : {}),
       ...(electrons
         ? { electrons: { frame: tape.now.frame, selected: page.selected, system: electrons } }
         : {}),

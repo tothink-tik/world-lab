@@ -681,13 +681,15 @@ function createSpaceCanvas(canvas, api) {
   function orbital(w, field, choice) {
     const system = D.chemistry.valence(w, field, choice.id);
     if (!system || system.skipped) return;
-    const level =
-      choice.level === 'lumo'
+    const delta = choice.difference && !!system.densityChange;
+    const level = delta
+      ? 'response'
+      : choice.level === 'lumo'
         ? system.lumo
         : choice.level === 'homo'
           ? system.homo
           : Number(choice.level);
-    if (!system.levels[level]) return;
+    if (delta ? !system.densityChange.norm : !system.levels[level]) return;
     const atoms = system.ids.map((id) => D.byId(w, id));
     if (atoms.some((o) => !o || omitted.has(o.id))) return;
     const key = system.ids.join('/') + '|' + level + '|' + choice.fraction;
@@ -696,10 +698,15 @@ function createSpaceCanvas(canvas, api) {
       '|' +
       atoms.map((a) => [a.x, a.y, a.z].join(',')).join('/') +
       '|' +
-      system.levels[level].energy;
+      (delta
+        ? system.densityChange.matrix.flat().join(',')
+        : system.levels[level].energy + '|' + system.levels[level].coeff.join(',')) +
+      '|' +
+      (system.field?.join(',') ?? '');
     if (surface?.token !== token) {
-      const coeff = system.levels[level].coeff;
+      const coeff = delta ? [] : system.levels[level].coeff;
       if (
+        !delta &&
         key === surface?.key &&
         surface.coeff.length === coeff.length &&
         coeff.reduce((v, x, i) => v + x * surface.coeff[i], 0) < 0
@@ -861,12 +868,25 @@ function createSpaceCanvas(canvas, api) {
       if (m.distance > 1e-9) ring(p, 6, '#81fff2', 1, 1.7, [4, 2]);
     }
   }
-  function twinOverlay(w, tape, opt) {
-    const control = opt.twinMotion;
+  function twinOverlay(w, tape, opt, used) {
+    const single =
+      !tape.page.isotopeStudy &&
+      w.chem?.drive &&
+      !w.chem.drive.target &&
+      opt.level !== 'micro' &&
+      LiveFieldMotion.Response.flavour(w.chem.drive) !== 'local';
+    const control = single
+      ? {
+          page: tape.page,
+          setup: { electronic: {}, arms: [{ model: { ids: w.chem.drive.ids } }] },
+          vector: opt.liveVector ?? (w.chem.drive.kinds[0] === 'n' ? 'induced' : 'permanent'),
+          compareGain: 0,
+        }
+      : opt.twinMotion;
     if (
       !control ||
       control.page !== tape.page ||
-      !tape.page.isotopeStudy ||
+      (!single && !tape.page.isotopeStudy) ||
       (!control.setup.electronic &&
         tape.page.edits.some((e) => e.state.frame > 0 && e.state.frame <= w.frame))
     )
@@ -878,13 +898,19 @@ function createSpaceCanvas(canvas, api) {
       const atoms = model.ids.map((id) => D.byId(w, id));
       if (!atoms.every(Boolean) || atoms.some((a) => omitted.has(a.id))) return false;
       const tint = i ? '#ffb978' : '#7fe7cb';
-      const arm = i ? 'B' : 'A';
+      const arm = i || single ? 'B' : 'A';
       const drive = LiveFieldMotion.forArm(w.chem?.drive, arm);
       const state = drive && opt.level !== 'micro' ? LiveFieldMotion.evaluate(w, drive) : null;
       const centers = atoms.map(proj);
       const x = centers.reduce((s, p) => s + p.x, 0) / atoms.length;
+      const top = Math.min(...centers.map((p) => p.y));
+      const spacing = Math.min(80, Math.max(35, centers[0].f * 0.55));
+      // Leave the selected nitrogen's 84 px translation handle legible
+      // even with the bond pointing almost straight into the camera.
       const y =
-        Math.min(...centers.map((p) => p.y)) - Math.min(80, Math.max(35, centers[0].f * 0.55));
+        single && atoms.length === 2
+          ? Math.min(top - spacing, Math.max(72, top - 122))
+          : top - spacing;
       const vector =
         state && control.vector && control.vector !== 'off'
           ? { ...state, centre: state.origin, frame: drive.source, axis: true }
@@ -902,6 +928,13 @@ function createSpaceCanvas(canvas, api) {
               )
             : null;
       const glyph = vector ? LiveElectronic.arrow(vector, control.vector) : null;
+      // The one-molecule lab uses a closer camera. Fit vectors to the
+      // visible volume independently of the nuclear and orbital scales.
+      if (single && glyph) {
+        const length = glyph.magnitude * (control.vector === 'induced' ? 72 : 0.75);
+        glyph.length = Math.min(1.28, length);
+        glyph.label = glyph.label.replace(/ ↑$/, '') + (length > 1.28 ? ' ↑' : '');
+      }
       const a = glyph ? proj(V(...vector.centre)) : null;
       const b = glyph ? proj(offset(V(...vector.centre), V(...glyph.unit), glyph.length)) : null;
       let badge = x;
@@ -914,16 +947,23 @@ function createSpaceCanvas(canvas, api) {
             ? 'B   '
             : 'A   ';
         const angle = electronic?.scan && LiveElectronic.liveAngle(w, model, electronic.scan);
-        const name =
-          (drive?.field.some(Boolean)
-            ? arm +
-              (i === 0 && w.chem.drive.target === 'opposed' ? ' · 反向场 ' : ' · 外场 ') +
-              (control.compareGain > 1 ? 'Δ×' + control.compareGain + '  ' : ' ')
-            : edited
-              ? arm + ' · '
-              : side) +
-          model.label +
-          (angle != null && W > 480 ? '  ' + angle.toFixed(1) + '°' : '');
+        const name = single
+          ? (drive.kinds[0] === 'n' ? 'N₂  ' : 'CH₂  ') +
+            (drive.response ? '实时响应' : '固定参数') +
+            (state?.electronic?.surface?.bohr != null
+              ? '   ' + state.electronic.surface.bohr.toFixed(3) + ' a₀'
+              : state?.electronic?.surface?.angle != null
+                ? '   ' + state.electronic.surface.angle.toFixed(2) + '°'
+                : '')
+          : ((state?.wave?.field ?? drive?.field)?.some(Boolean)
+              ? arm +
+                (i === 0 && w.chem.drive.target === 'opposed' ? ' · 反向场 ' : ' · 外场 ') +
+                (control.compareGain > 1 ? 'Δ×' + control.compareGain + '  ' : ' ')
+              : edited
+                ? arm + ' · '
+                : side) +
+            model.label +
+            (angle != null && W > 480 ? '  ' + angle.toFixed(1) + '°' : '');
         ctx.save();
         ctx.font = 'bold 14px "Segoe UI",sans-serif';
         const width = ctx.measureText(name).width + 22;
@@ -938,6 +978,7 @@ function createSpaceCanvas(canvas, api) {
         }
         ctx.fillStyle = 'rgba(10,22,31,0.92)';
         ctx.fillRect(badge - width / 2, y - 13, width, 26);
+        used.push({ x: badge - width / 2, y: y - 13, w: width, h: 27 });
         line(
           [
             { x: badge - width / 2, y: y + 13 },
@@ -952,13 +993,13 @@ function createSpaceCanvas(canvas, api) {
       // The imposed field has a fixed-length guide. Place its chevron
       // behind the origin so a parallel response does not cover it.
       if (vector?.axis && control.vector === 'induced') {
-        const f = drive?.field ?? control.setup.study.probe.field;
+        const f = state?.wave?.field ?? drive?.field ?? control.setup.study.probe.field;
         const strength = Math.hypot(...f);
         if (strength > 0) {
           const u = V(...f.map((x) => x / strength)),
             o = V(...vector.centre);
-          const tail = proj(offset(o, u, -1.45)),
-            tip = proj(offset(o, u, 1.85));
+          const tail = proj(offset(o, u, single ? -0.88 : -1.45)),
+            tip = proj(offset(o, u, single ? 1.2 : 1.85));
           const length = Math.hypot(tip.x - tail.x, tip.y - tail.y);
           const ink = '#ffcf76';
           if (length > 16 && length < 2 * Math.max(W, H)) {
@@ -1012,7 +1053,11 @@ function createSpaceCanvas(canvas, api) {
           const label =
             W >= 560
               ? symbol +
-                (state ? ' · 当前' : vector.frame == null ? ' · 平衡' : ' · #' + vector.frame)
+                (state || vector.electronic
+                  ? ' · 当前'
+                  : vector.frame == null
+                    ? ' · 平衡'
+                    : ' · #' + vector.frame)
               : symbol;
           ctx.save();
           ctx.font = '600 12px "Segoe UI",sans-serif';
@@ -1038,6 +1083,7 @@ function createSpaceCanvas(canvas, api) {
           };
           ctx.fillStyle = '#07192de0';
           ctx.fillRect(pos.x - width / 2, pos.y - 10, width, 20);
+          used.push({ x: pos.x - width / 2, y: pos.y - 10, w: width, h: 20 });
           text(label, pos, tint, 12, 'center', true);
           ctx.restore();
         }
@@ -1662,11 +1708,12 @@ function createSpaceCanvas(canvas, api) {
         dot({ x: p.x + Math.sin(phi) * r, y: p.y + Math.cos(phi) * r }, 2, c, 1 - age);
       }
     }
-    const twins = twinOverlay(w, tape, opt);
+    // Reserve dynamic molecule and dipole readouts before placing tags.
+    const used = items.filter((i) => i.box && i.o?.k === 'meter').map((i) => i.box);
+    const twins = twinOverlay(w, tape, opt, used);
     const centers = labels.filter(([o]) => D.macro.isBody(o)).map(([o]) => proj(o).x);
     const groupCenter =
       centers.length > 1 ? (Math.min(...centers) + Math.max(...centers)) / 2 : null;
-    const used = items.filter((i) => i.box && i.o?.k === 'meter').map((i) => i.box);
     if (marker) {
       // Keep the frozen position visible even if the meter lies above it.
       const g = marker.g,

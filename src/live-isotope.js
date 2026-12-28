@@ -1147,21 +1147,35 @@ const LiveIsotope = (() => {
       sample.energy.toExponential(4) +
       ' eV，较同初态无场对照的原子 RMS 位移 ' +
       sample.rms.toExponential(4) +
-      ' Å。';
+      ' Å。' +
+      (sample.electronic
+        ? '实时响应 · 永久偶极 ' +
+          Math.hypot(...sample.permanent).toFixed(6) +
+          ' D，诱导偶极 ' +
+          Math.hypot(...sample.induced).toFixed(6) +
+          ' D，平均极化率 ' +
+          sample.electronic.tensorMean.toFixed(6) +
+          ' Å³，' +
+          sample.electronic.electrons +
+          ' 个价电子。' +
+          (sample.electronic.surface.within ? '' : '采用局部近似或拟合域外延伸。')
+        : '');
     if (!b.partner) return [single(b.target === 'A' ? 'A' : 'B', b)];
     // Work only with the visible segment. A rewind or a change of field
     // must not import the old branch's maximum into the new summary.
     const gap = (r) => r.rms - r.partner.rms;
     const peak = rows.reduce((a, r) => (Math.abs(gap(r)) > Math.abs(gap(a)) ? r : a));
     const elapsed = (r) => ((r.frame - first) * D.DT).toFixed(1);
-    const title = b.field.every((v) => v === 0)
-      ? '零场'
-      : b.target === 'opposed'
-        ? '反向场'
-        : '同向场';
+    const title =
+      b.field.every((v) => v === 0) && !b.wave
+        ? '零场'
+        : b.target === 'opposed'
+          ? '反向场'
+          : '同向场';
     return [
       '双组' +
         title +
+        (b.wave ? (b.wave.kind === 'pulse' ? '单脉冲' : '余弦调制') : '') +
         ' · 第 ' +
         first +
         ' 至 ' +
@@ -1397,6 +1411,7 @@ const LiveIsotope = (() => {
     probeRequest = undefined,
     driveStart = undefined,
     driveTarget = 'B',
+    driveWave = undefined,
   ) {
     const setup = prepare(
       sample,
@@ -1423,6 +1438,7 @@ const LiveIsotope = (() => {
       if (i === driveStart) {
         driven = structuredClone(w);
         Electronic.drive(driven, setup, probe(setup), null, driveTarget);
+        if (driveWave) Q.Motion.program(driven, driveWave.kind, driveWave.durationFs);
         motion.push(Electronic.drivenRow(driven, w));
       }
       rows.push(samplePoint(D.step(w), setup.arms));

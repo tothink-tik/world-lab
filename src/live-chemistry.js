@@ -22,16 +22,16 @@ const LiveChemistry = (() => {
     // H-H is resolved atom by atom only in reactive mode. Legacy scenes use
     // the historical composite and its internal Morse oscillator unchanged.
     hh: { order: 1, r0: H.EQUILIBRIUM, depth: H.DEPTH, alpha: H.WIDTH },
-    ho: { order: 1, r0: 0.96, depth: 4.8, alpha: 2.15 },
-    ch: { order: 1, r0: 1.09, depth: 4.3, alpha: 1.93 },
-    hn: { order: 1, r0: 1.01, depth: 4.1, alpha: 2.03 },
-    co: { order: 2, r0: 1.16, depth: 7.6, alpha: 2.25 },
+    ho: { order: 1, r0: TB.lengths.ho, depth: 4.8, alpha: 2.15 },
+    ch: { order: 1, r0: TB.lengths.ch, depth: 4.3, alpha: 1.93 },
+    hn: { order: 1, r0: TB.lengths.hn, depth: 4.1, alpha: 2.03 },
+    co: { order: 2, r0: TB.lengths.co, depth: 7.6, alpha: 2.25 },
     // Optional N–O link for the nitrogen-oxide experiments. Effective single
     // connection, with mixed N–N and O–O parameters. No electronic bond-order claim.
-    no: { order: 1, r0: (1.1 + 1.21) / 2, depth: Math.sqrt(9.7 * 5.1), alpha: (2.65 + 2.35) / 2 },
-    oo: { order: 2, r0: 1.21, depth: 5.1, alpha: 2.35 },
-    nn: { order: 3, r0: 1.1, depth: 9.7, alpha: 2.65 },
-    cc: { order: 1, r0: 1.54, depth: 3.6, alpha: 1.85 },
+    no: { order: 1, r0: TB.lengths.no, depth: Math.sqrt(9.7 * 5.1), alpha: (2.65 + 2.35) / 2 },
+    oo: { order: 2, r0: TB.lengths.oo, depth: 5.1, alpha: 2.35 },
+    nn: { order: 3, r0: TB.lengths.nn, depth: 9.7, alpha: 2.65 },
+    cc: { order: 1, r0: TB.lengths.cc, depth: 3.6, alpha: 1.85 },
   };
   const mass = Object.fromEntries(
     Object.entries(elements).map(([k, o]) => [k, H.MASS * (o.weight / elements.h.weight)]),
@@ -587,6 +587,19 @@ const LiveChemistry = (() => {
     };
   }
   function valence(w, out, id) {
+    const active = w.chem?.drive;
+    const d = active?.response && [active, active.partner].find((s) => s?.ids.includes(id));
+    if (d && Motion.bound(w, active)) {
+      const points = d.ids.map((i) => w.bodies.find((a) => a.id === i)).map((a) => [a.x, a.y, a.z]);
+      const hopping = w.chem?.reaction?.hopping ?? 1;
+      const scale = params(w).scale;
+      const field = Motion.signal(d, w.frame)?.field ?? d.field;
+      const on = Motion.Response.orbitals({ ...d, field }, points, hopping, scale);
+      const off = field.some(Boolean)
+        ? Motion.Response.orbitals({ ...d, field: [0, 0, 0] }, points, hopping, scale)
+        : on;
+      return { ...on, field: field.slice(), spin: d.spin, densityChange: TB.difference(on, off) };
+    }
     const list =
       out.electronic ||
       TB.components(out.atoms, out.candidates, w.chem?.reaction?.hopping ?? 1, id);
@@ -594,8 +607,8 @@ const LiveChemistry = (() => {
   }
   // Match already occupied valences first. Remaining channels compete by
   // scaled distance then stable atom IDs, independent of the scene list order.
-  function evaluate(w, blocked, parts = w.bodies) {
-    return Motion.apply(w, internal(w, blocked, parts));
+  function evaluate(w, blocked, parts = w.bodies, frame = w.frame) {
+    return Motion.apply(w, internal(w, blocked, parts), frame);
   }
   function internal(w, blocked, parts) {
     const s = params(w),
@@ -750,8 +763,8 @@ const LiveChemistry = (() => {
       ),
     };
   }
-  function kick(w, parts, blocked, dt) {
-    const out = evaluate(w, blocked, parts);
+  function kick(w, parts, blocked, dt, frame = w.frame) {
+    const out = evaluate(w, blocked, parts, frame);
     for (const [o, f] of out.forces) {
       const factor = dt * inv(o);
       if (factor) {

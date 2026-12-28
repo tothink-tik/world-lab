@@ -212,6 +212,94 @@ test('双组逐原子表和历史可往返，拒绝漏组、同原子重复、�
     assert.ok(!w.chem.drive);
   }
 });
+test('时变场在两区共用相位，瞬时电场、功率与 CSV 独立核对一致', () => {
+  for (const kind of ['pulse', 'cosine']) {
+    for (const target of ['opposed', 'both', 'A', 'B']) {
+      const t = run(target, field, 0);
+      t.change('调场', (w) => M.program(w, kind, 4));
+      for (let i = 0; i < 50; i++) t.advance();
+      const trace = E.driveTrace(t);
+      const s = target === 'opposed' ? -1 : 1;
+      const csv = E.motionCSV(t);
+      assert.equal(verify(csv).count, 51);
+      const restore = new N.Tape(N.restore(JSON.parse(JSON.stringify(N.packet(t)))));
+      assert.equal(E.motionCSV(restore), csv);
+      for (const [i, r] of trace.rows.entries()) {
+        const factor =
+          kind === 'pulse'
+            ? i < 40
+              ? Math.sin((Math.PI * i) / 40) ** 2
+              : 0
+            : Math.cos((Math.PI * i) / 20);
+        assert.equal(r.frame, i + 1);
+        near(r.wave.factor, factor);
+        assert.ok(Number.isFinite(r.wave.power));
+        r.field.forEach((x, j) => near(x, factor * field[j]));
+        if (target === 'A' || target === 'B') {
+          assert.equal(r.partner, undefined);
+          continue;
+        }
+        near(r.partner.wave.factor, factor);
+        r.partner.field.forEach((x, j) => near(x, s * r.field[j]));
+        r.partner.wave.rate.forEach((x, j) => near(x, s * r.wave.rate[j]));
+        if (Math.abs(factor) < 1e-12) near(r.peak + r.partner.peak, 0);
+      }
+      const d = t.now.chem.drive;
+      if (d.partner) {
+        const corrupt = structuredClone(d);
+        corrupt.partner.wave.ticks += 1;
+        assert.equal(M.valid(t.now, corrupt), false);
+        assert.ok(M.valid(t.now, d));
+        M.retune(t.now, [-0.001, 0, 0.01]);
+        assert.equal(t.now.chem.drive.wave.origin, 1);
+        assert.deepEqual(t.now.chem.drive.wave, t.now.chem.drive.partner.wave);
+        M.program(t.now, 'constant');
+        assert.ok(!t.now.chem.drive.wave && !t.now.chem.drive.partner.wave);
+      }
+    }
+  }
+});
+test('时变场接口在计算前拒绝缺少起点、非整步时长或外部轨迹', () => {
+  const { call } = require('../design/interfaces.cjs');
+  const spec = require('../examples/World-Lab-v0.30-request.json');
+  const { driveStart, driveTarget, ...missing } = spec;
+  assert.throws(() => call('world_isotope', missing), /driveStart/);
+  for (const extra of [
+    { durationFs: 4.03 },
+    { durationFs: 201 },
+    { kind: 'fake' },
+    { samples: [1, -1] },
+  ]) {
+    assert.throws(() =>
+      call('world_isotope', { ...spec, driveWave: { ...spec.driveWave, ...extra } }),
+    );
+  }
+});
+test('接口同时启用实时响应和脉冲时保留完整输出，不超过备注上限', () => {
+  const { call } = require('../design/interfaces.cjs');
+  const original = require('../examples/World-Lab-v0.30-request.json');
+  const data = call('world_isotope', {
+    ...original,
+    preset: 'water',
+    target: [16, 2, 2],
+    stop: 45,
+    driveStart: 5,
+    every: 5,
+    calibration: { ...original.calibration, spin: 0 },
+    probe: { field, adaptive: true, refine: false },
+    driveWave: { kind: 'pulse', durationFs: 3 },
+  });
+  assert.ok(data.notes.length <= 10);
+  assert.match(data.notes.join(' '), /wave\.power/);
+  const rows = data.motion.rows;
+  assert.equal(rows.length, 9);
+  assert.equal(rows[0].peak, 0);
+  assert.equal(rows[3].wave.factor, 1);
+  assert.equal(rows[3].electronic.surface.type, 'local');
+  assert.ok(rows[3].peak > 0 && rows[3].partner.peak > 0);
+  assert.equal(rows.at(-1).peak, 0);
+  assert.ok(rows.at(-1).rms > 0);
+});
 test('不可用的作用对象不会覆盖原先的外场', () => {
   const t = run('B'),
     s = setup(),

@@ -71,7 +71,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <button id="ws-recommend" aria-expanded="false" aria-controls="ws-trials">实验推荐</button>
  <div id="ws-trials" hidden></div>
  <button id="ws-menu-btn" aria-label="研究工具" title="研究工具">${ic('stack')}研究工具 <small>⌄</small></button>
- <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-cascade">连续推演 · 当前页</button><button id="ws-timing">＋ 双门测速 · 新页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
+ <div id="ws-menu" hidden><button id="ws-restore-page" hidden>${ic('undo')}恢复上次删除的页</button><button id="ws-electron-ch2">＋ CH₂ 单重态响应 · 新页</button><button id="ws-electron-n2">＋ N₂ 核间距与极化 · 新页</button><button id="ws-cascade">连续推演 · 当前页</button><button id="ws-timing">＋ 双门测速 · 新页</button><button id="ws-macro">＋ 抛体与碰撞 · 新页</button><button id="ws-mass">＋ 轻重球对照 · 新页</button><button id="ws-spatial">＋ 三维双氢 · 新页</button><button id="ws-exchange">＋ 竞争重配 · 新页</button>${Object.entries(
    tools,
  )
    .map(([k, v]) => `<button data-research="${k}">${v}</button>`)
@@ -347,6 +347,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   const starter =
     new URLSearchParams(location.search).get('scene') ||
     (fresh ? document.body.dataset.openScene : null);
+  const openResponse =
+    (openStudy === 'live' || (!openStudy && fresh && document.body.dataset.openStudy === 'live')) &&
+    ['methylene', 'nitrogen'].includes(starter);
+  const waveEntry =
+    openResponse && ['cosine', 'pulse'].includes(params.get('wave')) ? params.get('wave') : null;
+  function responsePage(key, waveform = null) {
+    const p = LiveResponseLab.page(key, nextName());
+    if (waveform) LiveFieldMotion.program(p.edits[0].state, waveform, 12);
+    p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return p;
+  }
   if (Object.hasOwn(starters, starter)) {
     const requested = Number(
       new URLSearchParams(location.search).get('pauseAt') ??
@@ -359,6 +370,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         : pages.findIndex(
             (p) =>
               p.macroStarter === starter &&
+              (!!p.edits[0].state.chem?.drive?.response && !p.isotopeStudy) === openResponse &&
+              (!openResponse || (p.edits[0].state.chem.drive.wave?.kind ?? null) === waveEntry) &&
               (!isChemScene(starter) ||
                 LiveChemistryLab.timedPause(p.edits[0].state) === pauseAt) &&
               (isChemScene(starter)
@@ -366,6 +379,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                 : p.edits.at(-1).state.bodies.some(D.macro.isBody)),
           );
     if (at >= 0) index = at;
+    else if (openResponse) index = pages.push(responsePage(starter, waveEntry)) - 1;
     else {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
       const p = N.page(
@@ -405,6 +419,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       url.searchParams.delete('scene');
       url.searchParams.delete('study');
       url.searchParams.delete('spin');
+      url.searchParams.delete('wave');
       url.searchParams.delete('fresh');
       history.replaceState(history.state, '', url);
     }
@@ -457,7 +472,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       flash(err.message);
     }
   }
-  function changed(action, apply, skip = false, metadata = false) {
+  function changed(action, apply, skip = false, metadata = false, keepPanel = false) {
     const saved = !skip && structuredClone(pg());
     try {
       tape.change(action, apply);
@@ -469,7 +484,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (pg().layout) E.prune(pg(), now());
     if (!metadata && !pg().impact?.run && !pg().chain) forecast = null;
     previous = '';
-    refresh();
+    refresh(keepPanel);
     persist();
     return true;
   }
@@ -1438,6 +1453,12 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       const p = LiveIsotope.fieldTrial(pg(), target, nextName() + ' · ' + label + ' 65 fs');
       p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       newPage(p);
+    },
+    responsePage(key) {
+      newPage(responsePage(key));
+    },
+    adjustResponse(label, apply, coalesce = false) {
+      return changed(label, apply, coalesce, false, true);
     },
     begin: (key, pauseAt, variant) => startExperiment(key, true, variant || null, pauseAt),
     choosePanel: setPanel,
@@ -3055,9 +3076,9 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     readings();
     monitor();
   }
-  function refresh() {
+  function refresh(keepPanel = false) {
     updateHistory();
-    detail();
+    if (keepPanel !== true) detail();
     display();
     view.draw(tape, forecast, pg().selected, opt);
   }
@@ -3120,29 +3141,31 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
         '已在第 ' +
           w.frame +
           ' 步暂停 · ' +
-          (w.chem?.drive ? '可以导出受力轨迹 CSV，或调整外场继续计算' : pg().isotopeStudy
-            ? w.bodies.some((o) => o.spectralGas?.isotopeArm)
-              ? '可查看双缸差值与峰值'
-              : pg().isotopeStudy.calibration
-                ? pg().isotopeStudy.revealed
-                  ? '可查看热容贡献或装双缸'
-                  : '点「揭示参考值」核对校准效果'
-                : '可检验双样本波数和热容'
-            : pg().structureTab === 'isotope'
-              ? document.querySelector('[data-x="fitSource"]')?.value === 'transfer'
-                ? document.querySelector('[data-x="txSpin"]')?.value
-                  ? '点「计算电子态并运行」看自旋、键角和电响应'
-                  : '点「新页学习并推演」比较原参数与跨物质预测'
-                : '可逐个换质量或点「新页校准并运行」'
-              : w.chem?.gauge
-                ? '可对比瞬时应力与线性估计'
-                : w.bodies.some((o) => o.spectralGas)
-                  ? '可查看气缸温度与做功'
-                  : pg().macroStarter === 'dihydrogen'
-                    ? '可切换价电子轨道或测算振动'
-                    : w.chem?.reaction
-                      ? '可核对换键记录或修改速度'
-                      : '可先预测，再施加拉伸'),
+          (w.chem?.drive
+            ? '可以导出受力轨迹 CSV，或调整外场继续计算'
+            : pg().isotopeStudy
+              ? w.bodies.some((o) => o.spectralGas?.isotopeArm)
+                ? '可查看双缸差值与峰值'
+                : pg().isotopeStudy.calibration
+                  ? pg().isotopeStudy.revealed
+                    ? '可查看热容贡献或装双缸'
+                    : '点「揭示参考值」核对校准效果'
+                  : '可检验双样本波数和热容'
+              : pg().structureTab === 'isotope'
+                ? document.querySelector('[data-x="fitSource"]')?.value === 'transfer'
+                  ? document.querySelector('[data-x="txSpin"]')?.value
+                    ? '点「计算电子态并运行」看自旋、键角和电响应'
+                    : '点「新页学习并推演」比较原参数与跨物质预测'
+                  : '可逐个换质量或点「新页校准并运行」'
+                : w.chem?.gauge
+                  ? '可对比瞬时应力与线性估计'
+                  : w.bodies.some((o) => o.spectralGas)
+                    ? '可查看气缸温度与做功'
+                    : pg().macroStarter === 'dihydrogen'
+                      ? '可切换价电子轨道或测算振动'
+                      : w.chem?.reaction
+                        ? '可核对换键记录或修改速度'
+                        : '可先预测，再施加拉伸'),
       );
     if (w.stop || w.frame === pg().impact?.run?.last || w.frame === LiveChain.end(pg().chain)) {
       pause();
@@ -3602,6 +3625,14 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     if (discovery.record()) report.push('', LiveDiscovery.report(discovery.record()));
     downloadable('world-lab.scene.md', report.join('\n'), 'text/markdown;charset=utf-8');
   };
+  for (const [id, key] of [
+    ['electron-ch2', 'methylene'],
+    ['electron-n2', 'nitrogen'],
+  ])
+    $(id).onclick = () => {
+      $('menu').hidden = true;
+      newPage(responsePage(key));
+    };
   $('cascade').onclick = () => {
     $('menu').hidden = true;
     if (!root.classList.contains('wc-split')) $('dock').click();

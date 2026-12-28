@@ -13,6 +13,8 @@ function createElectronicView(api, ui, setup) {
   const label = (m) => (m ? names[m] + ' · ' + m : '未判定');
   const value = (v, n = 4) => (v == null ? '—' : v.toFixed(n));
   const vector = (v, n = 4) => (v ? v.map((x) => value(x, n)).join(' / ') : '—');
+  const fieldVector = (v) =>
+    v.map((x) => (x !== 0 && Math.abs(x) < 0.0001 ? x.toExponential(2) : value(x, 4))).join(' / ');
   const link = (url, text) =>
     url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${text} ↗</a>` : text;
   const lo = scan?.points[0].angle,
@@ -26,6 +28,12 @@ function createElectronicView(api, ui, setup) {
     <p role="status" data-x="eqPending"></p>
     <section class="eq-motion">
       <div class="ep-heading">电场与运动 <small data-x="eqDriveState">仅测量</small></div>
+      <label class="eq-compare">电子响应
+        <select aria-label="逐步电子响应" data-x="eqResponse">
+          <option value="live">实时 · 随坐标与场更新</option><option value="fixed">固定参考 · v0.29</option>
+        </select>
+      </label>
+      <div data-x="eqLive"></div>
       <label class="eq-compare">施力对象
         <select aria-label="电场施力对象" data-x="eqRegion">
           ${Object.entries(regions)
@@ -34,9 +42,17 @@ function createElectronicView(api, ui, setup) {
         </select>
       </label>
       <p data-x="eqRegionNote" hidden></p>
+      <div class="lr-program">
+        <select aria-label="下次施力波形" data-x="eqWave">
+          <option value="constant">恒定电场</option><option value="cosine">余弦交变场</option><option value="pulse">单次脉冲</option>
+        </select>
+        <label data-x="eqDurationBox" hidden><span data-x="eqDurationTitle">周期</span>
+          <input aria-label="下次施力时长（fs）" data-x="eqDuration" type="number" min="2" max="200" step="0.1" value="12"> fs</label>
+      </div>
+      <p data-x="eqWaveHint" hidden>下次加场从当前步触发，探针三轴值作为峰值。双组时共用周期或脉宽，按区域选择方向。</p>
       <div class="xl-controls"><button data-run="eq-drive">对 B 加场并运行</button><button data-run="eq-undrive" disabled>停止施力</button></div>
       <details class="eq-quick"><summary>新页复验 65 fs</summary>
-        <p>按所选组从本页初态重新积分。沿用质量和电子模型，第 1 步施加三轴场（${I.trialField.join(' / ')} V/Å），到第 651 步暂停。原页不变。</p>
+        <p>按所选组从本页初态重新积分。沿用质量和电子模型，第 1 步施加恒定三轴场（${I.trialField.join(' / ')} V/Å），到第 651 步暂停。原页不变。</p>
         <button data-run="eq-repeat" class="q-restart">新页应用三轴场</button>
       </details>
       <div data-x="eqMotion"></div>
@@ -45,7 +61,7 @@ function createElectronicView(api, ui, setup) {
       </label>
       <details data-x="eqDriveMore" hidden><summary>逐原子受力与无场对照</summary>
          <div data-x="eqMotionAtoms"></div>
-         <p>原子视图中，青色虚圈标出无场坐标，青线从该点指向有场位置。倍率只放大青线，超过 2.2 Å 时截短并标 ↑。金色箭头为各原子的电场力，长度按同帧峰值缩放。固定原子只显示所受外力。有效电荷随取样确定，极化张量随分子转动。每次重新施加时采纳当前有效快照或平衡张量。</p>
+          <p>青圈为无场坐标，放大线超过 2.2 Å 时截短。金箭头为本步场力，按峰值缩放。实时模式逐次求解价轨道并计算响应能梯度，固定模式沿用最近有效取样或平衡参数。</p>
       </details>
       <button data-run="eq-motion-csv" class="q-restart" hidden>导出受力轨迹 CSV</button>
     </section>
@@ -85,7 +101,7 @@ function createElectronicView(api, ui, setup) {
     <div data-x="eqSnapshot"></div>
     <button data-run="eq-json" class="q-restart" hidden>导出本帧 JSON</button>
     <div data-x="eqHistory"></div>
-    <p>箭头跟随分子旋转。每 1 D 的永久偶极显示为 1 Å，诱导偶极另放大 400 倍。超过 2.7 Å 时用 ↑ 提示截短。开启采样后每次至少间隔 30 步，后台算完才更新。需要精确到当前帧时点「重算当前帧」。</p>
+    <p>永久偶极 1 D 对应 1 Å，诱导偶极另放大 400 倍。超过 2.7 Å 时用 ↑ 标出。实时模式每步更新，后台精算采样至少间隔 30 步，单独留作比较。</p>
     <div data-x="eqWarnings"></div>
     <details class="xl-source"><summary>自旋能量与原子布居</summary><div data-x="eqSpinData"></div></details>
     <details class="xl-source"><summary>永久偶极与极化张量</summary><div data-x="eqTensor"></div></details>
@@ -137,6 +153,36 @@ function createElectronicView(api, ui, setup) {
     mark('eqMark', angle);
   }
   function mount() {
+    el('eqResponse').value = study.probe.adaptive ? 'live' : 'fixed';
+    el('eqResponse').onchange = () => {
+      const adaptive = el('eqResponse').value === 'live';
+      const before = study.probe;
+      try {
+        halt();
+        stopBatch();
+        I.setProbe(setup, { ...before, adaptive });
+        ui.draft.txPrecision = adaptive ? 'adaptive' : before.refine ? 'refined' : 'base';
+        delete ui.draft.singlePoint;
+        if (api.opt.twinMotion) api.opt.twinMotion.point = null;
+        if (now().chem?.drive) {
+          if (
+            !changed('切换电子响应', (w) =>
+              E.drive(w, setup, I.probe(setup), null, LiveFieldMotion.targetOf(w.chem.drive)),
+            )
+          )
+            throw Error('请先检查分子连接');
+          return;
+        }
+        api.persist();
+        refresh();
+        live(now());
+        api.redraw();
+      } catch (error) {
+        I.setProbe(setup, before);
+        el('eqResponse').value = before.adaptive ? 'live' : 'fixed';
+        api.flash(error.message);
+      }
+    };
     el('eqBatchGroup').onchange = () => {
       const sweep = groupKey() === 'sweep';
       resetAudit(
@@ -147,7 +193,7 @@ function createElectronicView(api, ui, setup) {
           : groupKey() === 'stability'
             ? '每种目标从原子初态求解一次。固定几何后，最多再移除三种极化率数据。默认共 512 次重训。'
             : groupKey() === 'distance'
-              ? '将 N₂ 固定在三种核间距，分别求单重态响应。排除 N₂ 训练值。' +
+              ? '三种核间距分别计算单重态响应。迁移基线排除 N₂，实时曲线另用同一研究的其他 24 个距离。' +
                 (study.probe.refine
                   ? '精算会追加两种电子相关方法的差值，可能需要数分钟，可随时取消。'
                   : '启用精算后可追加耦合簇对照。')
@@ -158,6 +204,17 @@ function createElectronicView(api, ui, setup) {
       if (el('eqDriveMore').open) live(now());
     };
     el('eqRegion').value = ui.draft.region ?? LiveFieldMotion.targetOf(now().chem?.drive);
+    const wave = now().chem?.drive?.wave;
+    const select = el('eqWave'),
+      duration = el('eqDuration');
+    select.value = wave?.kind ?? 'constant';
+    duration.value = wave ? String(+(wave.ticks * LiveDynamics.DT).toFixed(1)) : '12';
+    const updateWave = () => {
+      el('eqDurationBox').hidden = el('eqWaveHint').hidden = select.value === 'constant';
+      put('eqDurationTitle', select.value === 'pulse' ? '脉宽' : '周期');
+    };
+    select.onchange = updateWave;
+    updateWave();
     el('eqRegion').onchange = () => {
       ui.draft.region = el('eqRegion').value;
       live(now());
@@ -210,17 +267,64 @@ function createElectronicView(api, ui, setup) {
         ? 'A 沿用 B 的平衡电子参数，质量、坐标和速度来自 A。'
         : target === 'B'
           ? ''
-          : '两组共用 B 的电子参数，各自按姿态受力。' +
+          : (study.probe.adaptive
+              ? '两组共用响应模型，各自按当前坐标和外场求解。'
+              : '两组共用 B 的初始参数，各自按姿态受力。') +
             (target === 'opposed'
               ? '两个区域分别对 B 施加 E、对 A 施加 −E。'
               : '两组处于同一均匀电场。'));
     button('eq-undrive').disabled = !d;
     const trace = d ? E.driveTrace(tape()) : null;
+    const card = (arm, r) => {
+      const e = r?.electronic;
+      if (!e) return '';
+      const s = e.surface;
+      const source =
+        s.type === 'n2' ? 'N₂ 留距拟合' : s.type === 'ch2' ? 'CH₂ 单重态曲面' : '局部尺度近似';
+      return (
+        row(
+          arm + ' · ' + source,
+          s.type === 'local'
+            ? '模型值'
+            : !s.within
+              ? '区外过渡'
+              : s.insideTrainingRange === false
+                ? '端点外推'
+                : '区间内',
+        ) +
+        row(
+          '永久 μ₀ / 诱导 Δμ · D',
+          value(Math.hypot(...r.permanent), 6) + ' / ' + value(Math.hypot(...r.induced), 6),
+        ) +
+        row('平均 ᾱ · Å³ / 能隙 · eV', value(e.tensorMean, 6) + ' / ' + value(e.gap, 5)) +
+        row('有效电荷 · e', e.charges.map((v) => value(v, 5)).join(' / '))
+      );
+    };
+    put(
+      'eqLive',
+      d
+        ? (d.response
+            ? card('A', trace?.last.partner) + card(LiveFieldMotion.armOf(d), trace?.last)
+            : '') +
+            (!!d.response !== !!study.probe.adaptive
+              ? '<p class="q-warning">时间轴保留了另一种响应方式。重新加场可使用当前选择。</p>'
+              : '')
+        : card('B 探针', pose),
+    );
     button('eq-motion-csv').hidden = !trace;
     el('eqDriveMore').hidden = !trace;
     el('eqCompareBox').hidden = !trace;
     const note = d
-      ? regions[connected] + (d.field.some(Boolean) ? ' · 正在施力' : ' · 零场')
+      ? regions[connected] +
+        (d.wave
+          ? d.wave.kind === 'cosine'
+            ? ' · 交变场'
+            : w.frame >= d.wave.origin + d.wave.ticks
+              ? ' · 脉冲结束'
+              : ' · 单脉冲'
+          : d.field.some(Boolean)
+            ? ' · 正在施力'
+            : ' · 零场')
       : '仅测量';
     el('eqDriveState').textContent = note;
     el('eqDriveState').parentElement.parentElement.classList.toggle('applied', !!d);
@@ -286,8 +390,12 @@ function createElectronicView(api, ui, setup) {
     }
     put(
       'eqMotion',
-      row((r.partner ? 'B ' : '') + '实际场 · V/Å', vector(d.field, 4)) +
-        (r.partner ? row('A 实际场 · V/Å', vector(r.partner.field, 4)) : '') +
+      row((r.partner ? 'B ' : '') + '实际场 · V/Å', fieldVector(r.field)) +
+        (r.partner ? row('A 实际场 · V/Å', fieldVector(r.partner.field)) : '') +
+        (r.wave
+          ? row('时长 / 当前倍率', value(r.wave.duration, 1) + ' fs / ' + value(r.wave.factor, 4)) +
+            row('总调场功率 · eV/fs', fmt(r.wave.power + (r.partner?.wave?.power ?? 0)))
+          : '') +
         row(
           '取向参数',
           (d.source == null ? '平衡构型' : '第 ' + d.source + ' 步') +
@@ -414,13 +522,24 @@ function createElectronicView(api, ui, setup) {
                   ? '—'
                   : value(data.deflection, 2) + '° / ' + value(data.alpha, v.line ? 8 : 5) + ' Å³',
               ) +
-              row('响应来源', v.frame == null ? '平衡张量' : '取样第 ' + v.frame + ' 步')
+              row(
+                '响应来源',
+                v.electronic
+                  ? '实时第 ' + w.frame + ' 步'
+                  : v.frame == null
+                    ? '平衡张量'
+                    : '取样第 ' + v.frame + ' 步',
+              )
           : v
             ? '当前构型缺少可用方向或稳定张量。'
             : '连接或组成改变，暂停测量。',
       );
     }
-    const source = v?.frame == null ? '平衡构型' : '取样第 ' + v.frame + ' 步';
+    const source = v?.electronic
+      ? '实时第 ' + w.frame + ' 步'
+      : v?.frame == null
+        ? '平衡构型'
+        : '取样第 ' + v.frame + ' 步';
     put(
       'eqOriented',
       v
@@ -430,7 +549,8 @@ function createElectronicView(api, ui, setup) {
               row(
                 type === 'induced' ? '诱导偶极 · D' : '永久偶极 · D',
                 v[type] ? value(Math.hypot(...v[type]), type === 'induced' ? 7 : 5) : '—',
-              )) + row('与' + source + ' RMSD', value(v.rmsd, 5) + ' Å')
+              )) +
+            row('与' + (v.electronic ? '平衡构型' : source) + ' RMSD', value(v.rmsd, 5) + ' Å')
         : '当前组成或连接已变，暂停显示。',
     );
     button('eq-frame').disabled = !v && !job;
@@ -679,20 +799,26 @@ function createElectronicView(api, ui, setup) {
       ${row('沿轴 − 横向', value(format(a.predicted, 2), 5))}
       ${row('张量均值 / 气体估计', value(q.field.tensorMean, 5) + ' / ' + value(q.alpha.predicted, 5))}
       ${
-        q.field.trial
-          ? row('扩展张量权重', value(100 * q.field.trial.weight, 1) + '%') +
-            row(
-              'v0.28 沿轴 / 横向',
-              q.field.trial.previousAxes.map((x) => value(x, 5)).join(' / '),
+        q.field.live?.surface.type === 'n2'
+          ? row(
+              '固定参数对照 · 沿轴 / 横向',
+              q.field.fixed.axial.predicted.map((x) => value(x, 5)).join(' / '),
             ) +
-            '<p>' +
-            (q.field.trial.weight
-              ? '气相估计落在两套响应区间内，合并能量曲率和扩展基组各向异性。'
-              : '两套基组未同时支持修正，保留原有方向张量。') +
-            '</p>'
-          : ''
+            '<p>当前均值按核间距拟合，方向差由另组有限场样本估计。三处均值误差不能代表两个方向各自的精度。</p>'
+          : q.field.trial
+            ? row('扩展张量权重', value(100 * q.field.trial.weight, 1) + '%') +
+              row(
+                'v0.28 沿轴 / 横向',
+                q.field.trial.previousAxes.map((x) => value(x, 5)).join(' / '),
+              ) +
+              '<p>' +
+              (q.field.trial.weight
+                ? '气相估计落在两套响应区间内，合并能量曲率和扩展基组各向异性。'
+                : '两套基组未同时支持修正，保留原有方向张量。') +
+              '</p>'
+            : ''
       }
-      <p>方向响应独立融合电子能量曲率。气体介电估计沿用跨物质回归值。</p>
+      <p>气体介电估计沿用跨物质回归值。外场力使用方向张量。</p>
       ${
         ref
           ? `<div class="eq-grid">${
@@ -701,7 +827,11 @@ function createElectronicView(api, ui, setup) {
                 .map((k, i) => {
                   const t = format(ref.components, i),
                     d = format(a.predicted, i) - t,
-                    old = format(q.field.trial?.previousAxes ?? a.v027, i) - t;
+                    old =
+                      format(
+                        q.field.fixed?.axial?.predicted ?? q.field.trial?.previousAxes ?? a.v027,
+                        i,
+                      ) - t;
                   const cls =
                     Math.abs(d) > Math.abs(old) + 1e-7
                       ? 'eq-minus'
@@ -716,7 +846,7 @@ function createElectronicView(api, ui, setup) {
                   );
                 })
                 .join('')
-            }</div><p>橙色刻度为独立理论值。旧偏差按 ${q.field.trial ? 'v0.28' : 'v0.27'} 计算，两列均用预测减参考。W4 的三轴均值与实验值可能不同，分量偏差同时受均值和方向差影响。</p>`
+            }</div><p>橙色刻度为独立理论值。旧偏差按 ${q.field.fixed?.axial ? '固定参考' : q.field.trial ? 'v0.28' : 'v0.27'} 计算，两列均用预测减参考。W4 的三轴均值与实验值可能不同，分量偏差同时受均值和方向差影响。</p>`
           : ''
       }
       ${fieldPanel()}
@@ -760,7 +890,8 @@ function createElectronicView(api, ui, setup) {
     return `<div class="eq-verify">
       <div class="ep-heading">单重态偶极 <small>作用于已连接组 · D</small></div>
       ${w && p ? `<div class="xl-controls eq-model">${toggle('mixed', weak) + toggle('pair', '自旋纯电子对') + (precise ? toggle('cluster', '扩展 CCSD(T)') : '')}</div>` : ''}
-      ${row('当前永久偶极', value(q.field.magnitude, 5) + ' D')}
+      ${row('平衡构型永久偶极', value(q.field.magnitude, 5) + ' D')}
+      ${q.field.live?.surface.type === 'ch2' ? '<p>单重态曲面按当前两条键长与键角更新。下方基组诊断保留平衡构型的双步长原解。文献的构型与计算方法各异，严格同构型核对可在价电子页选择「文献构型」。</p>' : ''}
       ${row(active === 'cluster' ? '受限参考 〈S²〉' : '当前偶极 〈S²〉', q.field.momentS2.toExponential(3))}
       ${
         precise
@@ -772,7 +903,7 @@ function createElectronicView(api, ui, setup) {
             (alt ? row('本次与 CBS 差 · D', sign(q.field.magnitude - alt.value, 5)) : '') +
             (fci ? row('本次与 FCI 差 · D', sign(q.field.magnitude - fci.value, 5)) : '') +
             (ref != null ? row('本次与 Hait 差 · D', sign(q.field.magnitude - ref, 5)) : '') +
-            '<p>扩展法由限制性耦合簇总能对电场求导。力使用电子对布居约束到所选偶极。步长差只反映差分稳定性。</p>'
+            '<p>扩展法由限制性耦合簇总能对电场求导。步长差只反映差分稳定性。</p>'
           : ''
       }
       ${p?.expanded ? row('电子对 · 扩展基组', value(p.expanded.magnitude, 5) + ' D') + row('两基组矢量差', value(p.expanded.difference, 5) + ' D') + row('正负场最大 〈S²〉', Math.max(p.maxS2, p.expanded.maxS2).toExponential(2)) : ''}
@@ -842,7 +973,7 @@ function createElectronicView(api, ui, setup) {
             : '',
         )
         .join('')}
-      <p>切换会改变永久偶极、合偶极、施力参数及后续快照。UMP2 是有自旋混合的对照。角势与极化率保持不变。文献使用的几何与电子结构方法可能不同。</p>
+      <p>切换会改变永久偶极、合偶极、外场力及后续快照。单重态局部曲面只在实时模式选用扩展 CCSD(T) 时启用，同时更新极化张量。UMP2 用于比较自旋混合的影响。</p>
       </details></div>`;
   }
   function review(q, actual, angle) {
@@ -1038,7 +1169,10 @@ function createElectronicView(api, ui, setup) {
         ${cells(link(r?.symmetryUrl, '空间对称性'), symmetry?.label ?? '—', revealed ? (r?.symmetry ?? '—') : '待揭示', r?.agreement == null ? '—' : r.agreement ? '相符' : '不同')}
         ${scan ? line('键角 °', angle?.value, angle?.reference, geometry.url, 2) : ''}
         ${line('μ / D', field.magnitude, actual?.dipole, actual?.dipoleUrl)}
-        ${line('αᵥ / Å³', alpha.predicted, actual?.alpha, actual?.alphaUrl)}</div>` +
+        ${line('气体 α / Å³', alpha.predicted, actual?.alpha, actual?.alphaUrl)}</div>` +
+        (field.live
+          ? '<p>表中为平衡构型与气体回归。当前时刻的场力使用上方实时张量。两种极化率的计算条件不同。</p>'
+          : '') +
         review(q, actual, angle) +
         directions(q) +
         reliability(alpha.response, alpha.predicted) +
@@ -1273,6 +1407,29 @@ function createElectronicView(api, ui, setup) {
       '<div class="eq-verify"><div class="ep-heading">N₂ · 固定核间距 <small>' +
       rows.length +
       ' / 3</small></div>' +
+      (rows[0]?.calibration
+        ? '<p>实时曲线 · 24 个其他间距训练，表中三点未参与选择和拟合。下方单列排除整种 N₂ 的迁移对照。</p>' +
+          '<div class="eq-grid">' +
+          cells('R', '实时 ᾱ', '与表 I 差', 'dᾱ/dR') +
+          rows
+            .map((r) =>
+              cells(
+                value(r.bohr, 3),
+                value(r.calibrated, 6),
+                visible ? r.calibratedError.toExponential(2) : '待揭示',
+                value(r.derivative, 4),
+              ),
+            )
+            .join('') +
+          '</div>' +
+          (visible
+            ? row(
+                '留距 · 落入文献区间',
+                rows.filter((r) => r.calibratedWithin).length + ' / ' + rows.length,
+              )
+            : '') +
+          '<p>ᾱ 单位 Å³，导数单位 Å²。固定核均值使用同一文献数据集，不能视为未见物质盲测。</p>'
+        : '') +
       '<p>横轴为 R（bohr）。纵轴为极化张量迹的三分之一（Å³）。' +
       (precise
         ? '<span class="eq-plus">青色为复合推演</span>，<span style="color:#dcb1ff">紫色为常规张量</span>'
@@ -1308,7 +1465,7 @@ function createElectronicView(api, ui, setup) {
             : '')
         : '') +
       (visible
-        ? row('落入文献区间', rows.filter((r) => r.within).length + ' / ' + rows.length) +
+        ? row('迁移 · 落入文献区间', rows.filter((r) => r.within).length + ' / ' + rows.length) +
           '<p>' +
           link(rows[0].source, 'Lang 等 · 表 I') +
           '。区间为文献的扩展不确定度（k=2），不包含模型本身的不确定度。</p>' +
@@ -1598,7 +1755,7 @@ function createElectronicView(api, ui, setup) {
       'eqComparison',
       `<div class="ep-heading">${head} <small>${unit}</small></div>
     <div class="eq-grid">${cells('物质', symbol, kind, '参考') + table}</div>${summary}${spectral ? row(link(spectral.equilibriumSource, 'HCO 光谱平衡角 / 差 · °'), value(spectral.equilibriumAngle, 2) + ' / ' + (spectral.equilibriumError == null ? '—' : sign(spectral.equilibriumError, 4))) : ''}
-    ${details}<p>${study.revealed ? '↓ 绝对误差减小，↑ 增大。' : ''}${rows.some((r) => r.correction) ? '* 采用内层留出校正。' : ''}${theory ? '理论值独立计分。' : ''}${raw ? '基线用未校正值。' : ''}</p>${exclude ? '<p>同时移除 ' + exclude.map((f) => LiveChemistryLab.sub(f)).join('、') + '，包括同位素和自填值。原回归也用相同子集重训。留出校正证据不足时回退为 HF。</p>' : ''}${mixed ? '<p>逐行与算法基线比较。此表没有比较版本。N₂、CO₂ 对照原极化率回归，HCO 对照固定键长的 MP2。CH₂ 在单重态构型下与受限 MP2 对比。当前用' + (rows.some(r=>r.methodAfter==='RCCSD(T)_two_step')?'扩展 CCSD(T) 双步长解':'可用的单重态偶极解') + '，参考来自理论计算。HCO 按 NIST 原条目计分，光谱平衡角另列。</p>' : ''}${mixed && rows.some((r) => r.momentS2 != null) ? '<p>CH₂ ' + (rows.some(r=>r.methodAfter==='RCCSD(T)_two_step')?'受限参考行列式':'当前偶极分支') + '的 〈S²〉为 ' + value(rows.find((r) => r.momentS2 != null).momentS2, 4) + '。</p>' : ''}`,
+    ${details}<p>${study.revealed ? '↓ 绝对误差减小，↑ 增大。' : ''}${rows.some((r) => r.correction) ? '* 采用内层留出校正。' : ''}${theory ? '理论值独立计分。' : ''}${raw ? '基线用未校正值。' : ''}</p>${exclude ? '<p>同时移除 ' + exclude.map((f) => LiveChemistryLab.sub(f)).join('、') + '，包括同位素和自填值。原回归也用相同子集重训。留出校正证据不足时回退为 HF。</p>' : ''}${mixed ? '<p>逐行与算法基线比较。此表没有比较版本。N₂、CO₂ 对照原极化率回归，HCO 对照固定键长的 MP2。CH₂ 在单重态构型下与受限 MP2 对比。当前用' + (rows.some((r) => r.methodAfter === 'RCCSD(T)_two_step') ? '扩展 CCSD(T) 双步长解' : '可用的单重态偶极解') + '，参考来自理论计算。HCO 按 NIST 原条目计分，光谱平衡角另列。</p>' : ''}${mixed && rows.some((r) => r.momentS2 != null) ? '<p>CH₂ ' + (rows.some((r) => r.methodAfter === 'RCCSD(T)_two_step') ? '受限参考行列式' : '当前偶极分支') + '的 〈S²〉为 ' + value(rows.find((r) => r.momentS2 != null).momentS2, 4) + '。</p>' : ''}`,
     );
   }
   function stopBatch(message = '已取消，保留已完成的行。') {
@@ -1900,11 +2057,19 @@ function createElectronicView(api, ui, setup) {
     if (k === 'eq-drive' || k === 'eq-undrive') {
       stopBatch();
       const on = k === 'eq-drive';
+      const kind = el('eqWave').value,
+        duration = el('eqDuration');
+      if (on && kind !== 'constant' && (!duration.value || !duration.validity.valid)) {
+        api.flash('周期或脉宽应在 2 至 200 fs，精确到 0.1 fs');
+        return true;
+      }
       pause();
       if (
         changed(on ? '施加电场 · ' + regions[el('eqRegion').value] : '停止施力', (w) => {
-          if (on) E.drive(w, setup, I.probe(setup), ui.draft.singlePoint, el('eqRegion').value);
-          else LiveFieldMotion.configure(w, null);
+          if (on) {
+            E.drive(w, setup, I.probe(setup), ui.draft.singlePoint, el('eqRegion').value);
+            LiveFieldMotion.program(w, kind, duration.valueAsNumber);
+          } else LiveFieldMotion.configure(w, null);
         }) &&
         on
       )

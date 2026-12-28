@@ -45,7 +45,7 @@ function createCalibrationView(api, ui) {
         <option value="">关闭 · 仅紧束缚</option>
         ${spinNames.map((s, i) => choice(String(i), s)).join('')}</select></label>
       <label class="ix-mode" data-x="txPrecisionBox">响应精度<select data-x="txPrecision" aria-label="电子响应精度">
-        <option value="refined">精算 · 双步长复核</option><option value="base">标准 · v0.28</option>
+        <option value="adaptive">实时 · 随构型与外场求解</option><option value="refined">固定 · v0.29 精算</option><option value="base">标准 · v0.28</option>
       </select></label>
       <p class="eq-intro" data-x="txSpinHint" hidden></p>
       <label class="ix-mode">训练库<select data-x="txPool" aria-label="结构训练库">
@@ -111,7 +111,7 @@ function createCalibrationView(api, ui) {
     put(
       'txSpinHint',
       '从当前原子坐标比较自旋、键角和电响应。' +
-        (el('txPrecision').value === 'refined'
+        (el('txPrecision').value !== 'base'
           ? '精算会为适用的小分子追加基组和步长对照，可能需要数十秒。'
           : '') +
         '计算在本机进行，可随时取消。',
@@ -124,7 +124,7 @@ function createCalibrationView(api, ui) {
           : '新页校准并运行';
     const about = {
       light: '只拟合 A。B 的参考值等你揭示。',
-      transfer: '模型只用其他分子训练。相同质量比较受力，替换同位素比较质量。',
+      transfer: '键势迁移训练排除目标分子式。相同质量比较受力，替换同位素比较质量。实时电子响应的校准数据另列。',
       others: '训练排除当前分子式及其全部同位素。',
       custom: '填写 A 的完整光谱。自填数据无法核实是否独立。',
     };
@@ -140,7 +140,11 @@ function createCalibrationView(api, ui) {
     el('txSpin').value = draft.txSpin ?? (start.spin === undefined ? '' : String(start.spin));
     el('txPrecision').value =
       draft.txPrecision ??
-      (page.isotopeStudy?.probe && !page.isotopeStudy.probe.refine ? 'base' : 'refined');
+      (!page.isotopeStudy?.probe || page.isotopeStudy.probe.adaptive
+        ? 'adaptive'
+        : page.isotopeStudy.probe.refine
+          ? 'refined'
+          : 'base');
     el('txPool').value = draft.txPool ?? start.pool ?? 'extended';
     el('txExclude').value = draft.txExclude ?? start.omit?.join(', ') ?? '';
     el('txInput').value =
@@ -212,7 +216,7 @@ function createCalibrationView(api, ui) {
         options,
         cfg,
         'bondOrder',
-        cfg.spin !== undefined && el('txPrecision').value === 'refined',
+        cfg.spin !== undefined && el('txPrecision').value !== 'base',
       );
     pending = task;
     if (button('eq-run')) button('eq-run').textContent = '取消计算';
@@ -235,6 +239,8 @@ function createCalibrationView(api, ui) {
         do {
           state = task.next();
           if (state.done) {
+            if (state.value?.electronic && el('txPrecision').value === 'adaptive')
+              I.setProbe(state.value, { ...state.value.study.probe, adaptive: true });
             cancel();
             launch(state.value, title);
             return;

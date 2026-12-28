@@ -186,10 +186,11 @@ function createStructureView(api) {
     tabs.innerHTML = Object.entries(names)
       .map(([k, label]) => `<button data-section="${k}">${label}</button>`)
       .join('');
-    let isotope;
+    let isotope, realtime;
     function setup() {
       opt.twinMotion = null;
       isotope = null;
+      realtime = null;
       processing = null;
       opt.labOrbital = null;
       for (const b of tabs.querySelectorAll('[data-section]'))
@@ -225,15 +226,19 @@ function createStructureView(api) {
         });
         html += isotope.html();
       }
-      if (s.key === 'electron')
-        html += `<div class="q-block">
+      if (s.key === 'electron') {
+        realtime = createResponseView(api, { el, button, put, row, choice, displayError }, s);
+        html +=
+          realtime.html() +
+          `<div class="q-block">
         <div class="q-title">价电子结构 <small data-x="count"></small><button data-run="electroExport">导出</button></div>
         <div class="xl-controls"><select data-x="orbital" aria-label="选择分子轨道"></select><button data-run="overlay">三维轨道</button></div>
-        <label class="xl-iso"><span class="xl-positive">正相</span><span class="xl-negative">负相</span><input type="range" data-x="iso" aria-label="轨道等值面" min=".1" max=".48" step=".01" value="${s.fraction}"><small data-x="cut"></small></label>
+        <label class="xl-iso"><span data-x="isoPlus" class="xl-positive">正相</span><span data-x="isoMinus" class="xl-negative">负相</span><input type="range" data-x="iso" aria-label="轨道等值面" min=".1" max=".48" step=".01" value="${s.fraction}"><small data-x="cut"></small></label>
         <div data-x="levels"></div><div data-x="population"></div>
-        <p>颜色表示轨道相位。电荷和键指标来自整个接触团簇的密度矩阵。切换能级可查看三维等值面。</p>
-        <p>采用正交 s、p 价轨道和模型参数。简并能级平均占据，未求解自旋多重度。能隙仅作模型内比较。</p>
+        <p>单轨道颜色表示相位。密度差比较同一时刻、同一坐标的有场与零场占据态，颜色表示电子增加或减少。等值面按每帧峰值归一化，强弱请看数值。</p>
+        <p>采用正交 s、p 价轨道和模型参数。实时响应按指定多重度填充，简并能级平均占据。能隙仅作模型内比较。</p>
       </div>`;
+      }
       if (s.key === 'reaction')
         html += `<div class="q-block">
         <div class="q-title">多体竞争 <small data-x="enabled"></small></div>
@@ -327,11 +332,13 @@ function createStructureView(api) {
         <p>振动谱决定分子刚度。绿色曲线使用逐步积分后的端距计算，橙色为小应变估计。改应变后点「更新加载」。结构断开会自动卸夹。</p>
       </div>`;
       surface.innerHTML = html;
+      realtime?.mount();
       if (isotope) isotope.mount();
       if (s.key === 'material') el('measured').value = s.measurements;
     }
 
     function renderOrbitals({ w, out, group }) {
+      realtime?.sync(w);
       const id = group?.ids[0],
         q = id ? Q.valence(w, out, id) : null;
       opt.labOrbital = null;
@@ -361,7 +368,28 @@ function createStructureView(api) {
       picker.value = s.level;
       const current = s.level === 'homo' ? q.homo : s.level === 'lumo' ? q.lumo : Number(s.level);
       const l = q.levels[current];
-      if (s.overlay && l) opt.labOrbital = { id, level: s.level, fraction: s.fraction };
+      const difference = !!q.densityChange && !!s.difference;
+      if (s.overlay && (difference || l))
+        opt.labOrbital = { id, level: s.level, fraction: s.fraction, difference };
+      put('isoPlus', difference ? '电子增加' : '正相');
+      put('isoMinus', difference ? '电子减少' : '负相');
+      if (el('lrChange')) {
+        button('lr-density').disabled = !q.densityChange;
+        button('lr-density').setAttribute('aria-pressed', difference && s.overlay);
+        button('lr-density').textContent = difference && s.overlay ? '查看轨道' : '查看密度差';
+        put(
+          'lrChange',
+          q.densityChange
+            ? (difference && s.overlay
+                ? q.densityChange.norm
+                  ? '<span class="xl-positive">增加</span> / <span class="xl-negative">减少</span>'
+                  : '零场 · 无密度差'
+                : '轨道相位') +
+                '　‖ΔP‖ ' +
+                q.densityChange.norm.toExponential(2)
+            : '固定模式 · 无场价轨道',
+        );
+      }
       const hi = q.levels.at(-1).energy,
         lo = q.levels[0].energy;
       const bands = q.levels.map((v, i) => {
@@ -384,7 +412,8 @@ function createStructureView(api) {
         'population',
         `<table class="q-rotor"><thead><tr><th>原子</th><th>s 占据</th><th>p 占据</th><th>电荷 / e</th></tr></thead><tbody>
         ${q.populations.map((a) => `<tr><td>${Q.tag(a)}</td><td>${fmt(a.occupancies[0])}</td><td>${a.k === 'h' ? '—' : fmt(a.population - a.occupancies[0])}</td><td>${sign(a.charge)}</td></tr>`).join('')}</tbody></table>
-        ${row('点电荷偶极矩', fmt(q.dipoleEA, 4) + ' e·Å')}
+        ${row(q.field ? '紧束缚偶极矩' : '点电荷偶极矩', fmt(q.dipoleEA, 4) + ' e·Å')}
+        ${q.densityChange ? row('外场引起的布居变化 · e', q.densityChange.populations.map((x) => sign(x, 6)).join(' / ')) : ''}
         ${q.interactions.map((b) => row('电子键指标 ' + Q.tag(D.byId(w, b.a)) + ' / ' + Q.tag(D.byId(w, b.b)), fmt(b.index, 4))).join('')}`,
       );
     }
@@ -1035,6 +1064,8 @@ function createStructureView(api) {
         isotope.refreshDevice();
       if (e.target === el('orbital')) {
         s.level = e.target.value;
+        s.difference = false;
+        s.overlay = true;
         update();
       }
       if (e.target === el('curve')) {
@@ -1055,6 +1086,13 @@ function createStructureView(api) {
         r = latest.result;
       el('error').hidden = true;
       try {
+        if (k === 'lr-density') {
+          s.difference = !(s.overlay && s.difference);
+          s.overlay = true;
+          update();
+          return;
+        }
+        if (realtime?.click(k)) return;
         if (k === 'openTransfer') {
           Object.assign(s.isotopeDraft, {
             transferEntry: true,

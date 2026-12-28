@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.21.0"
+    "version": "1.22.0"
   },
   "servers": [
     {
@@ -4022,6 +4022,9 @@
                             },
                             "refine": {
                               "type": "boolean"
+                            },
+                            "adaptive": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -7583,6 +7586,380 @@
                                     }
                                   ]
                                 },
+                                "live": {
+                                  "type": "object",
+                                  "properties": {
+                                    "model": {
+                                      "type": "string",
+                                      "enum": [
+                                        "adiabatic-1"
+                                      ]
+                                    },
+                                    "spin": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 4
+                                    },
+                                    "hopping": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 2
+                                    },
+                                    "bondScale": {
+                                      "type": "number",
+                                      "minimum": 0.75,
+                                      "maximum": 1.35
+                                    },
+                                    "tensor": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "tensorMean": {
+                                      "type": "number"
+                                    },
+                                    "surface": {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "type": "string",
+                                          "enum": [
+                                            "n2",
+                                            "ch2",
+                                            "local"
+                                          ]
+                                        },
+                                        "within": {
+                                          "type": "boolean"
+                                        },
+                                        "insideTrainingRange": {
+                                          "type": "boolean"
+                                        },
+                                        "bohr": {
+                                          "type": "number"
+                                        },
+                                        "distance": {
+                                          "type": "number"
+                                        },
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "derivative": {
+                                          "type": "number"
+                                        },
+                                        "parallel": {
+                                          "type": "number"
+                                        },
+                                        "transverse": {
+                                          "type": "number"
+                                        },
+                                        "dParallel": {
+                                          "type": "number"
+                                        },
+                                        "dTransverse": {
+                                          "type": "number"
+                                        },
+                                        "radial": {
+                                          "type": "number"
+                                        },
+                                        "r1": {
+                                          "type": "number"
+                                        },
+                                        "r2": {
+                                          "type": "number"
+                                        },
+                                        "angle": {
+                                          "type": "number"
+                                        },
+                                        "bisector": {
+                                          "type": "number"
+                                        },
+                                        "lateral": {
+                                          "type": "number"
+                                        },
+                                        "weight": {
+                                          "type": "number"
+                                        },
+                                        "ratio": {
+                                          "type": "number"
+                                        },
+                                        "baseline": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "within"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "charges": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 8
+                                    },
+                                    "local": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "electrons": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 64
+                                    },
+                                    "gap": {
+                                      "oneOf": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "bandEnergy": {
+                                      "type": "number"
+                                    },
+                                    "rawDipole": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "populations": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "number"
+                                          },
+                                          "k": {
+                                            "type": "string",
+                                            "enum": [
+                                              "h",
+                                              "c",
+                                              "n",
+                                              "o"
+                                            ]
+                                          },
+                                          "neutral": {
+                                            "type": "number"
+                                          },
+                                          "population": {
+                                            "type": "number"
+                                          },
+                                          "charge": {
+                                            "type": "number"
+                                          },
+                                          "occupancies": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "number"
+                                            },
+                                            "minItems": 1,
+                                            "maxItems": 4
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "k",
+                                          "neutral",
+                                          "population",
+                                          "charge",
+                                          "occupancies"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 8
+                                    },
+                                    "bonds": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "maxLength": 500
+                                          },
+                                          "index": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "index"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "minItems": 1,
+                                      "maxItems": 16
+                                    },
+                                    "levels": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "energy": {
+                                            "type": "number"
+                                          },
+                                          "occupation": {
+                                            "type": "number"
+                                          },
+                                          "alpha": {
+                                            "type": "number"
+                                          },
+                                          "beta": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "energy",
+                                          "occupation",
+                                          "alpha",
+                                          "beta"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "minItems": 2,
+                                      "maxItems": 32
+                                    }
+                                  },
+                                  "required": [
+                                    "model",
+                                    "spin",
+                                    "hopping",
+                                    "bondScale",
+                                    "tensor",
+                                    "tensorMean",
+                                    "surface",
+                                    "charges",
+                                    "local",
+                                    "electrons",
+                                    "gap",
+                                    "bandEnergy",
+                                    "rawDipole",
+                                    "populations",
+                                    "bonds",
+                                    "levels"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "fixed": {
+                                  "type": "object",
+                                  "properties": {
+                                    "permanent": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "magnitude": {
+                                      "type": "number"
+                                    },
+                                    "tensor": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "tensorMean": {
+                                      "type": "number"
+                                    },
+                                    "axial": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "predicted": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "scaled": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "previous": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "v027": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 2,
+                                              "maxItems": 2
+                                            },
+                                            "weight": {
+                                              "type": "number",
+                                              "minimum": 0,
+                                              "maximum": 1
+                                            }
+                                          },
+                                          "required": [
+                                            "predicted",
+                                            "scaled",
+                                            "previous",
+                                            "v027",
+                                            "weight"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "permanent",
+                                    "magnitude",
+                                    "tensor",
+                                    "tensorMean",
+                                    "axial"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "trial": {
                                   "type": "object",
                                   "properties": {
@@ -8051,6 +8428,352 @@
                                 "minItems": 2,
                                 "maxItems": 8
                               },
+                              "electronic": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string",
+                                    "enum": [
+                                      "adiabatic-1"
+                                    ]
+                                  },
+                                  "spin": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 4
+                                  },
+                                  "hopping": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 2
+                                  },
+                                  "bondScale": {
+                                    "type": "number",
+                                    "minimum": 0.75,
+                                    "maximum": 1.35
+                                  },
+                                  "tensor": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      },
+                                      "minItems": 3,
+                                      "maxItems": 3
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "tensorMean": {
+                                    "type": "number"
+                                  },
+                                  "surface": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "n2",
+                                          "ch2",
+                                          "local"
+                                        ]
+                                      },
+                                      "within": {
+                                        "type": "boolean"
+                                      },
+                                      "insideTrainingRange": {
+                                        "type": "boolean"
+                                      },
+                                      "bohr": {
+                                        "type": "number"
+                                      },
+                                      "distance": {
+                                        "type": "number"
+                                      },
+                                      "mean": {
+                                        "type": "number"
+                                      },
+                                      "derivative": {
+                                        "type": "number"
+                                      },
+                                      "parallel": {
+                                        "type": "number"
+                                      },
+                                      "transverse": {
+                                        "type": "number"
+                                      },
+                                      "dParallel": {
+                                        "type": "number"
+                                      },
+                                      "dTransverse": {
+                                        "type": "number"
+                                      },
+                                      "radial": {
+                                        "type": "number"
+                                      },
+                                      "r1": {
+                                        "type": "number"
+                                      },
+                                      "r2": {
+                                        "type": "number"
+                                      },
+                                      "angle": {
+                                        "type": "number"
+                                      },
+                                      "bisector": {
+                                        "type": "number"
+                                      },
+                                      "lateral": {
+                                        "type": "number"
+                                      },
+                                      "weight": {
+                                        "type": "number"
+                                      },
+                                      "ratio": {
+                                        "type": "number"
+                                      },
+                                      "baseline": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "within"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "charges": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 8
+                                  },
+                                  "local": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "electrons": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 64
+                                  },
+                                  "gap": {
+                                    "oneOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bandEnergy": {
+                                    "type": "number"
+                                  },
+                                  "rawDipole": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "populations": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "number"
+                                        },
+                                        "k": {
+                                          "type": "string",
+                                          "enum": [
+                                            "h",
+                                            "c",
+                                            "n",
+                                            "o"
+                                          ]
+                                        },
+                                        "neutral": {
+                                          "type": "number"
+                                        },
+                                        "population": {
+                                          "type": "number"
+                                        },
+                                        "charge": {
+                                          "type": "number"
+                                        },
+                                        "occupancies": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 1,
+                                          "maxItems": 4
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "k",
+                                        "neutral",
+                                        "population",
+                                        "charge",
+                                        "occupancies"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 8
+                                  },
+                                  "bonds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        },
+                                        "index": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "index"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 1,
+                                    "maxItems": 16
+                                  },
+                                  "levels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "energy": {
+                                          "type": "number"
+                                        },
+                                        "occupation": {
+                                          "type": "number"
+                                        },
+                                        "alpha": {
+                                          "type": "number"
+                                        },
+                                        "beta": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "energy",
+                                        "occupation",
+                                        "alpha",
+                                        "beta"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 32
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "spin",
+                                  "hopping",
+                                  "bondScale",
+                                  "tensor",
+                                  "tensorMean",
+                                  "surface",
+                                  "charges",
+                                  "local",
+                                  "electrons",
+                                  "gap",
+                                  "bandEnergy",
+                                  "rawDipole",
+                                  "populations",
+                                  "bonds",
+                                  "levels"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "wave": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "cosine",
+                                      "pulse"
+                                    ]
+                                  },
+                                  "origin": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2399
+                                  },
+                                  "duration": {
+                                    "type": "number",
+                                    "minimum": 2,
+                                    "maximum": 200
+                                  },
+                                  "peak": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number",
+                                      "minimum": -0.02,
+                                      "maximum": 0.02
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "factor": {
+                                    "type": "number",
+                                    "minimum": -1,
+                                    "maximum": 1
+                                  },
+                                  "field": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number",
+                                      "minimum": -0.02,
+                                      "maximum": 0.02
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "rate": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "number"
+                                    },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                  },
+                                  "power": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "origin",
+                                  "duration",
+                                  "peak",
+                                  "factor",
+                                  "field",
+                                  "rate",
+                                  "power"
+                                ],
+                                "additionalProperties": false
+                              },
                               "partner": {
                                 "type": "object",
                                 "properties": {
@@ -8217,6 +8940,352 @@
                                     },
                                     "minItems": 2,
                                     "maxItems": 8
+                                  },
+                                  "electronic": {
+                                    "type": "object",
+                                    "properties": {
+                                      "model": {
+                                        "type": "string",
+                                        "enum": [
+                                          "adiabatic-1"
+                                        ]
+                                      },
+                                      "spin": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 4
+                                      },
+                                      "hopping": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 2
+                                      },
+                                      "bondScale": {
+                                        "type": "number",
+                                        "minimum": 0.75,
+                                        "maximum": 1.35
+                                      },
+                                      "tensor": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "number"
+                                          },
+                                          "minItems": 3,
+                                          "maxItems": 3
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "tensorMean": {
+                                        "type": "number"
+                                      },
+                                      "surface": {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": [
+                                              "n2",
+                                              "ch2",
+                                              "local"
+                                            ]
+                                          },
+                                          "within": {
+                                            "type": "boolean"
+                                          },
+                                          "insideTrainingRange": {
+                                            "type": "boolean"
+                                          },
+                                          "bohr": {
+                                            "type": "number"
+                                          },
+                                          "distance": {
+                                            "type": "number"
+                                          },
+                                          "mean": {
+                                            "type": "number"
+                                          },
+                                          "derivative": {
+                                            "type": "number"
+                                          },
+                                          "parallel": {
+                                            "type": "number"
+                                          },
+                                          "transverse": {
+                                            "type": "number"
+                                          },
+                                          "dParallel": {
+                                            "type": "number"
+                                          },
+                                          "dTransverse": {
+                                            "type": "number"
+                                          },
+                                          "radial": {
+                                            "type": "number"
+                                          },
+                                          "r1": {
+                                            "type": "number"
+                                          },
+                                          "r2": {
+                                            "type": "number"
+                                          },
+                                          "angle": {
+                                            "type": "number"
+                                          },
+                                          "bisector": {
+                                            "type": "number"
+                                          },
+                                          "lateral": {
+                                            "type": "number"
+                                          },
+                                          "weight": {
+                                            "type": "number"
+                                          },
+                                          "ratio": {
+                                            "type": "number"
+                                          },
+                                          "baseline": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "within"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "charges": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 8
+                                      },
+                                      "local": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "electrons": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 64
+                                      },
+                                      "gap": {
+                                        "oneOf": [
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "bandEnergy": {
+                                        "type": "number"
+                                      },
+                                      "rawDipole": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "populations": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "number"
+                                            },
+                                            "k": {
+                                              "type": "string",
+                                              "enum": [
+                                                "h",
+                                                "c",
+                                                "n",
+                                                "o"
+                                              ]
+                                            },
+                                            "neutral": {
+                                              "type": "number"
+                                            },
+                                            "population": {
+                                              "type": "number"
+                                            },
+                                            "charge": {
+                                              "type": "number"
+                                            },
+                                            "occupancies": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "number"
+                                              },
+                                              "minItems": 1,
+                                              "maxItems": 4
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "k",
+                                            "neutral",
+                                            "population",
+                                            "charge",
+                                            "occupancies"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 8
+                                      },
+                                      "bonds": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string",
+                                              "maxLength": 500
+                                            },
+                                            "index": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "index"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 16
+                                      },
+                                      "levels": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "energy": {
+                                              "type": "number"
+                                            },
+                                            "occupation": {
+                                              "type": "number"
+                                            },
+                                            "alpha": {
+                                              "type": "number"
+                                            },
+                                            "beta": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "energy",
+                                            "occupation",
+                                            "alpha",
+                                            "beta"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "minItems": 2,
+                                        "maxItems": 32
+                                      }
+                                    },
+                                    "required": [
+                                      "model",
+                                      "spin",
+                                      "hopping",
+                                      "bondScale",
+                                      "tensor",
+                                      "tensorMean",
+                                      "surface",
+                                      "charges",
+                                      "local",
+                                      "electrons",
+                                      "gap",
+                                      "bandEnergy",
+                                      "rawDipole",
+                                      "populations",
+                                      "bonds",
+                                      "levels"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "wave": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "cosine",
+                                          "pulse"
+                                        ]
+                                      },
+                                      "origin": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 2399
+                                      },
+                                      "duration": {
+                                        "type": "number",
+                                        "minimum": 2,
+                                        "maximum": 200
+                                      },
+                                      "peak": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number",
+                                          "minimum": -0.02,
+                                          "maximum": 0.02
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "factor": {
+                                        "type": "number",
+                                        "minimum": -1,
+                                        "maximum": 1
+                                      },
+                                      "field": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number",
+                                          "minimum": -0.02,
+                                          "maximum": 0.02
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "rate": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "number"
+                                        },
+                                        "minItems": 3,
+                                        "maxItems": 3
+                                      },
+                                      "power": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "origin",
+                                      "duration",
+                                      "peak",
+                                      "factor",
+                                      "field",
+                                      "rate",
+                                      "power"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -8872,6 +9941,9 @@
                       },
                       "refine": {
                         "type": "boolean"
+                      },
+                      "adaptive": {
+                        "type": "boolean"
                       }
                     },
                     "required": [],
@@ -8890,6 +9962,28 @@
                       "both",
                       "opposed"
                     ]
+                  },
+                  "driveWave": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "cosine",
+                          "pulse"
+                        ]
+                      },
+                      "durationFs": {
+                        "type": "number",
+                        "minimum": 2,
+                        "maximum": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "durationFs"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
