@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pyscf
 from pyscf import cc, gto, scf
-from sample import geometry, CH2
+from sample import CH2, geometry
 
 
 def contrast(key, basis, step=.001):
@@ -30,14 +30,17 @@ def contrast(key, basis, step=.001):
     method.conv_tol = 2e-13
     method.conv_tol_grad = 1e-8
     method.max_cycle = 100
-    r = mol.intor_symmetric('int1e_r', comp=3)[2]
-    nuclear = mol.atom_charges() @ mol.atom_coords()[:, 2]
+    r = mol.intor_symmetric('int1e_r', comp=3)
+    nuclear = mol.atom_charges() @ mol.atom_coords()
     bare = method.get_hcore()
     results = {}
     start = time.time()
-    for sign in ('+z', '-z'):
-        f = step if sign == '+z' else -step
-        method.get_hcore = lambda *_, **kw: bare + f*r
+    # The bisector alone does not determine the dipole of unequal bonds.
+    for sign in (['+z', '-z'] + (['+x', '-x'] if CH2[key][2] else [])):
+        i = 'xyz'.index(sign[1])
+        f = step if sign[0] == '+' else -step
+        one = bare + f*r[i]
+        method.get_hcore = lambda *_, **kw: one
         method.kernel(dm0=dm)
         if not method.converged:
             raise RuntimeError('UHF did not converge')
@@ -45,14 +48,15 @@ def contrast(key, basis, step=.001):
         s2 = float(method.spin_square()[0])
         print(key, sign, 'UHF S2', s2, flush=True)
         solver = cc.UCCSD(method, frozen=core)
-        solver.max_cycle = 120
+        solver.max_cycle = 300
+        solver.diis_space = 14
         solver.conv_tol = 1e-11
         solver.conv_tol_normt = 2e-8
         eris = solver.ao2mo()
         solver.kernel(eris=eris)
         if not solver.converged:
-            raise RuntimeError('UCCSD did not converge')
-        energies = {'hf': float(method.e_tot-nuclear*f), 'referenceS2': s2}
+            raise RuntimeError(f'UCCSD did not converge at {key} {sign}')
+        energies = {'hf': float(method.e_tot-nuclear[i]*f), 'referenceS2': s2}
         energies['mp2'] = energies['hf'] + float(solver.emp2)
         energies['ccsd'] = energies['hf'] + float(solver.e_corr)
         energies['ccsdt'] = energies['ccsd'] + float(solver.ccsd_t(eris=eris))
@@ -74,4 +78,6 @@ if __name__ == '__main__':
         path = opt.directory / f'{label}-{opt.basis}-0.001-ucc.json'
         if not path.exists():
             result = contrast(label, opt.basis)
-            path.write_text(json.dumps(result, indent=2, allow_nan=False)+'\n', encoding='utf8')
+            stage = path.with_suffix('.tmp')
+            stage.write_text(json.dumps(result, indent=2, allow_nan=False)+'\n', encoding='utf8')
+            stage.replace(path)

@@ -100,7 +100,7 @@ const LiveElectric = (() => {
       Object.keys(input).some(
         (k) =>
           !['field', 'data'].includes(k) &&
-          !(electronic && ['moments', 'singlet', 'refine', 'adaptive'].includes(k)),
+          !(electronic && ['moments', 'singlet', 'refine', 'adaptive', 'curve'].includes(k)),
       )
     )
       throw Error('电学探针只接受三轴电场、训练数据和已启用的电子态选项');
@@ -129,6 +129,12 @@ const LiveElectric = (() => {
     }
     if (request.singlet === 'cluster' && request.refine === false)
       throw Error('扩展耦合簇需要启用精算');
+    if (Object.hasOwn(input, 'curve')) {
+      const law = Q.Motion.Response.law;
+      if (!request.adaptive || (!law.valid('ch2', input.curve) && !law.valid('n2', input.curve)))
+        throw Error('参考方法需要实时电子响应及有效的曲线名');
+      request.curve = input.curve;
+    }
     return request;
   }
   function parse(text, moment = false) {

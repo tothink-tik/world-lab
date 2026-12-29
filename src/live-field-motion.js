@@ -76,7 +76,10 @@ const LiveFieldMotion = (() => {
       typeof d !== 'object' ||
       Array.isArray(d) ||
       Object.keys(d).length !==
-        keys.length + Number(Object.hasOwn(d, 'response')) + Number(Object.hasOwn(d, 'wave')) ||
+        keys.length +
+          Number(Object.hasOwn(d, 'response')) +
+          Number(Object.hasOwn(d, 'wave')) +
+          Number(Object.hasOwn(d, 'curve')) ||
       (Object.hasOwn(d, 'response') && d.response !== 'adiabatic-1') ||
       (Object.hasOwn(d, 'wave') && !validWave(d.wave, d.start)) ||
       !keys.every((k) => Object.hasOwn(d, k))
@@ -109,7 +112,8 @@ const LiveFieldMotion = (() => {
         [1, 2, 3, 4].includes(d.spin) &&
         ['pair', 'compact', 'diffuse', 'dual', 'mixed', 'cluster'].includes(d.method) &&
         attached(w, d) &&
-        (!d.response || Response.supported(d))
+        (!d.response || Response.supported(d)) &&
+        (!Object.hasOwn(d, 'curve') || Response.law.valid(Response.flavour(d), d.curve))
       )
     )
       return false;
@@ -144,7 +148,9 @@ const LiveFieldMotion = (() => {
       ['kinds', 'q', 'ref', 'tensor', 'permanent'].every(
         (k) => JSON.stringify(partner[k]) === JSON.stringify(d[k]),
       ) &&
-      ['start', 'source', 'method', 'spin', 'response'].every((k) => partner[k] === d[k]) &&
+      ['start', 'source', 'method', 'spin', 'response', 'curve'].every(
+        (k) => partner[k] === d[k],
+      ) &&
       ['kind', 'origin', 'ticks'].every((k) => partner.wave?.[k] === d.wave?.[k]) &&
       partner.field.every((x, i) => x === s * d.field[i])
     );

@@ -29,11 +29,17 @@ CH2.update(scene=(1.09, 101.9444881395, 0),
 # Eight direction-split training nodes followed by three audit nodes.
 N2 = {f'n{i}': i/1000 for i in [1725, 1850, 1975, 2100, 2225, 2350, 2475, 2625,
                                 1750, 2070, 2600]}
+# New direction-only checks. These never participate in the old or new fit.
+NEW_DISTANCES = {f'n{i}': i/1000 for i in [1810, 1920, 2040, 2160, 2290, 2410, 2550]}
+
+
+def is_n2(key):
+    return key in N2 or key in NEW_DISTANCES
 
 
 def geometry(key):
-    if key in N2:
-        z = N2[key]/2
+    if is_n2(key):
+        z = N2.get(key, NEW_DISTANCES.get(key))/2
         return [('N', (0, 0, -z)), ('N', (0, 0, z))], 'Bohr', 2
     length, angle, delta = CH2[key]
     h = math.radians(angle/2)
@@ -58,7 +64,7 @@ def solve(key, args):
     dm = None
     data = {}
     t0 = time.time()
-    directions = ['00', '+x', '+z'] if key in N2 else ['+z', '-z']
+    directions = ['00', '+x', '+z'] if is_n2(key) else ['+z', '-z']
     if key in CH2 and CH2[key][2]:
         directions.extend(['+x', '-x'])
     if args.tensor:
@@ -103,7 +109,7 @@ def solve(key, args):
         print(key, direction, mol.nao_nr(), round(time.time()-t0, 1), energies, flush=True)
         data[direction] = energies
     return dict(key=key, basis=args.basis, step=args.step, fit=args.fit, level=args.level,
-                geometry=CH2.get(key, N2.get(key)), tensor=args.tensor,
+                geometry=CH2.get(key, N2.get(key, NEW_DISTANCES.get(key))), tensor=args.tensor,
                 pyscf=pyscf.__version__, energies=data)
 
 
@@ -116,14 +122,17 @@ if __name__ == '__main__':
     parser.add_argument('--tensor', action='store_true')
     parser.add_argument('--memory', type=int, default=1450)
     parser.add_argument('--level', choices=('cc', 'mp2'), default='cc')
-    parser.add_argument('--nodes', nargs='+', choices=[*CH2, *N2, 'ch2', 'n2'], default=['ch2'])
+    parser.add_argument('--nodes', nargs='+', choices=[*CH2, *N2, *NEW_DISTANCES,
+                        'ch2', 'n2', 'audit'], default=['ch2'])
     opt = parser.parse_args()
     opt.directory.mkdir(parents=True, exist_ok=True)
     print('PySCF', pyscf.__version__, 'threads', lib.num_threads(), flush=True)
     for k in opt.nodes:
-        for label in (CH2 if k == 'ch2' else N2 if k == 'n2' else [k]):
+        for label in {'ch2': CH2, 'n2': N2, 'audit': NEW_DISTANCES}.get(k, [k]):
             name = f'{label}-{opt.basis}-{opt.step}-{opt.level}{"-df" if opt.fit else ""}.json'
             path = opt.directory / ('tensor-' + name if opt.tensor else name)
             if not path.exists():
                 out = solve(label, opt)
-                path.write_text(json.dumps(out, indent=2, allow_nan=False)+'\n', encoding='utf8')
+                stage = path.with_suffix('.tmp')
+                stage.write_text(json.dumps(out, indent=2, allow_nan=False)+'\n', encoding='utf8')
+                stage.replace(path)

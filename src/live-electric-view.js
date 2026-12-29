@@ -197,6 +197,7 @@ function createElectricView(api, ui, setup) {
           ...(moments.length ? { moments } : {}),
           ...(study.probe.refine ? { refine: true } : {}),
           ...(study.probe.adaptive ? { adaptive: true } : {}),
+          ...(study.probe.curve ? { curve: study.probe.curve } : {}),
           ...(study.probe.singlet ? { singlet: study.probe.singlet } : {}),
         });
         if (api.now().chem?.drive)

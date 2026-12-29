@@ -1,0 +1,16 @@
+{
+  "molecule": "ch2",
+  "a": "ch2-raw-u",
+  "b": "ch2-pure-u",
+  "steps": 240,
+  "field": [
+    0.012,
+    -0.004,
+    0.016
+  ],
+  "wave": {
+    "kind": "cosine",
+    "durationFs": 12
+  },
+  "every": 10
+}

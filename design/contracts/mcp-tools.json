@@ -1,6 +1,645 @@
 {
   "tools": [
     {
+      "name": "world_reference",
+      "description": "同初态比较两种 CH₂ 永久偶极或 N₂ 极化率模型。molecule 选 ch2 或 n2，a、b 共用初始核坐标、初速度和外场。CH₂ 选 ch2-{方法}-{起点}。raw 为原始 DZ，core 按各自参考随键长、键角作全电子修正，cas 为纯单重态 CASSCF，pure 加上共同校准项。r 和 u 为受限与非受限起点。seedS2 只估计 UHF 初始行列式。N₂ 可选 n2-tz、n2-qz 或文献均值加 QZ 方向差 n2-lang、文献均值加外推方向差 n2-limit、双向外推加芯层修正 n2-core。legacy 重现 v0.30。geometry 可选，设置后清零核速度。CH₂ 填 r1、r2（Å）和 angle（度），N₂ 填 bohr。field 为三轴峰值（V/Å）。wave 可选 cosine 交变或 pulse 单脉冲，durationFs 为 0.1 fs 的整数倍。steps 默认 0，最长 600 步。every 仅改变采样。输出含初末帧、轨迹、逐原子场力、偶极矢量差及位置均方根差。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "molecule": {
+            "type": "string",
+            "enum": [
+              "ch2",
+              "n2"
+            ]
+          },
+          "a": {
+            "type": "string",
+            "enum": [
+              "ch2-pure-u",
+              "ch2-pure-r",
+              "ch2-core-u",
+              "ch2-core-r",
+              "ch2-cas-u",
+              "ch2-cas-r",
+              "ch2-raw-u",
+              "ch2-raw-r",
+              "n2-core",
+              "n2-limit",
+              "n2-qz",
+              "n2-tz",
+              "n2-lang",
+              "legacy"
+            ]
+          },
+          "b": {
+            "type": "string",
+            "enum": [
+              "ch2-pure-u",
+              "ch2-pure-r",
+              "ch2-core-u",
+              "ch2-core-r",
+              "ch2-cas-u",
+              "ch2-cas-r",
+              "ch2-raw-u",
+              "ch2-raw-r",
+              "n2-core",
+              "n2-limit",
+              "n2-qz",
+              "n2-tz",
+              "n2-lang",
+              "legacy"
+            ]
+          },
+          "geometry": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r1": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 1.21
+                  },
+                  "r2": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 1.21
+                  },
+                  "angle": {
+                    "type": "number",
+                    "minimum": 90,
+                    "maximum": 114
+                  }
+                },
+                "required": [
+                  "r1",
+                  "r2",
+                  "angle"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "bohr": {
+                    "type": "number",
+                    "minimum": 1.68,
+                    "maximum": 2.67
+                  }
+                },
+                "required": [
+                  "bohr"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "field": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -0.02,
+              "maximum": 0.02
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "wave": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cosine",
+                  "pulse"
+                ]
+              },
+              "durationFs": {
+                "type": "number",
+                "minimum": 2,
+                "maximum": 200
+              }
+            },
+            "required": [
+              "kind",
+              "durationFs"
+            ],
+            "additionalProperties": false
+          },
+          "steps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          }
+        },
+        "required": [
+          "molecule"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "world-lab/reference-1"
+            ]
+          },
+          "molecule": {
+            "type": "string",
+            "enum": [
+              "ch2",
+              "n2"
+            ]
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "minItems": 2,
+            "maxItems": 3
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "c",
+                "n",
+                "h"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 3
+          },
+          "a": {
+            "type": "string",
+            "enum": [
+              "ch2-pure-u",
+              "ch2-pure-r",
+              "ch2-core-u",
+              "ch2-core-r",
+              "ch2-cas-u",
+              "ch2-cas-r",
+              "ch2-raw-u",
+              "ch2-raw-r",
+              "n2-core",
+              "n2-limit",
+              "n2-qz",
+              "n2-tz",
+              "n2-lang",
+              "legacy"
+            ]
+          },
+          "b": {
+            "type": "string",
+            "enum": [
+              "ch2-pure-u",
+              "ch2-pure-r",
+              "ch2-core-u",
+              "ch2-core-r",
+              "ch2-cas-u",
+              "ch2-cas-r",
+              "ch2-raw-u",
+              "ch2-raw-r",
+              "n2-core",
+              "n2-limit",
+              "n2-qz",
+              "n2-tz",
+              "n2-lang",
+              "legacy"
+            ]
+          },
+          "dtFs": {
+            "type": "number"
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "peak": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -0.02,
+              "maximum": 0.02
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "units": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "V/angstrom"
+                ]
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "angstrom"
+                ]
+              },
+              "velocity": {
+                "type": "string",
+                "enum": [
+                  "angstrom/fs"
+                ]
+              },
+              "force": {
+                "type": "string",
+                "enum": [
+                  "eV/angstrom"
+                ]
+              },
+              "energy": {
+                "type": "string",
+                "enum": [
+                  "eV"
+                ]
+              },
+              "dipole": {
+                "type": "string",
+                "enum": [
+                  "D"
+                ]
+              },
+              "alpha": {
+                "type": "string",
+                "enum": [
+                  "angstrom^3"
+                ]
+              },
+              "angle": {
+                "type": "string",
+                "enum": [
+                  "deg"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "position",
+              "velocity",
+              "force",
+              "energy",
+              "dipole",
+              "alpha",
+              "angle"
+            ],
+            "additionalProperties": false
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "field": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -0.02,
+                    "maximum": 0.02
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "a": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "boolean"
+                    },
+                    "position": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "velocity": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "forces": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "permanent": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "induced": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "tensor": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "energy": {
+                      "type": "number"
+                    },
+                    "bohr": {
+                      "type": "number"
+                    },
+                    "parallel": {
+                      "type": "number"
+                    },
+                    "transverse": {
+                      "type": "number"
+                    },
+                    "angle": {
+                      "type": "number"
+                    },
+                    "r1": {
+                      "type": "number"
+                    },
+                    "r2": {
+                      "type": "number"
+                    },
+                    "seedS2": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "position",
+                    "velocity",
+                    "forces",
+                    "permanent",
+                    "induced",
+                    "tensor",
+                    "energy"
+                  ],
+                  "additionalProperties": false
+                },
+                "b": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "boolean"
+                    },
+                    "position": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "velocity": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "forces": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 2,
+                      "maxItems": 3
+                    },
+                    "permanent": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "induced": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "tensor": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "energy": {
+                      "type": "number"
+                    },
+                    "bohr": {
+                      "type": "number"
+                    },
+                    "parallel": {
+                      "type": "number"
+                    },
+                    "transverse": {
+                      "type": "number"
+                    },
+                    "angle": {
+                      "type": "number"
+                    },
+                    "r1": {
+                      "type": "number"
+                    },
+                    "r2": {
+                      "type": "number"
+                    },
+                    "seedS2": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "position",
+                    "velocity",
+                    "forces",
+                    "permanent",
+                    "induced",
+                    "tensor",
+                    "energy"
+                  ],
+                  "additionalProperties": false
+                },
+                "positionRms": {
+                  "type": "number"
+                },
+                "forceRms": {
+                  "type": "number"
+                },
+                "permanentGap": {
+                  "type": "number"
+                },
+                "inducedGap": {
+                  "type": "number"
+                },
+                "energyChange": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "frame",
+                "field",
+                "a",
+                "b",
+                "positionRms",
+                "forceRms",
+                "permanentGap",
+                "inducedGap",
+                "energyChange"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 601
+          },
+          "wave": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cosine",
+                  "pulse"
+                ]
+              },
+              "origin": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 600
+              },
+              "ticks": {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 2000
+              }
+            },
+            "required": [
+              "kind",
+              "origin",
+              "ticks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "format",
+          "molecule",
+          "ids",
+          "elements",
+          "a",
+          "b",
+          "dtFs",
+          "every",
+          "peak",
+          "units",
+          "start",
+          "end",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "world_isotope",
       "description": "从 preset 或 atoms 实际积分 steps 步，默认 water。选 atom 所在分子，A 用轻同位素，B 的 target 依原子编号升序指定各质量数，例如水用 [16,2,2]。mode 从 0 起，默认最高频。work 每份激发 eV，stop 采样步数，every 仅稀疏输出。T 为 K，pressure 为 kPa。learn=true 整组留出该物质并训练，reveal=true 才揭示可匹配的光谱和热容参考。两组独立由逐步坐标测周期。calibration 可选。source=transfer 基于结构学习，整种排除同位素家族。可加 calibration.spin，0 自动比较两个自旋候选，1 至 4 指定多重度，省略沿用紧束缚。电子态使用中性小分子，最多 60 个基函数。可传 driveStart 从指定帧按 probe.field 对 B 施加均匀外场。motion.rows 返回逐原子受力、速度、有场与无场坐标，单位 eV/Å、Å/fs、Å，转矩和势能为 eV，独立于原 rows。probe.singlet 默认优先自旋纯电子对，可选 mixed 或 pair，需要当前构型有相应单重态解。电子对只开放一对电子。线性分子 axial 按平行、垂直排列。probe.field 为三轴 V/Å，probe.data 可替换供体极化率 Å³。electronic 随 electric 返回，含同构型能量、键角扫描、永久偶极、三轴极化率与留出检验。pool 可选 core 或 extended，omit 额外移除物质，data 可替换训练谱线。同质量 A 保留原受力，B 用迁移受力。可传 heating，输入 heat 总热量 J 或 endT 终温 K 二选一，initial 初温 K、pressure 压强 kPa、mmol 气量可选。source=light 拟合 A，others 排除当前分子式，custom 需提供按升序排列的 A 的 bands（cm⁻¹）。kind 选 fundamental 或 harmonic。vary 选 depth、bend 或 joint。observedB 仅在校准后对照玩家提供的同口径 B 波数，按升序重复简并项，reveal=true 时单独给出误差。device.source 可选 field、learned、guarded，或 calibration 用同一个 B 做校准前后双缸对照。",
       "inputSchema": {
@@ -551,6 +1190,24 @@
               },
               "adaptive": {
                 "type": "boolean"
+              },
+              "curve": {
+                "type": "string",
+                "enum": [
+                  "ch2-pure-u",
+                  "ch2-pure-r",
+                  "ch2-core-u",
+                  "ch2-core-r",
+                  "ch2-cas-u",
+                  "ch2-cas-r",
+                  "ch2-raw-u",
+                  "ch2-raw-r",
+                  "n2-core",
+                  "n2-limit",
+                  "n2-qz",
+                  "n2-tz",
+                  "n2-lang"
+                ]
               }
             },
             "required": [],
@@ -4591,6 +5248,24 @@
                   },
                   "adaptive": {
                     "type": "boolean"
+                  },
+                  "curve": {
+                    "type": "string",
+                    "enum": [
+                      "ch2-pure-u",
+                      "ch2-pure-r",
+                      "ch2-core-u",
+                      "ch2-core-r",
+                      "ch2-cas-u",
+                      "ch2-cas-r",
+                      "ch2-raw-u",
+                      "ch2-raw-r",
+                      "n2-core",
+                      "n2-limit",
+                      "n2-qz",
+                      "n2-tz",
+                      "n2-lang"
+                    ]
                   }
                 },
                 "required": [
@@ -8209,6 +8884,27 @@
                               "insideTrainingRange": {
                                 "type": "boolean"
                               },
+                              "curve": {
+                                "type": "string",
+                                "enum": [
+                                  "ch2-pure-u",
+                                  "ch2-pure-r",
+                                  "ch2-core-u",
+                                  "ch2-core-r",
+                                  "ch2-cas-u",
+                                  "ch2-cas-r",
+                                  "ch2-raw-u",
+                                  "ch2-raw-r",
+                                  "n2-core",
+                                  "n2-limit",
+                                  "n2-qz",
+                                  "n2-tz",
+                                  "n2-lang"
+                                ]
+                              },
+                              "seedS2": {
+                                "type": "number"
+                              },
                               "bohr": {
                                 "type": "number"
                               },
@@ -9051,6 +9747,27 @@
                             "insideTrainingRange": {
                               "type": "boolean"
                             },
+                            "curve": {
+                              "type": "string",
+                              "enum": [
+                                "ch2-pure-u",
+                                "ch2-pure-r",
+                                "ch2-core-u",
+                                "ch2-core-r",
+                                "ch2-cas-u",
+                                "ch2-cas-r",
+                                "ch2-raw-u",
+                                "ch2-raw-r",
+                                "n2-core",
+                                "n2-limit",
+                                "n2-qz",
+                                "n2-tz",
+                                "n2-lang"
+                              ]
+                            },
+                            "seedS2": {
+                              "type": "number"
+                            },
                             "bohr": {
                               "type": "number"
                             },
@@ -9563,6 +10280,27 @@
                                 },
                                 "insideTrainingRange": {
                                   "type": "boolean"
+                                },
+                                "curve": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ch2-pure-u",
+                                    "ch2-pure-r",
+                                    "ch2-core-u",
+                                    "ch2-core-r",
+                                    "ch2-cas-u",
+                                    "ch2-cas-r",
+                                    "ch2-raw-u",
+                                    "ch2-raw-r",
+                                    "n2-core",
+                                    "n2-limit",
+                                    "n2-qz",
+                                    "n2-tz",
+                                    "n2-lang"
+                                  ]
+                                },
+                                "seedS2": {
+                                  "type": "number"
                                 },
                                 "bohr": {
                                   "type": "number"

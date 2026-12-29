@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.30　｜　接口版本 1.22　｜　本机离线运行**
+**集成 Demo v0.31　｜　接口版本 1.23　｜　本机离线运行**
+
+[参考方法对照](../docs/lab-0.31.md)沿用现有时间轴、画布和速度积分器。[方向与自旋模型](../src/live-reference.js)读取离线拟合系数，给出性质和解析导数。受力计算只使用这些预测。[实验页](../src/live-response-lab.js)根据相同构型查找留出样本和文献值。[双轨迹](../src/live-reference-study.js)从同一帧复制一份世界，只改变电子响应模型，跟随实际仿真步数向前求解。修改外场、拖动或回溯时，旧对照段停止继续累积。API 与 MCP 通过 `world_reference` 使用同一实现。
 
 [实时响应](../docs/lab-0.30.md)在 [场力内核](../src/live-field-motion.js)中按当前构型求解。存档保存版本、初始参数、所选分子和外场，每步重建取向、张量、永久与诱导偶极，再将同一响应能的梯度加入各核受力。[响应面](../src/live-response.js)与[离线训练输入](../scripts/response/README.md)分离。价电子密度差用于观测和可视化。HTTP 与 MCP 用同一份[请求样例](../examples/World-Lab-v0.30-request.json)，保持缺省兼容。
 

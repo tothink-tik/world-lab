@@ -240,3 +240,159 @@
 .lr-panel input:focus-visible {
   outline: 2px solid var(--lr-accent);
 }
+
+.lr-choice label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 6px;
+  font-size: 12px;
+  color: #c7d9e7;
+}
+.lr-choice select {
+  min-width: 0;
+  width: 100%;
+}
+.lr-panel .lr-pair {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 5px;
+}
+.lr-pair > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 96px;
+  gap: 7px;
+  align-items: center;
+  font-size: 11px;
+  color: #8ce5d1;
+}
+.lr-pair > div + div {
+  color: #c7b3ff;
+}
+.lr-pair b {
+  text-align: right;
+  font:
+    12px Consolas,
+    ui-monospace,
+    monospace;
+}
+.lr-pair i,
+.lr-pair u {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+}
+.lr-pair i {
+  background: #314454;
+}
+.lr-pair u {
+  background: currentColor;
+}
+.lr-bench[open] {
+  scroll-margin-block-start: 94px;
+  padding: 8px;
+  border: 1px solid #364c60;
+  background: #112333;
+  border-radius: 6px;
+}
+.lr-panel .lr-bench summary {
+  color: #8ce5d1;
+}
+.lr-panel .lr-bench button[aria-pressed='true'] {
+  border-color: #83e1c2;
+  background: #1a443f;
+  color: #b1ffe2;
+}
+.lr-panel .lr-bench .lr-switch {
+  margin: 7px 0;
+}
+.lr-panel .lr-bench button {
+  padding-inline: 2px;
+  font-size: 11px;
+}
+.lr-compare .lr-selected td {
+  background: #213f44;
+  color: #a3f3dd;
+}
+.lr-proof {
+  color: #ffce88;
+  margin: 8px 0 4px;
+  font-size: 11px;
+}
+.lr-compare th:first-child,
+.lr-compare td:first-child {
+  text-align: left;
+}
+.lr-panel .lr-compare td,
+.lr-panel .lr-compare th {
+  padding: 4px 2px;
+}
+.lr-scan-plot {
+  margin-top: 9px;
+  padding: 8px;
+  background: #0b1c2b;
+  border: 1px solid #283f50;
+  border-radius: 5px;
+}
+.lr-scan-plot > svg {
+  display: block;
+  width: 100%;
+  height: 96px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.lr-scan-plot .lr-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.lr-scan-plot .lr-cursor {
+  stroke: #e2edf5;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+#bench .lr-scan-plot input[type='range'] {
+  width: 100%;
+  margin: 3px 0;
+  accent-color: #83ecd1;
+}
+.lr-scan-plot output {
+  display: block;
+  line-height: 1.7;
+  color: #e1edf9;
+  font-size: 12px;
+}
+.lr-scan-plot button {
+  margin-top: 6px;
+  width: 100%;
+}
+.lr-scan-plot .lr-legend > span {
+  white-space: nowrap;
+}
+.lr-twin {
+  border-top: 1px solid #2c495c;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.lr-twin .lr-plot {
+  margin: 6px 0;
+}
+.lr-samples {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+#bench .lr-samples select {
+  min-width: 0;
+  width: 100%;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#bench .lr-samples button {
+  white-space: nowrap;
+  font-size: 11px;
+}

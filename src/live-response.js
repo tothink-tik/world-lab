@@ -5,6 +5,7 @@
 const LiveResponse = (() => {
   const node = typeof module === 'object' && module.exports;
   const table = node ? require('./live-response-data.js') : LiveResponseData;
+  const law = node ? require('./live-reference.js') : LiveReference;
   const V = node ? require('./live-valence.js') : LiveValence;
   const axes = [0, 1, 2],
     debye = 4.803204713,
@@ -40,19 +41,34 @@ const LiveResponse = (() => {
   }
   // Bounded C1 continuation. Outside the data interval the derivatives
   // decay; neither the extra distance nor the value is a validation point.
-  function nitrogen(distance) {
+  function nitrogen(distance, curve) {
     const r = distance / bohr,
       end = Math.min(2.6, Math.max(1.75, r));
     const excess = Math.tanh((r - end) / 0.06);
     const x = (end + 0.06 * excess - 2.175) / 0.425;
-    const [mean, slope] = poly(table.n2.mean, x),
-      [split, ds] = poly(table.n2.split, x);
     const dx = ((1 - excess * excess) * bohr ** 2) / 0.425;
-    return {
+    const independent = ['n2-tz', 'n2-qz', 'n2-core'].includes(curve);
+    const geometry = {
       bohr: r,
       distance,
       within: r >= 1.75 - 1e-10 && r <= 2.6 + 1e-10,
-      insideTrainingRange: r >= 1.8 - 1e-10 && r <= 2.55 + 1e-10,
+      insideTrainingRange: independent
+        ? r >= 1.725 - 1e-10 && r <= 2.625 + 1e-10
+        : r >= 1.8 - 1e-10 && r <= 2.55 + 1e-10,
+    };
+    // The two directional polynomials already carry their own trace.
+    // Do not even read the Lang curve or old anisotropy in this branch.
+    if (independent) return { ...geometry, curve, ...law.nPair(x, dx / bohr ** 3, curve) };
+    const [mean, slope] = poly(table.n2.mean, x);
+    if (curve)
+      return {
+        ...geometry,
+        curve,
+        ...law.nPair(x, dx / bohr ** 3, curve, mean * bohr ** 3, slope * bohr ** 3),
+      };
+    const [split, ds] = poly(table.n2.split, x);
+    return {
+      ...geometry,
       mean: mean * bohr ** 3,
       derivative: slope * dx,
       parallel: (mean + (split * 2) / 3) * bohr ** 3,
@@ -61,12 +77,12 @@ const LiveResponse = (() => {
       dTransverse: (slope - ds / 3) * dx,
     };
   }
-  function rotor(P, F) {
+  function rotor(P, F, curve) {
     const dr = sub(P[1], P[0]),
       r = size(dr);
     if (r < 1e-8) return null;
     const n = mul(dr, 1 / r),
-      p = nitrogen(r);
+      p = nitrogen(r, curve);
     const { parallel: a, transverse: b, dParallel: da, dTransverse: db } = p;
     const f = dot(n, F),
       s = dot(F, F);
@@ -103,12 +119,16 @@ const LiveResponse = (() => {
     ];
   }
   const odd = ([l, m, n], x, y, z) => [z * (l + m * x + n * y), m * z, n * z, l + m * x + n * y];
-  function methylene(r1, r2, angle) {
+  function methylene(r1, r2, angle, curve) {
     const x = ((r1 + r2) * 0.5 - 1.105) / 0.045,
       y = (angle - 102) / 6,
       z = (r1 - r2) / 0.07;
-    const axial = even(table.ch2.bisector, x, y, z),
-      lateral = odd(table.ch2.lateral, x, y, z);
+    const { axial, lateral } = curve
+      ? law.chPair(x, y, z, curve)
+      : {
+          axial: even(table.ch2.bisector, x, y, z),
+          lateral: odd(table.ch2.lateral, x, y, z),
+        };
     const [xx, yy, zz] = table.ch2.diagonal.map((c) => even(c, x, y, z));
     const xz = odd(table.ch2.mixed, x, y, z);
     // Quintic transition outside the fitted box. Its first two derivatives
@@ -141,7 +161,7 @@ const LiveResponse = (() => {
       dw,
     };
   }
-  function carbon(P, F, center) {
+  function carbon(P, F, center, curve) {
     const [i, j] = axes.filter((v) => v !== center);
     const a = sub(P[i], P[center]),
       b = sub(P[j], P[center]),
@@ -151,7 +171,7 @@ const LiveResponse = (() => {
     const u = mul(a, 1 / r1),
       v = mul(b, 1 / r2),
       cos = Math.max(-1, Math.min(1, dot(u, v)));
-    const p = methylene(r1, r2, (Math.acos(cos) * 180) / Math.PI);
+    const p = methylene(r1, r2, (Math.acos(cos) * 180) / Math.PI, curve);
     if (!p.weight) return null;
     const lz = size(add(u, v)),
       lx = size(sub(u, v));
@@ -234,16 +254,17 @@ const LiveResponse = (() => {
     const kind = flavour(d),
       F = d.field;
     if (kind === 'n2') {
-      const r = rotor(P, F);
+      const r = rotor(P, F, d.curve);
       if (r) return r;
     }
-    const shape = kind === 'ch2' ? carbon(P, F, d.kinds.indexOf('c')) : null;
+    const shape = kind === 'ch2' ? carbon(P, F, d.kinds.indexOf('c'), d.curve) : null;
     const w = shape?.p.weight ?? 0;
     const regular = base(d);
     const surface =
       kind === 'ch2'
         ? {
             type: 'ch2',
+            ...(d.curve ? { curve: d.curve } : {}),
             within: !!shape?.p.within,
             weight: w,
             ...(shape
@@ -320,6 +341,11 @@ const LiveResponse = (() => {
   }
   function inspect(d, P, hopping, response, solve, scale = 1) {
     const r = orbitals(d, P, hopping, scale);
+    const s = response.surface;
+    if (s.type === 'ch2' && s.curve && s.within) {
+      const s2 = law.seedS2(s.r1, s.r2, s.angle);
+      if (s2 !== null) s.seedS2 = s2;
+    }
     // Among neutral populations near the valence solution, find the
     // smallest joint change of charges and local dipoles that represents
     // the energy-conjugate total moment. The 0.2 Å soft length keeps
@@ -365,9 +391,9 @@ const LiveResponse = (() => {
     const type = flavour(d);
     const r =
       type === 'n2'
-        ? rotor(points, zero())
+        ? rotor(points, zero(), d.curve)
         : type === 'ch2'
-          ? carbon(points, zero(), d.kinds.indexOf('c'))
+          ? carbon(points, zero(), d.kinds.indexOf('c'), d.curve)
           : null;
     if (!r || (type === 'n2' ? !r.surface.within : !r.p.within))
       throw Error(
@@ -377,6 +403,6 @@ const LiveResponse = (() => {
       );
     return { permanent: mul(r.permanent, debye), tensor: r.tensor };
   }
-  return { supported, flavour, methylene, nitrogen, field, inspect, orbitals, anchor };
+  return { supported, flavour, methylene, nitrogen, field, inspect, orbitals, anchor, law };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveResponse;

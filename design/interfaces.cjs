@@ -174,7 +174,16 @@ const chain = require('./chain.cjs');
 const chemistry = require('./chemistry.cjs');
 const structure = require('./structure.cjs');
 const isotope = require('./isotope.cjs');
+const referenceStudy = require('./reference.cjs');
 const table = [
+  [
+    'world_reference',
+    'POST',
+    '/v1/reference',
+    '同初态比较两种 CH₂ 永久偶极或 N₂ 极化率模型。molecule 选 ch2 或 n2，a、b 共用初始核坐标、初速度和外场。CH₂ 选 ch2-{方法}-{起点}。raw 为原始 DZ，core 按各自参考随键长、键角作全电子修正，cas 为纯单重态 CASSCF，pure 加上共同校准项。r 和 u 为受限与非受限起点。seedS2 只估计 UHF 初始行列式。N₂ 可选 n2-tz、n2-qz 或文献均值加 QZ 方向差 n2-lang、文献均值加外推方向差 n2-limit、双向外推加芯层修正 n2-core。legacy 重现 v0.30。geometry 可选，设置后清零核速度。CH₂ 填 r1、r2（Å）和 angle（度），N₂ 填 bohr。field 为三轴峰值（V/Å）。wave 可选 cosine 交变或 pulse 单脉冲，durationFs 为 0.1 fs 的整数倍。steps 默认 0，最长 600 步。every 仅改变采样。输出含初末帧、轨迹、逐原子场力、偶极矢量差及位置均方根差。',
+    referenceStudy.input,
+    referenceStudy.run,
+  ],
   [
     'world_isotope',
     'POST',
@@ -442,6 +451,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_reference: referenceStudy.output,
   world_isotope: isotope.output,
   world_structure: structure.output,
   world_chemistry: chemistry.output,
@@ -660,7 +670,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.22.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.23.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

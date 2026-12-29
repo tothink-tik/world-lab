@@ -352,8 +352,17 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     ['methylene', 'nitrogen'].includes(starter);
   const waveEntry =
     openResponse && ['cosine', 'pulse'].includes(params.get('wave')) ? params.get('wave') : null;
-  function responsePage(key, waveform = null) {
-    const p = LiveResponseLab.page(key, nextName());
+  const requestedCurve = params.get('curve');
+  const requestedPoint = openResponse
+    ? LiveResponseLab.point(starter === 'nitrogen' ? 'n2' : 'ch2', params.get('point'))
+    : null;
+  const entryCurve =
+    LiveReference.valid(starter === 'nitrogen' ? 'n2' : 'ch2', requestedCurve) ||
+    requestedCurve === 'legacy'
+      ? requestedCurve
+      : 'current';
+  function responsePage(key, waveform = null, curve = 'current') {
+    const p = LiveResponseLab.page(key, nextName(), curve);
     if (waveform) LiveFieldMotion.program(p.edits[0].state, waveform, 12);
     p.running = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return p;
@@ -365,13 +374,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     );
     const pauseAt = isChemScene(starter) && LiveChemistryLab.validPause(requested) ? requested : 0;
     const at =
-      new URLSearchParams(location.search).get('fresh') === '1'
+      requestedPoint || new URLSearchParams(location.search).get('fresh') === '1'
         ? -1
         : pages.findIndex(
             (p) =>
               p.macroStarter === starter &&
               (!!p.edits[0].state.chem?.drive?.response && !p.isotopeStudy) === openResponse &&
               (!openResponse || (p.edits[0].state.chem.drive.wave?.kind ?? null) === waveEntry) &&
+              (!openResponse ||
+                entryCurve === 'current' ||
+                (p.edits[0].state.chem.drive.curve ?? 'legacy') === entryCurve) &&
               (!isChemScene(starter) ||
                 LiveChemistryLab.timedPause(p.edits[0].state) === pauseAt) &&
               (isChemScene(starter)
@@ -379,8 +391,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
                 : p.edits.at(-1).state.bodies.some(D.macro.isBody)),
           );
     if (at >= 0) index = at;
-    else if (openResponse) index = pages.push(responsePage(starter, waveEntry)) - 1;
-    else {
+    else if (openResponse) {
+      const page = responsePage(starter, waveEntry, entryCurve);
+      if (requestedPoint) LiveResponseLab.openPoint(page, requestedPoint.key);
+      index = pages.push(page) - 1;
+    } else {
       const name = (pages.length ? nextName() : '场景 01') + ' · ' + starters[starter][0];
       const p = N.page(
         name,
@@ -420,6 +435,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       url.searchParams.delete('study');
       url.searchParams.delete('spin');
       url.searchParams.delete('wave');
+      url.searchParams.delete('curve');
+      url.searchParams.delete('point');
       url.searchParams.delete('fresh');
       history.replaceState(history.state, '', url);
     }

@@ -430,6 +430,15 @@ const LiveNotebook = (() => {
     };
   }
   function validate(p, defer = null) {
+    if (p && Object.hasOwn(p, 'referenceCurve')) {
+      const law = D.chemistry.Motion.Response.law;
+      if (
+        p.referenceCurve !== 'legacy' &&
+        !law.valid('n2', p.referenceCurve) &&
+        !law.valid('ch2', p.referenceCurve)
+      )
+        throw Error('无效的场景对照模型');
+    }
     const fail = () => {
       throw Error('场景数据不完整或格式不符');
     };
@@ -913,7 +922,11 @@ const LiveNotebook = (() => {
     const state = !tape.page.isotopeStudy && responseAt(w);
     if (state)
       rows.unshift(
-        '电子响应 · 第 ' +
+        '电子响应 · ' +
+          (state.surface.curve
+            ? D.chemistry.Motion.Response.law.titles[state.surface.curve] + ' · '
+            : '') +
+          '第 ' +
           w.frame +
           ' 步，永久偶极 ' +
           fmt(Math.hypot(...state.permanent), 6) +
@@ -921,7 +934,18 @@ const LiveNotebook = (() => {
           fmt(Math.hypot(...state.induced), 6) +
           ' D，平均极化率 ' +
           fmt(state.tensorMean, 6) +
-          ' Å³。外场能量 ' +
+          ' Å³。' +
+          (state.surface.type === 'n2'
+            ? '轴向 / 横向 ' +
+              fmt(state.surface.parallel, 6) +
+              ' / ' +
+              fmt(state.surface.transverse, 6) +
+              ' Å³。'
+            : '') +
+          (D.chemistry.Motion.Response.law.mixed(state.surface.curve)
+            ? '非受限参考含自旋污染。'
+            : '') +
+          '外场能量 ' +
           state.energy.toExponential(5) +
           ' eV。' +
           (state.wave

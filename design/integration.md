@@ -8,6 +8,7 @@
 
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
+| 电子响应对照 | `POST /v1/reference` | `world_reference` | 在相同初态和电场下分别积分两种参考方法，逐帧输出偶极、张量、受力和位置差 |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |
 | 宏观力学 | `POST /v1/macro` | `world_macro` | 逐帧输出球心运动、动量、非接触合力、弹簧力、接触冲量、系统能量与仪器事件 |
 | 跨物质学习、光谱校准与同位素 | `POST /v1/isotope` | `world_isotope` | 留出整个分子式，迁移受力参数，比较振动、气体热力学、三轴电场响应和双缸行程 |
@@ -35,6 +36,42 @@
 ```
 
 工作流文件本身是一份[草稿对象](contracts/workflow.schema.json)。提交运行时在外层加 `workflow` 字段。版本号是玩家的流程版本，`format` 决定怎样解析。契约不接受脚本、任意网址、文件路径字段或额外命令。问句只作文本处理。字段的合法性和节点之间的先后关系都需要验证。
+
+### 改变参考方法的对照实验 · 1.23 起
+
+可直接给 `world_reference` 或 `POST /v1/reference` 传入一份[示例请求](../examples/World-Lab-v0.31-request.json)。只填 `molecule` 即可取当前模型与对照模型的初始读数。两组共享初态和外场，随后各自逐步积分。A 为第一项，B 为第二项，均使用同一套受力代码。
+
+```json
+{
+  "molecule": "n2",
+  "a": "n2-qz",
+  "b": "n2-limit",
+  "geometry": {"bohr": 2.16},
+  "field": [0.012, -0.004, 0.016],
+  "wave": {"kind": "cosine", "durationFs": 12},
+  "steps": 240,
+  "every": 10
+}
+```
+
+| 输入 | 取值与含义 |
+| --- | --- |
+| `molecule` | `ch2` 或 `n2`。CH₂ 采用单重态模型。 |
+| `a`、`b` | CH₂ 默认 `ch2-raw-u` 和 `ch2-pure-u`。`raw` 表示 DZ 原始 CCSD(T)，`core` 表示分别按平均键长和键角作全电子修正的诊断模型，`cas` 表示单重态 CASSCF，`pure` 表示带受限迁移校准的单重态。末尾 `r` 或 `u` 分别使用受限起点或非受限起点。N₂ 默认 `legacy` 和 `n2-core`，另可选 `n2-tz`、`n2-qz`、`n2-lang` 和 `n2-limit`。`n2-core` 在两个方向分别外推并加上 MP2 芯层修正，不用均值标签。两种分子均可用 `legacy` 重现 v0.30。 |
+| `geometry` | 省略时沿用工作台起始位置及速度。填写时按工作台的几何干预规则清零速度。N₂ 填 `bohr`（1.68–2.67 a₀），CH₂ 必须合填 `r1`、`r2`（各 1–1.21 Å）和 `angle`（90–114°）。允许操作范围大于标定范围，读取每帧的 `within`。 |
+| `field`、`wave` | 场的三轴分量各为 −0.02 至 0.02 V/Å。省略波形时为恒定场。余弦 `cosine` 或单次脉冲 `pulse` 的 `durationFs` 为 2–200 fs，步进 0.1 fs。 |
+| `steps`、`every` | 0–600 步，每步 0.1 fs。每 1–600 步记录一次，始末帧必存。稀疏采样只改变输出。 |
+
+返回 `world-lab/reference-1`。`rows[i].a` 和 `.b` 中 `forces` 与 `energy` 仅指电场力和场能。`position` 与 `velocity` 同时受键势等内力和外场影响。`seedS2` 是同几何下的 UHF 起始行列式估计，只在适用区间内提供。`positionRms` 和 `forceRms` 对原子求矢量均方根。`permanentGap`、`inducedGap` 为两种偶极矢量之差的模，`energyChange` 为 B 减 A。初帧只改变参考方法，运动后差值也含两组构型分离的影响。组别与页面上下位置无关。
+
+```sh
+node -e "const a=require('./design/interfaces.cjs'),q=require('./examples/World-Lab-v0.31-request.json'); console.log(a.call('world_reference',q).rows.at(-1))"
+npm run check:reference
+```
+
+网页导出的双轨迹 JSON 同时包含 `version` 和 `page`，支持重新导入。用 `npm run check:reference -- --file 双轨迹.json` 可从时间轴重算并逐帧核对所有测量。接口返回纯数值结果，适合分析和 `node scripts/check-field.cjs 文件路径` 复验。接口与网页均不向求解器传递文献表或留出标签。
+
+沿用下节的 `world_isotope` 请求时，也可在 `probe.adaptive=true` 下传入 `probe.curve`。填写与分子匹配的新模型名，省略即保留原有响应。选项只作用于实时响应和相应场力。`fixed` 单点、学习模型和同位素校准保留原有方法。更多例子见[实验与证据](../docs/lab-0.31.md)。
 
 ### 实时电子响应 · 1.22 起
 

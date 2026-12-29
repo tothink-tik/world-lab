@@ -5,10 +5,35 @@ const LiveResponseLab = (() => {
   const node = typeof module === 'object' && module.exports;
   const D = node ? require('./live-dynamics.js') : LiveDynamics;
   const N = node ? require('./live-notebook.js') : LiveNotebook;
+  const checks = node ? require('./live-reference-checks.js') : LiveReferenceChecks;
   const Q = D.chemistry,
     M = Q.Motion,
     R = M.Response;
   const bohr = 0.529177210544;
+  // Evaluation-only literature geometries. Sources, precision, orientation
+  // and the conversion from mean / anisotropy are in docs/lab-0.31.md.
+  // The solver, its fit and the field integrator never read this array.
+  const external = Object.freeze([
+    Object.freeze({
+      id: 'hh',
+      r: 1.0976,
+      title: 'Hait 与 Head-Gordon',
+      url: 'https://doi.org/10.18710/KLQVOK',
+      parallel: 2.184,
+      transverse: 1.506,
+    }),
+    Object.freeze({
+      id: 'hr46',
+      r: 1.10977844,
+      title: 'Zhu 与 Xu · HR46',
+      url: 'https://doi.org/10.1021/acs.jctc.3c00025.s001',
+      parallel: 1.7513 + (2 * 0.7012) / 3,
+      transverse: 1.7513 - 0.7012 / 3,
+      tz: Object.freeze([2.2329583713, 1.5246354502]),
+      qz: Object.freeze([2.2274014447, 1.5240797577]),
+    }),
+  ]);
+  const dipoleReference = Object.freeze({ restricted: 0.6651 * 2.541746473, unrestricted: 1.4942 });
   const xyz = ['x', 'y', 'z'];
   const coords = (a) => xyz.map((k) => a[k]);
   const add = (a, b) => a.map((x, i) => x + b[i]);
@@ -82,7 +107,7 @@ const LiveResponseLab = (() => {
   }
   // Connect an existing specimen without changing its mechanics, spin
   // controls elsewhere in the notebook, orientation, velocities or IDs.
-  function connect(w, ids, field = initialField) {
+  function connect(w, ids, field = initialField, choice = 'legacy') {
     if (w.chem?.drive) throw Error('请先断开原有外场');
     const atoms = ids?.map((id) => D.byId(w, id));
     if (!atoms?.length || !atoms.every((a) => a && Q.isAtom(a)))
@@ -97,7 +122,9 @@ const LiveResponseLab = (() => {
     if (shape === 'local' || links.length !== atoms.length - 1)
       throw Error('此入口需要已成键的 CH₂ 或 N₂。其他分子可从同位素页开启电子态分析。');
     const ref = atoms.map(coords);
-    const anchor = R.anchor({ ids, kinds, method, spin: 1, links }, ref);
+    const selected = choice === 'current' ? R.law.options[shape][0] : choice;
+    const basis = selected === 'legacy' ? {} : { curve: selected };
+    const anchor = R.anchor({ ids, kinds, method, spin: 1, links, ...basis }, ref);
     M.configure(w, {
       ids,
       kinds,
@@ -109,9 +136,10 @@ const LiveResponseLab = (() => {
       method,
       field,
       response: 'adiabatic-1',
+      ...basis,
     });
   }
-  function page(key, name) {
+  function page(key, name, choice = 'legacy') {
     const nitrogen = key === 'nitrogen';
     if (!nitrogen && key !== 'methylene') throw Error('未知实时响应初态');
     const w = D.blank();
@@ -143,6 +171,8 @@ const LiveResponseLab = (() => {
     connect(
       w,
       atoms.map((a) => a.id),
+      initialField,
+      choice,
     );
     const title = nitrogen ? 'N₂ · 核间距与极化率' : 'CH₂ · 单重态偶极';
     const p = N.page(name ? name + ' · ' + title : title, w);
@@ -215,8 +245,221 @@ const LiveResponseLab = (() => {
     if (!M.valid(w, copy)) throw Error('当前构型无法启用所选电子响应');
     w.chem.drive = copy;
   }
+  function align(w, direction) {
+    const g = geometry(w),
+      d = w.chem?.drive;
+    if (g?.type !== 'n2' || d.target || !['parallel', 'transverse'].includes(direction))
+      throw Error('仅支持单个已连接的 N₂ 分子');
+    const n = unit(sub(coords(g.atoms[1]), coords(g.atoms[0])));
+    // Preserve the requested direction exactly, including an oblique rotor.
+    const ref = Math.abs(n[2]) < 0.8 ? z : x;
+    const v =
+      direction === 'parallel'
+        ? n
+        : unit(
+            sub(
+              ref,
+              mul(
+                n,
+                ref.reduce((s, y, i) => s + y * n[i], 0),
+              ),
+            ),
+          );
+    M.retune(w, mul(v, Math.min(0.02, norm(d.field) || 0.02)));
+  }
+  function curve(w, value) {
+    const d = w.chem?.drive;
+    if (!d || d.target || !M.bound(w, d)) throw Error('请选择已连接的单个分子');
+    const type = R.flavour(d);
+    if (!['n2', 'ch2'].includes(type) || (value !== 'legacy' && !R.law.valid(type, value)))
+      throw Error('参考方法不适用于当前分子');
+    const copy = structuredClone(d);
+    copy.response = 'adiabatic-1';
+    if (value === 'legacy') delete copy.curve;
+    else copy.curve = value;
+    // Recompute only the frozen fallback for the *original* coordinates.
+    // No edits to nuclear velocities, orientation or the phase origin.
+    const p = R.anchor(copy, copy.ref);
+    copy.tensor = p.tensor;
+    copy.permanent = p.permanent;
+    copy.q = M.effective(
+      copy.ref,
+      p.permanent,
+      copy.ids.map(() => 0),
+    );
+    copy.start = w.frame;
+    if (!M.valid(w, copy)) throw Error('参考方法与已有初态不兼容');
+    w.chem.drive = copy;
+  }
+  const pairGap = (a, b) => norm(sub(a, b));
+  const close = (a, b) => Math.abs(a - b) < 1e-7;
+  function testInputs(type) {
+    // The only writable values here are coordinates, never observables.
+    if (type === 'ch2')
+      return checks.ch2.map(({ key, r1, r2, angle }) => ({ key, geometry: { r1, r2, angle } }));
+    if (type === 'n2')
+      return checks.n2.map(({ r }) => ({ key: r.toFixed(3), geometry: { bohr: r } }));
+    throw Error('未知分子');
+  }
+  // A link selects coordinates only. Neither an observed number nor a
+  // precomputed trajectory is copied into a notebook. A WeakMap keeps
+  // the one-time expansion out of the saved or imported experiment.
+  const openings = new WeakMap();
+  function point(type, key) {
+    if (!key || !['n2', 'ch2'].includes(type)) return null;
+    const input = testInputs(type).find((v) => v.key === key);
+    if (input) return input;
+    const source = type === 'n2' && external.find((v) => v.id === key);
+    return source ? { key, geometry: { bohr: source.r / bohr } } : null;
+  }
+  function openPoint(page, key) {
+    const w = page.edits?.[0]?.state;
+    if (!w || w.frame !== 0 || page.frame !== 0 || page.end !== 0 || page.edits.length !== 1)
+      return false;
+    const item = point(geometry(w)?.type, key);
+    if (!item) return false;
+    setGeometry(w, item.geometry);
+    page.running = false;
+    openings.set(page, key);
+    return true;
+  }
+  function takePoint(page) {
+    const key = openings.get(page);
+    openings.delete(page);
+    return key;
+  }
+  // Evaluation-only data is kept out of the equation of motion. The same
+  // pose, not a nearby equilibrium or rounded distance, is required here.
+  function comparison(g) {
+    if (!g) return null;
+    if (g.type === 'n2') {
+      if (!Number.isFinite(g.bohr) || g.bohr < 1.75 - 1e-10 || g.bohr > 2.6 + 1e-10) return null;
+      const ref = checks.n2.find((p) => close(p.r, g.bohr));
+      const out = {
+        type: 'n2',
+        reference: ref
+          ? {
+              r: ref.r,
+              tz: [...ref.tz],
+              qz: [...ref.qz],
+              split: ref.split,
+              core: [...ref.core],
+              increment: [...ref.increment],
+            }
+          : null,
+      };
+      for (const mode of ['tz', 'qz', 'lang', 'limit', 'core', 'legacy']) {
+        const p = R.nitrogen(g.bohr * bohr, mode === 'legacy' ? undefined : 'n2-' + mode);
+        out[mode] = [p.parallel, p.transverse];
+      }
+      out.mean = nitrogenReference(g.bohr);
+      // A difference of two models throughout the scan. Compare to the
+      // actual held-out trace only at its three exact geometries.
+      const trace = (v) => (v[0] + 2 * v[1]) / 3;
+      out.meanGap = trace(out.core) - trace(out.limit);
+      out.coreMeanError = out.mean ? trace(out.core) - out.mean.mean : null;
+      // Recombine only where *both* the published trace and the
+      // calculated anisotropy are held out. No fitted mean as a label.
+      if (out.reference && out.mean) {
+        const mean = out.mean.mean;
+        out.reference.limit = [mean + (2 * ref.split) / 3, mean - ref.split / 3];
+      }
+      out.external = external.find((point) => close(point.r / bohr, g.bohr)) ?? null;
+      // These extra calculations were performed after selecting the
+      // response. Keep their residuals separate from the ten grid tests.
+      if (out.external) {
+        const control = checks.sources?.[out.external.id];
+        if (control && close(control.bohr, g.bohr)) out.direct = structuredClone(control);
+      }
+      return out;
+    }
+    if (g.type !== 'ch2') return null;
+    const s = R.law.spin(g.r1, g.r2, g.angle);
+    if (!s) return null;
+    const hi = Math.max(g.r1, g.r2),
+      lo = Math.min(g.r1, g.r2);
+    const ref = checks.ch2.find(
+      (p) => close(hi, p.r1) && close(lo, p.r2) && close(g.angle, p.angle),
+    );
+    const reference = ref
+      ? {
+          key: ref.key,
+          ...(ref.core ? { core: [...ref.core] } : {}),
+          ...Object.fromEntries(
+            ['r', 'u', 'sr', 'su', 'tz'].map((k) => [
+              k,
+              [ref[k][0], g.r1 < g.r2 ? -ref[k][1] : ref[k][1]],
+            ]),
+          ),
+        }
+      : null;
+    return {
+      type: 'ch2',
+      ...s,
+      reference,
+      rawGap: pairGap(s.r, s.u),
+      coreGap: pairGap(s.cr, s.cu),
+      pureGap: pairGap(s.sr, s.su),
+      calibratedGap: pairGap(s.mr, s.mu),
+    };
+  }
+  function scanColumns(g, value) {
+    if (!value) return {};
+    const m = comparison(g);
+    const record = { response_curve: value };
+    if (g.type === 'n2') {
+      const split = m?.reference?.split;
+      record.core_minus_lang_fit_A3 = m?.meanGap ?? '';
+      record.core_minus_lang_check_A3 = m?.coreMeanError ?? '';
+      record.limit_split_check_A3 = split ?? '';
+      record.limit_split_error_A3 = split == null ? '' : m.limit[0] - m.limit[1] - split;
+      for (const k of ['tz', 'qz', 'lang', 'limit', 'core', 'legacy']) {
+        const label = m?.reference?.[k];
+        for (const [i, prefix] of ['parallel', 'transverse'].entries()) {
+          const pred = m?.[k]?.[i];
+          record[k + '_' + prefix + '_A3'] = pred ?? '';
+          if (k === 'tz' || k === 'qz' || k === 'limit' || k === 'core') {
+            record[k + '_check_' + prefix + '_A3'] = label?.[i] ?? '';
+            record[k + '_error_' + prefix + '_A3'] = label ? pred - label[i] : '';
+          }
+        }
+      }
+    } else {
+      for (const k of ['r', 'u', 'sr', 'su', 'mr', 'mu', 'cr', 'cu']) {
+        record[k + '_bisector_D'] = m?.[k]?.[0] ?? '';
+        record[k + '_lateral_D'] = m?.[k]?.[1] ?? '';
+      }
+      record.uhf_seed_s2 = m?.s2 ?? '';
+      record.raw_gap_D = m?.rawGap ?? '';
+      record.core_gap_D = m?.coreGap ?? '';
+      record.singlet_gap_D = m?.pureGap ?? '';
+      record.transfer_gap_D = m?.calibratedGap ?? '';
+    }
+    return record;
+  }
   // Frozen-coordinate interventions on a private copy. No trajectory or
   // camera edits are made. Keep the actual lab axis and current field.
+  // Fixed geometry path and fixed instantaneous field. Integrate only
+  // the generalized external force, independently of the energy column.
+  // Composite Simpson on even endpoints; integrate a local quadratic
+  // over the remaining half-panel at odd endpoints.
+  function auditWork(rows) {
+    const n = rows[0].model === 'n2';
+    const q = rows.map((r) => (n ? r.radial_force_eV_A : r.bend_torque_eV_rad));
+    const step = n ? 0.01 * bohr : (0.2 * Math.PI) / 180;
+    let pairs = 0;
+    for (const [i, t] of rows.entries()) {
+      let partial = 0;
+      if (i && i % 2 === 0) pairs += (step * (q[i - 2] + 4 * q[i - 1] + q[i])) / 3;
+      if (i % 2)
+        partial =
+          (step * (i === 1 ? 5 * q[0] + 8 * q[1] - q[2] : -q[i - 2] + 8 * q[i - 1] + 5 * q[i])) /
+          12;
+      t.field_work_eV = pairs + partial;
+      t.field_energy_drop_eV = rows[0].energy_eV - t.energy_eV;
+      t.field_work_residual_eV = t.field_work_eV - t.field_energy_drop_eV;
+    }
+  }
   function sweep(w) {
     const d = w.chem?.drive;
     if (!d?.response || d.target || !geometry(w)) throw Error('请先开启当前分子的实时响应');
@@ -278,8 +521,10 @@ const LiveResponseLab = (() => {
         peak_force_eV_A: r.peak,
         gap_eV: e.gap,
         in_domain: +s.within,
+        ...scanColumns(geometry(copy), d.curve),
       });
     }
+    if (d.curve) auditWork(rows);
     return rows;
   }
   function sweepCSV(rows) {
@@ -288,6 +533,17 @@ const LiveResponseLab = (() => {
   }
   return {
     page,
+    external,
+    dipoleReference,
+    bohr,
+    curve,
+    align,
+    comparison,
+    testInputs,
+    point,
+    openPoint,
+    takePoint,
+    scanColumns,
     geometry,
     setGeometry,
     profile,

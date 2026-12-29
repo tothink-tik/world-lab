@@ -13,6 +13,7 @@ function createResponseView(api, ui, draft) {
     v !== 0 && Math.abs(v) < 10 ** -digits ? v.toExponential(2) : v.toFixed(digits);
   const drive = () => !pg().isotopeStudy && now().chem?.drive;
   const isN = drive()?.kinds?.join('') === 'nn';
+  const panel = createReferencePanel(ui, isN, drive, api);
   const axis = ['x', 'y', 'z'];
   const fieldLabel = ['X', 'Y', 'Z'];
   const scalar = (
@@ -38,6 +39,7 @@ function createResponseView(api, ui, draft) {
       <select data-x="lrArrow" aria-label="显示偶极方向"><option value="permanent">永久偶极</option><option value="induced">诱导偶极</option><option value="off">隐藏偶极</option></select></div>
     <div class="lr-title"><span data-x="lrChange"></span><button data-run="lr-density">查看密度差</button></div>
     <div data-x="lrStats"></div>
+    ${panel.html()}
     <div class="lr-phase" data-x="lrPhase"></div>
     <div data-x="lrTrace"></div>
     <div class="lr-title"><b>${isN ? '核间距 · a₀' : 'C–H 长度 · Å  /  键角 · °'}</b><button data-run="lr-free">释放</button></div>
@@ -72,8 +74,8 @@ function createResponseView(api, ui, draft) {
     <details data-x="lrDetails"><summary>布居、电荷与受力</summary><div data-x="lrDensity"></div></details>
     <details><summary>算法与适用范围</summary><p>${
       isN
-        ? '均值采用 Lang 等人的固定核数据（CC BY 4.0），排除三处核间距后用其余 24 点拟合。训练范围为 1.80–2.55 a₀。方向差由有限场单独估算。<a href="https://doi.org/10.5281/zenodo.22662189" target="_blank" rel="noopener noreferrer">数据与许可 ↗</a>'
-        : '单重态偶极来自受限 CCSD(T) 有限场样本，极化张量来自 MP2。拟合区为平均键长 1.060–1.150 Å、两键差不超过 0.070 Å、键角 96–108°。超出后过渡到局部模型。<a href="https://www.lct.jussieu.fr/pagesperso/toulouse/publications/TraTouGin-JCP-22.pdf#page=4" target="_blank" rel="noopener noreferrer">文献对照 ↗</a>'
+        ? 'TZ 和 QZ 在 8 个核间距上按相同基组分别拟合两个分量。文献模式采用 Lang 等人的固定核均值（CC BY 4.0，24 点，1.80–2.55 a₀）。方向差可选 QZ 或分步外推。外推只处理冻结芯层的价电子相关，仍有基组误差。<a href="https://doi.org/10.5281/zenodo.22662189" target="_blank" rel="noopener noreferrer">数据与许可 ↗</a>'
+        : '两种起点在 39 个构型上分别求解。纯态保留各自的 CASSCF 响应。校准项通过 14 个构型向受限 CCSD(T) 迁移，叠加中心基组修正。极化张量来自 MP2。拟合区为平均键长 1.060–1.150 Å、两键差不超过 0.070 Å、键角 96–108°。超出后过渡到局部模型。<a href="https://www.lct.jussieu.fr/pagesperso/toulouse/publications/TraTouGin-JCP-22.pdf#page=4" target="_blank" rel="noopener noreferrer">文献对照 ↗</a>'
     }</p>
       <p>轨道按当前坐标和电场做紧束缚求解。‖ΔP‖ 是有场和零场价电子密度矩阵之差的 Frobenius 范数。外场力来自响应能的梯度。固定模式沿用加场时的电荷和张量，仍随分子转动。曲线展示最近 160 步，改变条件会另起对照。</p>
       <p>交变场从正峰开始，按余弦反向。单脉冲按正弦平方从零升到峰值，再回到零。周期或脉宽为 2–200 fs。切换波形或更改时长从当前步重算相位，调整峰值保留相位。暂停时场随模拟时间一起停止。</p>
@@ -89,19 +91,51 @@ function createResponseView(api, ui, draft) {
     pause();
     const rows = L.sweep(now());
     scan = { rows, frame: now().frame, drive: drive() };
-    const property = isN ? 'alpha_A3' : 'permanent_D';
-    const series = rows.map((r) => r[property]);
-    const lo = Math.min(...series),
-      hi = Math.max(...series);
-    const curve = series.map((v, i) => [
-      8 + (254 * i) / (series.length - 1),
-      41 - (34 * (v - lo)) / Math.max(1e-9, hi - lo),
-    ]);
-    const coords = curve.map((p) => p.map((x) => x.toFixed(2)).join(',')).join(' ');
-    const held = isN
-      ? [0, 32, 85]
-          .map((i) => `<circle cx="${curve[i][0]}" cy="${curve[i][1]}" r="3" fill="#ffcc85"/>`)
-          .join('')
+    const activeBasis = drive().curve;
+    const tensor = ['n2-tz', 'n2-qz', 'n2-core'].includes(activeBasis)
+      ? activeBasis.slice(3)
+      : null;
+    const showError = (v) => (v === '' ? '—' : v.toExponential(2));
+    const combined =
+      activeBasis === 'n2-limit'
+        ? '<table class="lr-holdout" aria-label="外推方向留出差值"><thead><tr><th>R / a₀</th><th>轴向差</th><th>横向差</th><th>各向异性差</th></tr></thead><tbody>' +
+          rows
+            .filter((t) => t.limit_split_check_A3 !== '')
+            .map(
+              (t) =>
+                '<tr><td>' +
+                t.R_bohr.toFixed(3) +
+                '</td><td>' +
+                showError(t.limit_error_parallel_A3) +
+                '</td><td>' +
+                showError(t.limit_error_transverse_A3) +
+                '</td><td>' +
+                showError(t.limit_split_error_A3) +
+                '</td></tr>',
+            )
+            .join('') +
+          '</tbody></table><p>单位 Å³。各向异性取轴向减横向。10 处可核对方向差，3 处同时有留出的文献均值，可以重建两个分量。其余位置用 — 表示。</p>'
+        : '';
+    const comparison = tensor
+      ? '<table class="lr-holdout" aria-label="核间距方向留出差值"><thead><tr><th>R / a₀</th><th>Δ轴向</th><th>Δ横向</th></tr></thead><tbody>' +
+        rows
+          .filter((t) => t[tensor + '_check_parallel_A3'] !== '')
+          .map(
+            (t) =>
+              '<tr><td>' +
+              t.R_bohr.toFixed(3) +
+              '</td><td>' +
+              t[tensor + '_error_parallel_A3'].toExponential(2) +
+              '</td><td>' +
+              t[tensor + '_error_transverse_A3'].toExponential(2) +
+              '</td></tr>',
+          )
+          .join('') +
+        '</tbody></table><p>单位 Å³。两列均为预测减' +
+        (tensor === 'core'
+          ? '含芯层修正的双向外推复算。没有使用文献均值。'
+          : '同基组 ' + tensor.toUpperCase() + ' 有限场复算。') +
+        '</p>'
       : '';
     const review = isN
       ? '<table class="lr-holdout" aria-label="核间距留出对照"><thead><tr><th>R / a₀</th><th>预测</th><th>文献</th><th>差值</th></tr></thead><tbody>' +
@@ -129,10 +163,13 @@ function createResponseView(api, ui, draft) {
         ) + '<p>正值表示外场倾向于增大键角，负值倾向于减小键角。实际运动还受内力和初速度影响。</p>';
     put(
       'lrSweep',
-      `<div class="lr-plot"><svg viewBox="0 0 270 48" role="img" aria-label="${isN ? '平均极化率对核间距' : '永久偶极对键角'}"><path d="M8 6 H262 M8 24 H262 M8 41 H262" stroke="#2b4355" stroke-dasharray="3 3"/>
-      <polyline points="${coords}" fill="none" stroke="#70d3fe" stroke-width="1.7"/>${held}</svg>
-      <div><span>${isN ? '1.75 → 2.60 a₀' : '96 → 108°'}</span><span>${lo.toFixed(5)} – ${hi.toFixed(5)} ${isN ? 'Å³' : 'D'}</span></div></div>
-      <p>第 ${scan.frame} 步固定瞬时电场和取向，${isN ? '只改核间距。橙点为留出位置。' : '保持两条键长，只改键角。'}扫描结果保留到下次干预。</p>${review}`,
+      `<div class="lr-scan-plot"></div><p>第 ${scan.frame} 步固定瞬时场和方向，${isN ? '只改核间距' : '保持键长，只改键角'}。选点后可应用到当前页。</p>${combined}${comparison || review}`,
+    );
+    const activeScan = scan;
+    panel.plot(
+      el('lrSweep').querySelector('.lr-scan-plot'),
+      rows,
+      () => scan === activeScan && now().frame === scan.frame && drive() === scan.drive,
     );
     button('lr-scan-save').hidden = false;
   }
@@ -162,6 +199,7 @@ function createResponseView(api, ui, draft) {
   function mount() {
     opt.liveVector = draft.liveVector ?? (isN ? 'induced' : 'permanent');
     if (!el('lrMode')) return;
+    panel.bind();
     el('lrArrow').value = opt.liveVector;
     el('lrArrow').onchange = (e) => {
       opt.liveVector = draft.liveVector = e.target.value;
@@ -281,9 +319,11 @@ function createResponseView(api, ui, draft) {
       );
     }
     if (Object.keys(L.paper).every((k) => Math.abs(g[k] - L.paper[k]) < 0.000001)) {
-      const ref = 0.6651 * 2.541746473;
+      const mixed = LiveReference.mixed(drive()?.curve);
+      const ref = mixed ? L.dipoleReference.unrestricted : L.dipoleReference.restricted;
       return (
-        row('同构型 CCSD(T)/CBS · D', ref.toFixed(5)) + row('预测 − 文献 · D', (m - ref).toFixed(6))
+        row(mixed ? '非受限 CCSD(T)/CBS · D' : '受限 CCSD(T)/CBS · D', ref.toFixed(mixed ? 4 : 5)) +
+        row('预测 − 文献 · D', (m - ref).toFixed(6))
       );
     }
     return '';
@@ -305,6 +345,7 @@ function createResponseView(api, ui, draft) {
       }
     }
     if (!active) {
+      panel.update(null);
       put('lrStep', '已断开');
       put('lrStats', '<p>原子或连接改变，已停止该分子的外场响应。可回到先前时刻继续。</p>');
       for (const k of ['lrFoot', 'lrTrace', 'lrDensity', 'lrSignal', 'lrPhase']) put(k, '');
@@ -325,6 +366,7 @@ function createResponseView(api, ui, draft) {
       <span>平均 ᾱ · Å³<b>${alpha.toFixed(5)}</b></span><span>诱导 Δμ · D<b>${reading(p, 5)}</b></span></div>`,
     );
     const trace = E.driveTrace(tape());
+    panel.update(g);
     waveDisplay(w, d, r, trace);
     const hasPlot = trace && (e || !isN);
     button('lr-save').disabled = !trace;
@@ -363,7 +405,9 @@ function createResponseView(api, ui, draft) {
         : s?.insideTrainingRange === false
           ? '<div class="lr-warn">端点外推 · 训练间距为 1.80–2.55 a₀</div>'
           : '') +
-        compare(g, m, alpha) +
+        (e && (!d.curve || !isN || ['n2-lang', 'n2-limit'].includes(d.curve))
+          ? compare(g, m, alpha)
+          : '') +
         (isN && s?.type === 'n2'
           ? row('α∥ / α⊥ · Å³', s.parallel.toFixed(5) + ' / ' + s.transverse.toFixed(5)) +
             row('沿键场力 · eV/Å', s.radial.toExponential(3))
@@ -409,10 +453,51 @@ function createResponseView(api, ui, draft) {
       draft.liveVector = group.ids.every((i) => LiveDynamics.byId(w, i).k === 'n')
         ? 'induced'
         : 'permanent';
-      api.changed('对所选分子加场', (world) => L.connect(world, group.ids));
+      api.changed('对所选分子加场', (world) =>
+        L.connect(world, group.ids, L.initialField, 'current'),
+      );
     } else if (k === 'lr-detach') api.changed('断开分子外场', (w) => M.configure(w, null));
     else if (k === 'lr-free') play();
-    else if (k === 'lr-scan') showScan();
+    else if (k === 'lr-axis' || k === 'lr-side') {
+      const axial = k === 'lr-axis';
+      adjustResponse(axial ? '按当前键轴设置外场' : '按当前横向设置外场', (w) =>
+        L.align(w, axial ? 'parallel' : 'transverse'),
+      );
+    } else if (k === 'lr-apply-fixture') {
+      const selected = L.testInputs(isN ? 'n2' : 'ch2').find(
+        (p) => p.key === el('lrFixture').value,
+      );
+      if (!selected) throw Error('找不到所选复验点');
+      pause();
+      adjustResponse('设置复验点 · ' + selected.key, (w) => L.setGeometry(w, selected.geometry));
+    } else if (k.startsWith('lr-external-')) {
+      const entry = L.external.find((p) => k === 'lr-external-' + p.id);
+      if (!entry) throw Error('找不到该文献构型');
+      pause();
+      adjustResponse('设置文献核间距 · ' + entry.title, (w) =>
+        L.setGeometry(w, { bohr: entry.r / L.bohr }),
+      );
+    } else if (['lr-mid', 'lr-match', 'lr-unequal', 'lr-swap'].includes(k)) {
+      pause();
+      const g = L.geometry(now());
+      const args =
+        k === 'lr-mid'
+          ? { bohr: 2.16 }
+          : k === 'lr-match'
+            ? { r1: 1.1089, r2: 1.1089, angle: 101.89 }
+            : k === 'lr-unequal'
+              ? {
+                  r1: 1.105 + 0.045 * 0.61 + 0.035 * 0.7,
+                  r2: 1.105 + 0.045 * 0.61 - 0.035 * 0.7,
+                  angle: 104.88,
+                }
+              : { r1: g.r2, r2: g.r1 };
+      adjustResponse(k === 'lr-swap' ? '交换两根键长' : '设置留出构型', (w) =>
+        L.setGeometry(w, args),
+      );
+    } else if (k === 'lr-scan') showScan();
+    else if (k === 'lr-export-pair') panel.download();
+    else if (k === 'lr-export-point') panel.savePoint();
     else if (k === 'lr-restart') program();
     else if (k === 'lr-scan-save' && scan)
       download(
@@ -430,7 +515,7 @@ function createResponseView(api, ui, draft) {
       pause();
       const args = isN
         ? { bohr: [1.75, 2.07, 2.6][Number(k.at(-1))] }
-        : k === 'lr-ref'
+        : k === 'lr-ref' || k === 'lr-papers'
           ? L.paper
           : { r1: 1.09, r2: 1.09, angle: 101.9444881395 };
       adjustResponse('指定分子构型', (w) => L.setGeometry(w, args));

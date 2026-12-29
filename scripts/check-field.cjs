@@ -152,7 +152,11 @@ function snapshot(s) {
     const a = s.dipole.weak.expanded,
       b = s.dipole.refined.half;
     same(s.dipole.refined.referenceS2, 0, '限制性参考自旋', 1e-9);
-    same(s.field.momentS2, 0, '当前参考自旋', 1e-9);
+    const live = s.field.live?.surface;
+    if (['ch2-raw-u', 'ch2-core-u'].includes(live?.curve) && live.within) {
+      assert.ok(live.seedS2 > 0 && live.seedS2 < 2);
+      same(s.field.momentS2, live.seedS2, 'UHF 起始参考自旋', 1e-9);
+    } else same(s.field.momentS2, 0, '当前参考自旋', 1e-9);
     same(b.step, a.step / 2, '半步长', 1e-12);
     same(s.dipole.refined.delta, hypot(...a.vector.map((x, i) => x - b.vector[i])), '步长差');
     for (const j of [0, 1, 2])
@@ -335,6 +339,8 @@ function parseCSV(text) {
 function verifyLive(group, field, mu, induced) {
   const r = group[0];
   assert.equal(r.response_model, 'adiabatic-1', '实时响应版本');
+  if (Object.hasOwn(r, 'response_curve'))
+    assert.ok(curves[r.surface]?.includes(r.response_curve), '轨迹响应与分子不匹配');
   assert.ok(['ch2', 'n2', 'local'].includes(r.surface), '响应面');
   assert.ok(['0', '1'].includes(r.in_domain ?? r.in_fit_box), '适用域标志');
   const n = group.reduce((s, a) => s + { h: 1, c: 4, n: 5, o: 6 }[a.element], 0);
@@ -522,7 +528,15 @@ function checkMotion(rows) {
     'atom_id',
     'element',
     ...(x === 'instantaneous'
-      ? ['response_model', 'surface', 'multiplicity', 'hopping', 'bond_scale', 'valence_e']
+      ? [
+          'response_model',
+          'response_curve',
+          'surface',
+          'multiplicity',
+          'hopping',
+          'bond_scale',
+          'valence_e',
+        ]
       : ['effective_charge_e']),
   ];
   const shared = [
@@ -650,7 +664,15 @@ function checkRegions(rows) {
       'wave_origin',
       'duration_fs',
       ...(b.tensor_source === 'instantaneous'
-        ? ['response_model', 'surface', 'multiplicity', 'hopping', 'bond_scale', 'valence_e']
+        ? [
+            'response_model',
+            'response_curve',
+            'surface',
+            'multiplicity',
+            'hopping',
+            'bond_scale',
+            'valence_e',
+          ]
         : ['effective_charge_e']),
     ])
       assert.equal(a[key], b[key], '两组参数或帧号不一致');
@@ -666,20 +688,207 @@ function checkRegions(rows) {
   }
   return { kind: '双组受力轨迹', count: result.count, target };
 }
+const curves = {
+  n2: ['n2-tz', 'n2-qz', 'n2-lang', 'n2-limit', 'n2-core'],
+  ch2: [
+    'ch2-raw-r',
+    'ch2-raw-u',
+    'ch2-cas-r',
+    'ch2-cas-u',
+    'ch2-pure-r',
+    'ch2-pure-u',
+    'ch2-core-r',
+    'ch2-core-u',
+  ],
+};
+function checkReferenceRow(r, first) {
+  assert.equal(r.response_curve, first.response_curve, '扫描中途更换响应模型');
+  if (!Object.hasOwn(r, 'response_curve')) {
+    assert.ok(!('raw_gap_D' in r || 'tz_parallel_A3' in r), '缺少参考模型名');
+    return;
+  }
+  assert.ok(curves[r.model]?.includes(r.response_curve), '模型和分子不匹配');
+  if (r.model === 'n2') {
+    const selected = r.response_curve.slice(3);
+    const haveSplit = [1.75, 1.81, 1.92, 2.04, 2.07, 2.16, 2.29, 2.41, 2.55, 2.6].includes(
+      +r.R_bohr,
+    );
+    const haveMean = [1.75, 2.07, 2.6].includes(+r.R_bohr);
+    const trace = (k) => (+r[k + '_parallel_A3'] + 2 * r[k + '_transverse_A3']) / 3;
+    same(r.core_minus_lang_fit_A3, trace('core') - trace('limit'), '芯层和文献曲线均值差', 1e-10);
+    if (haveMean)
+      same(r.core_minus_lang_check_A3, trace('core') - r.reference_A3, '芯层与留出均值差', 1e-10);
+    else assert.equal(r.core_minus_lang_check_A3, '', '无参考处不可计算留出误差');
+    if (haveSplit) {
+      assert.ok(num(r.limit_split_check_A3, '留出方向差') > 0);
+      same(
+        r.limit_split_error_A3,
+        r.limit_parallel_A3 - r.limit_transverse_A3 - r.limit_split_check_A3,
+        '外推方向差误差',
+        1e-10,
+      );
+    } else {
+      assert.equal(r.limit_split_check_A3, '', '非留出点出现方向差参考');
+      assert.equal(r.limit_split_error_A3, '', '非留出点出现方向差误差');
+    }
+    for (const prefix of ['parallel', 'transverse']) {
+      for (const k of ['tz', 'qz', 'lang', 'limit', 'core', 'legacy']) {
+        const v = num(r[k + '_' + prefix + '_A3'], '方向分量');
+        assert.ok(v > 0, '非正极化率');
+        if (k === selected) same(r[prefix + '_A3'], v, '当前参考张量', 1e-9);
+        if (k === 'tz' || k === 'qz' || k === 'limit' || k === 'core') {
+          const have = k === 'limit' ? haveSplit && haveMean : haveSplit;
+          const ref = r[k + '_check_' + prefix + '_A3'],
+            delta = r[k + '_error_' + prefix + '_A3'];
+          if (have) {
+            assert.ok(num(ref, '同级留出分量') > 0);
+            same(delta, v - ref, '同级分量偏差', 1e-10);
+            if (k === 'limit') {
+              const factor = prefix === 'parallel' ? 2 : -1;
+              same(
+                ref,
+                +r.reference_A3 + (factor * r.limit_split_check_A3) / 3,
+                '组合留出参考',
+                1e-10,
+              );
+            }
+          } else {
+            assert.equal(ref, '', '非留出点出现方向参考');
+            assert.equal(delta, '', '非留出点出现方向误差');
+          }
+        }
+      }
+    }
+    same(
+      r.lang_parallel_A3 - r.lang_transverse_A3,
+      r.qz_parallel_A3 - r.qz_transverse_A3,
+      '均值替换不能改变方向差',
+      1e-9,
+    );
+    same(
+      +r.lang_parallel_A3 + 2 * r.lang_transverse_A3,
+      +r.legacy_parallel_A3 + 2 * r.legacy_transverse_A3,
+      '两组文献均值',
+      1e-9,
+    );
+    same(
+      +r.limit_parallel_A3 + 2 * r.limit_transverse_A3,
+      +r.legacy_parallel_A3 + 2 * r.legacy_transverse_A3,
+      '外推方向差不改变文献均值',
+      1e-9,
+    );
+    return;
+  }
+  const moment = {};
+  for (const key of ['r', 'u', 'sr', 'su', 'mr', 'mu', 'cr', 'cu']) {
+    const values = ['bisector', 'lateral'].map((k) => r[key + '_' + k + '_D']);
+    if (+r.in_domain === 0) {
+      assert.ok(
+        values.every((v) => v === ''),
+        '超出几何范围必须隐藏参考值',
+      );
+      continue;
+    }
+    moment[key] = values.map((v) => num(v, '逐态偶极'));
+    if (abs(r.r1_A - r.r2_A) < 1e-12) same(moment[key][1], 0, '等长双键的横向偶极', 1e-10);
+  }
+  const gaps = {
+    raw_gap_D: ['r', 'u'],
+    core_gap_D: ['cr', 'cu'],
+    singlet_gap_D: ['sr', 'su'],
+    transfer_gap_D: ['mr', 'mu'],
+  };
+  if (+r.in_domain === 0) {
+    for (const key of ['uhf_seed_s2', ...Object.keys(gaps)]) assert.equal(r[key], '');
+    return;
+  }
+  for (const [k, [a, b]] of Object.entries(gaps))
+    same(r[k], hypot(...moment[a].map((v, i) => v - moment[b][i])), '参考矢量差', 1e-10);
+  const s2 = num(r.uhf_seed_s2, '非受限参考自旋');
+  assert.ok(s2 > 0 && s2 < 2, '无效起始自旋');
+  const [, layer, arm] = r.response_curve.split('-');
+  same(
+    r.permanent_D,
+    hypot(...moment[{ raw: '', cas: 's', pure: 'm', core: 'c' }[layer] + arm]),
+    '当前自旋模型',
+    1e-9,
+  );
+  for (const side of ['r', 'u']) {
+    same(moment['c' + side][1], moment[side][1], '全电子修正仅影响平分线方向', 1e-10);
+  }
+  for (const j of [0, 1])
+    same(moment.mr[j] - moment.sr[j], moment.mu[j] - moment.su[j], '共同校准项', 1e-10);
+}
 function checkSweep(rows) {
   const first = rows[0];
   const n = first.model === 'n2';
   assert.ok(n || first.model === 'ch2', '未知扫描模型');
   assert.equal(rows.length, n ? 86 : 61, '扫描点数');
+  if (!n && first.response_curve && +first.in_domain === 1) {
+    for (const s of ['r', 'u']) {
+      const correction = rows.map((t) => +t['c' + s + '_bisector_D'] - t[s + '_bisector_D']);
+      // Equally spaced angular scan. The third difference of the two
+      // independently fitted quadratic corrections must vanish.
+      for (let i = 3; i < correction.length; i++) {
+        same(
+          correction[i] - 3 * correction[i - 1] + 3 * correction[i - 2] - correction[i - 3],
+          0,
+          '全电子键角修正',
+          1e-9,
+        );
+      }
+    }
+  }
   const field = vector(first, 'field', '_V_A');
   const refs = [
     [1.75, 9.82554, 0.00796],
     [2.07, 11.6419, 0.0117],
     [2.6, 14.8561, 0.04],
   ];
-  const radialSlope = (i, k) => (rows[i + 1][k] - rows[i - 1][k]) / (0.02 * 0.529177210544);
+  // Five-point differences allow a quartic angular response. One-sided
+  // stencils include the endpoints without asking the model for samples.
+  const slope5 = (i, k, h) => {
+    const start = Math.max(0, Math.min(rows.length - 5, i - 2)),
+      j = i - start;
+    const coefficients = [
+      [-25, 48, -36, 16, -3],
+      [-3, -10, 18, -6, 1],
+      [1, -8, 0, 8, -1],
+    ];
+    const weights = coefficients[Math.min(j, 4 - j)];
+    return (
+      (weights.reduce(
+        (s, v, p) => s + v * (+rows[start + (j <= 2 ? p : 4 - p)][k] - rows[i][k]),
+        0,
+      ) *
+        (j <= 2 ? 1 : -1)) /
+      (12 * h)
+    );
+  };
+  const radialSlope = (i, k) => slope5(i, k, 0.01 * 0.529177210544);
+  const load = rows.map((t) => +(n ? t.radial_force_eV_A : t.bend_torque_eV_rad));
+  const dq = n ? 0.00529177210544 : Math.PI / 900;
+  // Verify the quadrature by independent one-interval differences.
+  // Odd endpoints use the preceding quadratic except on the first interval.
+  let integrated = 0;
   for (const [i, r] of rows.entries()) {
     assert.equal(r.model, first.model);
+    checkReferenceRow(r, first);
+    if (first.response_curve) {
+      if (i === 1) integrated = ((5 * load[0] + 8 * load[1] - load[2]) * dq) / 12;
+      else if (i === 2) integrated += ((5 * load[2] + 8 * load[1] - load[0]) * dq) / 12;
+      else if (i % 2) integrated += ((5 * load[i] + 8 * load[i - 1] - load[i - 2]) * dq) / 12;
+      else if (i)
+        integrated += ((4 * load[i] + 11 * load[i - 1] - 4 * load[i - 2] + load[i - 3]) * dq) / 12;
+      same(r.field_work_eV, integrated, '外场力积分', 1e-12);
+      same(r.field_energy_drop_eV, first.energy_eV - r.energy_eV, '外场势能下降', 1e-12);
+      same(
+        r.field_work_residual_eV,
+        r.field_work_eV - r.field_energy_drop_eV,
+        '外场力积分残差',
+        1e-12,
+      );
+    }
     same(r.frame, +first.frame, '扫描源帧', 0);
     same(r.step, i, '扫描序号', 0);
     const mu = vector(r, 'permanent'),
@@ -711,7 +920,15 @@ function checkSweep(rows) {
       const radial = num(r.radial_force_eV_A, '沿键投影');
       assert.equal(r.in_domain, '1', 'N₂ 范围');
       if ('d_parallel_A2' in r || 'reference_A3' in r) {
-        same(r.in_training_range, +(+r.R_bohr >= 1.8 && +r.R_bohr <= 2.55), '训练区间', 0);
+        same(
+          r.in_training_range,
+          +(
+            ['n2-qz', 'n2-tz', 'n2-core'].includes(r.response_curve) ||
+            (+r.R_bohr >= 1.8 && +r.R_bohr <= 2.55)
+          ),
+          '训练区间',
+          0,
+        );
         const ref = refs.find(([x]) => x === +r.R_bohr);
         if (ref) {
           same(r.reference_A3, ref[1] * 0.529177210544 ** 3, '留出文献均值', 1e-11);
@@ -723,12 +940,12 @@ function checkSweep(rows) {
         const da = num(r.d_parallel_A2, '沿轴导数'),
           db = num(r.d_transverse_A2, '横向导数');
         same((da + 2 * db) / 3, slope, '均值导数', 1e-9);
-        if (i > 0 && i < rows.length - 1) {
+        {
           same(da, radialSlope(i, 'parallel_A3'), '沿轴差分', 0.00018);
           same(db, radialSlope(i, 'transverse_A3'), '横向差分', 0.00018);
         }
       }
-      if (i > 0 && i < rows.length - 1) {
+      {
         same(slope, radialSlope(i, 'alpha_A3'), '核间距导数', 0.0001);
         same(radial, -radialSlope(i, 'energy_eV'), '径向力', 1e-8);
       }
@@ -742,19 +959,141 @@ function checkSweep(rows) {
       same(r.in_domain, +inside, 'CH₂ 键长范围', 0);
       if ('bend_torque_eV_rad' in r) {
         const bend = num(r.bend_torque_eV_rad, '开角力矩');
-        if (i > 0 && i < rows.length - 1) {
-          const h = (0.4 * PI) / 180;
-          same(bend, (rows[i - 1].energy_eV - rows[i + 1].energy_eV) / h, '角向能量导数', 1e-7);
-        }
+        same(bend, -slope5(i, 'energy_eV', (0.2 * PI) / 180), '角向能量导数', 1e-7);
       }
     }
   }
   return { kind: n ? 'N₂ 核间距扫描' : 'CH₂ 键角扫描', count: rows.length };
 }
+// Cross-check a reference trajectory without importing the dynamics
+// engine. An optional scene bundled with the readings is not trusted.
+function checkPair(data) {
+  const { molecule, rows, start, end, every, wave } = data;
+  assert.ok(['ch2', 'n2'].includes(molecule), '双轨迹分子');
+  const N = molecule === 'n2' ? 2 : 3;
+  const names = ['legacy', ...curves[molecule]];
+  assert.ok(names.includes(data.a) && names.includes(data.b), '双轨迹模型');
+  assert.ok(Array.isArray(rows) && rows.length > 0 && rows.length <= 601, '双轨迹帧数');
+  assert.ok(
+    Number.isSafeInteger(start) &&
+      Number.isSafeInteger(end) &&
+      start >= 0 &&
+      end >= start &&
+      end - start <= 600,
+  );
+  assert.ok(Number.isSafeInteger(every) && every >= 1 && every <= 600);
+  assert.equal(rows.length, 1 + Math.ceil((end - start) / every), '双轨迹采样密度');
+  same(data.dtFs, 0.1, '时间步', 0);
+  assert.deepEqual(data.units, {
+    field: 'V/angstrom',
+    position: 'angstrom',
+    velocity: 'angstrom/fs',
+    force: 'eV/angstrom',
+    energy: 'eV',
+    dipole: 'D',
+    alpha: 'angstrom^3',
+    angle: 'deg',
+  });
+  assert.ok(
+    data.ids.length === N &&
+      new Set(data.ids).size === N &&
+      data.ids.every((v) => Number.isSafeInteger(v) && v > 0),
+  );
+  assert.equal([...data.elements].sort().join(''), N === 2 ? 'nn' : 'chh');
+  assert.equal(data.elements.length, N);
+  const peak = xyz(data.peak, '峰值');
+  assert.ok(peak.every((x) => abs(x) <= 0.02));
+  if (wave)
+    assert.ok(
+      ['pulse', 'cosine'].includes(wave.kind) &&
+        Number.isSafeInteger(wave.origin) &&
+        wave.origin <= start &&
+        wave.origin >= 0 &&
+        Number.isSafeInteger(wave.ticks) &&
+        wave.ticks >= 20 &&
+        wave.ticks <= 2000,
+      '双轨迹波形',
+    );
+  const diff = (a, b) => a.map((x, i) => x - b[i]);
+  const sum = (a, b) => a.map((x, i) => x + b[i]);
+  const rms = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + hypot(...diff(v, b[i])) ** 2, 0) / N);
+  for (const [i, p] of rows.entries()) {
+    assert.equal(p.frame, Math.min(start + i * every, end), '双轨迹帧号');
+    const phase = wave ? (p.frame - wave.origin) / wave.ticks : 0;
+    const gain =
+      wave?.kind === 'pulse'
+        ? phase >= 1
+          ? 0
+          : Math.sin(PI * phase) ** 2
+        : Math.cos(2 * PI * phase);
+    xyz(p.field, '瞬时场').forEach((v, j) => same(v, peak[j] * gain, '双轨迹场强', 1e-12));
+    for (const arm of [p.a, p.b]) {
+      for (const k of ['position', 'velocity', 'forces']) {
+        assert.equal(arm[k].length, N, k + ' 原子数');
+        for (const a of arm[k]) xyz(a, k);
+      }
+      assert.equal(typeof arm.within, 'boolean');
+      if ('seedS2' in arm) {
+        assert.ok(
+          N === 3 && arm.within && Number.isFinite(arm.seedS2) && arm.seedS2 > 0 && arm.seedS2 < 2,
+          '起始 UHF 自旋只在 CH₂ 几何标定区内报告',
+        );
+      }
+      const total = sum(arm.permanent, arm.induced);
+      checkResponse(p.field, arm.permanent, arm.induced, total, arm.tensor);
+      same(
+        arm.energy,
+        -(dot(arm.permanent, p.field) + 0.5 * dot(arm.induced, p.field)) / 4.803204713,
+        '双轨迹场能',
+        1e-11,
+      );
+      const net = arm.forces.reduce(sum, [0, 0, 0]);
+      same(hypot(...net), 0, '双轨迹合力', 1e-9);
+      const torque = arm.position.map((x, k) => cross(x, arm.forces[k])).reduce(sum, [0, 0, 0]);
+      const analytic = cross(total, p.field).map((n) => n / 4.803204713);
+      same(hypot(...diff(torque, analytic)), 0, '双轨迹转矩', 1e-8);
+      if (N === 2) {
+        const vec = diff(arm.position[0], arm.position[1]),
+          r = hypot(...vec),
+          n = vec.map((v) => v / r);
+        same(arm.bohr, r / 0.529177210544, '双轨迹间距');
+        same(hypot(...arm.permanent), 0, '零永久偶极', 1e-10);
+        const a = num(arm.parallel, '轴向'),
+          b = num(arm.transverse, '横向');
+        for (let u = 0; u < 3; u++)
+          for (let v = 0; v < 3; v++)
+            same(
+              arm.tensor[u][v],
+              b * Number(u === v) + (a - b) * n[u] * n[v],
+              '双轨迹方向与实验室张量',
+            );
+        assert.equal(arm.within, arm.bohr >= 1.75 - 1e-10 && arm.bohr <= 2.6 + 1e-10);
+      } else if (arm.within || 'r1' in arm) {
+        const c = data.elements.indexOf('c');
+        const [u, v] = arm.position.filter((_, j) => j !== c).map((x) => diff(x, arm.position[c]));
+        same(arm.r1, hypot(...u), '双轨迹 r1');
+        same(arm.r2, hypot(...v), '双轨迹 r2');
+        same(arm.angle, (atan2(hypot(...cross(u, v)), dot(u, v)) * 180) / PI, '双轨迹键角');
+      }
+    }
+    if (i === 0 || data.a === data.b) {
+      same(rms(p.a.position, p.b.position), 0, '同初态坐标', 1e-11);
+      same(rms(p.a.velocity, p.b.velocity), 0, '同初态速度', 1e-11);
+    }
+    same(p.positionRms, rms(p.a.position, p.b.position), '位移差', 1e-11);
+    same(p.forceRms, rms(p.a.forces, p.b.forces), '场力差', 1e-11);
+    same(p.permanentGap, hypot(...diff(p.a.permanent, p.b.permanent)), '永久偶极差', 1e-11);
+    same(p.inducedGap, hypot(...diff(p.a.induced, p.b.induced)), '诱导偶极差', 1e-11);
+    same(p.energyChange, p.b.energy - p.a.energy, '两组场能差', 1e-11);
+  }
+  return { kind: '同初态参考对照', count: rows.length };
+}
 function verify(text) {
   text = text.replace(/^\uFEFF/, '');
   if (text.trimStart().startsWith('{')) {
-    snapshot(JSON.parse(text));
+    const data = JSON.parse(text);
+    if (data.format === 'world-lab/reference-1') return checkPair(data);
+    snapshot(data);
     return { kind: '电子态帧', count: 1 };
   }
   const rows = parseCSV(text);

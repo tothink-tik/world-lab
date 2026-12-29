@@ -8,6 +8,18 @@ function createElectronicView(api, ui, setup) {
     E = LiveElectronic;
   const { study, arms } = setup;
   const { rank, scan } = setup.electronic;
+  const fingerprint = arms[1].model.kinds.slice().sort().join('');
+  const group =
+    rank.selected === 1
+      ? fingerprint === 'chh'
+        ? 'ch2'
+        : fingerprint === 'nn'
+          ? 'n2'
+          : null
+      : null;
+  const referenceOptions = (group ? LiveReference.options[group] : [])
+    .map((k) => choice(k, LiveReference.titles[k]))
+    .join('');
   const regions = { B: '仅 B', A: '仅 A', both: 'A、B 同向', opposed: 'A、B 反向' };
   const names = ['自动选择', '单重态', '双重态', '三重态', '四重态'];
   const label = (m) => (m ? names[m] + ' · ' + m : '未判定');
@@ -30,7 +42,7 @@ function createElectronicView(api, ui, setup) {
       <div class="ep-heading">电场与运动 <small data-x="eqDriveState">仅测量</small></div>
       <label class="eq-compare">电子响应
         <select aria-label="逐步电子响应" data-x="eqResponse">
-          <option value="live">实时 · 随坐标与场更新</option><option value="fixed">固定参考 · v0.29</option>
+          ${referenceOptions}<option value="live">实时 · v0.30</option><option value="fixed">固定参考 · v0.29</option>
         </select>
       </label>
       <div data-x="eqLive"></div>
@@ -153,14 +165,24 @@ function createElectronicView(api, ui, setup) {
     mark('eqMark', angle);
   }
   function mount() {
-    el('eqResponse').value = study.probe.adaptive ? 'live' : 'fixed';
+    el('eqResponse').value = study.probe.curve ?? (study.probe.adaptive ? 'live' : 'fixed');
     el('eqResponse').onchange = () => {
-      const adaptive = el('eqResponse').value === 'live';
+      const value = el('eqResponse').value;
+      const adaptive = value !== 'fixed';
       const before = study.probe;
       try {
         halt();
         stopBatch();
-        I.setProbe(setup, { ...before, adaptive });
+        const next = { ...before, adaptive };
+        delete next.curve;
+        if (LiveReference.valid(group, value)) {
+          next.curve = value;
+          if (group === 'ch2') {
+            next.singlet = 'cluster';
+            next.refine = true;
+          }
+        }
+        I.setProbe(setup, next);
         ui.draft.txPrecision = adaptive ? 'adaptive' : before.refine ? 'refined' : 'base';
         delete ui.draft.singlePoint;
         if (api.opt.twinMotion) api.opt.twinMotion.point = null;
@@ -179,7 +201,7 @@ function createElectronicView(api, ui, setup) {
         api.redraw();
       } catch (error) {
         I.setProbe(setup, before);
-        el('eqResponse').value = before.adaptive ? 'live' : 'fixed';
+        el('eqResponse').value = before.curve ?? (before.adaptive ? 'live' : 'fixed');
         api.flash(error.message);
       }
     };
@@ -306,7 +328,7 @@ function createElectronicView(api, ui, setup) {
         ? (d.response
             ? card('A', trace?.last.partner) + card(LiveFieldMotion.armOf(d), trace?.last)
             : '') +
-            (!!d.response !== !!study.probe.adaptive
+            (!!d.response !== !!study.probe.adaptive || d.curve !== study.probe.curve
               ? '<p class="q-warning">时间轴保留了另一种响应方式。重新加场可使用当前选择。</p>'
               : '')
         : card('B 探针', pose),
@@ -892,7 +914,8 @@ function createElectronicView(api, ui, setup) {
       ${w && p ? `<div class="xl-controls eq-model">${toggle('mixed', weak) + toggle('pair', '自旋纯电子对') + (precise ? toggle('cluster', '扩展 CCSD(T)') : '')}</div>` : ''}
       ${row('平衡构型永久偶极', value(q.field.magnitude, 5) + ' D')}
       ${q.field.live?.surface.type === 'ch2' ? '<p>单重态曲面按当前两条键长与键角更新。下方基组诊断保留平衡构型的双步长原解。文献的构型与计算方法各异，严格同构型核对可在价电子页选择「文献构型」。</p>' : ''}
-      ${row(active === 'cluster' ? '受限参考 〈S²〉' : '当前偶极 〈S²〉', q.field.momentS2.toExponential(3))}
+      ${q.field.live?.surface.curve ? row('场力所用模型', LiveReference.titles[q.field.live.surface.curve]) : ''}
+      ${row(LiveReference.mixed(q.field.live?.surface.curve) && q.field.live.surface.within ? 'UHF 起始 〈S²〉' : active === 'cluster' ? '受限参考 〈S²〉' : '当前偶极 〈S²〉', q.field.momentS2.toExponential(3))}
       ${
         precise
           ? row('双步长外推 · D', value(precise.magnitude, 6)) +
@@ -2113,7 +2136,10 @@ function createElectronicView(api, ui, setup) {
       )
         return true;
       halt('已切换永久偶极算法。请重新采样当前帧。');
-      I.setProbe(setup, { ...study.probe, singlet });
+      const next = { ...study.probe, singlet };
+      if (singlet !== 'cluster') delete next.curve;
+      I.setProbe(setup, next);
+      el('eqResponse').value = next.curve ?? (next.adaptive ? 'live' : 'fixed');
       if (now().chem?.drive)
         changed('更新单重态电场力', (w) =>
           E.drive(w, setup, I.probe(setup), null, LiveFieldMotion.targetOf(w.chem.drive)),

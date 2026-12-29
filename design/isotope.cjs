@@ -35,6 +35,8 @@ const probeData = list(object({ formula: trainingFormula, alpha: bound(0, 100) }
 const probeMoments = list(object({ formula: trainingFormula, dipole: bound(0, 100) }), 10);
 const probeAxes = list(bound(-0.02, 0.02), 3, 3);
 const singletMethod = pick('mixed', 'pair', 'cluster');
+const curves = D.chemistry.Motion.Response.law.options;
+const curve = pick(...curves.ch2, ...curves.n2);
 const probeQuery = object({});
 Object.assign(probeQuery.properties, {
   field: probeAxes,
@@ -43,6 +45,7 @@ Object.assign(probeQuery.properties, {
   singlet: singletMethod,
   refine: bool,
   adaptive: bool,
+  curve,
 });
 const poolOptions = {
   spin: int(0, 4),
@@ -320,6 +323,7 @@ electric.properties.request.properties.moments = probeMoments;
 electric.properties.request.properties.singlet = singletMethod;
 electric.properties.request.properties.refine = bool;
 electric.properties.request.properties.adaptive = bool;
+electric.properties.request.properties.curve = curve;
 const multiplicity = int(1, 4);
 const tensor = list(vec, 3, 3);
 const stateProps = {
@@ -547,6 +551,8 @@ const electronic = electric.properties.electronic.properties;
 // and moments are current-frame outputs, never accepted as user input.
 const surface = object({ type: pick('n2', 'ch2', 'local'), within: bool });
 surface.properties.insideTrainingRange = bool;
+surface.properties.curve = curve;
+surface.properties.seedS2 = num;
 for (const key of [
   'bohr',
   'distance',
@@ -1033,7 +1039,7 @@ function run(args) {
               ? [
                   'electronic 比较两个自旋候选。总能量单位 Eₕ，gap 和 above 为 eV。轨道边界为 eV。scan.points 是最终键长下的切片。电学响应取弛豫后 B 的结构。回归只拟合供体残差，坐标顺序 XYZ。axial 数组按平行、垂直排列。sensitivity 只变更电学训练数据。' +
                     (args.probe?.adaptive
-                      ? 'motion.rows 中的 electronic 随坐标和电场更新。levels 为价轨道近似。CH₂、N₂ 使用几何响应面，local 为局部尺度估计。N₂ 用同物质另外 24 个间距校准均值。'
+                      ? 'motion.rows 中的 electronic 随坐标和电场更新。levels 为价轨道近似。CH₂、N₂ 使用几何响应面，local 为局部尺度估计。选择 TZ 或 QZ 时两个方向使用相同的有限场基组，文献均值另用 N₂ 的 24 个间距校准。'
                       : ''),
                 ]
               : []),

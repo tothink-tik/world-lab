@@ -1122,6 +1122,7 @@ const LiveElectronic = (() => {
         total,
       },
     };
+    if (request.curve && !tensor) throw Error('当前电子态缺少有效极化张量');
     if (request.adaptive && tensor) {
       const f = electronic.field;
       const fixed = {
@@ -1133,7 +1134,10 @@ const LiveElectronic = (() => {
       };
       const m = context.material;
       const ref = coordinates ?? equilibrium(m);
-      const d = adaptiveInput(m, ref, context.links, request.field, electronic);
+      const d = adaptiveInput(m, ref, context.links, request.field, electronic, request.curve);
+      const law = chemistry.Motion.Response.law;
+      if (request.curve && !law.valid(chemistry.Motion.Response.flavour(d), request.curve))
+        throw Error('请选择与分子匹配的参考方法。CH₂ 需要单重态和扩展耦合簇，N₂ 需要单重态。');
       if (!chemistry.Motion.Response.supported(d))
         throw Error('实时求解需要有效的多重度且最多支持 32 个价轨道');
       const result = chemistry.Motion.response(
@@ -1148,6 +1152,9 @@ const LiveElectronic = (() => {
       Object.assign(f, {
         fixed,
         live: state,
+        ...(law.mixed(state.surface.curve) && state.surface.seedS2 != null
+          ? { momentS2: state.surface.seedS2 }
+          : {}),
         tensor: state.tensor,
         tensorMean: state.tensorMean,
         permanent,
@@ -1158,11 +1165,15 @@ const LiveElectronic = (() => {
       if (state.surface.type === 'n2' && f.axial)
         f.axial = { ...f.axial, predicted: [state.surface.parallel, state.surface.transverse] };
       notes.push(
-        state.surface.type === 'n2'
-          ? '当前张量均值由 N₂ 的 24 个固定核间距拟合。三处留出检验与气体回归、整种物质留出分别报告。'
-          : state.surface.type === 'ch2'
-            ? '单重态的永久偶极和极化张量随两根键长和键角更新。超出适用范围后过渡到局部近似。'
-            : '实时张量使用局部尺度近似。',
+        request.curve
+          ? '当前电场响应采用 ' +
+              law.titles[request.curve] +
+              '。单点和跨物质回归保留各自的参考方法。'
+          : state.surface.type === 'n2'
+            ? '当前张量均值由 N₂ 的 24 个固定核间距拟合。三处留出检验与气体回归、整种物质留出分别报告。'
+            : state.surface.type === 'ch2'
+              ? '单重态的永久偶极和极化张量随两根键长和键角更新。超出适用范围后过渡到局部近似。'
+              : '实时张量使用局部尺度近似。',
       );
     }
     return {
@@ -1630,7 +1641,8 @@ const LiveElectronic = (() => {
       q.field.magnitude,
       e.reference?.dipole,
       null,
-      q.field.live ? 'adiabatic_' + q.field.live.surface.type : q.field.method,
+      q.field.live?.surface.curve ??
+        (q.field.live ? 'adiabatic_' + q.field.live.surface.type : q.field.method),
     ]);
     rows.push([
       'active_moment_S2',
@@ -1640,7 +1652,7 @@ const LiveElectronic = (() => {
       q.field.momentS2,
       q.state.ideal,
       null,
-      q.field.method,
+      q.field.live?.surface.curve ?? q.field.method,
     ]);
     if (q.dipole.pair) {
       const p = q.dipole.pair;
@@ -1692,7 +1704,7 @@ const LiveElectronic = (() => {
           t.tensorMean,
           null,
           +t.surface.within,
-          t.surface.type,
+          t.surface.curve ?? t.surface.type,
         ],
         [
           'instant_dipole',
@@ -1702,7 +1714,7 @@ const LiveElectronic = (() => {
           q.field.magnitude,
           null,
           null,
-          t.surface.type,
+          t.surface.curve ?? t.surface.type,
         ],
         ['instant_gap', f, 'eV', null, t.gap, null, null, 'valence_sp'],
       );
@@ -2080,7 +2092,7 @@ const LiveElectronic = (() => {
     return { axis: mul(v, 1 / size), from: id(a), to: id(b) };
   }
   const equilibrium = (m) => m.kinds.map((_, i) => m.minimum.x.slice(3 * i, 3 * i + 3));
-  function adaptiveInput(m, reference, links, field, e) {
+  function adaptiveInput(m, reference, links, field, e, curve) {
     const fixed = e.field.fixed ?? e.field;
     const ref = reference.map((x) =>
       x.map((v, j) => v - sum(reference, (p) => p[j]) / reference.length),
@@ -2094,6 +2106,7 @@ const LiveElectronic = (() => {
       spin: e.rank.selected,
       method: e.field.method,
       response: 'adiabatic-1',
+      ...(curve ? { curve } : {}),
       tensor: fixed.tensor,
       permanent: fixed.permanent,
       q: chemistry.Motion.effective(
@@ -2113,6 +2126,7 @@ const LiveElectronic = (() => {
       (a.singlet ?? null) === (b.singlet ?? null) &&
       !!a.refine === !!b.refine &&
       !!a.adaptive === !!b.adaptive &&
+      a.curve === b.curve &&
       ['data', 'moments'].every((k) => JSON.stringify(a[k] ?? []) === JSON.stringify(b[k] ?? []));
     const valid =
       !electric.request.adaptive &&
@@ -2140,7 +2154,14 @@ const LiveElectronic = (() => {
         .filter((e) => model.ids.includes(e.a) && model.ids.includes(e.b))
         .map((e) => e.a + '/' + e.b)
         .sort();
-      const d = adaptiveInput(model, ref, links, electric.request.field, electric.electronic);
+      const d = adaptiveInput(
+        model,
+        ref,
+        links,
+        electric.request.field,
+        electric.electronic,
+        electric.request.curve,
+      );
       const v = chemistry.Motion.response(
         d,
         positions,
@@ -2307,6 +2328,7 @@ const LiveElectronic = (() => {
         permanent: fixed.permanent,
         tensor: fixed.tensor,
         ...(electric.request.adaptive ? { response: 'adiabatic-1' } : {}),
+        ...(electric.request.curve ? { curve: electric.request.curve } : {}),
         ...(w.chem?.drive?.wave ? { wave: w.chem.drive.wave } : {}),
         field: electric.request.field,
         spin: setup.electronic.rank.selected,
@@ -2461,6 +2483,7 @@ const LiveElectronic = (() => {
           ? [
               'response_model',
               'surface',
+              ...(trace.last.electronic?.surface.curve ? ['response_curve'] : []),
               'in_domain',
               'multiplicity',
               'hopping',
@@ -2530,6 +2553,7 @@ const LiveElectronic = (() => {
             ? [
                 e.model,
                 e.surface.type,
+                ...(e.surface.curve ? [e.surface.curve] : []),
                 +e.surface.within,
                 e.spin,
                 e.hopping,
@@ -2729,7 +2753,7 @@ const LiveElectronic = (() => {
           ?.magnitude ??
         s.dipole.diffuseMagnitude ??
         s.dipole.magnitude,
-      method: s.field.method,
+      method: s.field.live?.surface.curve ?? s.field.method,
       pairMu: s.dipole.pair?.magnitude ?? null,
       pairS2: s.dipole.pair?.s2 ?? null,
       spread: s.dipole.weak?.spread ?? null,

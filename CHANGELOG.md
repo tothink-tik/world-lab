@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.30.0&scene=methylene&study=live&fresh=1) · [新版操作手册](docs/lab-0.30.md) · [基础操作](docs/live.md) · [每周进度](docs/progress.md) · [提交历史](https://github.com/tothink-tik/world-lab/commits/main/)
+[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=methylene&study=live&wave=cosine&fresh=1) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.31.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.31 · 2026-12-29 · 自旋参考与定向极化
+
+- 允许在同一实验页切换 CH₂ 的受限、非受限、单重态和全电子修正。提供 12 个能逐个应用的留出构型，保留两篇文献对应的两条误差。
+- N₂ 在八个训练间距分别拟合三ζ、四ζ和含芯层修正的双向外推响应。固定 10 个核间距作复验。支持旋转电场到键轴或横向、两处外部理论值比较、扫描回写和逐项 CSV。
+- 新增可直接核对文献几何的入口、本帧对照 JSON 和扫描做功检验。按内层电子相关贡献、连续曲线拟合和文献参考分别记录误差。
+- **同初态双轨迹** 根据当前时间轴的记录独立积分。双轨迹 JSON 支持保存、重新导入及逐帧复算。旧档保持旧模型。新增 `world_reference` 和 `POST /v1/reference`，`world_isotope` 可选 `probe.curve`。
+- 新增 `npm run check:reference`，演示与限制见[实验手册](docs/lab-0.31.md)，重建见[计算说明](scripts/response/README.md)。
 
 ## v0.30 · 2026-12-28 · 随构型和电场重算电子响应
 
