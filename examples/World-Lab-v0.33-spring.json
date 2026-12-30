@@ -1,0 +1,59 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "spring",
+  "name": "弹簧双球",
+  "values": {
+    "mass": 1,
+    "massB": 2,
+    "stiffness": 6,
+    "damping": 0.08,
+    "length": 2.2,
+    "gravity": 0,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 120,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "period",
+  "axis": "stiffness",
+  "goal": 1.5,
+  "other": 6,
+  "research": {
+    "variables": [
+      {
+        "key": "stiffness",
+        "min": 1,
+        "max": 25
+      },
+      {
+        "key": "damping",
+        "min": 0,
+        "max": 2
+      }
+    ],
+    "goals": [
+      {
+        "key": "period",
+        "op": "target",
+        "value": 1.5,
+        "tolerance": 0.02,
+        "weight": 1
+      },
+      {
+        "key": "extension",
+        "op": "target",
+        "value": 0.1,
+        "tolerance": 0.02,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

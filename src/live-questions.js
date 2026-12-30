@@ -183,9 +183,10 @@ const LiveQuestions = (() => {
   const isComparison = /比较|对比|对照|分别|相比|两组|各自|差异|区别/;
   const wantsTarget =
     /希望|优化到|达到|目标|接近|控制在|等于|调至|调到|调整到|反弹到|回弹到|弹起到|尽量靠近|target/;
-  function parse(input) {
-    if (typeof input !== 'string' || input.trim().length === 0 || input.length > 400)
-      throw Error('请用 1 至 400 字描述想验证的问题');
+  function parse(input, kitHint = null, extended = false) {
+    const max = extended ? 1600 : 400;
+    if (typeof input !== 'string' || input.trim().length === 0 || input.length > max)
+      throw Error('请用 1 至 ' + max + ' 字描述想验证的问题');
     const text = normalise(input);
     const notes = [],
       matches = [],
@@ -215,6 +216,7 @@ const LiveQuestions = (() => {
         !/小球|碰撞球|方块|气室|光电门|仪表/.test(text)
           ? 'micro'
           : 'blank';
+    if (typeof kitHint === 'string' && Object.hasOwn(B.kinds, kitHint)) key = kitHint;
     if (!key)
       return {
         plan: null,
@@ -270,7 +272,7 @@ const LiveQuestions = (() => {
     const metric = (id) => {
       if (Object.hasOwn(k.read, id)) plan = B.choice(plan, id);
     };
-    if (key === 'drop' || key === 'launch') {
+    if (key === 'drop' || key === 'launch' || key === 'hurdle') {
       if (/用时|多久|时间|谁先|先落|几秒|几时|何时|多长/.test(text) && !/反弹|回弹/.test(text))
         metric('landing');
       if (/落地速|触地速|着地速/.test(text)) metric('impact');
@@ -614,6 +616,6 @@ const LiveQuestions = (() => {
     const review = notes.some((n) => !n.startsWith('两组都按') && !n.startsWith('观察时长'));
     return { plan, notes: [...new Set(notes)], matches, alternatives, review };
   }
-  return { parse, examples, normalise };
+  return { parse, examples, normalise, units, scanner };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveQuestions;

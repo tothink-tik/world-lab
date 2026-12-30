@@ -4,6 +4,8 @@
 function createLiveBuilder({ host, safe, icon, downloadable, context, publish, resume }) {
   const B = LiveBuilder,
     Q = LiveQuestions,
+    P = LivePlanner,
+    S = LiveSearch,
     N = LiveNotebook,
     D = LiveDynamics;
   const storeKey = 'world-lab.setups.1';
@@ -14,7 +16,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
  <div class="wb-frame">
   <div class="wb-head">
    <span class="wb-icon">${icon('stack')}</span>
-   <div><h2 id="wb-title">搭建实验</h2><span>在副本中试算，创建后可继续编辑</span></div>
+   <div><h2 id="wb-title">搭建实验</h2><span>先在副本中试算，创建后可继续编辑</span></div>
    <div class="wb-space"></div>
    <button type="button" id="wb-jump" class="wb-link">看试算 ↓</button>
    <button type="button" id="wb-library" aria-expanded="false">我的预设</button>
@@ -30,13 +32,21 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   <div class="wb-body">
    <div class="wb-form">
     <div class="wb-question">
-     <label for="wb-prompt" class="wb-label">你想验证什么？</label>
+     <div class="wb-row"><label for="wb-prompt" class="wb-label">你想验证什么？</label><button type="button" id="wb-carry" class="wb-link" aria-pressed="false">沿用当前方案追问</button></div>
      <div class="wb-prompt-box">
-      <textarea id="wb-prompt" rows="2" maxlength="400" placeholder="例如，月球上从 2 米高处落下的小球，怎样才能反弹到 0.8 米？"></textarea>
-      <button id="wb-generate" class="wb-accent">生成方案</button>
+      <textarea id="wb-prompt" rows="4" maxlength="1200" placeholder="写出装置、环境和目标。例如，月球落球，调整释放高度和恢复系数，首次触地时间 1.8 秒，反弹高度 0.8 米。"></textarea>
      </div>
-     <div class="wb-examples">${Q.examples.map(([label], i) => `<button data-example="${i}">${label}</button>`).join('')}</div>
+     <div class="wj-prompt-actions"><button id="wb-generate">生成方案</button><button id="wb-auto" class="wb-accent">AI 搭建并优化</button></div>
+     <div class="wb-examples wj-examples">${P.examples.map(([label], i) => `<button data-prompt="${i}">${label}</button>`).join('')}</div>
+     <div class="wb-examples wj-basics"><span>基础练习</span>${Q.examples.map(([label], i) => `<button data-example="${i}">${label}</button>`).join('')}</div>
      <div id="wb-mapping" role="status"></div>
+     <details id="wb-provider"><summary>本地规划 · 无需密钥　/　选接语言模型</summary>
+       <p>本地使用近邻分类、条件解析和在线拟合。处理更复杂的表述，可选择兼容聊天接口的服务。点击发送后仅提交问题和公开器材目录，密钥只随本次请求发送。请使用可信地址。</p>
+       <label class="wb-f">完整接口地址<input id="wb-endpoint" type="url" autocomplete="off" placeholder="https://…/chat/completions"></label>
+       <div class="wb-fields"><label class="wb-f">模型名称<input id="wb-model" autocomplete="off"></label><label class="wb-f">密钥（可空）<input type="password" id="wb-secret" autocomplete="off"></label></div>
+       <div class="wb-row"><button id="wb-packet">导出请求</button><button id="wb-read-proposal">导入回复</button><button id="wb-ask-model" class="wb-secondary">发送并规划</button></div>
+       <input type="file" hidden id="wb-proposal" accept=".json,application/json">
+     </details>
     </div>
     <div class="wb-block">
      <div class="wb-row"><label for="wb-kit" class="wb-label">实验装置</label><div class="wb-space"></div><button id="wb-capture" class="wb-link">取本页初态</button><button id="wb-reset" class="wb-link">恢复初值</button></div>
@@ -77,15 +87,17 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
      <div id="wb-progress" hidden><div></div></div>
     </div>
     <div class="wb-tip" id="wb-tip"></div>
+    <div id="wb-learning" hidden></div>
     <div id="wb-study">
      <div class="wb-row wb-modes"><strong class="wb-label">条件试验</strong>
-      <div class="wb-segment"><button data-method="compare">单变量对照</button><button data-method="target">按目标优化</button></div>
+      <div class="wb-segment"><button data-method="compare">单变量对照</button><button data-method="target">按目标优化</button><button data-method="joint">联合优化</button></div>
      </div>
      <div class="wb-row" id="wb-objective" hidden>
        <label for="wb-purpose">优化目标</label>
        <select id="wb-purpose"><option value="target">接近指定值</option><option value="max">尽量大</option><option value="min">尽量小</option></select>
      </div>
      <div id="wb-options" class="wb-fields wb-three"></div>
+     <div id="wb-joint" hidden></div>
      <div class="wb-row wb-task"><span id="wb-bound"></span><button id="wb-test" class="wb-secondary"></button></div>
     </div>
     <div id="wb-readings" hidden></div>
@@ -129,6 +141,38 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   let lastMapping = null,
     viewError = '';
   const quiet = () => {};
+  const joint = createLiveResearch({
+    rerun: (index) => publishPlan('candidate', index),
+    el,
+    $,
+    get: () => draft,
+    safe,
+    number,
+    option,
+    downloadable,
+    load,
+    message,
+    plot,
+    start,
+    generate,
+    auto: () => {
+      if (job) {
+        stop(true);
+        return;
+      }
+      if (!askPending && draft.research) start('test');
+      else generate($('prompt').value, true, true);
+    },
+    reset: () => {
+      stop();
+      clearResult();
+      ready();
+    },
+    edit: () => {
+      updateBound();
+      invalidate();
+    },
+  });
   const viewport = createSpaceCanvas($('canvas'), {
     camera: quiet,
     select: quiet,
@@ -240,12 +284,25 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   function study() {
     const m = B.selected(draft),
       k = B.kinds[draft.kit];
+    const multi = !!draft.research;
+    el.classList.toggle('wj-active', multi);
+    $('options').hidden = multi;
+    $('objective').hidden = multi;
+    joint.render();
     $('study').hidden = !m;
     if (!m) {
       $('options').replaceChildren();
       return;
     }
     if (!B.axes(draft).includes(draft.axis)) draft = B.choice(draft, draft.metric);
+    if (multi) {
+      $('options').replaceChildren();
+      for (const b of all('[data-method]'))
+        b.setAttribute('aria-pressed', String(b.dataset.method === 'joint'));
+      set('test', '开始联合优化');
+      updateBound();
+      return;
+    }
     const f = k.schema[draft.axis],
       comp = draft.mode === 'compare';
     $('objective').hidden = comp;
@@ -279,6 +336,10 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   }
   function updateBound() {
     if (!B.selected(draft)) return;
+    if (draft.research) {
+      set('bound', '每组从初态积分 · 仅调整选中的 ' + draft.research.variables.length + ' 个条件');
+      return;
+    }
     const f = B.kinds[draft.kit].schema[draft.axis];
     const input = nameOf(f, draft.values[draft.axis]);
     if (draft.mode !== 'compare') {
@@ -344,11 +405,21 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         .join(' · ');
       const div = document.createElement('div');
       div.textContent =
-        '识别为「' +
+        (data.route ? data.route.source + ' · ' : '识别为') +
+        '「' +
         B.kinds[data.plan.kit].title +
         '」' +
         (info ? ' · ' + info : '') +
-        '。其余参数采用预设值。';
+        '。' +
+        (data.plan.research
+          ? '自动配置 ' +
+            data.plan.research.variables.length +
+            ' 个变量、' +
+            data.plan.research.goals.length +
+            ' 项观测。'
+          : '') +
+        (data.assumptions || []).join('。') +
+        (data.route?.source === '沿用当前实验' ? '' : ' 其余参数采用装置初值。');
       out.append(div);
     }
     for (const note of data.notes) {
@@ -387,19 +458,41 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     $('run').disabled ||= !current?.now.bodies.length;
     $('preview').disabled ||= !current?.now.bodies.length;
     $('both').hidden = !computation?.next;
+    $('auto').disabled = !busy && !askPending && !!draft.research && (queued || !!viewError);
+    set(
+      'auto',
+      busy
+        ? '停止试算'
+        : !askPending && draft.research && !$('prompt').value.trim()
+          ? '按当前条件优化'
+          : 'AI 搭建并优化',
+    );
     set('run', computation?.next ? '运行 A 组' : '新建并运行');
+    set(
+      'carry',
+      $('carry').getAttribute('aria-pressed') === 'true'
+        ? '追问中 · 取消'
+        : computation?.next
+          ? '沿用 B 组追问'
+          : '沿用当前方案追问',
+    );
     set('create', computation?.next ? '仅建 A 组' : '建页暂停');
     if (job) $(job.button).disabled = false;
     if ($('goal') && !Number.isFinite($('goal').valueAsNumber)) $('test').disabled = true;
   }
   function stop(notice = false) {
     version++;
+    joint.cancelRequest();
+    joint.progress(null);
     if (job) {
       cancelAnimationFrame(job.frame);
       set(job.button, job.label);
       job = null;
       $('progress').hidden = true;
-      if (notice) message('已停止试算，初始条件未改动');
+      if (notice) {
+        initialise(false);
+        message('已停止试算，初始条件未改动');
+      }
     }
     ready();
   }
@@ -420,7 +513,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         ? items.map(({ title, count }) => `<span>${safe(title)} <b>× ${count}</b></span>`).join('')
         : '尚未放入对象';
       if ($('study').hidden === !!B.selected(draft)) study();
-      if (fit) viewport.setCamera(B.frame(p));
+      if (fit) fitCamera(current);
       paint();
       const k = B.kinds[draft.kit];
       set(
@@ -447,9 +540,16 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     if (!viewError) paint();
     ready();
   }
+  function fitCamera(tape) {
+    const c = B.frameTrial(tape);
+    if ($('canvas').clientWidth < 480 && tape.now.macro)
+      c.zoom *= Math.max(0.53, $('canvas').clientWidth / 480);
+    viewport.setCamera(c);
+  }
   let timer;
   function invalidate(fit = false, fast = false) {
     if (job) stop();
+    joint.cancelRequest();
     clearResult();
     clearTimeout(timer);
     queued = true;
@@ -460,6 +560,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   function load(plan, data = null) {
     B.build(plan);
     stop();
+    follow(false);
     mapping(data);
     draft = structuredClone(plan);
     if (!data) $('prompt').value = '';
@@ -469,11 +570,54 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.querySelector('.wb-form').scrollTop = 0;
     el.querySelector('.wb-results').scrollTop = 0;
   }
-  function generate(text) {
+  function follow(on) {
+    $('carry').setAttribute('aria-pressed', String(on));
+    set('carry', on ? '追问中 · 取消' : '沿用当前方案追问');
+    $('prompt').placeholder = on
+      ? '例如，保持其他要求，把落点改为 6.5 米，再把逆风改为 3 m/s。'
+      : '写出装置、环境和要求。例如，月球落球，调整释放高度和恢复系数，首次触地时间 1.8 秒，反弹高度 0.8 米。';
+    $('ask-model').disabled = on;
+    $('provider').hidden = on;
+    for (const b of all('.wb-examples')) b.hidden = on;
+  }
+  $('carry').onclick = () => {
+    const on = $('carry').getAttribute('aria-pressed') !== 'true';
+    if (on && computation?.next) load(computation.next);
+    stop();
+    clearResult();
+    follow(on);
+    $('prompt').value = '';
+    mapping(null);
+    ready();
+    if (on) {
+      $('prompt').focus();
+      message('沿用当前装置、初值和目标。写出想修改的条件即可。');
+    } else message('下一次提问将从新装置开始');
+  };
+  function generate(text, advanced = false, run = false) {
+    stop();
+    clearResult();
     try {
-      const result = Q.parse(text);
-      if (result.plan) load(result.plan, result);
-      else {
+      const compareWorlds =
+        /(?:地球.*月球|月球.*地球)/.test(text) &&
+        /谁先|哪.*更快|比较|对比|差异|对照|先落地/.test(text) &&
+        !/优化|目标|至少|不超过/.test(text);
+      const result =
+        $('carry').getAttribute('aria-pressed') === 'true'
+          ? P.plan(text, draft)
+          : compareWorlds
+            ? Q.parse(text, null, true)
+            : advanced ||
+                text.length > 400 ||
+                LiveAssembly.active(LiveQuestions.normalise(text)) ||
+                (P.command(text) && !/^(?:空白|自定义)|地球.*月球|月球.*地球/.test(text))
+              ? P.plan(text)
+              : Q.parse(text);
+      if (result.plan) {
+        load(result.plan, result);
+        if (run && !result.review && current?.now.bodies.length)
+          start(draft.research || (compareWorlds && B.selected(draft)) ? 'test' : 'preview');
+      } else {
         stop();
         clearResult();
         mapping(result);
@@ -522,7 +666,20 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       f = B.kinds[draft.kit].schema[draft.axis],
       out = $('readings');
     out.hidden = false;
-    if (!m) {
+    if (draft.research) {
+      if (current?.now?.frame) {
+        fitCamera(current);
+        paint();
+      }
+      joint.drawResult(data);
+      if (b) {
+        $('take').onclick = () => {
+          load(data.next);
+          message('已将 B 组设为新初态，可继续调整');
+        };
+        $('run-best').onclick = () => publishPlan('best');
+      }
+    } else if (!m) {
       out.innerHTML = `<b>试跑完成 · ${a.steps} 步</b><div>${
         a.events.length
           ? a.events
@@ -575,7 +732,11 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         };
     }
     $('rewind').hidden = current?.now?.frame === 0;
-    if (matchMedia('(max-width: 830px)').matches)
+    if (draft.research) {
+      if (matchMedia('(max-width:830px)').matches)
+        $('readings').scrollIntoView({ block: 'nearest' });
+      else el.querySelector('.wb-results').scrollTop = 0;
+    } else if (matchMedia('(max-width: 830px)').matches)
       $('readings').scrollIntoView({ block: 'nearest' });
     else {
       const pane = el.querySelector('.wb-results');
@@ -606,8 +767,13 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     try {
       const plan = structuredClone(draft);
       const isTest = button === 'test';
+      const adaptive = isTest && !!plan.research;
       const work = isTest
-        ? B.explore(plan)
+        ? adaptive
+          ? S.optimize(plan, (t) => {
+              current = t;
+            })
+          : B.explore(plan)
         : B.trial(plan, (t) => {
             current = t;
           });
@@ -617,10 +783,11 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       set(button, isTest ? '停止试算' : '暂停试跑');
       $('progress').hidden = false;
       $('progress').firstElementChild.style.width = '0';
-      if (!isTest) {
+      if (!isTest || adaptive) {
         current = new N.Tape(B.build(plan));
         paint();
-        $('rewind').hidden = false;
+        $('rewind').hidden = adaptive;
+        if (adaptive) el.querySelector('.wb-results').scrollTop = 0;
         if (matchMedia('(max-width:830px)').matches)
           el.querySelector('.wb-view-tools').scrollIntoView({ block: 'start' });
       }
@@ -633,6 +800,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
           if (isTest) {
             do {
               step = work.next();
+              if (adaptive && step.value?.record) break;
             } while (!step.done && performance.now() - begin < 12);
           } else {
             job.elapsed += Math.min(100, begin - job.last) * 0.02 * Number(plan.values.rate);
@@ -647,14 +815,45 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
               return;
             }
           }
-          if (!isTest) paint();
+          if (!isTest || adaptive) paint();
           if (step.done) {
             stop();
             result(isTest ? step.value : { base: step.value });
-            message(isTest ? '已用模拟器独立试算，初始条件未改动' : '试算完成，建页从初态开始');
+            message(
+              adaptive
+                ? step.value.verified
+                  ? '已复算，' +
+                    (step.value.next ? '当前显示 B 组。' : '当前显示原始条件。') +
+                    '建页从初态开始'
+                  : '缺少可用读数，请检查目标或观察步数'
+                : isTest
+                  ? '已用模拟器独立试算，初始条件未改动'
+                  : '试算完成，建页从初态开始',
+            );
             return;
           }
           const { frame, total, attempt, value } = step.value;
+          if (adaptive) {
+            const state = step.value;
+            joint.progress(state);
+            $('progress').firstElementChild.style.width =
+              (state.phase === 'verify'
+                ? 100
+                : ((attempt - 1 + frame / total) / state.budget) * 100) + '%';
+            message(
+              S.phases[state.phase] +
+                ' · 第 ' +
+                attempt +
+                ' 组 · ' +
+                frame +
+                ' / ' +
+                total +
+                ' 步' +
+                (state.best ? ' · 当前最佳 #' + state.best : ''),
+            );
+            job.frame = requestAnimationFrame(advance);
+            return;
+          }
           $('progress').firstElementChild.style.width = (frame / total) * 100 + '%';
           message(
             (isTest
@@ -682,21 +881,37 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       message(e.message, true);
     }
   }
-  function publishPlan(mode) {
+  function publishPlan(mode, index) {
     if (job || queued || viewError || askPending) return;
     try {
       const pair = mode === 'both';
-      const pages = pair ? [B.build(draft), B.build(computation.next)] : [B.build(draft)];
+      const pages =
+        mode === 'candidate'
+          ? [B.build(S.materialize(draft, computation.rows[index - 1].params))]
+          : pair
+            ? [B.build(draft), B.build(computation.next)]
+            : [B.build(mode === 'best' ? computation.next : draft)];
       if (pair) {
         const f = B.kinds[draft.kit].schema[draft.axis];
         for (const [i, p] of pages.entries()) {
-          const value = nameOf(f, p.setup.values[draft.axis]);
+          const value = draft.research
+            ? i
+              ? '联合优化'
+              : '初始条件'
+            : nameOf(f, p.setup.values[draft.axis]);
           p.name = (i ? 'B' : 'A') + ' · ' + p.name.slice(0, 15) + ' ' + value;
-          p.edits[0].action += ' · ' + f.name + ' ' + value;
+          p.edits[0].action +=
+            ' · ' +
+            (draft.research
+              ? draft.research.variables
+                  .map((v) => S.controls(draft)[v.key].name + ' ' + number(S.value(p.setup, v.key)))
+                  .join(' / ')
+              : f.name + ' ' + value);
         }
         pages[1].compareName = pages[0].name;
       }
-      publish(pages, mode === 'run');
+      if (mode === 'candidate') pages[0].name = '复验 #' + index + ' · ' + pages[0].name;
+      publish(pages, mode === 'run' || mode === 'best' || mode === 'candidate');
       returnState = null;
       el.close();
     } catch (e) {
@@ -772,12 +987,33 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         invalidate();
       }
       if (d.method) {
-        draft.mode = d.method;
+        stop();
+        if (d.method === 'joint') {
+          if (!draft.research)
+            draft = S.attach(
+              draft,
+              S.defaults(draft, lastMapping?.matches?.map((m) => m.id) || []),
+            );
+        } else {
+          delete draft.research;
+          draft.mode = d.method;
+        }
         study();
         invalidate();
       }
       if (d.remove != null) {
+        if (draft.research) {
+          const vars = draft.research.variables;
+          if (vars.some((v) => v.key.startsWith('part.' + d.remove + '.')))
+            throw Error('请先从联合优化移除该器材的变量');
+          for (const v of vars)
+            v.key = v.key.replace(
+              /^part\.(\d+)\./,
+              (_, i) => 'part.' + (+i > +d.remove ? +i - 1 : i) + '.',
+            );
+        }
         draft.parts.splice(+d.remove, 1);
+        if (draft.research) joint.render();
         parts();
         invalidate(true);
       }
@@ -786,6 +1022,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         const o = structuredClone(draft.parts[+d.copy]);
         o.values.x += 1;
         draft.parts.push(o);
+        if (draft.research) joint.render();
         parts(draft.parts.length - 1);
         invalidate(true);
       }
@@ -821,6 +1058,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       part.values.x = side * (1 + Math.floor(draft.parts.length / 2)) * 0.9;
     }
     draft.parts.push(part);
+    if (draft.research) joint.render();
     parts(draft.parts.length - 1);
     invalidate(true);
     $('parts').lastElementChild?.scrollIntoView({ block: 'nearest' });
@@ -832,7 +1070,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     if ($('prompt').value.trim()) {
       mapping({
         plan: null,
-        notes: ['点击「生成方案」后再试跑，或保留下面的现有条件。'],
+        notes: ['点击「AI 搭建并优化」直接试算，或先生成方案核对。'],
         alternatives: [],
       });
       message('问题已修改');
@@ -952,7 +1190,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   $('test').onclick = () => start('test');
   $('fit').onclick = () => {
     if (current) {
-      viewport.setCamera(B.frame(current.page));
+      fitCamera(current);
       paint();
     }
   };
@@ -991,7 +1229,10 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.showModal();
     const source = context().setup;
     try {
-      if (entry === 'moon') {
+      if (entry === 'ai' || entry === 'research') {
+        $('prompt').value = P.examples[0][1];
+        generate($('prompt').value, true);
+      } else if (entry === 'moon') {
         $('prompt').value = Q.examples[0][1];
         generate($('prompt').value);
       } else if (entry && Object.hasOwn(B.kinds, entry)) load(B.initial(entry));

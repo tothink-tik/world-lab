@@ -176,7 +176,16 @@ const structure = require('./structure.cjs');
 const isotope = require('./isotope.cjs');
 const referenceStudy = require('./reference.cjs');
 const setup = require('./setup.cjs');
+const optimize = require('./optimize.cjs');
 const table = [
+  [
+    'world_optimize',
+    'POST',
+    '/v1/optimize',
+    '用 question、kit 或 presetJson 之一构建联合实验。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。',
+    optimize.input,
+    optimize.run,
+  ],
   [
     'world_setup',
     'POST',
@@ -461,6 +470,7 @@ const stepReading = object({
 stepReading.properties.meanRod = vec;
 const outputs = {
   world_setup: setup.output,
+  world_optimize: optimize.output,
   world_reference: referenceStudy.output,
   world_isotope: isotope.output,
   world_structure: structure.output,
@@ -680,7 +690,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.24.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.25.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

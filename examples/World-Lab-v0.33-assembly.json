@@ -1,0 +1,109 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "blank",
+  "name": "空白实验台",
+  "values": {
+    "gravity": 0,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 40,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "ball",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 1,
+        "vx": 2.75,
+        "vy": 0,
+        "vz": 0,
+        "massKg": 0.5,
+        "rest": 0.65,
+        "mu": 0.35,
+        "radius": 0.2
+      }
+    },
+    {
+      "kind": "plane",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "rx": 0,
+        "ry": 0,
+        "a": 0,
+        "rest": 0.74,
+        "mu": 0.12,
+        "solid": "bounce",
+        "separate": "allow",
+        "light": "mirror"
+      }
+    },
+    {
+      "kind": "timer",
+      "values": {
+        "x": 2,
+        "y": 0,
+        "z": 1.5,
+        "rx": 0,
+        "ry": 90,
+        "a": 0,
+        "rad": 1
+      }
+    },
+    {
+      "kind": "meter",
+      "values": {
+        "x": -1.65,
+        "y": 0,
+        "z": 1.3,
+        "subject": 1,
+        "channel": "speed",
+        "every": 1
+      }
+    }
+  ],
+  "mode": "target",
+  "metric": "gateTime",
+  "axis": "gravity",
+  "goal": 0.8,
+  "other": 0,
+  "research": {
+    "variables": [
+      {
+        "key": "part.0.vx",
+        "min": 0.5,
+        "max": 5
+      },
+      {
+        "key": "part.0.vz",
+        "min": 0,
+        "max": 1
+      }
+    ],
+    "goals": [
+      {
+        "key": "gateTime",
+        "op": "target",
+        "value": 0.8,
+        "tolerance": 0.03,
+        "weight": 1
+      },
+      {
+        "key": "position",
+        "op": "target",
+        "value": 2.2,
+        "tolerance": 0.03,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

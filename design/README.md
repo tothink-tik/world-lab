@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.32　｜　接口版本 1.24　｜　本机离线运行**
+**集成 Demo v0.33　｜　接口版本 1.25　｜　本机离线运行**
+
+[联合实验](../docs/lab-0.33.md)由[装置分类](../src/live-intent.js)、[清单组装](../src/live-assembly.js)、[条件解析](../src/live-planner.js)和[局部响应模型](../src/live-search.js)协作完成。可选[语言模型接口](../src/live-plan-provider.js)只接受通过白名单校验的输入，不接收模拟结果。多项观测共用一次积分，所有候选通过[同一内核](../src/live-builder.js)计算。[机器接口](optimize.cjs)直接使用相同的预设和求解器。
 
 [搭建实验](../docs/lab-0.32.md)将[问题解析](../src/live-questions.js)、[初态构建与试算](../src/live-builder.js)、[工作台交互](../src/live-builder-view.js)分开。浏览器和[机器接口](setup.cjs)共用初态校验和求解器。预设只保留构造条件，可把正式实验作为独立场景导出。
 

@@ -1,0 +1,672 @@
+{
+  "label": "Local simulation and planner regression only. These authored probes do not estimate user-population accuracy.",
+  "phrasing": {
+    "size": 24,
+    "nearest": 21,
+    "hybrid": 24,
+    "rows": [
+      {
+        "question": "电子围着质子转动时，半径会不会变大？",
+        "expected": "atom",
+        "nearest": "atom",
+        "selected": "atom"
+      },
+      {
+        "question": "想看一对质子电子的轨道",
+        "expected": "atom",
+        "nearest": "atom",
+        "selected": "atom"
+      },
+      {
+        "question": "让两颗氢原子从两边往中心靠拢",
+        "expected": "pair",
+        "nearest": "pair",
+        "selected": "pair"
+      },
+      {
+        "question": "氧原子遇上两颗氢原子能成水吗",
+        "expected": "water",
+        "nearest": "pair",
+        "selected": "water"
+      },
+      {
+        "question": "H₂O 的 O–H 键长能达到多少？",
+        "expected": "water",
+        "nearest": "dihydrogen",
+        "selected": "water"
+      },
+      {
+        "question": "氮气分子的横向极化受到场强怎样的影响",
+        "expected": "nitrogen",
+        "nearest": "nitrogen",
+        "selected": "nitrogen"
+      },
+      {
+        "question": "测一下 N2 在外加场里的诱导偶极",
+        "expected": "nitrogen",
+        "nearest": "nitrogen",
+        "selected": "nitrogen"
+      },
+      {
+        "question": "亚甲基的电偶极对不同键角敏感吗",
+        "expected": "methylene",
+        "nearest": "methylene",
+        "selected": "methylene"
+      },
+      {
+        "question": "如何观察氮原子与羟基之间的三体换键",
+        "expected": "exchange",
+        "nearest": "exchange",
+        "selected": "exchange"
+      },
+      {
+        "question": "想测两个电子两个质子拼成的氢分子的键距",
+        "expected": "dihydrogen",
+        "nearest": "dihydrogen",
+        "selected": "dihydrogen"
+      },
+      {
+        "question": "从塔顶放手，球落地要多久才会回弹",
+        "expected": "drop",
+        "nearest": "drop",
+        "selected": "drop"
+      },
+      {
+        "question": "同一高度向下扔球，哪个先触地",
+        "expected": "drop",
+        "nearest": "drop",
+        "selected": "drop"
+      },
+      {
+        "question": "扔球越过一堵矮墙再落在圆圈里",
+        "expected": "hurdle",
+        "nearest": "hurdle",
+        "selected": "hurdle"
+      },
+      {
+        "question": "想让小球越过挡板，怎样选择出手的角度？",
+        "expected": "hurdle",
+        "nearest": "hurdle",
+        "selected": "hurdle"
+      },
+      {
+        "question": "小球迎面相撞之后，如何改变后一个的速度",
+        "expected": "duel",
+        "nearest": "launch",
+        "selected": "duel"
+      },
+      {
+        "question": "两颗球对撞可以让初始静止的右球加速吗",
+        "expected": "duel",
+        "nearest": "duel",
+        "selected": "duel"
+      },
+      {
+        "question": "把小石子抛出，仰角和滞空时长有关系吗",
+        "expected": "launch",
+        "nearest": "launch",
+        "selected": "launch"
+      },
+      {
+        "question": "让石头尽量飞远",
+        "expected": "launch",
+        "nearest": "launch",
+        "selected": "launch"
+      },
+      {
+        "question": "四轮小车提高电机转速会打滑吗",
+        "expected": "drive",
+        "nearest": "drive",
+        "selected": "drive"
+      },
+      {
+        "question": "请测量弹簧两端振子的周期",
+        "expected": "spring",
+        "nearest": "spring",
+        "selected": "spring"
+      },
+      {
+        "question": "球撞到斜板以后怎样运动",
+        "expected": "incline",
+        "nearest": "incline",
+        "selected": "incline"
+      },
+      {
+        "question": "小车沿着坡道滑过的水平距离",
+        "expected": "cart",
+        "nearest": "cart",
+        "selected": "cart"
+      },
+      {
+        "question": "密闭气体能推动活塞运动多远",
+        "expected": "piston",
+        "nearest": "piston",
+        "selected": "piston"
+      },
+      {
+        "question": "用双光电门记录钢球的速率",
+        "expected": "timing",
+        "nearest": "timing",
+        "selected": "timing"
+      }
+    ]
+  },
+  "simulation": {
+    "pages": 20,
+    "cases": 10,
+    "reproduced": 10,
+    "met": 9,
+    "fixedMet": 0,
+    "lowerLoss": 9,
+    "records": [
+      {
+        "id": "hurdle",
+        "question": "在地球空气中，从 1.2 米高处抛出质量 500 克、半径 5 厘米的小球，逆风 2 m/s。越过 3 米外高 1.6 米的挡板，净空至少 10 厘米。发射速度 5–12 m/s，仰角 15–70°。希望落点 6 米，飞行时间 1.10 秒，最高点不超过 2.8 米。",
+        "source": null,
+        "variables": [
+          "speed",
+          "pitch"
+        ],
+        "observables": [
+          "range",
+          "landing",
+          "clearance",
+          "height"
+        ],
+        "steps": 54,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            6,
+            40
+          ],
+          "readings": [
+            5.053441,
+            1.274888,
+            null,
+            1.951274
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            7.074146,
+            37.62645
+          ],
+          "readings": [
+            6,
+            1.1,
+            0.4853555,
+            2.139511
+          ]
+        },
+        "candidate": 16,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 16,
+          "complete": 11,
+          "forecasts": 8,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 2.86022
+        }
+      },
+      {
+        "id": "lunar",
+        "question": "在月球上释放 500 克小球。释放高度 1 到 4 米，恢复系数 0.2 至 0.9。首次触地时间接近 1.8 秒，反弹高度 0.8 米，误差不超过 1 厘米。",
+        "source": null,
+        "variables": [
+          "height",
+          "rest"
+        ],
+        "observables": [
+          "landing",
+          "bounce"
+        ],
+        "steps": 80,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            2,
+            0.65
+          ],
+          "readings": [
+            1.571348,
+            0.8492717
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            2.6244,
+            0.5535027
+          ],
+          "readings": [
+            1.8,
+            0.7987707
+          ]
+        },
+        "candidate": 16,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 36,
+          "complete": 35,
+          "forecasts": 33,
+          "loss": 0.1229289
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 10.87666
+        }
+      },
+      {
+        "id": "duel",
+        "question": "无重力下两球对撞，质量分别为 1 kg 和 2 kg，B 球初速 -1 m/s。调整 A 球速度 1~5 m/s 和恢复系数 0.2~1，首次碰撞时间 0.8 秒，碰后 B 球速度 1.1 m/s。",
+        "source": null,
+        "variables": [
+          "vx",
+          "rest"
+        ],
+        "observables": [
+          "hitTime",
+          "transfer"
+        ],
+        "steps": 44,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            2,
+            1
+          ],
+          "readings": [
+            0.88,
+            1
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            2.3,
+            0.9090909
+          ],
+          "readings": [
+            0.8,
+            1.1
+          ]
+        },
+        "candidate": 13,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 13,
+          "complete": 13,
+          "forecasts": 10,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 4.065479
+        }
+      },
+      {
+        "id": "nitrogen",
+        "question": "N₂ 初始核间距 1.9–2.4 a₀，Z 方向电场 0–0.02 V/Å。在 4.5 fs 后，让横向极化率接近 1.51 Å³，诱导偶极接近 0.006 D。",
+        "source": null,
+        "variables": [
+          "bohr",
+          "ez"
+        ],
+        "observables": [
+          "transverse",
+          "induced"
+        ],
+        "steps": 45,
+        "budget": 24,
+        "initial": {
+          "inputs": [
+            2.22,
+            0.02
+          ],
+          "readings": [
+            1.497183,
+            0.009988131
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            2.074684,
+            0.01191228
+          ],
+          "readings": [
+            1.51,
+            0.006
+          ]
+        },
+        "candidate": 14,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 14,
+          "complete": 14,
+          "forecasts": 11,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 24,
+          "feasible": false,
+          "loss": 2.215924
+        }
+      },
+      {
+        "id": "spring",
+        "question": "两个球由弹簧连接，质量分别 1 和 2 kg。劲度系数 1–25 N/m，阻尼 0–2 N·s/m。观察 6 秒，振动周期 1.5 秒，末帧伸长接近 10 厘米。",
+        "source": null,
+        "variables": [
+          "stiffness",
+          "damping"
+        ],
+        "observables": [
+          "period",
+          "extension"
+        ],
+        "steps": 120,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            6,
+            0.08
+          ],
+          "readings": [
+            2.094811,
+            0.3586774
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            11.77708,
+            0.4620981
+          ],
+          "readings": [
+            1.5,
+            0.1
+          ]
+        },
+        "candidate": 17,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 17,
+          "complete": 16,
+          "forecasts": 14,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 5.28708
+        }
+      },
+      {
+        "id": "water",
+        "question": "让两对电子和质子与氧原子组成水分子，观察 15 fs。靠近速度 0.005–0.06 Å/fs，伸缩耗散 0–0.25。目标键角 104.5°，平均键长 0.96 Å。",
+        "source": null,
+        "variables": [
+          "approach",
+          "drag"
+        ],
+        "observables": [
+          "angle",
+          "bond"
+        ],
+        "steps": 150,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            0.024,
+            0.085
+          ],
+          "readings": [
+            101.3378,
+            1.201803
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            0.04791048,
+            0.25
+          ],
+          "readings": [
+            104.6778,
+            0.9809023
+          ]
+        },
+        "candidate": 31,
+        "verified": true,
+        "feasible": false,
+        "adaptive": {
+          "tested": 36,
+          "complete": 36,
+          "forecasts": 33,
+          "loss": 4.273893
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 4.24597
+        }
+      },
+      {
+        "id": "assembly",
+        "question": "从空白实验台搭建，零重力；小球位置 (0,0,1) m，质量 500 g，速度 X 0.5–5 m/s，速度 Z 0–1 m/s；绝对平面 Z=0，恢复系数 0.74，摩擦系数 0.12；光电门位置 (2,0,1.5) m，探测半径 1 m；速度表绑定 1；观察 2 秒，要求过门时间 0.8 秒，最终高度 2.2 米。",
+        "source": null,
+        "variables": [
+          "part.0.vx",
+          "part.0.vz"
+        ],
+        "observables": [
+          "gateTime",
+          "position"
+        ],
+        "steps": 40,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            2.75,
+            0
+          ],
+          "readings": [
+            0.7272727,
+            1
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            2.5,
+            0.6
+          ],
+          "readings": [
+            0.8,
+            2.2
+          ]
+        },
+        "candidate": 10,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 10,
+          "complete": 10,
+          "forecasts": 7,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 5.777837
+        }
+      },
+      {
+        "id": "water-refit",
+        "question": "再放开势阱深度 0.2 到 1.8 倍，最多 48 组。",
+        "source": "water B",
+        "variables": [
+          "approach",
+          "drag",
+          "depth"
+        ],
+        "observables": [
+          "angle",
+          "bond"
+        ],
+        "steps": 150,
+        "budget": 48,
+        "initial": {
+          "inputs": [
+            0.04791048,
+            0.25,
+            1
+          ],
+          "readings": [
+            104.6778,
+            0.9809023
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            0.04134436,
+            0.2497781,
+            1.067112
+          ],
+          "readings": [
+            104.5,
+            0.96
+          ]
+        },
+        "candidate": 19,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 19,
+          "complete": 19,
+          "forecasts": 15,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 48,
+          "feasible": false,
+          "loss": 4.273893
+        }
+      },
+      {
+        "id": "plane",
+        "question": "地球表面倾斜绝对平面11°，高度0.64米，摩擦系数0.12，恢复系数0.74，让1kg小球从2米高处抛出，调整初速度X和Z，使水平位移达到4米。",
+        "source": null,
+        "variables": [
+          "vx",
+          "vz"
+        ],
+        "observables": [
+          "dx"
+        ],
+        "steps": 48,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            2.4,
+            -0.15
+          ],
+          "readings": [
+            8.369232
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            0.4327117,
+            2.804053
+          ],
+          "readings": [
+            4
+          ]
+        },
+        "candidate": 12,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 12,
+          "complete": 12,
+          "forecasts": 9,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 7.825733
+        }
+      },
+      {
+        "id": "five",
+        "question": "在地球空气中抛球，速度4到11m/s，仰角20到65度，初始高度0.5到2.5米，半径3到12厘米，质量0.2到1.5千克，落点6.2米，飞行时间1.15秒，最高点不超过3.1米。",
+        "source": null,
+        "variables": [
+          "speed",
+          "pitch",
+          "height",
+          "radius",
+          "mass"
+        ],
+        "observables": [
+          "range",
+          "landing",
+          "height"
+        ],
+        "steps": 80,
+        "budget": 36,
+        "initial": {
+          "inputs": [
+            5,
+            40,
+            1.2,
+            0.075,
+            1
+          ],
+          "readings": [
+            3.490947,
+            0.9206979,
+            1.721098
+          ]
+        },
+        "chosen": {
+          "inputs": [
+            7.163466,
+            39.99942,
+            1.209193,
+            0.07497928,
+            0.9992535
+          ],
+          "readings": [
+            6.2,
+            1.15,
+            2.277508
+          ]
+        },
+        "candidate": 19,
+        "verified": true,
+        "feasible": true,
+        "adaptive": {
+          "tested": 19,
+          "complete": 19,
+          "forecasts": 13,
+          "loss": 0
+        },
+        "fixedSequence": {
+          "tested": 36,
+          "feasible": false,
+          "loss": 3.185984
+        }
+      }
+    ]
+  }
+}

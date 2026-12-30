@@ -1,0 +1,77 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "hurdle",
+  "name": "越障与定点落地",
+  "values": {
+    "height": 1.2,
+    "speed": 6,
+    "pitch": 40,
+    "mass": 0.5,
+    "radius": 0.05,
+    "rest": 0.65,
+    "mu": 0.35,
+    "barX": 3,
+    "barHeight": 1.6,
+    "gravity": 9.81,
+    "air": 1.225,
+    "windX": -2,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 54,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "range",
+  "axis": "speed",
+  "goal": 6,
+  "other": 6,
+  "research": {
+    "variables": [
+      {
+        "key": "speed",
+        "min": 5,
+        "max": 12
+      },
+      {
+        "key": "pitch",
+        "min": 15,
+        "max": 70
+      }
+    ],
+    "goals": [
+      {
+        "key": "range",
+        "op": "target",
+        "value": 6,
+        "tolerance": 0.05,
+        "weight": 1
+      },
+      {
+        "key": "landing",
+        "op": "target",
+        "value": 1.1,
+        "tolerance": 0.02,
+        "weight": 1
+      },
+      {
+        "key": "clearance",
+        "op": "atLeast",
+        "value": 0.1,
+        "tolerance": 0.02,
+        "weight": 1
+      },
+      {
+        "key": "height",
+        "op": "atMost",
+        "value": 2.8,
+        "tolerance": 0.03,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

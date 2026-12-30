@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[从问题搭建实验](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=moon) · [空白实验台](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=blank) · [实时 CH₂](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=methylene&study=live&wave=cosine&fresh=1) · [实时 N₂](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.32.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[AI 搭建并优化](https://tothink-tik.github.io/world-lab/?v=0.33.0&build=ai) · [空白实验台](https://tothink-tik.github.io/world-lab/?v=0.33.0&build=blank) · [实时 CH₂](https://tothink-tik.github.io/world-lab/?v=0.33.0&scene=methylene&study=live&wave=cosine&fresh=1) · [实时 N₂](https://tothink-tik.github.io/world-lab/?v=0.33.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.33.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -10,7 +10,17 @@
 
 ## 项目说明
 
-World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。面对同一种材料或同一组粒子，单看最终成品很难判断哪个条件改变了结果。玩家可以摆放原子和设备，设定质量、速度、外场和相互作用规则，保存自己合成的样本，再把它放回同一个世界。JavaScript 积分器逐步计算运动，Canvas 显示三维轨道与受力。学习模型先作预测，模拟器从同一初态独立运行，逐帧记录偏差。现在还可以直接改变 CH₂ 的两条键长和键角，或拉伸 N₂，观察电子分布与外场力如何改变，再把有场轨迹和无场对照一起导出。
+World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家可以摆放粒子和设备，修改重力、电场及相互作用规则，保存合成的样本，再把它放回同一个世界。多个条件一起变化时，只看最终结果很难知道该调什么。现在可以把问题写给实验室，指定哪些条件固定、哪些允许变化。浏览器里的 JavaScript 求解器逐步计算真实的场景状态，Canvas 展示三维运动。局部模型从本次试算中学习参数与观测的关系，再提出下一组初始条件。原始组、候选组、缺测原因和预测偏差都能导出，便于复查和后续训练。
+
+## v0.33 · 在逆风中越过挡板，落到 6 米处
+
+1. [打开联合实验](https://tothink-tik.github.io/world-lab/?v=0.33.0&build=ai)，点 **AI 搭建并优化**。问题指定球重 500 g、半径 5 cm、逆风 2 m/s。实验室会放入球、地面、障碍板、光电门和仪表，只在指定范围内改变发射速度和仰角。
+2. 看 **逐轮记录**。原始组过门后碰到板顶，首次落点约 5.05 m。候选组越过板顶，首次落在 6.00 m，飞行 1.10 s，净空约 0.485 m。最高离地约 2.14 m，低于 2.8 m 的限制。
+3. 点 **建 A / B 两页**，分别继续计算。也可以选 **沿用 B 组追问**，输入“把落点改到 6.5 米，逆风改为 3 m/s”，查看新条件能否同时达标。
+
+本机使用近邻分类、单位与条件解析、在线拟合和实际积分。遇到未识别的条件，请核对面板。选接语言模型时，仅在主动发送后提交问题和器材目录。模拟重现只能验证当前模型内的一致性。
+
+`npm run check:planner` 从问题重建实验、运行优化、复算正式页面并检查存档。`npm run bundle -- ../World-Lab-v0.33.html --ai` 生成单文件离线版。参见[操作手册](docs/lab-0.33.md)、[可导入的越障预设](examples/World-Lab-v0.33-hurdle.json)和[对照数据](examples/World-Lab-v0.33-checks.json)。
 
 ## v0.32 · 从问题搭建可运行的实验
 

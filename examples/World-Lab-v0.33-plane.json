@@ -1,0 +1,57 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "ramp",
+  "name": "绝对平面与投球",
+  "values": {
+    "angle": 11,
+    "height": 2,
+    "mass": 1,
+    "rest": 0.74,
+    "mu": 0.12,
+    "vx": 2.4,
+    "vz": -0.15,
+    "vy": 0,
+    "planeZ": 0.64,
+    "azimuth": 0,
+    "gravity": 9.81,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 48,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "dx",
+  "axis": "vx",
+  "goal": 4,
+  "other": 2.4,
+  "research": {
+    "variables": [
+      {
+        "key": "vx",
+        "min": 0.4,
+        "max": 6
+      },
+      {
+        "key": "vz",
+        "min": -3,
+        "max": 3
+      }
+    ],
+    "goals": [
+      {
+        "key": "dx",
+        "op": "target",
+        "value": 4,
+        "tolerance": 0.05,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "water",
+  "name": "四粒子与氧 → 水分子",
+  "values": {
+    "approach": 0.024,
+    "depth": 1,
+    "drag": 0.085,
+    "bend": 1,
+    "scale": 1,
+    "dwell": 0.8,
+    "electric": 1,
+    "cross": 0.02,
+    "exchange": "allow",
+    "strength": 1,
+    "field": 0,
+    "fieldY": 0,
+    "fieldZ": 0,
+    "gravity": 0,
+    "cooling": 0.02,
+    "damping": 0.055,
+    "steps": 150,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "angle",
+  "axis": "approach",
+  "goal": 104.5,
+  "other": 0.024,
+  "research": {
+    "variables": [
+      {
+        "key": "approach",
+        "min": 0.005,
+        "max": 0.06
+      },
+      {
+        "key": "drag",
+        "min": 0,
+        "max": 0.25
+      }
+    ],
+    "goals": [
+      {
+        "key": "angle",
+        "op": "target",
+        "value": 104.5,
+        "tolerance": 0.2,
+        "weight": 1
+      },
+      {
+        "key": "bond",
+        "op": "target",
+        "value": 0.96,
+        "tolerance": 0.005,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

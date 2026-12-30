@@ -1,0 +1,83 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "launch",
+  "name": "抛体与落点",
+  "values": {
+    "height": 1.2,
+    "speed": 5,
+    "pitch": 40,
+    "mass": 1,
+    "radius": 0.075,
+    "rest": 0.65,
+    "mu": 0.35,
+    "gravity": 9.81,
+    "air": 1.225,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 80,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "range",
+  "axis": "speed",
+  "goal": 6.2,
+  "other": 5,
+  "research": {
+    "variables": [
+      {
+        "key": "speed",
+        "min": 4,
+        "max": 11
+      },
+      {
+        "key": "pitch",
+        "min": 20,
+        "max": 65
+      },
+      {
+        "key": "height",
+        "min": 0.5,
+        "max": 2.5
+      },
+      {
+        "key": "radius",
+        "min": 0.03,
+        "max": 0.12
+      },
+      {
+        "key": "mass",
+        "min": 0.2,
+        "max": 1.5
+      }
+    ],
+    "goals": [
+      {
+        "key": "range",
+        "op": "target",
+        "value": 6.2,
+        "tolerance": 0.05,
+        "weight": 1
+      },
+      {
+        "key": "landing",
+        "op": "target",
+        "value": 1.15,
+        "tolerance": 0.02,
+        "weight": 1
+      },
+      {
+        "key": "height",
+        "op": "atMost",
+        "value": 3.1,
+        "tolerance": 0.03,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

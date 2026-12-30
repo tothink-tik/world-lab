@@ -8,6 +8,7 @@
 
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
+| 联合实验 | `POST /v1/optimize` | `world_optimize` | [问题、限制和复验方法](../docs/lab-0.33.md)。可先检查 draft，再用确认过的 presetJson 执行 optimize。 |
 | 实验搭建 | `POST /v1/setup` | `world_setup` | 从问题或条件构造可导入的初态预设，按需运行、对照或搜索一个变量。[字段与复现](../docs/lab-0.32.md#机器接口) |
 | 电子响应对照 | `POST /v1/reference` | `world_reference` | 在相同初态和电场下分别积分两种参考方法，逐帧输出偶极、张量、受力和位置差 |
 | 案例计算 | `POST /v1/model` | `world_model` | 传入案例编号、数值与可选参数。返回结果、公式、适用条件和可比的参考值 |

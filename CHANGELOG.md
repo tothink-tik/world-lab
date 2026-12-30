@@ -1,8 +1,15 @@
 # World Lab 更新记录
 
-[搭建实验](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=moon) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.32.md) · [每周进度](docs/progress.md)
+[搭建实验](https://tothink-tik.github.io/world-lab/?v=0.33.0&build=ai) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.33.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.33.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.33 · 2026-12-30 · AI 搭建与多变量优化
+
+- 本地识别实验对象、固定条件、可调范围和多个目标。支持按清单组装三维场景、从原实验第 0 步复制器材、沿用优选条件追问。增加越障投球和可调绝对平面实验。
+- 在一次真实积分中同时观测 1–5 项要求，按已完成的模拟数据拟合局部响应，联合选择 1–5 个变量的下一组数值。缺失观测、达标与复算通过分别记录。
+- 可以查看每轮预估与模拟的差别、单变量影响，保存预设和场景，导出 JSON、CSV 或 Markdown。支持本机 `world_optimize` 和 `POST /v1/optimize`，外部语言模型只负责提出结构化方案。
+- 观察期内的编辑会使原对照失效。即使可复现也可能未满足所有目标。微观模型的拟合结果不能单独用于论证现实精度。详见[复验手册](docs/lab-0.33.md)。
 
 ## v0.32 · 2026-12-30 · 问题、实验条件和独立复验
 

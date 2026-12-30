@@ -101,6 +101,7 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
       'electronic',
       'singlet',
       'builder',
+      'ai',
     ]) {
       const output = spawnSync(
         process.execPath,
@@ -109,7 +110,18 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
       );
       assert.equal(output.status, 0, output.stderr);
       const html = fs.readFileSync(file, 'utf8');
-      if (scene === 'builder') {
+      if (scene === 'ai') {
+        assert.ok(html.includes('<body data-open-builder="ai">'));
+        for (const symbol of [
+          'LivePlanner',
+          'LiveSearch',
+          'LiveIntent',
+          'LiveAssembly',
+          'LivePlanProvider',
+          'createLiveResearch',
+        ])
+          assert.ok(html.includes(symbol));
+      } else if (scene === 'builder') {
         assert.ok(html.includes('<body data-open-builder="moon">'));
         assert.ok(html.includes('function createLiveBuilder('));
       } else if (['electronic', 'singlet'].includes(scene)) {

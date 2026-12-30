@@ -1,15 +1,15 @@
 {
   "tools": [
     {
-      "name": "world_setup",
-      "description": "从 question、kit 或 presetJson 之一生成实验预设。默认 draft，返回器材、单位、条件和需要核对的提示。changes 按字段单位覆盖初态。trial 用模拟器试算，compare 只改 axis 的另一值 other，optimize 扫描单个参数使 metric 接近 goal。返回的 presetJson 与 alternativeJson 可另存为 JSON 在搭建器中载入。",
+      "name": "world_optimize",
+      "description": "用 question、kit 或 presetJson 之一构建联合实验。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。",
       "inputSchema": {
         "type": "object",
         "properties": {
           "question": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 400,
+            "maxLength": 1200,
             "pattern": "\\S"
           },
           "kit": {
@@ -17,6 +17,7 @@
             "enum": [
               "drop",
               "launch",
+              "hurdle",
               "duel",
               "spring",
               "cart",
@@ -43,6 +44,619 @@
               "nitric",
               "nitro",
               "incline",
+              "ramp",
+              "mass",
+              "chain",
+              "spin",
+              "timing",
+              "blank",
+              "micro"
+            ]
+          },
+          "presetJson": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48000,
+            "pattern": "\\S"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "\\S"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 48
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "\\S"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 5
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "\\S"
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "target",
+                    "atMost",
+                    "atLeast",
+                    "max",
+                    "min"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "tolerance": {
+                  "type": "number"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "op"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 5
+          },
+          "budget": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 96
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "optimize"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "kit": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 0,
+            "maxItems": 512
+          },
+          "presetJson": {
+            "type": "string"
+          },
+          "alternativeJson": {
+            "type": "string"
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "title",
+                "count"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "unit",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "\\S"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 5
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "\\S"
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "target",
+                    "atMost",
+                    "atLeast",
+                    "max",
+                    "min"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "tolerance": {
+                  "type": "number"
+                },
+                "weight": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "op",
+                "value",
+                "tolerance",
+                "weight"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 5
+          },
+          "budget": {
+            "type": "number"
+          },
+          "observables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 5
+          },
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "phase": {
+                  "type": "string"
+                },
+                "params": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 0,
+                  "maxItems": 5
+                },
+                "forecast": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 5
+                },
+                "measured": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 5
+                },
+                "training": {
+                  "type": "number"
+                },
+                "loss": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "feasible": {
+                  "type": "boolean"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "leader": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "phase",
+                "params",
+                "forecast",
+                "measured",
+                "training",
+                "loss",
+                "feasible",
+                "complete",
+                "reason",
+                "leader"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 96
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "feasible": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "delta": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pass": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "delta",
+                "pass",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 5
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "base": {
+                  "type": "number"
+                },
+                "probes": {
+                  "type": "number"
+                },
+                "impacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "step": {
+                        "type": "number"
+                      },
+                      "input": {
+                        "type": "number"
+                      },
+                      "before": {
+                        "type": "number"
+                      },
+                      "after": {
+                        "type": "number"
+                      },
+                      "delta": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "step",
+                      "input",
+                      "before",
+                      "after",
+                      "delta"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 480
+                }
+              },
+              "required": [
+                "key",
+                "base",
+                "probes",
+                "impacts"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "kit",
+          "source",
+          "review",
+          "notes",
+          "presetJson",
+          "alternativeJson",
+          "inventory",
+          "conditions",
+          "variables",
+          "goals",
+          "budget",
+          "observables",
+          "trials",
+          "winner",
+          "verified",
+          "feasible",
+          "checks",
+          "effects"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "world_setup",
+      "description": "从 question、kit 或 presetJson 之一生成实验预设。默认 draft，返回器材、单位、条件和需要核对的提示。changes 按字段单位覆盖初态。trial 用模拟器试算，compare 只改 axis 的另一值 other，optimize 扫描单个参数使 metric 接近 goal。返回的 presetJson 与 alternativeJson 可另存为 JSON 在搭建器中载入。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "pattern": "\\S"
+          },
+          "kit": {
+            "type": "string",
+            "enum": [
+              "drop",
+              "launch",
+              "hurdle",
+              "duel",
+              "spring",
+              "cart",
+              "drive",
+              "cascade",
+              "piston",
+              "atom",
+              "pair",
+              "dihydrogen",
+              "water",
+              "exchange",
+              "nitrogen",
+              "methylene",
+              "methane",
+              "ammonia",
+              "carbon",
+              "oxygen",
+              "formaldehyde",
+              "amino",
+              "formyl",
+              "monoxide",
+              "methylidyne",
+              "methyl",
+              "nitric",
+              "nitro",
+              "incline",
+              "ramp",
               "mass",
               "chain",
               "spin",

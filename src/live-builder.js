@@ -143,8 +143,29 @@ const LiveBuilder = (() => {
         range: measure('首次落点 X', 'm', 'speed', 5, 8, 0.1, 15),
         height: measure('最高离地', 'm', 'pitch', 2, 60, 0, 90),
         landing: measure('首次触地时间', 's', 'height', 1, 2, 0.05, 8),
+        launchSpeed: measure('实际初速大小', 'm/s', 'speed', 5, 8, 0.1, 15),
       },
       note: '从 X = 0 发射。仰角从 +X 朝 +Z 量起，落点取首次触地位置。',
+    },
+  );
+  kit(
+    'hurdle',
+    '越障与定点落地',
+    true,
+    54,
+    {
+      ...kinds.launch.fields,
+      speed: val(kinds.launch.fields.speed, 6),
+      radius: val(radius, 0.05),
+      barX: num('障碍位置 X', 'm', 3, 0.5, 80),
+      barHeight: num('障碍高度', 'm', 1.6, 0.1, 20),
+    },
+    {
+      read: {
+        ...kinds.launch.read,
+        clearance: measure('越障净空', 'm', 'pitch', 0.15, 50, 10, 70),
+      },
+      note: '竖板参与真实碰撞。净空取首次着地前，球心正向经过板中央光电门时球底高出板顶的距离。撞板、绕行或未越过时无净空读数。',
     },
   );
   kit('duel', '两球对撞', true, 44, contact, {
@@ -399,6 +420,28 @@ const LiveBuilder = (() => {
     },
   );
   kit(
+    'ramp',
+    '绝对平面与投球',
+    true,
+    48,
+    {
+      ...kinds.incline.fields,
+      vy: speed('初速度 Y', 0),
+      planeZ: num('平面中心 Z', 'm', 0, -20, 20),
+      angle: num('平面倾角 Y', '°', 11, -80, 80, 1),
+      azimuth: num('平面方位角 Z', '°', 0, -180, 180, 1),
+    },
+    {
+      read: {
+        ...kinds.incline.read,
+        finalSpeed: measure('末帧速率', 'm/s', 'rest', 3, 0.9, 0, 1),
+        position: measure('末帧球心高度', 'm', 'vz', 1.2, 2, -3, 4),
+        landing: measure('首次碰板时间', 's', 'height', 0.6, 3, 0.5, 5),
+      },
+      note: '平面中心位于 (0, 0, Z)，先倾斜再绕 Z 旋转。初始高度为球心 Z，水平位移沿 X 测量。',
+    },
+  );
+  kit(
     'mass',
     '同力与不同质量',
     true,
@@ -443,6 +486,8 @@ const LiveBuilder = (() => {
       note: '先选环境，再添加物体、仪器和边界，也可以先建空白页，进入三维台继续拖放。',
       read: {
         position: measure('首个运动体末帧 Z', 'm', 'gravity', 0.5, 1.62, 0, 15),
+        gateTime: measure('首个运动体首次过门时间', 's', 'gravity', 0.8, 1.62, 0, 15),
+        gateSpeed: measure('首个运动体首次过门速率', 'm/s', 'gravity', 3, 1.62, 0, 15),
         finalSpeed: measure('首个运动体末速', 'm/s', 'gravity', 3, 1.62, 0, 15),
         dx: measure('首个运动体水平位移', 'm', 'windX', 1, 5, -10, 10),
       },
@@ -690,6 +735,7 @@ const LiveBuilder = (() => {
       N.validate(N.page('预设来源', world));
       keys.push('source');
     }
+    if (own(plan, 'research')) keys.push('research');
     exact(plan, keys);
     if (
       typeof plan.name !== 'string' ||
@@ -722,6 +768,7 @@ const LiveBuilder = (() => {
       if (!Number.isFinite(plan.goal) || Math.abs(plan.goal) > 1e6)
         throw Error('请填写有效的目标读数');
     }
+    if (own(plan, 'research')) (node ? require('./live-search.js') : LiveSearch).validate(plan);
     return plan;
   }
   function seedAtom(w, v) {
@@ -746,7 +793,8 @@ const LiveBuilder = (() => {
       camera;
     switch (key) {
       case 'drop':
-      case 'launch': {
+      case 'launch':
+      case 'hurdle': {
         D.macro.enable(w);
         const a = (v.pitch * Math.PI) / 180;
         const b = D.add(w, 'ball', {
@@ -755,8 +803,8 @@ const LiveBuilder = (() => {
           massKg: v.mass,
           mu: v.mu,
           rest: v.rest,
-          vx: key === 'launch' ? v.speed * Math.cos(a) : 0,
-          vz: key === 'launch' ? v.speed * Math.sin(a) : v.vz,
+          vx: key === 'drop' ? 0 : v.speed * Math.cos(a),
+          vz: key === 'drop' ? v.vz : v.speed * Math.sin(a),
         });
         D.add(w, 'plane', { z: 0, ry: 0, rest: v.rest, mu: v.mu, separate: 'allow' });
         D.add(w, 'meter', {
@@ -767,13 +815,32 @@ const LiveBuilder = (() => {
           y: 0.25,
           z: Math.min(1.4, v.height * 0.6 + 0.6),
         });
+        if (key === 'hurdle') {
+          if (v.barX <= v.radius + 0.07) throw Error('起点与障碍重叠，请增大障碍距离或缩小球半径');
+          D.add(w, 'board', {
+            x: v.barX,
+            z: v.barHeight / 2,
+            length: v.barHeight,
+            width: 2,
+            ry: 90,
+            rest: 0.15,
+            mu: 0.35,
+          });
+          D.add(w, 'timer', {
+            x: v.barX,
+            z: v.barHeight + 1.5,
+            ry: 90,
+            rad: 3.5,
+            direction: 'positive',
+          });
+        }
         const g = Math.max(0.05, v.gravity);
         const t = Math.min(
           v.steps * D.macro.dt,
           (b.vz + Math.sqrt(b.vz * b.vz + 2 * g * v.height)) / g,
         );
-        const peak = b.z + Math.max(0, b.vz) ** 2 / (2 * g);
-        const dx = b.vx * t;
+        const peak = Math.max(v.barHeight || 0, b.z + Math.max(0, b.vz) ** 2 / (2 * g));
+        const dx = Math.max(v.barX || 0, b.vx * t);
         camera = {
           yaw: 0.18,
           pitch: 0.25,
@@ -827,6 +894,7 @@ const LiveBuilder = (() => {
         w = Chain.scene();
         break;
       case 'incline':
+      case 'ramp':
         w = Impact.scene();
         Object.assign(w.bodies[0], {
           massKg: v.mass,
@@ -837,6 +905,13 @@ const LiveBuilder = (() => {
           vz: v.vz,
         });
         Object.assign(w.bodies[1], { ry: v.angle, rest: v.rest, mu: v.mu });
+        if (key === 'ramp') {
+          Object.assign(w.bodies[0], { vy: v.vy });
+          Object.assign(w.bodies[1], { z: v.planeZ, a: v.azimuth });
+          const normal = P.basis(w.bodies[1]).n;
+          if (P.inner(P.diff(w.bodies[0], w.bodies[1]), normal) < w.bodies[0].radius - 1e-8)
+            throw Error('小球初态需位于绝对平面上方，请检查球心高度和倾角');
+        }
         break;
       case 'mass':
         w = C.massScene();
@@ -999,6 +1074,16 @@ const LiveBuilder = (() => {
       return { center: P.V(-0.6, 0, 1.4), zoom: 1.48, pitch: 0.4, yaw: 0.36 };
     return fit;
   }
+  function frameTrial(tape) {
+    if (!tape.now.frame || !tape.now.macro) return frame(tape.page);
+    const start = tape.states[0] || tape.page.edits[0].state;
+    const points = start.bodies.filter((b) => b.k !== 'plane' && b.k !== 'meter');
+    for (const w of tape.states)
+      if (w) for (const b of w.bodies) if (D.macro.isBody(b)) points.push(b);
+    if (!points.length) return frame(tape.page);
+    const { yaw, pitch } = frame(tape.page);
+    return E.framePaths(points, 0.48, { yaw, pitch });
+  }
 
   const length = (a, b) => P.norm(P.diff(a, b));
   const tidy = (x) => (Number.isFinite(x) ? +x.toPrecision(9) : null);
@@ -1026,7 +1111,10 @@ const LiveBuilder = (() => {
       top = false,
       highest = null,
       last = null,
-      acquired = false;
+      acquired = false,
+      cross = null,
+      blocked = false,
+      gate = null;
     function step(w) {
       const b = D.byId(w, focus),
         next = D.frameEvents(w);
@@ -1044,6 +1132,19 @@ const LiveBuilder = (() => {
         )
           hit ??= e;
         if (e.type === 'fill') acquired = true;
+        if (e.id === focus && e.type === 'cross' && (!gate || e.seconds < gate.seconds)) gate = e;
+        if (key === 'clearance' && e.id === 1) {
+          if (e.type === 'hit' && e.target === 4 && (!landing || e.seconds <= landing.seconds))
+            blocked = true;
+          if (
+            e.type === 'cross' &&
+            e.target === 5 &&
+            e.direction === 'positive' &&
+            (!landing || e.seconds < landing.seconds) &&
+            Math.abs(e.y) <= 1
+          )
+            cross ??= e;
+        }
       }
       function sample() {
         switch (key) {
@@ -1060,11 +1161,18 @@ const LiveBuilder = (() => {
           case 'landing':
           case 'impact':
             return b.z - b.radius;
+          case 'clearance':
+            return b.z - b.radius - plan.values.barHeight;
           case 'range':
           case 'dx':
             return b.x - x;
           case 'position':
             return b.z;
+          case 'gateTime':
+            return b.x;
+          case 'gateSpeed':
+          case 'launchSpeed':
+            return P.norm(D.vel(b));
           case 'deltaV':
             return b.vx - D.byId(w, 2).vx;
           case 'hitTime':
@@ -1137,6 +1245,10 @@ const LiveBuilder = (() => {
           value = landing?.seconds;
           trace = ['球底离地', 'm'];
           break;
+        case 'launchSpeed':
+          value = samples[0];
+          trace = ['速率', 'm/s'];
+          break;
         case 'impact':
           value = landing?.closing;
           trace = ['球底离地', 'm'];
@@ -1149,9 +1261,24 @@ const LiveBuilder = (() => {
           value = landing?.x;
           trace = ['水平位移', 'm'];
           break;
+        case 'clearance':
+          value =
+            !blocked && cross && (!landing || cross.seconds < landing.seconds)
+              ? cross.z - first.radius - v.barHeight
+              : null;
+          trace = ['球底相对板顶高度', 'm'];
+          break;
         case 'transfer':
           value = hit?.after[hit.id === 2 ? 0 : 1]?.x;
           trace = ['B 球速度 X', 'm/s'];
+          break;
+        case 'gateTime':
+          value = gate?.seconds;
+          trace = ['位置 X', 'm'];
+          break;
+        case 'gateSpeed':
+          value = gate?.speed;
+          trace = ['速率', 'm/s'];
           break;
         case 'hitTime':
           value = hit?.seconds;
@@ -1167,6 +1294,10 @@ const LiveBuilder = (() => {
           reason = landing
             ? '仍在上升，延长观察步数再试'
             : '还没触地，请检查重力、初速度或延长观察步数';
+        else if (key === 'clearance')
+          reason = blocked ? '落地前撞到障碍板' : '着地前未正向越过板顶光电门';
+        else if (key === 'gateTime' || key === 'gateSpeed')
+          reason = '首个运动体尚未过门，请检查光电门位置、方向和观测时长';
         else if (['transfer', 'hitTime'].includes(key))
           reason = '两球未相撞，检查相对速度、偏移或延长时间';
         else if (key === 'period') reason = '未测得完整周期，请改变初始伸长、减小阻尼或延长时间';
@@ -1190,10 +1321,34 @@ const LiveBuilder = (() => {
     }
     return { step, result };
   }
+  // One physical trajectory for all channels, including actual published pages.
+  function instruments(plan, start) {
+    if (!plan.research) return monitor(plan, start);
+    const channels = [...new Set([plan.metric, ...plan.research.goals.map((g) => g.key)])].map(
+      (metric) => monitor({ ...plan, metric }, start),
+    );
+    return {
+      step(w) {
+        for (const c of channels) c.step(w);
+      },
+      result() {
+        const readings = channels.map((c) => c.result());
+        return {
+          ...readings[0],
+          readings: Object.fromEntries(
+            readings.map(({ metric, value, unit, reason, trace, samples }) => [
+              metric,
+              { value, unit, reason, trace, samples },
+            ]),
+          ),
+        };
+      },
+    };
+  }
   function* trial(plan, view = null) {
     const page = build(plan);
     const tape = new N.Tape(page);
-    const watch = monitor(plan, tape.now);
+    const watch = instruments(plan, tape.now);
     watch.step(tape.now);
     for (let i = 0; i < plan.values.steps; i++) {
       tape.advance();
@@ -1342,7 +1497,7 @@ const LiveBuilder = (() => {
     )
       return { value: null, reason: '观察期内手动改过场景，原方案需重新试算' };
     try {
-      const m = monitor(s, tape.states[0]);
+      const m = instruments(s, tape.states[0]);
       for (const w of tape.history(until)) m.step(w);
       const r = m.result();
       const result = {
@@ -1352,6 +1507,13 @@ const LiveBuilder = (() => {
         value: r.value,
         reason: r.reason,
       };
+      if (r.readings)
+        result.readings = Object.fromEntries(
+          Object.entries(r.readings).map(([id, { value, unit, reason }]) => [
+            id,
+            { value, unit, reason },
+          ]),
+        );
       if (token) verified.set(p, { setup: s, token, observation: result });
       return result;
     } catch {
@@ -1361,6 +1523,8 @@ const LiveBuilder = (() => {
   function describe(tape) {
     const r = observation(tape);
     if (!r) return '';
+    if (r.readings)
+      return (node ? require('./live-search.js') : LiveSearch).describe(tape.page.setup, r);
     if (r.reason) return r.reason;
     const s = tape.page.setup,
       m = selected(s);
@@ -1395,6 +1559,7 @@ const LiveBuilder = (() => {
     validate,
     build,
     frame,
+    frameTrial,
     inventory,
     monitor,
     trial,

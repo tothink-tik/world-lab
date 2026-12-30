@@ -217,6 +217,7 @@ test('MCP stdio 实际握手后连续运行电机、气体学习与接触辨识�
     ['world_isotope', isotopeRequest],
     ['world_isotope', calibrationRequest],
     ['world_setup', { question: '真空中从 2 米高处释放小球，目标反弹高度 1 米', action: 'optimize' }],
+    ['world_optimize', { question: '小球落下，释放高度1到4米，恢复系数0.1到0.9，落地时间0.7秒，反弹高度1米。', action:'optimize',budget:15 }],
     ['world_isotope', transferRequest],
     ['world_isotope', electronicRequest],
     ['world_isotope', nitrogenRequest],
@@ -286,6 +287,7 @@ test('鉴权 HTTP 实际传输气缸和学习请求，结果与工具调用一�
     });
   for (const [path, args] of [
     ['setup', { question: '地球和月球上，小球从2米落下谁先落地', action: 'compare' }],
+    ['optimize', { question: '真空中抛球，速度4到9m/s，仰角15到70度，要求落点5米，飞行时间1秒。',action:'optimize',budget:16 }],
     ['isotope', isotopeRequest],
     ['isotope', calibrationRequest],
     ['isotope', transferRequest],

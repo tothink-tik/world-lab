@@ -1,0 +1,61 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "duel",
+  "name": "两球对撞",
+  "values": {
+    "mass": 1,
+    "massB": 2,
+    "vx": 2,
+    "vxB": -1,
+    "rest": 1,
+    "offset": 0,
+    "mu": 0,
+    "gravity": 0,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 44,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "hitTime",
+  "axis": "vx",
+  "goal": 0.8,
+  "other": 2,
+  "research": {
+    "variables": [
+      {
+        "key": "vx",
+        "min": 1,
+        "max": 5
+      },
+      {
+        "key": "rest",
+        "min": 0.2,
+        "max": 1
+      }
+    ],
+    "goals": [
+      {
+        "key": "hitTime",
+        "op": "target",
+        "value": 0.8,
+        "tolerance": 0.015,
+        "weight": 1
+      },
+      {
+        "key": "transfer",
+        "op": "target",
+        "value": 1.1,
+        "tolerance": 0.03,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

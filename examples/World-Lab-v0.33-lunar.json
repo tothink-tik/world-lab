@@ -1,0 +1,60 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "drop",
+  "name": "落体与反弹",
+  "values": {
+    "height": 2,
+    "mass": 0.5,
+    "rest": 0.65,
+    "radius": 0.2,
+    "vz": 0,
+    "mu": 0.35,
+    "gravity": 1.62,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 80,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "target",
+  "metric": "landing",
+  "axis": "height",
+  "goal": 1.8,
+  "other": 2,
+  "research": {
+    "variables": [
+      {
+        "key": "height",
+        "min": 1,
+        "max": 4
+      },
+      {
+        "key": "rest",
+        "min": 0.2,
+        "max": 0.9
+      }
+    ],
+    "goals": [
+      {
+        "key": "landing",
+        "op": "target",
+        "value": 1.8,
+        "tolerance": 0.02,
+        "weight": 1
+      },
+      {
+        "key": "bounce",
+        "op": "target",
+        "value": 0.8,
+        "tolerance": 0.01,
+        "weight": 1
+      }
+    ],
+    "budget": 36
+  }
+}

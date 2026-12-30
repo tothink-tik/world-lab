@@ -59,6 +59,8 @@ function run(args) {
         : B.validate(JSON.parse(args.presetJson));
     const k = B.kinds[p.kit],
       action = args.action || 'draft';
+    if (p.research && !['draft', 'trial'].includes(action))
+      throw Error('联合优化预设请使用 world_optimize');
     const edits = new Set();
     for (const change of args.changes || []) {
       if (!Object.hasOwn(k.schema, change.key) || edits.has(change.key))
