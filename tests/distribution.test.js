@@ -100,6 +100,7 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
       'default',
       'electronic',
       'singlet',
+      'builder',
     ]) {
       const output = spawnSync(
         process.execPath,
@@ -108,7 +109,10 @@ test('离线包完整内嵌网页脚本和样式，入口与版本号一致，�
       );
       assert.equal(output.status, 0, output.stderr);
       const html = fs.readFileSync(file, 'utf8');
-      if (['electronic', 'singlet'].includes(scene)) {
+      if (scene === 'builder') {
+        assert.ok(html.includes('<body data-open-builder="moon">'));
+        assert.ok(html.includes('function createLiveBuilder('));
+      } else if (['electronic', 'singlet'].includes(scene)) {
         assert.ok(
           html.includes(
             '<body data-open-scene="methylene" data-open-pause="150" data-open-study="electronic"',

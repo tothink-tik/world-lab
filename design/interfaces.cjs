@@ -175,7 +175,16 @@ const chemistry = require('./chemistry.cjs');
 const structure = require('./structure.cjs');
 const isotope = require('./isotope.cjs');
 const referenceStudy = require('./reference.cjs');
+const setup = require('./setup.cjs');
 const table = [
+  [
+    'world_setup',
+    'POST',
+    '/v1/setup',
+    '从 question、kit 或 presetJson 之一生成实验预设。默认 draft，返回器材、单位、条件和需要核对的提示。changes 按字段单位覆盖初态。trial 用模拟器试算，compare 只改 axis 的另一值 other，optimize 扫描单个参数使 metric 接近 goal。返回的 presetJson 与 alternativeJson 可另存为 JSON 在搭建器中载入。',
+    setup.input,
+    setup.run,
+  ],
   [
     'world_reference',
     'POST',
@@ -451,6 +460,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_setup: setup.output,
   world_reference: referenceStudy.output,
   world_isotope: isotope.output,
   world_structure: structure.output,
@@ -670,7 +680,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.23.0' },
+    info: { title: 'World Lab · local workflow API', version: '1.24.0' },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },

@@ -430,6 +430,11 @@ const LiveNotebook = (() => {
     };
   }
   function validate(p, defer = null) {
+    // A plan is metadata for reopening the initial controls. Imported studies
+    // must pass the same allow-list as a saved preset, never execute on load.
+    if (p && Object.hasOwn(p, 'setup')) {
+      (node ? require('./live-builder.js') : LiveBuilder).validate(p.setup);
+    }
     if (p && Object.hasOwn(p, 'referenceCurve')) {
       const law = D.chemistry.Motion.Response.law;
       if (

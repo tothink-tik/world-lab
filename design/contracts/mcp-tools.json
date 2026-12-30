@@ -1,6 +1,381 @@
 {
   "tools": [
     {
+      "name": "world_setup",
+      "description": "从 question、kit 或 presetJson 之一生成实验预设。默认 draft，返回器材、单位、条件和需要核对的提示。changes 按字段单位覆盖初态。trial 用模拟器试算，compare 只改 axis 的另一值 other，optimize 扫描单个参数使 metric 接近 goal。返回的 presetJson 与 alternativeJson 可另存为 JSON 在搭建器中载入。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400,
+            "pattern": "\\S"
+          },
+          "kit": {
+            "type": "string",
+            "enum": [
+              "drop",
+              "launch",
+              "duel",
+              "spring",
+              "cart",
+              "drive",
+              "cascade",
+              "piston",
+              "atom",
+              "pair",
+              "dihydrogen",
+              "water",
+              "exchange",
+              "nitrogen",
+              "methylene",
+              "methane",
+              "ammonia",
+              "carbon",
+              "oxygen",
+              "formaldehyde",
+              "amino",
+              "formyl",
+              "monoxide",
+              "methylidyne",
+              "methyl",
+              "nitric",
+              "nitro",
+              "incline",
+              "mass",
+              "chain",
+              "spin",
+              "timing",
+              "blank",
+              "micro"
+            ]
+          },
+          "presetJson": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48000
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "trial",
+              "compare",
+              "optimize",
+              "maximize",
+              "minimize"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 48
+          },
+          "metric": {
+            "type": "string"
+          },
+          "axis": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "number"
+          },
+          "other": {
+            "type": "number"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "kit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "presetJson": {
+            "type": "string"
+          },
+          "alternativeJson": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 0,
+            "maxItems": 512
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "title",
+                "count"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 64
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "value",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 48
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "unit"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 12
+          },
+          "metric": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "axis": {
+            "type": "string"
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "parameter": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "number"
+                },
+                "dt": {
+                  "type": "number"
+                },
+                "trace": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "samples": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 601
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "frame": {
+                        "type": "number"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "frame",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "parameter",
+                "value",
+                "reason",
+                "steps",
+                "dt",
+                "trace",
+                "unit",
+                "samples",
+                "events"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 2
+          },
+          "trials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "parameter": {
+                  "type": "number"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "parameter",
+                "value",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "maxItems": 24
+          }
+        },
+        "required": [
+          "kit",
+          "name",
+          "presetJson",
+          "alternativeJson",
+          "notes",
+          "inventory",
+          "settings",
+          "metrics",
+          "metric",
+          "unit",
+          "axis",
+          "measurements",
+          "trials"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "world_reference",
       "description": "同初态比较两种 CH₂ 永久偶极或 N₂ 极化率模型。molecule 选 ch2 或 n2，a、b 共用初始核坐标、初速度和外场。CH₂ 选 ch2-{方法}-{起点}。raw 为原始 DZ，core 按各自参考随键长、键角作全电子修正，cas 为纯单重态 CASSCF，pure 加上共同校准项。r 和 u 为受限与非受限起点。seedS2 只估计 UHF 初始行列式。N₂ 可选 n2-tz、n2-qz 或文献均值加 QZ 方向差 n2-lang、文献均值加外推方向差 n2-limit、双向外推加芯层修正 n2-core。legacy 重现 v0.30。geometry 可选，设置后清零核速度。CH₂ 填 r1、r2（Å）和 angle（度），N₂ 填 bohr。field 为三轴峰值（V/Å）。wave 可选 cosine 交变或 pulse 单脉冲，durationFs 为 0.1 fs 的整数倍。steps 默认 0，最长 600 步。every 仅改变采样。输出含初末帧、轨迹、逐原子场力、偶极矢量差及位置均方根差。",
       "inputSchema": {

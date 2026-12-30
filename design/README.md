@@ -1,6 +1,8 @@
 # World Lab · 世界模拟与 AI 学习软件设计
 
-**集成 Demo v0.31　｜　接口版本 1.23　｜　本机离线运行**
+**集成 Demo v0.32　｜　接口版本 1.24　｜　本机离线运行**
+
+[搭建实验](../docs/lab-0.32.md)将[问题解析](../src/live-questions.js)、[初态构建与试算](../src/live-builder.js)、[工作台交互](../src/live-builder-view.js)分开。浏览器和[机器接口](setup.cjs)共用初态校验和求解器。预设只保留构造条件，可把正式实验作为独立场景导出。
 
 [参考方法对照](../docs/lab-0.31.md)沿用现有时间轴、画布和速度积分器。[方向与自旋模型](../src/live-reference.js)读取离线拟合系数，给出性质和解析导数。受力计算只使用这些预测。[实验页](../src/live-response-lab.js)根据相同构型查找留出样本和文献值。[双轨迹](../src/live-reference-study.js)从同一帧复制一份世界，只改变电子响应模型，跟随实际仿真步数向前求解。修改外场、拖动或回溯时，旧对照段停止继续累积。API 与 MCP 通过 `world_reference` 使用同一实现。
 

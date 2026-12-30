@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.23.0"
+    "version": "1.24.0"
   },
   "servers": [
     {
@@ -23,6 +23,412 @@
     }
   },
   "paths": {
+    "/v1/setup": {
+      "post": {
+        "operationId": "world_setup",
+        "summary": "从 question、kit 或 presetJson 之一生成实验预设。默认 draft，返回器材、单位、条件和需要核对的提示。changes 按字段单位覆盖初态。trial 用模拟器试算，compare 只改 axis 的另一值 other，optimize 扫描单个参数使 metric 接近 goal。返回的 presetJson 与 alternativeJson 可另存为 JSON 在搭建器中载入。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kit": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "presetJson": {
+                      "type": "string"
+                    },
+                    "alternativeJson": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 0,
+                      "maxItems": 512
+                    },
+                    "inventory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "count"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 64
+                    },
+                    "settings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name",
+                          "value",
+                          "unit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 48
+                    },
+                    "metrics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name",
+                          "unit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 12
+                    },
+                    "metric": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "axis": {
+                      "type": "string"
+                    },
+                    "measurements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "parameter": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "steps": {
+                            "type": "number"
+                          },
+                          "dt": {
+                            "type": "number"
+                          },
+                          "trace": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "samples": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 601
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "frame": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "frame",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 0,
+                            "maxItems": 12
+                          }
+                        },
+                        "required": [
+                          "parameter",
+                          "value",
+                          "reason",
+                          "steps",
+                          "dt",
+                          "trace",
+                          "unit",
+                          "samples",
+                          "events"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 2
+                    },
+                    "trials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "parameter": {
+                            "type": "number"
+                          },
+                          "value": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "parameter",
+                          "value",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 24
+                    }
+                  },
+                  "required": [
+                    "kit",
+                    "name",
+                    "presetJson",
+                    "alternativeJson",
+                    "notes",
+                    "inventory",
+                    "settings",
+                    "metrics",
+                    "metric",
+                    "unit",
+                    "axis",
+                    "measurements",
+                    "trials"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400,
+                    "pattern": "\\S"
+                  },
+                  "kit": {
+                    "type": "string",
+                    "enum": [
+                      "drop",
+                      "launch",
+                      "duel",
+                      "spring",
+                      "cart",
+                      "drive",
+                      "cascade",
+                      "piston",
+                      "atom",
+                      "pair",
+                      "dihydrogen",
+                      "water",
+                      "exchange",
+                      "nitrogen",
+                      "methylene",
+                      "methane",
+                      "ammonia",
+                      "carbon",
+                      "oxygen",
+                      "formaldehyde",
+                      "amino",
+                      "formyl",
+                      "monoxide",
+                      "methylidyne",
+                      "methyl",
+                      "nitric",
+                      "nitro",
+                      "incline",
+                      "mass",
+                      "chain",
+                      "spin",
+                      "timing",
+                      "blank",
+                      "micro"
+                    ]
+                  },
+                  "presetJson": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 48000
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "trial",
+                      "compare",
+                      "optimize",
+                      "maximize",
+                      "minimize"
+                    ]
+                  },
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0,
+                    "maxItems": 48
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "axis": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "number"
+                  },
+                  "other": {
+                    "type": "number"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/reference": {
       "post": {
         "operationId": "world_reference",

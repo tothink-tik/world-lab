@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[在线实验台](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=methylene&study=live&wave=cosine&fresh=1) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.31.md) · [每周进度](docs/progress.md)
+[搭建实验](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=moon) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.32.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.32 · 2026-12-30 · 问题、实验条件和独立复验
+
+- 从中文问题、手工预设或已有场景的第 0 步开始。可选择 32 种初始装置和两种空白环境，添加物体、边界和仪表。
+- 试跑支持暂停和继续。单变量对照与参数搜索都使用场景求解器。允许寻找指定读数或试算范围内的最大值与最小值。
+- 原方案、候选方案可分别建页。实验总结和导出的报告从正式运行的时间轴读取观测值。若中途手动改变实验，原条件需要重新复验。
+- 新增版本化 JSON 条件预设、HTTP `POST /v1/setup` 与 MCP `world_setup`。浏览器默认离线解析，未接入远程大模型。
+- [操作指南与限制](docs/lab-0.32.md) · [五个可复算问题](examples/World-Lab-v0.32-checks.json) · [搭建器测试](tests/builder.test.js)
 
 ## v0.31 · 2026-12-29 · 自旋参考与定向极化
 

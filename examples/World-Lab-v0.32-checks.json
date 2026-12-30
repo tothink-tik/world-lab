@@ -1,0 +1,98 @@
+[
+  {
+    "id": "moon",
+    "question": "在月球上从 2 米高处释放 500 克的小球，怎样让它第一次反弹到 0.8 米？",
+    "action": "optimize",
+    "steps": 80,
+    "axis": "rest",
+    "metric": "bounce",
+    "unit": "m",
+    "candidates": 19,
+    "readings": [
+      {
+        "input": 0.65,
+        "value": 0.849272
+      },
+      {
+        "input": 0.63090136,
+        "value": 0.8
+      }
+    ]
+  },
+  {
+    "id": "time",
+    "question": "地球和月球上，把同一个球从 2 米处释放，真空下谁先落地？",
+    "action": "compare",
+    "steps": 80,
+    "axis": "gravity",
+    "metric": "landing",
+    "unit": "s",
+    "candidates": 2,
+    "readings": [
+      {
+        "input": 9.81,
+        "value": 0.638548
+      },
+      {
+        "input": 1.62,
+        "value": 1.571348
+      }
+    ]
+  },
+  {
+    "id": "water",
+    "question": "让两对质子和电子靠近一个氧原子形成水分子，15 fs 后测量键角。",
+    "action": "trial",
+    "steps": 150,
+    "axis": "approach",
+    "metric": "angle",
+    "unit": "°",
+    "candidates": 0,
+    "readings": [
+      {
+        "input": 0.024,
+        "value": 101.337846
+      }
+    ]
+  },
+  {
+    "id": "nitrogen",
+    "question": "N₂ 核间距 2.1 a₀，在 Z 方向施加 0.01 V/Å 电场，观察横向极化率。",
+    "action": "compare",
+    "steps": 45,
+    "axis": "bohr",
+    "metric": "transverse",
+    "unit": "Å³",
+    "candidates": 2,
+    "readings": [
+      {
+        "input": 2.1,
+        "value": 1.505185
+      },
+      {
+        "input": 2.074,
+        "value": 1.510146
+      }
+    ]
+  },
+  {
+    "id": "launch",
+    "question": "以 5 m/s 初速度抛出一个小球，怎样改变仰角让射程最远？",
+    "action": "maximize",
+    "steps": 80,
+    "axis": "pitch",
+    "metric": "range",
+    "unit": "m",
+    "candidates": 20,
+    "readings": [
+      {
+        "input": 40,
+        "value": 3.527249
+      },
+      {
+        "input": 35.859375,
+        "value": 3.551088
+      }
+    ]
+  }
+]

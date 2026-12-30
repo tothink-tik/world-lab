@@ -298,7 +298,7 @@
       })
     : null;
   const showComparison = $('compare') ? createPairReview($('compare'), { tab, downloadable }) : null;
-  const directViews = ['compare', 'inquiry', 'materials'];
+  const directViews = ['compare', 'inquiry', 'materials', 'learn'];
   function tab(view) {
     $('toast').hidden = true;
     if (live && view !== 'bench' && !$('bench').hidden) live.leave();

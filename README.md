@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[直接打开 CH₂](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=methylene&study=live&wave=cosine&fresh=1) · [直接打开 N₂](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=nitrogen&study=live&fresh=1) · [双组电子态](https://tothink-tik.github.io/world-lab/?v=0.31.0&scene=methylene&pauseAt=150&study=electronic&spin=1&fresh=1) · [操作与验收](docs/lab-0.31.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[从问题搭建实验](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=moon) · [空白实验台](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=blank) · [实时 CH₂](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=methylene&study=live&wave=cosine&fresh=1) · [实时 N₂](https://tothink-tik.github.io/world-lab/?v=0.32.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.32.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -11,6 +11,18 @@
 ## 项目说明
 
 World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。面对同一种材料或同一组粒子，单看最终成品很难判断哪个条件改变了结果。玩家可以摆放原子和设备，设定质量、速度、外场和相互作用规则，保存自己合成的样本，再把它放回同一个世界。JavaScript 积分器逐步计算运动，Canvas 显示三维轨道与受力。学习模型先作预测，模拟器从同一初态独立运行，逐帧记录偏差。现在还可以直接改变 CH₂ 的两条键长和键角，或拉伸 N₂，观察电子分布与外场力如何改变，再把有场轨迹和无场对照一起导出。
+
+## v0.32 · 从问题搭建可运行的实验
+
+**月球上从 2 米高处释放 500 克的小球，怎样让它第一次反弹到 0.8 米？**
+
+1. [打开搭建器](https://tothink-tik.github.io/world-lab/?v=0.32.0&build=moon)，检查球、绝对平面、仪表和单位。改动输入后点 **生成方案**，也可以直接选装置或从空白页添加器材。
+2. 点 **试跑一次** 看真实积分的轨迹。点 **搜索参数**，本例固定重力、初始高度与质量，只改变恢复系数。候选值逐个从第 0 步计算。
+3. 点 **建 A / B 两页**，分别继续计算。第 80 步暂停时原条件和优化条件的首次反弹高度约为 0.8493 m 和 0.8000 m。两页都能独立修改、导出与复验。
+
+**取本页初态** 会复制装置和连接。**保存预设** 留在本机，**我的预设** 支持 JSON 导入和导出。文字识别使用本地规则，未匹配的条件应手动核对。搜索结果只说明当前模型和取样条件下的表现。
+
+浏览器可直接打开 `index.html`。用 Node.js 18+ 运行 `npm start` 可启动本地服务器，`npm run check:setup` 可复算 [5 份预设、9 张独立实验页](examples/World-Lab-v0.32-checks.json)。`npm run bundle -- ../World-Lab-v0.32.html --builder` 生成带搭建入口的单文件离线版。运行主程序和这些命令均无第三方运行依赖。
 
 ## v0.31 · 改变参考方法，比较两条实时轨迹
 

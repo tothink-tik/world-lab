@@ -181,6 +181,7 @@ test('MCP 握手与错误边界', () => {
       'world_chain',
       'world_isotope',
       'world_reference',
+      'world_setup',
       'world_structure',
       'world_chemistry',
       'world_contact',

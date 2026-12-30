@@ -67,6 +67,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <span class="ws-spacer"></span><span id="ws-status"></span>
  <button id="ws-dock" aria-pressed="true" title="切换控制面板与完整视口">展开视口</button>
  ${btn('import', 'upload', '导入场景 JSON', '导入')}${btn('save', 'download', '导出场景、操作和逐帧数据', '导出')}
+ <button id="ws-build" aria-haspopup="dialog" title="从问题、预设或空白环境搭建并试算">搭建实验</button>
  <button id="ws-intelligence" aria-pressed="false" title="从当前对象学习未知性质，进行独立验证">AI 学习</button>
  <button id="ws-recommend" aria-expanded="false" aria-controls="ws-trials">实验推荐</button>
  <div id="ws-trials" hidden></div>
@@ -945,6 +946,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       defaultCamera.yaw = -1.04;
       defaultCamera.pitch = 0.42;
     }
+    if (pg().setup && panel === 'controls' && now().macro && now().bodies.some(D.macro.isBody))
+      panel = 'measure';
     view.setCamera(structuredClone(pg().camera || defaultCamera));
     $('view').value = 'reset';
     pageHeader();
@@ -2547,6 +2550,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   function updateSummary() {
     const info = N.summarize(tape, cascade.active || forecast, cascade.calc());
+    const reading = LiveBuilder.describe(tape);
+    if (reading) info.rows.unshift(reading);
     const status = playing ? '实时实验总结' : '实验总结';
     const box = $('summary');
     if (box) {
@@ -3149,7 +3154,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       }
       if (ev.length) persist();
     }
-    if (
+    if (w.stop && pg().setup && w.frame === pg().setup.values.steps) {
+      flash(
+        LiveBuilder.describe(tape) || '已在第 ' + w.frame + ' 步暂停，可查看实验总结或继续计算',
+      );
+    } else if (
       w.stop &&
       panel === 'chemistry' &&
       w.triggers.some((t) => t.action === 'pause' && t.when === 'clock' && t.at === w.frame)
@@ -3413,6 +3422,47 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       )
       .join('');
   $('recommend').onclick = () => showSuggestions($('trials').hidden);
+  const builder = createLiveBuilder({
+    host: root,
+    safe,
+    icon,
+    downloadable,
+    context: () => ({ world: now(), page: pg(), setup: pg().setup }),
+    resume(state) {
+      desk.holdAuto(false);
+      if (state.playing && !hidden && !playing && pg() === state.page) control();
+    },
+    publish(added, run) {
+      if (hidden || moved || recovering) throw Error('当前场景正忙，请稍后再试');
+      if (!root.classList.contains('wc-split')) $('dock').click();
+      const initial = pages.length;
+      for (const p of added) {
+        p.name = nextName() + ' · ' + p.name;
+        p.running = run && !!p.edits[0].state.bodies.length;
+      }
+      if (added.length === 2) added[1].compareName = added[0].name;
+      pause();
+      persist();
+      opt.trails = true;
+      desk.holdAuto(false);
+      pages.push(...added);
+      open(initial);
+      toolMode();
+      if (failed) flash('本地存储不足，本次只保留在当前窗口，请导出');
+      else if (added.length === 2) flash('已建 A、B 两页，可分别运行并核对读数');
+    },
+  });
+  function openBuilder(entry) {
+    if (!tape || moved || recovering || hidden || builder.active() || $('dialog').open) return;
+    $('menu').hidden = true;
+    showSuggestions(false);
+    const state = { page: pg(), playing };
+    view.finishInput();
+    pause();
+    desk.holdAuto(true);
+    builder.open(state, entry);
+  }
+  $('build').onclick = () => openBuilder();
   for (const item of $('trials').querySelectorAll('[data-trial]'))
     item.onclick = () => startExperiment(item.dataset.trial, true);
   $('speed').onchange = () => {
@@ -3502,6 +3552,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   };
   $('report').onclick = () => {
     const summary = N.summarize(tape, cascade.active || forecast, cascade.calc());
+    const reading = LiveBuilder.describe(tape);
+    if (reading) summary.rows.unshift(reading);
     const w = now(),
       n = w.frame,
       all = [];
@@ -3787,7 +3839,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       hidden ||
       e.isComposing ||
       e.target.closest('input,textarea,select,dialog,[contenteditable]') ||
-      $('dialog').open
+      $('dialog').open ||
+      builder.active()
     )
       return;
     if (view.keydown(e)) {
@@ -3857,6 +3910,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     }
   });
   let loop;
+  let buildEntry = params.get('build') || document.body.dataset.openBuilder;
   new ResizeObserver(() => {
     if (tape && !hidden) monitor();
   }).observe($('scope'));
@@ -3891,8 +3945,16 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
     library();
     refresh();
     loop = requestAnimationFrame(tick);
+    if (buildEntry) {
+      const entry = buildEntry;
+      buildEntry = null;
+      L.ready.then(() => {
+        if (!hidden) openBuilder(entry);
+      });
+    }
   }
   function leave() {
+    builder.close();
     pendingEnter = false;
     recovering?.();
     if (!tape) return;
@@ -3921,6 +3983,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       readings();
       if (
         !playing &&
+        !builder.active() &&
         pg().frame === pg().end &&
         now().bodies.length &&
         (fresh || pg().running === true) &&

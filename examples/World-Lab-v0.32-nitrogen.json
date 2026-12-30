@@ -1,0 +1,22 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "nitrogen",
+  "name": "N₂ · 电场与极化率",
+  "values": {
+    "bohr": 2.1,
+    "ex": 0,
+    "ey": 0,
+    "ez": 0.01,
+    "wave": "constant",
+    "cycle": 12,
+    "steps": 45,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [],
+  "mode": "compare",
+  "metric": "transverse",
+  "axis": "bohr",
+  "goal": 1.53,
+  "other": 2.074
+}
