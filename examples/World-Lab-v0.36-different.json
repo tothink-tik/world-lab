@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先在零重力放一个小球，调节初速 X 1 到 5 m/s，观察1秒，记录最终高度。然后调节重力0到6 m/s²，观察1秒，记录末速度X。最后关闭重力，只观察1秒，要求末位置 X 12米，最终高度 -2 米。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

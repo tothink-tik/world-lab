@@ -468,6 +468,69 @@
   font-size: 12px;
   color: #96b7c8;
 }
+#ws-builder .wp-controls > .wp-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#ws-builder .wp-switches {
+  margin: 10px 0 0;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+#ws-builder .wp-switches label {
+  white-space: nowrap;
+}
+#bench #ws-builder #wp-compare:not(:disabled) {
+  color: #74e7ce;
+  border-color: #36796f;
+  padding: 0 7px;
+}
+#ws-builder #wp-count {
+  color: #87e2ce;
+  font-variant-numeric: tabular-nums;
+}
+#ws-builder #wp-memory {
+  margin: 3px 0 9px;
+}
+#ws-builder .wp-rewind,
+#ws-builder .wp-learning {
+  border: 1px solid #705638;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: #342c27;
+  color: #ffcd90;
+  line-height: 1.55;
+  font-size: 13px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+#ws-builder .wp-rewind.wp-recovered {
+  border-color: #275d59;
+  background: #152f32;
+  color: #95eed9;
+}
+#ws-builder .wp-learning {
+  border-color: #355472;
+  background: #192f43;
+}
+#ws-builder #wp-inspect :is(.wp-learning, .wp-rewind) p {
+  margin: 2px 0;
+  color: #d0deea;
+}
+#ws-builder #wp-inspect .wp-rewind details {
+  margin: 5px 0 0;
+}
+#ws-builder .wp-rewind ol {
+  padding-left: 20px;
+  font-size: 12px;
+  color: #aac3d4;
+  font-variant-numeric: tabular-nums;
+}
+#ws-builder .wp-rewind li {
+  margin: 6px 0;
+}
 @media (max-width: 830px) {
   #ws-builder .wp-body {
     display: block;

@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=blank) · [操作与验收](docs/lab-0.35.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[回溯实验与历史学习](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=adaptive) · [多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=blank) · [操作与验收](docs/lab-0.36.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -10,7 +10,31 @@
 
 ## 项目说明
 
-World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家从粒子和装置出发，改变物理规则，保存并复用合成样本。多步实验一旦失败，单看成品很难分清是装置接错、条件不合适，还是目标本身不可达。实验室会从问题生成阶段，逐件搭建场景，让 JavaScript 求解器推进运动和反应，并通过 Canvas 实时显示。规划器根据实际读数诊断失败，局部模型从本次试算学习条件与结果的关系。每项修正都能单独撤回对照，通过后再从初态复算整页，供玩家继续操作和训练。
+World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家可以摆放粒子、组装实验装置、修改世界规则，保存并复用合成的物质。多步实验失败时，只看成品很难判断是哪一步改变了结果。实验室从问题中提取目标和限制，在空白场景中逐件搭建装置。JavaScript 求解器逐步计算运动与反应，Canvas 显示实时状态。后段未达标时，本地规划器会检查交接时的位置、速度、物料与能量，回到允许修改的前段重新设计。局部模型用历史试算和本次读数估计调节量，所有提议都要经过实际积分、逐项撤回和从零步连续复验。
+
+## v0.36.0 · 后段失败时，回到哪一步
+
+打开[在线实验室](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=adaptive)，点击 **AI 运行并优化**。默认小球在零重力下运动 3 秒，原方案只走了 3 米。第二段只允许观察，系统回到第一段安装推力器，以约 4 N 推动 0.5 秒，最后到达 5.75 米。展开 **原因与交接状态** 可查看撤回推力后的实算。点击 **新建并运行** 可把复验通过的初态和干预指令带回三维实验室。
+
+**亲手测试历史学习**　将默认问题末尾的 `5.75米` 改为 `4.1米`，点击 **同题对照**。第一次从空学习库完成原题后，这个新目标独立求解用 4 组试算，参考历史用 2 组。两组都从同一初态积分。问题和场景可单独保存，学习库只保留数字样本，可关闭、导出或清空。
+
+| 想验证的行为 | 观察与反例 | 可导入的问题 |
+| --- | --- | --- |
+| 多阶段同时调参 | 联合调节电子初速和后段电场，分别撤回后检查位置与速度 | [两项约束](examples/World-Lab-v0.36-velocity.json) · [保持速度](examples/World-Lab-v0.36-hold.json) |
+| 装置时序 | 推力或电场只在指定步数内作用，之后沿真实初态滑行 | [关机滑行](examples/World-Lab-v0.36-coast.json) · [断电漂移](examples/World-Lab-v0.36-drift.json) |
+| 物质和化学装置 | 前段按缺口补氢，或给已成键的 CO 加载，卸下拉伸器后观测断键 | [按核种补料](examples/World-Lab-v0.36-feed.json) · [卸载断键](examples/World-Lab-v0.36-unload.json) |
+| 失败处理 | 匀速运动的可行区间冲突会给出范围。预算用尽时保留已通过的前段 | [约束冲突](examples/World-Lab-v0.36-protected.json) · [回溯预算](examples/World-Lab-v0.36-budget.json) |
+
+**复验结果**　[31 组问题](examples/World-Lab-v0.36-checks.json)中 23 组完成，8 组按预期受阻。在五类相同装置的 20 个新目标上，参考历史后 18 组试算减少，2 组持平，合计 83 组降至 44 组。这个小样本验证的是同类实验调整目标的能力。粒子和 H、C、N、O 成键使用近似模型，结果仅在当前模型和给定条件下成立。详见[操作方法、试算口径和模型边界](docs/lab-0.36.md)。
+
+**本机运行**　可直接打开 `index.html`，在搭建实验中点 **多阶段实验**。也可使用 Node.js 18 及以上版本运行 `npm start`，进入[本机实验室](http://127.0.0.1:4173/?build=adaptive)。无第三方运行依赖。
+
+```sh
+npm run check:backtrack
+npm run check:protocol
+npm test
+npm run bundle -- ../World-Lab-v0.36.html --adaptive
+```
 
 ## v0.35.1 · 从失败读数到下一次实验
 

@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先零重力，小球质量2kg，初速X 1m/s，允许加装 X 向推力器，推力上限8N，脉冲时长0.5秒，观察1秒，记录末位置 X、末速度 X。然后只观察2秒，要求末位置 X 5.75米。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

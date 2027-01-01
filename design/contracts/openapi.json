@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.26.0"
+    "version": "1.27.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/protocol": {
       "post": {
         "operationId": "world_protocol",
-        "summary": "从 question 生成连续实验，默认 draft。run 会从空场景逐段积分、诊断、修改装置与优化并从初态复算。repair、align、hardware 可禁止修正、仪器对准或加装。repairLimit 限制每阶段装置修正次数。仅全部通过后返回可在实验室导入的 sceneJson。没有外部服务、文件或执行脚本。",
+        "summary": "从 question 生成连续实验，默认 draft。run 从空场景逐段积分，允许回溯并复验早期装置和条件。repair、align、hardware、backtrack 可禁止修正、对准、加装或回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 决定是否学习，historyJson 可传回上次输出的本机样本，无服务端持久存储。仅全部通过后返回可导入的 sceneJson。",
         "responses": {
           "200": {
             "description": "成功",
@@ -195,7 +195,7 @@
                               "additionalProperties": false
                             },
                             "minItems": 0,
-                            "maxItems": 16
+                            "maxItems": 24
                           },
                           "attempts": {
                             "type": "number"
@@ -250,6 +250,112 @@
                       "minItems": 1,
                       "maxItems": 6
                     },
+                    "backtracks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "failed": {
+                            "type": "number"
+                          },
+                          "from": {
+                            "type": "number"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "attempts": {
+                            "type": "number"
+                          },
+                          "winner": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "edits": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 16
+                          },
+                          "evidence": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 64
+                          }
+                        },
+                        "required": [
+                          "failed",
+                          "from",
+                          "verified",
+                          "attempts",
+                          "winner",
+                          "reason",
+                          "edits",
+                          "evidence"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 5
+                    },
+                    "learning": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "before": {
+                          "type": "number"
+                        },
+                        "after": {
+                          "type": "number"
+                        },
+                        "added": {
+                          "type": "number"
+                        },
+                        "matched": {
+                          "type": "number"
+                        },
+                        "proposals": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 0,
+                          "maxItems": 64
+                        },
+                        "returned": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "before",
+                        "after",
+                        "added",
+                        "matched",
+                        "proposals",
+                        "returned"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "historyJson": {
+                      "type": "string"
+                    },
                     "report": {
                       "type": "string"
                     },
@@ -267,6 +373,9 @@
                     "resolved",
                     "frames",
                     "stages",
+                    "backtracks",
+                    "learning",
+                    "historyJson",
                     "report",
                     "inputJson",
                     "sceneJson"
@@ -329,6 +438,21 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 5
+                  },
+                  "backtrack": {
+                    "type": "boolean"
+                  },
+                  "branchBudget": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 48
+                  },
+                  "learn": {
+                    "type": "boolean"
+                  },
+                  "historyJson": {
+                    "type": "string",
+                    "maxLength": 40000
                   }
                 },
                 "required": [

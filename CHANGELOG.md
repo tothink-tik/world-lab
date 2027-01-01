@@ -1,8 +1,15 @@
 # World Lab 更新记录
 
-[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=free) · [操作与验收](docs/lab-0.35.md) · [每周进度](docs/progress.md)
+[回溯与学习](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=adaptive) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=free) · [操作与验收](docs/lab-0.36.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## 2027-01-01 · v0.36.0 跨阶段回溯与历史学习
+
+- 允许后段回到较早的实验阶段，重新安排投料、装置和初值。保留原分支与失败证据，重建受影响的各段，逐项撤回复验。保留的条件最后从第零步连续复算。
+- 推力器与电偏转器支持定时通断。新增驱动做功和冲量、双体相对能、径向速度、拉伸器做功与峰值拉力。记录固定探针和光电门缺测，支持按物理时序拆分驱动、滑行、加载与卸载。
+- 学习库保存有界数值响应。新增同题对照、导入、导出和清空。HTTP 与 MCP 可显式传入上一轮学习库。仅使用旧样本提出候选，真实积分和全部原约束决定是否采用。
+- [验收记录](examples/World-Lab-v0.36-checks.json)包含 31 组实验和 20 个留出目标。用 `npm run check:backtrack` 重算。适用范围、限制和失败案例见[操作手册](docs/lab-0.36.md)。
 
 ## 2027-01-01 · v0.35.1 由目标反推物料与观测
 

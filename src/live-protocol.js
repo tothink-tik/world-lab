@@ -10,6 +10,8 @@ const LiveProtocol = (() => {
   const T = node ? require('./live-interventions') : LiveInterventions;
   const Planner = node ? require('./live-protocol-plan') : LiveProtocolPlan;
   const R = node ? require('./live-repair') : LiveRepair;
+  const E = node ? require('./live-experience') : LiveExperience;
+  const Backtrack = node ? require('./live-backtrack') : LiveBacktrack;
   const clone = structuredClone;
   const equal = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   const finite = Number.isFinite;
@@ -94,7 +96,7 @@ const LiveProtocol = (() => {
       throw Error(r.audit.failure || '完整性复核失败');
     return { result: r, world: w, start: world, action: initial.action, observer };
   }
-  function* execute(g, state, ck, policy, render, counter) {
+  function* execute(g, state, ck, policy, render, counter, context) {
     let p = clone(g.p),
       repairs = 0,
       used = 0;
@@ -106,6 +108,7 @@ const LiveProtocol = (() => {
     state.metric = p.metric;
     state.variables = clone(p.research?.variables || []);
     state.notes = g.notes;
+    if (g.reserve?.length) state.reserve = clone(g.reserve);
     const describe = (r, issue) => {
       const a = r ? R.assess(g, r) : null;
       return {
@@ -137,6 +140,14 @@ const LiveProtocol = (() => {
         problem = e;
       }
       const r = sample?.result;
+      context.current = {
+        p,
+        g,
+        result: r,
+        start: sample?.start,
+        world: sample?.world,
+        observer: sample?.observer,
+      };
       if (r && !state.original) state.original = clone(r);
       if (sample && R.assess(g, r).feasible && !g.goals.some(S.isExtreme)) {
         baseline = sample;
@@ -170,7 +181,19 @@ const LiveProtocol = (() => {
       const canExtend =
         policy.repair && repairs < policy.repairLimit && g.extendMax > p.values.steps;
       input.research.budget = canExtend && remaining >= 16 ? Math.floor(remaining / 2) : remaining;
-      const task = S.optimize(input, render, { trial, until: g.until, required: g.watch });
+      const study = context.memory.study(
+        'local',
+        [E.shape(input), ck ? Planner.snapshot(ck) : null, g.until, g.watch],
+        input.research.variables,
+        g.goals,
+        state.index,
+      );
+      const task = S.optimize(input, render, {
+        trial,
+        until: g.until,
+        required: g.watch,
+        prior: study.propose,
+      });
       let optimization;
       for (;;) {
         const x = task.next();
@@ -182,6 +205,7 @@ const LiveProtocol = (() => {
         yield { kind: q.record ? 'row' : 'search', ...q };
       }
       used += optimization.rows.length;
+      study.record?.(optimization.rows);
       state.search = {
         steps: p.values.steps,
         rows: optimization.rows,
@@ -191,6 +215,8 @@ const LiveProtocol = (() => {
         feasible: optimization.feasible,
       };
       state.last = optimization.alternative || r;
+      if (optimization.next)
+        context.current = { ...context.current, p: optimization.next, result: state.last };
       if (!optimization.feasible || !optimization.verified) {
         const best = state.last;
         const retry = R.replan(g, p, optimization, policy, repairs, p.research.budget - used);
@@ -351,9 +377,14 @@ const LiveProtocol = (() => {
     }
     return checks;
   }
-  function* run(question, options = {}, render = null) {
+  function* run(question, options = {}, render = null, library = null) {
     const draft = Planner.plan(question, options),
       accepted = [];
+    const context = {
+      memory: E.session(library, draft.policy.learn),
+      remaining: draft.policy.branchBudget,
+      current: null,
+    };
     const report = {
       ...draft,
       stages: [],
@@ -361,11 +392,13 @@ const LiveProtocol = (() => {
       complete: false,
       status: 'running',
       checks: [],
+      backtracks: [],
       frames: 0,
     };
     const count = { frames: 0 };
     yield { kind: 'plan', draft: clone(draft) };
     for (const spec of draft.stages) {
+      context.current = null;
       const ck = accepted.at(-1)?.world || null;
       const stage = {
         ...spec,
@@ -381,7 +414,7 @@ const LiveProtocol = (() => {
           prior: accepted.at(-1)?.observer.bench,
           records: accepted,
         });
-        const work = execute(g, stage, ck, draft.policy, render, count);
+        const work = execute(g, stage, ck, draft.policy, render, count, context);
         let done;
         for (;;) {
           const x = work.next();
@@ -404,6 +437,38 @@ const LiveProtocol = (() => {
           evidence: [],
           passed: false,
         });
+      }
+      if (
+        !stage.verified &&
+        accepted.length &&
+        context.current?.result &&
+        draft.policy.repair &&
+        draft.policy.backtrack &&
+        draft.policy.repairLimit > 0 &&
+        context.remaining > 0 &&
+        count.frames < 120000
+      ) {
+        const task = Backtrack.retry({
+          draft,
+          report,
+          accepted,
+          context,
+          stage,
+          test,
+          render,
+          count,
+        });
+        try {
+          for (;;) {
+            const part = task.next();
+            if (part.done) break;
+            yield { kind: 'branch', index: spec.index, ...part.value };
+          }
+        } catch (e) {
+          stage.notes.push('前段回溯未采用，' + e.message);
+          const track = report.backtracks.at(-1);
+          if (track?.failed === spec.index && !track.verified) track.reason = e.message;
+        }
       }
       yield { kind: 'finished', index: spec.index, stage: clone(stage) };
       if (!stage.verified) {
@@ -428,8 +493,22 @@ const LiveProtocol = (() => {
     report.complete = accepted.length === draft.stages.length;
     report.verified = report.complete && report.checks.length === accepted.length;
     report.status = report.verified ? 'passed' : 'blocked';
+    report.learning = context.memory.finish();
+    for (const proposal of report.learning.proposals) {
+      const stage = report.stages[proposal.stage - 1];
+      const readings = (stage.selected || stage.last || stage.original)?.readings || {};
+      proposal.channels = Object.fromEntries(
+        Object.entries(readings).map(([k, v]) => [k, { name: v.trace[0], unit: v.unit }]),
+      );
+    }
     return report;
   }
-  return { plan: Planner.plan, examples: Planner.examples, run };
+  return {
+    plan: Planner.plan,
+    examples: Planner.examples,
+    recovery: Planner.recovery,
+    run,
+    experience: E,
+  };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveProtocol;

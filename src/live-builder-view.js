@@ -923,6 +923,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         text.trim() &&
         $('carry').getAttribute('aria-pressed') !== 'true' &&
         (LiveProtocolPlan.split(text).length > 1 ||
+          LiveProtocolPlan.windows(text) ||
           (/制备|合成|制取/.test(text) && /诱导偶极|拉伸器/.test(text)))
       ) {
         showSequence(text, run);
@@ -1612,7 +1613,9 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.showModal();
     const source = context().setup;
     try {
-      if (entry === 'sequence') {
+      if (entry === 'adaptive') {
+        showSequence(LiveProtocol.recovery[2][1]);
+      } else if (entry === 'sequence') {
         showSequence();
       } else if (entry === 'free') {
         mode(true);

@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放一个电子，调节初速 X 0.1 到 0.9 Å/fs，观察2 fs，要求末位置 X 1.0 Å。然后关闭电场，只观察2 fs，要求末位置 X 3.0 Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

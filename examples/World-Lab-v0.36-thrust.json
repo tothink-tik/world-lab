@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "零重力，1个小球，质量2kg，初速X 1m/s，脉冲推力X 4N，脉冲时长0.5秒，观察1秒，记录末速度X、末位置X、脉冲做功、脉冲冲量。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

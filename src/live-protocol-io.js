@@ -36,6 +36,7 @@ const LiveProtocolIO = (() => {
     adjust: '分析偏差',
     blocked: '受阻',
     accepted: '验证通过',
+    backtrack: '回溯复算',
   };
   Object.assign(label, {
     powerOff: '关闭热源',
@@ -97,6 +98,98 @@ const LiveProtocolIO = (() => {
   }
   const searches = (s) => [...(s.previousSearches || []), ...(s.search ? [s.search] : [])];
   const trials = (s) => searches(s).reduce((sum, attempt) => sum + attempt.rows.length, 0);
+  const attempts = (r) =>
+    r.stages.reduce((sum, s) => sum + trials(s), 0) +
+    (r.backtracks || []).reduce((sum, t) => sum + t.rows.length, 0);
+  function comparison(cold, warm) {
+    const describe = (r) => ({
+      trials: attempts(r),
+      frames: r.frames,
+      verified: r.verified,
+      stages: r.resolved,
+    });
+    return {
+      cold: describe(cold),
+      warm: describe(warm),
+      sameQuestion: cold.question === warm.question,
+      comparable: cold.question === warm.question && cold.verified && warm.verified,
+      assisted: warm.learning.proposals.length > 0,
+    };
+  }
+  function describeComparison(pair) {
+    const c = pair.cold,
+      w = pair.warm;
+    return (
+      '同题对照 · 独立试算 ' +
+      c.trials +
+      ' 组 / ' +
+      c.frames +
+      ' 步，参考历史 ' +
+      w.trials +
+      ' 组 / ' +
+      w.frames +
+      ' 步。' +
+      (!pair.assisted
+        ? '没有可用的历史提议。'
+        : pair.comparable
+          ? '两组均通过复算。'
+          : '有分支未通过，不能比较提速。')
+    );
+  }
+  function describeTransfer(t) {
+    const results = Object.keys(t.forecast || {}).map(
+      (k) =>
+        (t.channels?.[k]?.name || k) +
+        ' 预估 ' +
+        fmt(t.forecast[k]) +
+        '，实算 ' +
+        fmt(t.measured[k]) +
+        ' ' +
+        (t.channels?.[k]?.unit || ''),
+    );
+    return (
+      '第 ' +
+      t.stage +
+      ' 段 · 采用 ' +
+      t.samples +
+      ' 组历史响应拟合。' +
+      (results.join('，') || '未取得有效读数') +
+      (t.verified ? '。本组达标。' : '。未达标，保留实算偏差。')
+    );
+  }
+  function rewindLines(b) {
+    const lines = ['原始原因 · ' + b.originalReason, ...b.evidence, ...b.edits];
+    if (b.boundary) lines.push(...b.boundary.lines.map((t) => '调整后 · ' + t));
+    for (const c of b.discarded || [])
+      lines.push('取消第 ' + c.stage + ' 段的“' + c.title + '”仍然达标，保留原值。');
+    for (const c of b.controls) {
+      const changed =
+        c.trail.at(-1)?.stage === b.failed && b.after
+          ? Object.keys(b.after)
+              .filter((k) => b.after[k] !== c.values[k])
+              .map(
+                (k) =>
+                  (b.channels[k]?.name || k) +
+                  ' ' +
+                  fmt(b.after[k]) +
+                  ' → ' +
+                  fmt(c.values[k]) +
+                  ' ' +
+                  (b.channels[k]?.unit || ''),
+              )
+          : [];
+      lines.push(
+        '撤回第 ' +
+          c.stage +
+          ' 段的“' +
+          c.title +
+          '”后，' +
+          (changed.length ? changed.join('，') + '。' : '') +
+          (c.passed ? '仍能达标。' : '未通过。' + c.reason),
+      );
+    }
+    return lines;
+  }
   function report(r) {
     const out = [
       '# 世界实验室 · 多阶段实验报告',
@@ -119,6 +212,57 @@ const LiveProtocolIO = (() => {
         ' 步，另作整页连续复算。',
       '',
     ];
+    if (r.learning) {
+      const m = r.learning;
+      out.push(
+        '## 历史学习',
+        '',
+        m.enabled
+          ? '运行前有 ' +
+              m.before +
+              ' 组，新增 ' +
+              m.added +
+              ' 组有效数值响应，历史提议 ' +
+              m.proposals.length +
+              ' 次。'
+          : '本次独立运行，未读取历史样本。',
+        '',
+      );
+      if (r.comparison) out.push(describeComparison(r.comparison), '');
+      for (const hint of m.proposals) out.push('- ' + text(describeTransfer(hint)));
+      out.push('');
+    }
+    for (const b of r.backtracks || []) {
+      out.push(
+        '## 从第 ' + b.failed + ' 段回溯到第 ' + b.from + ' 段',
+        '',
+        text(b.reason),
+        '',
+        ...rewindLines(b).map((t) => '- ' + text(t)),
+        '',
+      );
+      if (b.rows.length) {
+        out.push('| 组 | 提议来源 | 条件 | 后段实算 | 核对 |', '| --- | --- | --- | --- | --- |');
+        for (const row of b.rows) {
+          const x =
+            row.params
+              .map((v, j) => b.axes[j].name + ' ' + fmt(v) + ' ' + b.axes[j].unit)
+              .join('，') || '装置修正';
+          const y =
+            Object.entries(row.measured)
+              .map(([k, v]) => k + ' ' + fmt(v))
+              .join('，') || '未到达';
+          out.push(
+            '| ' +
+              [row.index, S.phases[row.phase] || '补料', x, y, row.feasible ? '通过' : row.reason]
+                .map(text)
+                .join(' | ') +
+              ' |',
+          );
+        }
+        out.push('');
+      }
+    }
     for (const s of r.stages) {
       out.push(
         '## ' + s.index + ' · ' + s.title + ' · ' + status[s.status],
@@ -269,6 +413,90 @@ const LiveProtocolIO = (() => {
         '变量',
       ],
     ];
+    for (const t of r.backtracks || []) {
+      for (const row of t.rows) {
+        const params = row.params.map((v, j) => t.axes[j].key + '=' + v).join(' ');
+        for (const phase of row.trail)
+          for (const [key, v] of Object.entries(phase.measured)) {
+            const unit = rows(r.stages[phase.stage - 1]).find((x) => x.key === key)?.unit || '';
+            lines.push([
+              phase.stage,
+              '回溯到第 ' + t.from + ' 段',
+              '回溯实算',
+              row.index,
+              phase.from,
+              phase.to,
+              key,
+              unit,
+              phase.stage === t.failed ? row.forecast?.[key] : '',
+              v,
+              phase.passed ? '通过' : '未达',
+              row.reason,
+              row.training,
+              params || '调整投料',
+            ]);
+          }
+        if (!row.trail.length)
+          lines.push([
+            row.where,
+            '回溯',
+            '回溯实算',
+            row.index,
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '受阻',
+            row.reason,
+            row.training,
+            params,
+          ]);
+      }
+      for (const c of [...t.controls, ...(t.discarded || [])])
+        for (const [k, v] of Object.entries(c.values)) {
+          const unit =
+            rows(r.stages[c.trail.at(-1)?.stage - 1] || {}).find((x) => x.key === k)?.unit || '';
+          lines.push([
+            c.stage,
+            '回溯复核',
+            '跨段撤回',
+            '',
+            '',
+            '',
+            k,
+            unit,
+            '',
+            v,
+            c.passed ? '仍满足' : '未达',
+            c.reason,
+            '',
+            c.title,
+          ]);
+        }
+    }
+    for (const h of r.learning?.proposals || []) {
+      for (const [k, pred] of Object.entries(h.forecast || {})) {
+        const unit = rows(r.stages[h.stage - 1]).find((x) => x.key === k)?.unit || '';
+        lines.push([
+          h.stage,
+          '历史学习',
+          '历史响应提议',
+          '',
+          '',
+          '',
+          k,
+          unit,
+          pred,
+          h.measured[k],
+          h.verified ? '符合' : '未达',
+          '',
+          h.samples,
+          h.params.join(' '),
+        ]);
+      }
+    }
     for (const s of r.stages) {
       for (const e of s.rounds)
         lines.push([
@@ -361,11 +589,19 @@ const LiveProtocolIO = (() => {
   // even internally consistent ones, can never be used to skip integration.
   function input(question, policy) {
     const draft = A.plan(question, policy);
-    const { align, hardware, repair, repairLimit } = draft.policy;
+    const { align, hardware, repair, repairLimit, backtrack, branchBudget, learn } = draft.policy;
     return {
       format: 'world-lab/protocol-input-1',
       question,
-      policy: { align, hardware, repair, repairLimit },
+      policy: {
+        align,
+        hardware,
+        repair,
+        repairLimit,
+        ...(!backtrack && { backtrack }),
+        ...(branchBudget !== 20 && { branchBudget }),
+        ...(!learn && { learn }),
+      },
     };
   }
   function read(raw) {
@@ -387,6 +623,9 @@ const LiveProtocolIO = (() => {
         hardware: r.policy.hardware,
         repair: r.policy.repair,
         repairLimit: r.policy.repairLimit,
+        backtrack: r.policy.backtrack,
+        branchBudget: r.policy.branchBudget,
+        learn: r.policy.learn,
       }),
       result: r,
     };
@@ -426,6 +665,11 @@ const LiveProtocolIO = (() => {
     withdrawals,
     searches,
     trials,
+    attempts,
+    comparison,
+    describeComparison,
+    describeTransfer,
+    rewindLines,
     stability,
   };
 })();

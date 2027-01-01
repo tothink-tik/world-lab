@@ -3,6 +3,7 @@
 // integrator. Closing this view cannot save a partial run over an existing page.
 function createProtocolView({ el, safe, downloadable, publish, plot }) {
   const A = LiveProtocol,
+    E = A.experience,
     B = LiveBuilder,
     D = LiveDynamics,
     N = LiveNotebook,
@@ -25,13 +26,40 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           <button id="wp-plan">拆解问题</button>
           <button class="wb-accent" id="wp-run">▶　AI 运行并优化</button>
         </div>
+        <div class="wp-line wp-switches">
+          <label><input type="checkbox" id="wp-backtrack" checked> 允许回溯</label>
+          <label><input type="checkbox" id="wp-learn" checked> 历史学习</label>
+          <button class="wp-inline" id="wp-compare" title="分别关闭与开启历史学习，用同一问题独立执行两遍">同题对照</button>
+        </div>
+        <details id="wp-memory"><summary>本机学习库　<span id="wp-count"></span></summary>
+          <p>只保存可复用的数值响应。完成一次实验后，改变目标再点“同题对照”，先独立试算，再用已有样本重新求解。关闭学习可暂停读写。</p>
+          <div class="wp-line">
+            <button class="wp-inline" id="wp-memory-out">导出样本</button><button class="wp-inline" id="wp-memory-in">导入样本</button>
+            <button class="wp-inline" id="wp-memory-clear">清空学习库</button>
+            <input id="wp-memory-file" type="file" accept=".json" hidden>
+          </div>
+        </details>
+        <div class="wp-picks" aria-label="回溯问题">
+          ${A.recovery
+            .slice(0, 6)
+            .map(([s], i) => '<button data-recovery="' + i + '">' + s + '</button>')
+            .join('')}
+        </div>
+        <details id="wp-more"><summary>更多问题 · 联合调节、卸载与约束冲突</summary>
         <div class="wp-picks" aria-label="可改写的问题">
+          ${A.recovery
+            .slice(6)
+            .map(([s], i) => '<button data-recovery="' + (i + 6) + '">' + s + '</button>')
+            .join('')}
           ${A.examples.map(([s], i) => '<button data-question="' + i + '">' + s + '</button>').join('')}
         </div>
+        </details>
         <details id="wp-settings"><summary>修正权限与推理设置</summary>
           <div class="wp-line"><label><input type="checkbox" id="wp-auto" checked> 允许失败后调整</label><label><input type="checkbox" id="wp-align" checked> 允许对准与接线</label></div>
           <div class="wp-line"><label><input type="checkbox" id="wp-hardware" checked> 允许加装设备</label>
            <label>每段最多修正 <select id="wp-limit">${[0, 1, 2, 3, 4, 5].map((i) => '<option value="' + i + '" ' + (i === 3 ? 'selected' : '') + '>' + i + '</option>').join('')}</select> 次</label></div>
+          <div class="wp-line"><label>全程回溯预算 <select id="wp-budget">${Array.from({ length: 48 }, (_, i) => '<option ' + (i === 19 ? 'selected' : '') + '>' + (i + 1) + '</option>').join('')}</select> 组</label></div>
+          <p>可在前段指定调节范围或允许加装设备，在后段写“只观察”。回溯需保持之前的目标，写“锁定前序”可禁止回溯。</p>
           <p>每件器材可另起一行。用“然后”分隔阶段，用“末速度 X 比上一阶段提高 20%”引用上次读数。写“达标后保持 2 秒”会逐步检查稳定性。</p>
           <p>物料不足时，写“允许补料”才可在重试时补入中性原子。后段引用前段的量时会提前测量。写“只记录末位置 X”可限制额外采集。</p>
           <p>保留目标和容差，优先遵守锁定条件。加热、恢复耗散、调整投料位置和延长时间需明确允许。可写“允许延长观察至 4 fs”或“允许自动隔热”。</p>
@@ -77,6 +105,13 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   const $ = (k) => panel.querySelector('#wp-' + k);
   const toggle = el.querySelector('#wb-sequence');
   const num = IO.fmt;
+  const historyKey = 'world-lab.protocol.responses.1';
+  let library = E.empty(),
+    historyMode = 'local',
+    historyLoaded = false,
+    priorRaw = null,
+    coldRun = false,
+    checkpoint = null;
   let draft = null,
     report = null,
     selected = 0,
@@ -114,12 +149,15 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     align: $('align').checked,
     hardware: $('hardware').checked,
     repairLimit: +$('limit').value,
+    backtrack: $('backtrack').checked,
+    learn: $('learn').checked,
+    branchBudget: +$('budget').value,
   });
   const set = (key, v) => {
     $(key).textContent = v;
   };
   function notice(label, msg, type = 'normal') {
-    set('chip', label);
+    set('chip', (coldRun ? '独立 · ' : '') + label);
     $('chip').dataset.type = type;
     set('notice', msg);
   }
@@ -199,12 +237,31 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       'auto',
       'align',
       'limit',
+      'budget',
+      'backtrack',
+      'learn',
+      'memory-in',
+      'memory-file',
       'hardware',
       'save',
       'input',
     ])
       $(id).disabled = busy;
-    for (const el of panel.querySelectorAll('[data-question]')) el.disabled = busy;
+    for (const el of panel.querySelectorAll('[data-question],[data-recovery]')) el.disabled = busy;
+    const n = E.count(library);
+    $('compare').disabled = busy || !n || !$('learn').checked || draft?.policy.learn === false;
+    $('memory-out').disabled = busy || !n;
+    $('memory-clear').disabled = busy || (!n && historyMode !== 'invalid');
+    set(
+      'count',
+      n +
+        ' 组' +
+        (historyMode === 'local'
+          ? ''
+          : historyMode === 'invalid'
+            ? ' · 旧库受保护'
+            : ' · 仅本次会话'),
+    );
     for (const id of ['export', 'report', 'csv']) $(id).disabled = busy || !report;
     $('create').disabled = $('scene').disabled = busy || !report?.verified;
     $('pause').hidden = !busy;
@@ -241,11 +298,16 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
                   '–' +
                   current.terminal.frame +
                   ' 步 · ' +
-                  (IO.trials(current) || 1) +
-                  ' 组 · 已复算'
+                  (current.backtrack
+                    ? report
+                      ? '回溯 ' + report.backtracks[current.backtrack - 1].rows.length + ' 组'
+                      : '回溯完成'
+                    : (IO.trials(current) || 1) + ' 组') +
+                  ' · 已复算'
               : s.why,
           ) +
           '</small></span><em>' +
+          (current.backtrack ? '↶ ' : '') +
           IO.status[status] +
           '</em></button>'
         );
@@ -253,14 +315,99 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       .join('');
     set('strategy', draft?.strategy || '');
   }
+  function feedback(i) {
+    let html = '';
+    const m = report.learning;
+    const histories = m.proposals.filter((t) => t.stage === i + 1);
+    if (report.comparison || histories.length) {
+      html +=
+        '<div class="wp-learning">' +
+        [
+          ...(report.comparison ? [IO.describeComparison(report.comparison)] : []),
+          ...histories.map(IO.describeTransfer),
+        ]
+          .map((l) => '<p>' + safe(l) + '</p>')
+          .join('') +
+        '</div>';
+    }
+    for (const b of report.backtracks) {
+      if (i + 1 < b.from) continue;
+      if (i + 1 > b.failed) {
+        html +=
+          '<div class="wp-rewind wp-recovered"><strong>前段已修正　↶　第 ' +
+          b.failed +
+          ' 段</strong><p>' +
+          safe(b.edits.join('，')) +
+          '</p><button class="wp-inline" data-return-stage="' +
+          (b.failed - 1) +
+          '">查看当时的读数与撤回复验</button></div>';
+        continue;
+      }
+      const labels = IO.rows(report.stages[b.failed - 1]);
+      const readings = (row) =>
+        labels
+          .filter((k) => Object.hasOwn(row, k.key))
+          .map((k) => k.name + ' ' + num(row[k.key]) + ' ' + k.unit)
+          .join('，');
+      const rows = b.rows.map((r) => {
+        const x = r.params
+          .map((v, j) => b.axes[j].name + ' ' + num(v) + ' ' + b.axes[j].unit)
+          .join('，');
+        return (
+          '<li class="' +
+          (r.feasible ? 'wp-ok' : '') +
+          '">' +
+          safe(
+            (S.phases[r.phase] || '装置调整') +
+              ' · ' +
+              (x || '按许可补料') +
+              ' → ' +
+              (readings(r.measured) || '第 ' + r.where + ' 段中止') +
+              (r.feasible ? ' · 达标' : ' · ' + r.reason),
+          ) +
+          '</li>'
+        );
+      });
+      const caption =
+        '第 ' +
+        b.failed +
+        ' 段受阻　↶　第 ' +
+        b.from +
+        ' 段' +
+        (b.verified ? '重算成功' : '保留原方案');
+      html +=
+        '<div class="wp-rewind ' +
+        (b.verified ? 'wp-recovered' : '') +
+        '"><strong>' +
+        safe(caption) +
+        '</strong>' +
+        '<p>' +
+        safe(b.verified ? b.edits.join('，') : b.reason) +
+        '</p>' +
+        (b.after
+          ? '<p>' + safe('原读数 ' + readings(b.baseline) + ' → ' + readings(b.after)) + '</p>'
+          : '') +
+        '<details><summary>原因与交接状态 · ' +
+        b.rows.length +
+        ' 组试算 · ' +
+        (b.controls.length + (b.discarded?.length || 0)) +
+        ' 项撤回</summary>' +
+        IO.rewindLines(b)
+          .map((t) => '<p>' + safe(t) + '</p>')
+          .join('') +
+        (rows.length ? '<ol>' + rows.join('') + '</ol>' : '') +
+        '</details></div>';
+    }
+    return html;
+  }
   function details(i) {
     if (!draft) return;
     const s = cache[i] || draft.stages[i];
     set('title', String(i + 1).padStart(2, '0') + '　' + s.title);
     const results = IO.rows(s);
     const a = s.selected || s.last || s.original;
-    const issues = (s.rounds || []).filter((v) => v.status !== 'accepted');
-    let html = '';
+    const issues = (s.rounds || []).filter((v) => !['accepted', 'backtrack'].includes(v.status));
+    let html = report ? feedback(i) : '';
     if (!s.status && i === 0 && initial) {
       const p = initial.p,
         defs = B.readouts(p);
@@ -301,7 +448,10 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
               '<article class="' +
               (v.status === 'optimized' ? 'wp-success' : '') +
               '"><b>' +
-              safe(IO.label[v.status] || v.status) +
+              safe(
+                (s.backtrack && v.status === 'blocked' ? '原方案 · ' : '') +
+                  (IO.label[v.status] || v.status),
+              ) +
               '</b><div><strong>' +
               safe(v.cause) +
               '</strong>' +
@@ -424,6 +574,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     selected = i;
     stages();
     details(i);
+    $('inspect').scrollTop = 0;
+    if (!matchMedia('(max-width:830px)').matches) panel.querySelector('.wp-output').scrollTop = 0;
     if (report?.page && cache[i]?.terminal) {
       const t = new N.Tape(structuredClone(report.page));
       while (t.now.frame < cache[i].terminal.frame) t.advance();
@@ -448,13 +600,21 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     set(
       'footer-text',
       report
-        ? report.resolved + ' / ' + draft.stages.length + ' 阶段通过 · ' + report.frames + ' 步试算'
+        ? report.resolved +
+            ' / ' +
+            draft.stages.length +
+            ' 阶段通过 · ' +
+            report.frames +
+            ' 步试算' +
+            (report.learning.enabled ? ' · 新增 ' + report.learning.added + ' 组样本' : '')
         : '本地规划 · 从空白起步',
     );
   function stop(reason) {
     cancelAnimationFrame(raf);
     runner?.return?.();
     runner = null;
+    coldRun = false;
+    checkpoint = null;
     paused = false;
     if (reason) notice('已停止', reason, 'warn');
     ready();
@@ -472,6 +632,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     chartKey.clear();
     for (const b of panel.querySelectorAll('[data-question]'))
       b.setAttribute('aria-pressed', A.examples[b.dataset.question][1] === $('question').value);
+    for (const b of panel.querySelectorAll('[data-recovery]'))
+      b.setAttribute('aria-pressed', A.recovery[b.dataset.recovery][1] === $('question').value);
     $('proposal').hidden = true;
     set('inspect', '');
     set('title', '三维实验');
@@ -526,6 +688,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   }
   function finish(r) {
     runner = null;
+    if (r.learning.enabled && E.count(library)) persist();
     paused = false;
     report = r;
     cache = r.stages;
@@ -549,7 +712,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     notice(
       r.verified ? '复算通过' : '未全部通过',
       r.verified
-        ? '从第 0 步连续复算一致 · ' + count + ' 次装置或环境修正。点击阶段核对。'
+        ? '从第 0 步连续复算一致 · ' +
+            (r.backtracks.length ? r.backtracks.length + ' 次回溯' : count + ' 次装置或环境修正') +
+            '。点击阶段核对。'
         : '第 ' + (selected + 1) + ' 阶段 · ' + (r.stages[selected].reason || '请核对实验设置'),
       r.verified ? 'ok' : 'warn',
     );
@@ -559,6 +724,76 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     paint();
   }
   function receive(event) {
+    if (event.kind === 'comparison') {
+      coldRun = false;
+      progress = 0.5;
+      cache = [];
+      failedView = null;
+      selected = 0;
+      stages();
+      notice('参考历史', '独立组已完成，用试验前的学习库重新计算');
+      return 380;
+    }
+    if (event.kind === 'branch') {
+      const b = event.summary;
+      if (event.event === 'start') {
+        checkpoint = latest;
+        notice('回溯', '第 ' + b.failed + ' 段未达标，回到第 ' + b.from + ' 段重新设计', 'warn');
+        $('inspect').innerHTML =
+          '<div class="wp-rewind"><strong>' +
+          safe(b.reason) +
+          '</strong>' +
+          b.evidence.map((line) => '<p>' + safe(line) + '</p>').join('') +
+          '</div>';
+        return 500;
+      }
+      if (event.event === 'trial' && event.frame === 1) {
+        selected = event.segment - 1;
+        stages();
+        set('title', String(event.segment).padStart(2, '0') + '　' + draft.stages[selected].title);
+        notice(
+          event.attempt > 0
+            ? '回溯 · ' + event.attempt
+            : event.attempt === 0
+              ? '撤回复验'
+              : '方案复算',
+          '重建第 ' + event.segment + ' 段 · 检查原约束和交接状态',
+        );
+        return 25;
+      }
+      if (event.event === 'result') {
+        const row = event.row;
+        notice(
+          '回溯 · ' + row.index + ' / ' + event.budget,
+          (S.phases[row.phase] || '调整装置') +
+            ' · ' +
+            (row.feasible ? '通过各段，开始撤回复验' : row.reason),
+          row.feasible ? 'ok' : 'warn',
+        );
+        return 140;
+      }
+      if (event.event === 'contrast') {
+        notice(
+          '撤回复验',
+          event.control.title + (event.control.passed ? '撤回后仍通过' : '撤回后未达标'),
+        );
+        return 160;
+      }
+      if (event.event === 'adopt' || event.event === 'reject') {
+        if (b.verified) for (const s of event.stages) cache[s.index - 1] = s;
+        else latest = checkpoint;
+        checkpoint = null;
+        selected = b.failed - 1;
+        stages();
+        notice(
+          b.verified ? '采用新方案' : '保留原方案',
+          b.edits.join('，') || b.reason,
+          b.verified ? 'ok' : 'warn',
+        );
+        return 400;
+      }
+      return 0;
+    }
     const i = event.index - 1,
       item = cache[i];
     if (event.kind === 'stage') {
@@ -587,6 +822,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       return 470;
     }
     if (event.kind === 'finished') {
+      selected = i;
+      if (!event.stage.verified && checkpoint) latest = checkpoint;
+      checkpoint = null;
       if (!event.stage.verified)
         failedView = event.stage.last && latest?.now?.frame > event.stage.from ? latest : null;
       cache[i] = event.stage;
@@ -675,7 +913,13 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           count >=
             Math.max(
               1,
-              Math.floor((event.kind === 'search' ? 26 : event.kind === 'replay' ? 1 : 2) * rate),
+              Math.floor(
+                (event.kind === 'search' || event.kind === 'branch'
+                  ? 26
+                  : event.kind === 'replay'
+                    ? 1
+                    : 2) * rate,
+              ),
             )
         )
           break;
@@ -688,7 +932,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           fit();
         paint();
       }
-      if (event.total) {
+      if (event.total && event.kind !== 'branch') {
         const f = event.frame / event.total,
           i = event.index - 1;
         const within = event.attempt ? (event.attempt - 1 + f) / event.budget : f;
@@ -696,7 +940,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           event.kind === 'replay'
             ? 0.8 + (0.2 * (i + f)) / draft.stages.length
             : (0.8 * (i + within * 0.85)) / draft.stages.length;
-        progress = Math.max(progress, Math.min(1, pct));
+        progress = Math.max(progress, Math.min(1, comparing ? (coldRun ? 0 : 0.5) + pct / 2 : pct));
         $('progress').firstElementChild.style.width = 100 * progress + '%';
       }
       at = time + Math.max(hold / rate, rate < 1 ? 36 : 0);
@@ -706,13 +950,29 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       error(e);
     }
   }
-  function run() {
+  let comparing = false;
+  function* experiment(question, policy, view) {
+    let cold;
+    if (comparing) {
+      cold = yield* A.run(question, { ...policy, learn: false }, view);
+      yield { kind: 'comparison' };
+    }
+    const result = yield* A.run(question, policy, view, library);
+    if (cold) result.comparison = IO.comparison(cold, result);
+    return result;
+  }
+  function run(compare = false) {
     if (runner) {
       stop('已丢弃未复核的候选，原场景保持不变');
       return;
     }
     if (!prepare()) return;
-    runner = A.run(draft.question, options(), (t) => {
+    if (compare && (!draft.policy.learn || !E.count(library))) {
+      notice('暂不可对照', '请先开启历史学习，完成一组有调节变量的实验。', 'warn');
+      return;
+    }
+    comparing = coldRun = compare;
+    runner = experiment(draft.question, options(), (t) => {
       latest = t;
     });
     progress = 0;
@@ -736,7 +996,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       raf = requestAnimationFrame(pump);
     }
   };
-  $('run').onclick = run;
+  $('run').onclick = () => run();
+  $('compare').onclick = () => run(true);
   $('plan').onclick = prepare;
   $('blank').onclick = () => {
     $('question').value = '';
@@ -744,7 +1005,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     $('question').focus();
   };
   $('question').oninput = () => invalidate();
-  for (const id of ['auto', 'align', 'hardware', 'limit'])
+  for (const id of ['auto', 'align', 'hardware', 'limit', 'backtrack', 'learn', 'budget'])
     $(id).onchange = () => {
       invalidate();
       if ($('question').value.trim()) prepare();
@@ -753,7 +1014,13 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     const b = e.target.closest('button');
     if (!b || runner) return;
     if (b.dataset.question !== undefined) sample(+b.dataset.question);
+    if (b.dataset.recovery !== undefined) {
+      $('question').value = A.recovery[b.dataset.recovery][1];
+      $('question').scrollTop = 0;
+      prepare();
+    }
     if (b.dataset.phase !== undefined) pick(+b.dataset.phase);
+    if (b.dataset.returnStage !== undefined) pick(+b.dataset.returnStage);
     if (b.dataset.chart !== undefined) {
       const scroll = $('inspect').scrollTop;
       chartKey.set(selected, b.dataset.chart);
@@ -761,6 +1028,77 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       $('inspect').scrollTop = scroll;
       $('inspect').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
     }
+  };
+  function readHistory() {
+    historyLoaded = true;
+    try {
+      priorRaw = localStorage.getItem(historyKey);
+    } catch {
+      historyMode = 'session';
+      return;
+    }
+    if (priorRaw !== null) {
+      try {
+        library = E.read(priorRaw);
+      } catch {
+        historyMode = 'invalid';
+      }
+    }
+  }
+  function persist(replace = false) {
+    if (historyMode !== 'local' && !replace) return;
+    try {
+      // Another tab may have finished an experiment in the meantime.
+      // Never overwrite a newer or unreadable library in the background.
+      if (!replace && localStorage.getItem(historyKey) !== priorRaw) {
+        historyMode = 'session';
+        return;
+      }
+      const next = library.groups.length ? E.encode(library) : null;
+      if (next === null) localStorage.removeItem(historyKey);
+      else localStorage.setItem(historyKey, next);
+      historyMode = 'local';
+      priorRaw = next;
+    } catch {
+      historyMode = 'session';
+    }
+  }
+  $('memory-out').onclick = () =>
+    downloadable('world-lab.experience.json', E.encode(library), 'application/json;charset=utf-8');
+  $('memory-in').onclick = () => $('memory-file').click();
+  $('memory-file').onchange = async () => {
+    const f = $('memory-file').files?.[0];
+    $('memory-file').value = '';
+    if (!f || runner) return;
+    try {
+      if (f.size > E.maxBytes) throw Error('学习文件超过大小上限');
+      const incoming = E.read(await f.text());
+      if (!E.count(incoming)) throw Error('文件中没有有效样本');
+      if (
+        !active ||
+        runner ||
+        !confirm(
+          '用 ' + E.count(incoming) + ' 条数值样本替换本机学习库？已保存的问题与场景保持不变。',
+        )
+      )
+        return;
+      library = incoming;
+      persist(true);
+      ready();
+      notice('已导入', E.count(incoming) + ' 条历史样本。每个提议都要独立实算。', 'ok');
+    } catch (e) {
+      error(e);
+    }
+  };
+  $('memory-clear').onclick = () => {
+    if (runner || !confirm('清空本机数值学习库？已保存的问题、实验文件和场景保持不变。')) return;
+    library = E.empty();
+    persist(true);
+    ready();
+    notice(
+      '已清空',
+      historyMode === 'local' ? '已移除本机数值样本。' : '仅清空当前会话，本机存储不可写。',
+    );
   };
   const book = 'world-lab.protocols.1';
   let saved = [],
@@ -790,6 +1128,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     $('align').checked = policy.align;
     $('hardware').checked = policy.hardware;
     $('limit').value = policy.repairLimit;
+    $('backtrack').checked = policy.backtrack ?? true;
+    $('learn').checked = policy.learn ?? true;
+    $('budget').value = policy.branchBudget ?? 20;
     prepare();
   }
   $('edit').onclick = () => {
@@ -934,6 +1275,10 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     toggle.textContent = '单次搭建';
     toggle.setAttribute('aria-pressed', 'true');
     el.querySelector('#wb-title').textContent = '多阶段实验';
+    if (!historyLoaded) readHistory();
+    $('more').open =
+      !(text || $('question').value) ||
+      A.examples.some((q) => q[1] === (text || $('question').value));
     try {
       const rows = JSON.parse(localStorage.getItem(book) || '[]');
       if (!Array.isArray(rows) || rows.length > 20) throw Error();

@@ -4,9 +4,9 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
-## 多阶段实验 · v0.35
+## 多阶段实验 · v0.36
 
-调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.26.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
+调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.27.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
 
 ```json
 {
@@ -33,6 +33,31 @@ v0.35.1 会提前规划后段引用的读数。问题中写“只记录”可限
 | `inputJson`、`sceneJson`、`report` | 前者可在多阶段面板中导入。仅全部验证通过才提供可在实验室打开的场景，其他情况为空串。报告以 Markdown 输出。 |
 
 接口不连接外部模型，不写本地实验页。接口无法解析的整体问题返回输入错误。能拆分但装置不成立、前段缺测或预算耗尽的实验返回带原因的 `blocked`。调用方应同时检查响应状态和 `verified`。如需逐步轨迹、每次提议与对应模拟值，可用页面的 **数据** 和 **CSV** 导出。
+
+### 回溯与历史学习
+
+| 字段 | 约定 |
+| --- | --- |
+| `backtrack`、`branchBudget` | 默认允许回溯，全程共用 20 组候选，可指定 1–48。关闭 `repair` 或设 `repairLimit: 0` 也会禁止回溯。 |
+| `learn`、`historyJson` | 默认学习。服务端无持久学习库。要续用历史，调用方把前次输出的 `historyJson` 字符串传回，输入和输出各限 40000 字符。只接收经过结构和范围检查的数值样本。 |
+| `backtracks[]` | 受阻阶段 `failed` 和重算起点 `from` 都从 1 开始，另含实际尝试次数、采用组号、复验状态、证据与干预。整页是否成功应读顶层 `verified`。 |
+| `learning` | 本次是否启用、样本数、匹配次数与提议。超出传输上限时优先保留最近更新的完整分组。`returned` 是实际传回的样本数。 |
+
+以下代码可以在仓库根目录用 Node.js 对同类装置改变目标。每个请求都重新组装和积分。
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const { question } = require('./examples/World-Lab-v0.36-push.json');
+const run = (question, historyJson = '') =>
+  call('world_protocol', { action: 'run', question, historyJson });
+const original = run(question);
+const next = question.replace('5.75米', '4.1米');
+const cold = run(next);
+const warm = run(next, original.historyJson);
+console.log(cold.backtracks, warm.backtracks, warm.learning);
+```
+
+完整复现方法见[回溯实验](../docs/lab-0.36.md)。浏览器的本机学习库与接口调用分开保存。外部模型只负责提出可修改的分段草案。
 
 ## 从空白实验接入 · v0.34.1
 

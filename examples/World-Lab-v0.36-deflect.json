@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放1个电子，初速度(0.6,0,0) Å/fs，允许加装Y向电偏转器，场强上限0.3 V/Å，脉冲时长1 fs，观察2 fs，记录末速度 X。然后关闭电场，只观察4 fs，要求末位置 Y 0.25 Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

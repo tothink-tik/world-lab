@@ -7,6 +7,7 @@ const LiveDynamics = (() => {
   const matter = node ? require('./live-matter.js') : LiveMatter;
   const macro = node ? require('./macro-physics.js') : MacroPhysics;
   const meter = node ? require('./live-meter.js') : LiveMeter;
+  const pulse = node ? require('./live-pulse.js') : LivePulse;
   const positionLimit = 1e9;
   const isSI = (w, o) =>
     macro.isBody(o) ||
@@ -1450,12 +1451,17 @@ const LiveDynamics = (() => {
     const transition = w.program
       ? (node ? require('./live-interventions') : LiveInterventions).enter(w)
       : null;
+    const actuator = !transition?.error && w.pulse ? pulse.engage(w, metric) : null;
     w.frame++;
     delete w.overflow;
     delete w.eventLimit;
     w.stop = false;
-    if (transition?.error) {
-      metric(w, 'stage', '阶段未执行 · ' + transition.error, null, { ok: false });
+    if (transition?.error || actuator?.error) {
+      delete w.pulse;
+      delete w.program;
+      metric(w, 'stage', '阶段未执行 · ' + (transition?.error || actuator.error), null, {
+        ok: false,
+      });
       w.stop = true;
       return w;
     }
@@ -1467,6 +1473,7 @@ const LiveDynamics = (() => {
         null,
         { ok: true, phase: transition.index },
       );
+    actuator?.begin();
     // Existing molecules also respond to changes in the potential well.
     for (const o of w.bodies.slice()) {
       if (o.k !== 'm' || held(o) || w.bodies.length >= 48) continue;
@@ -1594,6 +1601,7 @@ const LiveDynamics = (() => {
       }
       probe.inside = si.concat(inside.map((o) => o.id));
     }
+    actuator?.end();
     return finishFrame(w);
   }
   // The refined solver shares the time grid, never the unmasked state.
@@ -1646,6 +1654,7 @@ const LiveDynamics = (() => {
   return {
     macro,
     matter,
+    pulse,
     chemistry,
     inspectChem,
     reconcileChem,

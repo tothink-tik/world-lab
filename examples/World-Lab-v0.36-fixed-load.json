@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先从空白搭建 CO，观察7 fs，要求成键数至少1。然后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度3到24 eV/Å²，观察6fs，记录末间距、拉伸器做功、峰值拉力、拉伸势能、相对机械能。最后拆下拉伸器，只观察12fs，要求首次断键时刻 3 fs。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

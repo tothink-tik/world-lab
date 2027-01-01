@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放1个电子，调节初速 X 0.1到0.9 Å/fs，调节初速 Y -0.2 到 0.4 Å/fs，观察2fs，记录末速度 X。然后关闭电场，只观察4fs，要求末位置 X 4.2 Å，末位置 Y 1.2 Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

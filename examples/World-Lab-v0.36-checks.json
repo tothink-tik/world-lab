@@ -1,0 +1,1604 @@
+{
+  "format": "world-lab/backtrack-checks-1",
+  "summary": {
+    "cases": 31,
+    "verified": 23,
+    "expectedBlocked": 8,
+    "adopted": 22,
+    "newTargets": 20,
+    "comparable": 20,
+    "assisted": 20,
+    "fewer": 18,
+    "equal": 2,
+    "more": 0,
+    "coldTrials": 83,
+    "warmTrials": 44,
+    "coldSteps": 16390,
+    "warmSteps": 12480
+  },
+  "examples": [
+    {
+      "id": "launch",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 610,
+      "acceptedSteps": 70,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 2.8,
+          "final": 4.19999997
+        }
+      ],
+      "added": 5,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 1,
+          "attempts": 5,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.4 → 0.6 Å/fs"
+          ],
+          "winner": 5,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deflect",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 440,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "initial": 0,
+          "final": 0.250000009
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 加装电偏转器 Y 0 → -0.2 V/Å，持续 10 步"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "push",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 440,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 3,
+          "final": 5.7499999
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 加装推力器 X 0 → 4 N，持续 10 步"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feed",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 640,
+      "acceptedSteps": 120,
+      "readings": [
+        {
+          "key": "induced",
+          "unit": "e·Å",
+          "initial": 0,
+          "final": 0.01
+        },
+        {
+          "key": "products",
+          "unit": "个",
+          "initial": 1,
+          "final": 1
+        }
+      ],
+      "added": 5,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 1,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 补入 H × 1"
+          ],
+          "winner": 1,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heater",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 1080,
+      "acceptedSteps": 140,
+      "readings": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "initial": 299.948967,
+          "final": 306
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 安装前段加热器 0 → 1283.853 W"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "co",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 1640,
+      "acceptedSteps": 250,
+      "readings": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "initial": 5.1,
+          "final": 6
+        }
+      ],
+      "added": 5,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 2,
+          "attempts": 5,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 拉伸器刚度 13.5 → 12.07584 eV/Å²"
+          ],
+          "winner": 5,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thrust",
+      "verified": true,
+      "stages": 1,
+      "resolved": 1,
+      "trialSteps": 40,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "velx",
+          "unit": "m/s",
+          "initial": 2,
+          "final": 2
+        },
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 1.75,
+          "final": 1.75
+        },
+        {
+          "key": "pulseWork",
+          "unit": "J",
+          "initial": 3,
+          "final": 3
+        },
+        {
+          "key": "pulseImpulse",
+          "unit": "N·s",
+          "initial": 2,
+          "final": 2
+        }
+      ],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "electric",
+      "verified": true,
+      "stages": 1,
+      "resolved": 1,
+      "trialSteps": 40,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "velx",
+          "unit": "Å/fs",
+          "initial": 0.245454545,
+          "final": 0.245454545
+        },
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 0.468181818,
+          "final": 0.468181818
+        },
+        {
+          "key": "pulseWork",
+          "unit": "eV",
+          "initial": 0.0445454545,
+          "final": 0.0445454545
+        },
+        {
+          "key": "pulseImpulse",
+          "unit": "eV·fs/Å",
+          "initial": 0.2,
+          "final": 0.2
+        },
+        {
+          "key": "fieldWork",
+          "unit": "eV",
+          "initial": 0.0445454545,
+          "final": 0.0445454545
+        }
+      ],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "co-energy",
+      "verified": true,
+      "stages": 1,
+      "resolved": 1,
+      "trialSteps": 100,
+      "acceptedSteps": 50,
+      "readings": [
+        {
+          "key": "pairEnergy",
+          "unit": "eV",
+          "initial": -5.19981011,
+          "final": -5.19981011
+        },
+        {
+          "key": "pairDepth",
+          "unit": "eV",
+          "initial": 5.19981011,
+          "final": 5.19981011
+        },
+        {
+          "key": "radialSpeed",
+          "unit": "Å/fs",
+          "initial": -0.0684910485,
+          "final": -0.0684910485
+        }
+      ],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "joint",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 680,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 3,
+          "final": 4.20000006
+        },
+        {
+          "key": "posy",
+          "unit": "Å",
+          "initial": 0,
+          "final": 1.20000051
+        }
+      ],
+      "added": 7,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 7,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.5 → 0.7 Å/fs",
+            "第 1 段 器材 1 · 速度 Y 0 → 0.2000001 Å/fs"
+          ],
+          "winner": 7,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            },
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "different",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 640,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 9,
+          "final": 12.0000007
+        },
+        {
+          "key": "posz",
+          "unit": "m",
+          "initial": 1,
+          "final": -2.00000184
+        }
+      ],
+      "added": 6,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 1,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 重力 −Z 0 → 2.000001 m/s²",
+            "第 1 段 器材 1 · 速度 X 3 → 4 m/s"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            },
+            {
+              "stage": 1,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "protected",
+      "verified": false,
+      "stages": 2,
+      "resolved": 1,
+      "trialSteps": 60,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 2,
+          "final": 2
+        }
+      ],
+      "added": 0,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 0,
+          "verified": false,
+          "adjustments": [],
+          "winner": null,
+          "rechecked": [],
+          "conflict": {
+            "stage": 2,
+            "unit": "Å/fs",
+            "allowed": [
+              0.49,
+              0.51
+            ],
+            "required": [
+              0.745,
+              0.755
+            ],
+            "explanation": "沿 X 匀速运动。前段允许初速 0.49–0.51 Å/fs。第 2 段需要 0.745–0.755 Å/fs，两区间不相交"
+          }
+        }
+      ]
+    },
+    {
+      "id": "infer",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 440,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 0,
+          "final": 12.0000025
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 补设初速 X 0 → 4.000001 m/s"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "second",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 340,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 3,
+          "final": 4.74999981
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 2,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 加装推力器 X 0 → 4 N，持续 10 步"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twice",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 550,
+      "acceptedSteps": 40,
+      "readings": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "initial": 0,
+          "final": 0.799999977
+        }
+      ],
+      "added": 10,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.5 → 0.6 Å/fs"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        },
+        {
+          "failed": 3,
+          "from": 1,
+          "attempts": 7,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 Y 0 → 0.2 Å/fs"
+          ],
+          "winner": 7,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 320,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "gateTime",
+          "unit": "s",
+          "initial": null,
+          "final": 1
+        }
+      ],
+      "added": 0,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 2,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 3 → 1 m/s"
+          ],
+          "winner": 2,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "probe",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 440,
+      "acceptedSteps": 80,
+      "readings": [
+        {
+          "key": "probeTime",
+          "unit": "fs",
+          "initial": null,
+          "final": 2
+        }
+      ],
+      "added": 0,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 2,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.6 → 0.1833333 Å/fs"
+          ],
+          "winner": 2,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "break",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 760,
+      "acceptedSteps": 150,
+      "readings": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "initial": null,
+          "final": 1.7
+        }
+      ],
+      "added": 0,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 2,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 拉伸器刚度 13.5 → 23.50781 eV/Å²"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "velocity",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 1620,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "velx",
+          "unit": "Å/fs",
+          "initial": 0.2,
+          "final": 0.699999987
+        },
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 1.2,
+          "final": 3.40000005
+        }
+      ],
+      "added": 30,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.2 → 0.5 Å/fs",
+            "第 2 段 电场 X -0.3 → -0.22 V/Å"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            },
+            {
+              "stage": 2,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 720,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "velx",
+          "unit": "Å/fs",
+          "initial": 0.460092505,
+          "final": 0.299999997
+        }
+      ],
+      "added": 9,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 7,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.21995375 → 0.3 Å/fs",
+            "第 1 段 电场 X -0.17610176 → 3.287931e-10 V/Å"
+          ],
+          "winner": 7,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 1,
+              "passed": false
+            },
+            {
+              "stage": 1,
+              "failedAt": 1,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coast",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 590,
+      "acceptedSteps": 80,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 3.2,
+          "final": 5.60000017
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 加装推力器 X 0 → 4.736842 N，持续 8 步"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drift",
+      "verified": true,
+      "stages": 2,
+      "resolved": 2,
+      "trialSteps": 440,
+      "acceptedSteps": 60,
+      "readings": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "initial": 0,
+          "final": 0.249999991
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 加装电偏转器 Y 0 → -0.2 V/Å，持续 10 步"
+          ],
+          "winner": 4,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unload",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 1718,
+      "acceptedSteps": 199,
+      "readings": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "initial": null,
+          "final": 3
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 2,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 拉伸器刚度 13.5 → 18.74629 eV/Å²"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "disabled",
+      "verified": false,
+      "stages": 3,
+      "resolved": 2,
+      "trialSteps": 120,
+      "acceptedSteps": 50,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "initial": 2.8,
+          "final": 2.8
+        }
+      ],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "strict-feed",
+      "verified": false,
+      "stages": 3,
+      "resolved": 1,
+      "trialSteps": 100,
+      "acceptedSteps": 10,
+      "readings": [],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "no-thruster",
+      "verified": false,
+      "stages": 2,
+      "resolved": 1,
+      "trialSteps": 80,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 3,
+          "final": 3
+        }
+      ],
+      "added": 0,
+      "backtracks": []
+    },
+    {
+      "id": "budget",
+      "verified": false,
+      "stages": 3,
+      "resolved": 2,
+      "trialSteps": 210,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "initial": 0,
+          "final": 0
+        }
+      ],
+      "added": 6,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 1 段 器材 1 · 速度 X 0.5 → 0.6 Å/fs"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 1,
+              "failedAt": 2,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "low-power",
+      "verified": false,
+      "stages": 2,
+      "resolved": 1,
+      "trialSteps": 1080,
+      "acceptedSteps": 100,
+      "readings": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "initial": 299.948967,
+          "final": 299.948967
+        }
+      ],
+      "added": 6,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 6,
+          "verified": false,
+          "adjustments": [],
+          "winner": null,
+          "rechecked": []
+        }
+      ]
+    },
+    {
+      "id": "blocked-probe",
+      "verified": false,
+      "stages": 2,
+      "resolved": 1,
+      "trialSteps": 440,
+      "acceptedSteps": 40,
+      "readings": [
+        {
+          "key": "probeTime",
+          "unit": "fs",
+          "initial": null,
+          "final": null
+        }
+      ],
+      "added": 0,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 4,
+          "verified": false,
+          "adjustments": [],
+          "winner": null,
+          "rechecked": []
+        }
+      ]
+    },
+    {
+      "id": "unreachable",
+      "verified": false,
+      "stages": 2,
+      "resolved": 1,
+      "trialSteps": 500,
+      "acceptedSteps": 20,
+      "readings": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "initial": 3,
+          "final": 3
+        }
+      ],
+      "added": 7,
+      "backtracks": [
+        {
+          "failed": 2,
+          "from": 1,
+          "attempts": 7,
+          "verified": false,
+          "adjustments": [],
+          "winner": null,
+          "rechecked": []
+        }
+      ]
+    },
+    {
+      "id": "fixed-load",
+      "verified": true,
+      "stages": 3,
+      "resolved": 3,
+      "trialSteps": 1820,
+      "acceptedSteps": 250,
+      "readings": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "initial": null,
+          "final": 3
+        }
+      ],
+      "added": 4,
+      "backtracks": [
+        {
+          "failed": 3,
+          "from": 2,
+          "attempts": 6,
+          "verified": true,
+          "adjustments": [
+            "第 2 段 拉伸器刚度 13.5 → 20.57892 eV/Å²"
+          ],
+          "winner": 6,
+          "rechecked": [
+            {
+              "stage": 2,
+              "failedAt": 3,
+              "passed": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "holdout": [
+    {
+      "family": "launch",
+      "target": 2.1,
+      "unit": "Å",
+      "trained": 5,
+      "key": "posx",
+      "cold": {
+        "trials": 5,
+        "frames": 610,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 400,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 2.1,
+      "firstMeasured": 2.1,
+      "final": 2.1
+    },
+    {
+      "family": "launch",
+      "target": 3.5,
+      "unit": "Å",
+      "trained": 5,
+      "key": "posx",
+      "cold": {
+        "trials": 2,
+        "frames": 400,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 400,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 3.5,
+      "firstMeasured": 3.5,
+      "final": 3.5
+    },
+    {
+      "family": "launch",
+      "target": 5.25,
+      "unit": "Å",
+      "trained": 5,
+      "key": "posx",
+      "cold": {
+        "trials": 5,
+        "frames": 610,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 400,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 5.25,
+      "firstMeasured": 5.25,
+      "final": 5.25
+    },
+    {
+      "family": "launch",
+      "target": 6,
+      "unit": "Å",
+      "trained": 5,
+      "key": "posx",
+      "cold": {
+        "trials": 5,
+        "frames": 610,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 400,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 6,
+      "firstMeasured": 6,
+      "final": 6
+    },
+    {
+      "family": "deflect",
+      "target": -0.26,
+      "unit": "Å",
+      "trained": 4,
+      "key": "posy",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": -0.2599999982,
+      "firstMeasured": -0.259999998,
+      "final": -0.259999998
+    },
+    {
+      "family": "deflect",
+      "target": 0.1,
+      "unit": "Å",
+      "trained": 4,
+      "key": "posy",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 0.09999999929,
+      "firstMeasured": 0.0999999993,
+      "final": 0.0999999993
+    },
+    {
+      "family": "deflect",
+      "target": 0.2,
+      "unit": "Å",
+      "trained": 4,
+      "key": "posy",
+      "cold": {
+        "trials": 3,
+        "frames": 380,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 0.1999999986,
+      "firstMeasured": 0.199999999,
+      "final": 0.199999999
+    },
+    {
+      "family": "deflect",
+      "target": 0.32,
+      "unit": "Å",
+      "trained": 4,
+      "key": "posy",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 0.3199999977,
+      "firstMeasured": 0.319999998,
+      "final": 0.319999998
+    },
+    {
+      "family": "push",
+      "target": 2.1,
+      "unit": "m",
+      "trained": 4,
+      "key": "posx",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 2.1,
+      "firstMeasured": 2.1,
+      "final": 2.1
+    },
+    {
+      "family": "push",
+      "target": 4.1,
+      "unit": "m",
+      "trained": 4,
+      "key": "posx",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 4.1,
+      "firstMeasured": 4.1,
+      "final": 4.1
+    },
+    {
+      "family": "push",
+      "target": 6.3,
+      "unit": "m",
+      "trained": 4,
+      "key": "posx",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 6.3,
+      "firstMeasured": 6.3,
+      "final": 6.3
+    },
+    {
+      "family": "push",
+      "target": 7.5,
+      "unit": "m",
+      "trained": 4,
+      "key": "posx",
+      "cold": {
+        "trials": 4,
+        "frames": 440,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 320,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 7.5,
+      "firstMeasured": 7.5,
+      "final": 7.5
+    },
+    {
+      "family": "heater",
+      "target": 301,
+      "unit": "K",
+      "trained": 4,
+      "key": "sphereK",
+      "cold": {
+        "trials": 4,
+        "frames": 1080,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 800,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 301,
+      "firstMeasured": 301,
+      "final": 301
+    },
+    {
+      "family": "heater",
+      "target": 303,
+      "unit": "K",
+      "trained": 4,
+      "key": "sphereK",
+      "cold": {
+        "trials": 4,
+        "frames": 1080,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 800,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 303,
+      "firstMeasured": 303,
+      "final": 303
+    },
+    {
+      "family": "heater",
+      "target": 304,
+      "unit": "K",
+      "trained": 4,
+      "key": "sphereK",
+      "cold": {
+        "trials": 4,
+        "frames": 1080,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 800,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 304,
+      "firstMeasured": 304,
+      "final": 304
+    },
+    {
+      "family": "heater",
+      "target": 309,
+      "unit": "K",
+      "trained": 4,
+      "key": "sphereK",
+      "cold": {
+        "trials": 4,
+        "frames": 1080,
+        "verified": true,
+        "stages": 2
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 800,
+        "verified": true,
+        "stages": 2
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 309,
+      "firstMeasured": 309,
+      "final": 309
+    },
+    {
+      "family": "co",
+      "target": 5.5,
+      "unit": "fs",
+      "trained": 5,
+      "key": "cleaveTime",
+      "cold": {
+        "trials": 5,
+        "frames": 1640,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 1100,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 5.5,
+      "firstMeasured": 5.5,
+      "final": 5.5
+    },
+    {
+      "family": "co",
+      "target": 5.8,
+      "unit": "fs",
+      "trained": 5,
+      "key": "cleaveTime",
+      "cold": {
+        "trials": 5,
+        "frames": 1640,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 5,
+        "frames": 1640,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 5.8,
+      "firstMeasured": 5.7,
+      "final": 5.8
+    },
+    {
+      "family": "co",
+      "target": 6.4,
+      "unit": "fs",
+      "trained": 5,
+      "key": "cleaveTime",
+      "cold": {
+        "trials": 5,
+        "frames": 1640,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 2,
+        "frames": 1100,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 6.4,
+      "firstMeasured": 6.4,
+      "final": 6.4
+    },
+    {
+      "family": "co",
+      "target": 7,
+      "unit": "fs",
+      "trained": 5,
+      "key": "cleaveTime",
+      "cold": {
+        "trials": 4,
+        "frames": 1460,
+        "verified": true,
+        "stages": 3
+      },
+      "warm": {
+        "trials": 3,
+        "frames": 1280,
+        "verified": true,
+        "stages": 3
+      },
+      "comparable": true,
+      "assisted": true,
+      "prediction": 7,
+      "firstMeasured": 7.1,
+      "final": 7
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放一个电子，初速X 0.6 Å/fs，调节初速X 0.1到0.9 Å/fs，观察4fs，记录末位置X。然后加入探针位置(1.2,0,0) Å，半径0.1 Å，固定探针，观察4fs，记录探针时间。",
+  "policy": {
+    "align": false,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3,
+    "branchBudget": 4
+  }
+}

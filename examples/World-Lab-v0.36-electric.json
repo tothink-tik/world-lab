@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "放1个电子，初速X 0.2 Å/fs，脉冲电场X -0.2 V/Å，脉冲时长1fs，观察2fs，记录末速度X、末位置X、脉冲做功、脉冲冲量、电场功。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

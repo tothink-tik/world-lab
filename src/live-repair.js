@@ -240,7 +240,7 @@ const LiveRepair = (() => {
         );
       }
       if (
-        needs('pullForce', 'pullEnergy') &&
+        needs('pullForce', 'pullEnergy', 'pullWork', 'pullPeak') &&
         !b.values.pullK &&
         /拉伸器/.test(bad) &&
         a &&
@@ -564,7 +564,7 @@ const LiveRepair = (() => {
           o.value - o.tolerance > Math.max(o.key === 'sphereK' ? ts : tb, equilibrium),
       );
       if (beyond && Number.isFinite(equilibrium)) {
-        const limit = policy.heaterLimit;
+        const limit = policy.heaterLimit && (g.heaterLimit ?? policy.heaterLimit);
         const cause = '有限热浴的被动换热上限低于目标';
         const context = [
           ...evidence,

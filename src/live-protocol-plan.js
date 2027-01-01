@@ -10,6 +10,99 @@ const LiveProtocolPlan = (() => {
   const A = node ? require('./live-assembly') : LiveAssembly;
   const S = node ? require('./live-search') : LiveSearch;
   const T = node ? require('./live-interventions') : LiveInterventions;
+  // Editable questions only. All hardware and traces come from the planning and dynamics modules.
+  const recovery = [
+    [
+      '发射初速',
+      '先放一个电子，初速 X 0.4 Å/fs，调节初速 X 0.1 到 0.9 Å/fs，观察2 fs，记录末位置 X。然后关闭电场，观察3 fs，记录末速度 X。最后只观察2 fs，要求末位置 X 4.2 Å。',
+    ],
+    [
+      '电场偏转',
+      '先放1个电子，初速度(0.6,0,0) Å/fs，允许加装Y向电偏转器，场强上限0.3 V/Å，脉冲时长1 fs，观察2 fs，记录末速度 X。然后关闭电场，只观察4 fs，要求末位置 Y 0.25 Å。',
+    ],
+    [
+      '脉冲推进',
+      '先零重力，小球质量2kg，初速X 1m/s，允许加装 X 向推力器，推力上限8N，脉冲时长0.5秒，观察1秒，记录末位置 X、末速度 X。然后只观察2秒，要求末位置 X 5.75米。',
+    ],
+    [
+      '原子补料',
+      '先放一个氧原子，允许补料，观察1fs，记录末速率。然后加入一个氢原子制成水分子，观察8fs。最后调节电场X 0到0.2 V/Å，观察3fs，要求诱导偶极0.01 e·Å，追踪产物H2O，产物数至少1。',
+    ],
+    [
+      '提前供热',
+      '先在零重力中放一个小球，质量1 kg，半径0.1 m，球温290 K，比热容500，热浴温度310 K，热浴热容500 J/K，换热系数1500，允许加装加热器，功率上限2500 W，观察5秒，记录末温度。随后关闭加热器，只观察2秒，要求末温度306 K。',
+    ],
+    [
+      'CO 断键',
+      '先从空白搭建 CO，观察7 fs，要求成键数至少1。然后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度3到24 eV/Å²，观察6fs，记录末间距。最后只观察12fs，要求首次断键时刻6fs。',
+    ],
+    [
+      '推力做功',
+      '零重力，1个小球，质量2kg，初速X 1m/s，脉冲推力X 4N，脉冲时长0.5秒，观察1秒，记录末速度X、末位置X、脉冲做功、脉冲冲量。',
+    ],
+    [
+      '电场做功',
+      '放1个电子，初速X 0.2 Å/fs，脉冲电场X -0.2 V/Å，脉冲时长1fs，观察2fs，记录末速度X、末位置X、脉冲做功、脉冲冲量、电场功。',
+    ],
+    ['双体能量', '从空白搭建 CO，观察5fs，记录相对机械能、势阱余量、径向速度。'],
+    [
+      '双轴发射',
+      '先放1个电子，调节初速 X 0.1到0.9 Å/fs，调节初速 Y -0.2 到 0.4 Å/fs，观察2fs，记录末速度 X。然后关闭电场，只观察4fs，要求末位置 X 4.2 Å，末位置 Y 1.2 Å。',
+    ],
+    [
+      '两段协同',
+      '先在零重力放一个小球，调节初速 X 1 到 5 m/s，观察1秒，记录最终高度。然后调节重力0到6 m/s²，观察1秒，记录末速度X。最后关闭重力，只观察1秒，要求末位置 X 12米，最终高度 -2 米。',
+    ],
+    [
+      '约束冲突',
+      '先放一个电子，调节初速 X 0.1 到 0.9 Å/fs，观察2 fs，要求末位置 X 1.0 Å。然后关闭电场，只观察2 fs，要求末位置 X 3.0 Å。',
+    ],
+    ['推断初速', '先放一个小球，零重力，观察1秒，记录最终高度。然后只观察2秒，要求末位置 X 12米。'],
+    [
+      '中段推进',
+      '先零重力放一个小球，质量2kg，初速X 1m/s，观察1秒，记录末位置X。然后允许加装X向推力器，推力上限10N，脉冲时长0.5秒，观察1秒，记录最终高度。最后只观察1秒，要求末位置 X 4.75米。',
+    ],
+    [
+      '连续回溯',
+      '先放1个电子，调节初速 X 0.1 到 0.9 Å/fs，调节初速Y -0.4 到 0.4 Å/fs，观察1fs，记录末速度Y。然后关闭电场，只观察1fs，要求末位置 X 1.2 Å。最后只观察2fs，要求末位置 Y 0.8 Å。',
+    ],
+  ];
+  recovery.push(
+    [
+      '固定光电门',
+      '先在零重力中放一个小球，初速 X 3 m/s，调节初速 X 0.5 到 4 m/s，观察1秒，记录末位置 X。然后加入光电门位置(2,0,1) m，半径0.3 m，锁定装置，观察2秒，记录过门时间。',
+    ],
+    [
+      '固定探针',
+      '先放一个电子，初速X 0.6 Å/fs，调节初速X 0.1到0.9 Å/fs，观察4fs，记录末位置X。然后加入探针位置(1.2,0,1.25) Å，半径0.1 Å，固定探针，观察4fs，记录探针时间。',
+    ],
+    [
+      '观察断键',
+      '先从空白搭建 CO，观察7 fs，要求成键数至少1。然后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度3到24 eV/Å²，观察6fs，记录末间距。最后只观察2fs，记录首次断键时刻。',
+    ],
+    [
+      '速度与位置',
+      '先放一个电子，初速 X 0.2 Å/fs，调节初速 X 0.1 到 0.9 Å/fs，观察2 fs，记录末位置 X。然后调节电场X -0.3到0.3 V/Å，观察4fs，要求末速度 X 0.7 Å/fs，末位置 X 3.4 Å。',
+    ],
+  );
+  recovery.push([
+    '保持速度',
+    '先放一个电子，初速X 0.2 Å/fs，调节初速 X 0.1 到 0.9 Å/fs，调节电场X -0.3到0.3 V/Å，观察2fs，要求末速度X 0.3 Å/fs。达标后保持4fs。',
+  ]);
+  recovery.push(
+    [
+      '关机滑行',
+      '零重力下质量3kg的小球，初速X 0.8m/s，前1.5秒允许加装X向推力器，推力上限6N，脉冲时长0.4秒，关机后滑行2.5秒，目标末位置X 5.6米。',
+    ],
+    [
+      '断电漂移',
+      '1个电子，初速X 0.3 Å/fs，前2fs允许安装Y向电偏转器，场强上限0.4 V/Å，脉冲时长1fs，断电后漂移4fs，要求末位置 Y 0.25 Å。',
+    ],
+    [
+      '卸载断键',
+      '从空白制备 CO，成键后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度 3 到 24 eV/Å²，加载6 fs，卸载后观察12 fs，要求首次断键时刻3 fs。',
+    ],
+  );
   const examples = [
     [
       '从离子到响应',
@@ -152,6 +245,11 @@ const LiveProtocolPlan = (() => {
           raw,
         ),
       repairLimit: policy.repairLimit ?? 3,
+      backtrack:
+        policy.backtrack !== false &&
+        !/禁止回溯|不要回溯|不允许回溯|锁定前(?:序|段)|不改(?:变)?前(?:段|序)|仅当前阶段/.test(raw),
+      branchBudget: policy.branchBudget ?? 20,
+      learn: policy.learn !== false && !/禁用历史|不使用历史|关闭学习|不从历史/.test(raw),
     };
   }
   function title(s) {
@@ -359,6 +457,63 @@ const LiveProtocolPlan = (() => {
       until: !/观察|运行|时间|时长|测量|记录|键长|键角|偶极|(?:\d)(?:fs|ps)/.test(s),
     };
   }
+  // Turn physical time windows into explicit operations. The user's numbers
+  // and goal clauses survive verbatim apart from the usual unit normalization.
+  // A change in apparatus defines a boundary even without numbered stages.
+  function windows(question) {
+    const raw = I.normal(question);
+    if (/然后|接着|第[一二三四五六1-6]阶段|=>|→/.test(raw)) return;
+    const flight =
+      /^(.*?)(?:在)?前(\d+(?:\.\d+)?(?:fs|ps|ms|s|步))[,内]*(.+?)[,;](?:再)?(关机|断电|关断|停止推进|关闭电场|撤去电场)后(?:继续)?(?:自由)?(?:滑行|漂移|飞行|运动|观察)(\d+(?:\.\d+)?(?:fs|ps|ms|s|步))(.+)$/.exec(
+        raw,
+      );
+    if (flight) {
+      const [, setup, on, hardware, off, coast, objective] = flight;
+      if (
+        !/推力器|偏转器|脉冲推力|脉冲电场/.test(hardware) ||
+        /观察|运行|测量|记录|要求/.test(setup + hardware) ||
+        !clean(objective)
+      )
+        return;
+      const shut = /偏转器|脉冲电场/.test(hardware) && off !== '停止推进' ? '关闭电场，' : '';
+      return {
+        parts: [
+          clean(setup) + '，' + clean(hardware) + '，观察' + on + '，记录末速率',
+          shut + '只观察' + coast + '，' + clean(objective),
+        ],
+        notes: [
+          '由发射窗口确定驱动与首段观测时长，记录交接速率。',
+          '沿用关断时的位置与速度，按给定滑行时间测量目标。',
+        ],
+      };
+    }
+    const pull =
+      /^(.+?)[,;]?(?:成键|形成分子|制备完成)后[,;]?(.+?)[,;](?:持续)?加载(\d+(?:\.\d+)?(?:fs|ps|步))[,;](?:卸载|撤去拉伸器|移除拉伸器|拆下拉伸器)后(?:继续)?(?:自由)?(?:观察|演化|运行)(\d+(?:\.\d+)?(?:fs|ps|步))(.+)$/.exec(
+        raw,
+      );
+    if (pull) {
+      const [, setup, load, on, free, objective] = pull;
+      if (
+        !formation.test(setup) ||
+        !/拉伸器/.test(load) ||
+        !clean(objective) ||
+        /观察|运行|记录|要求/.test(load)
+      )
+        return;
+      return {
+        parts: [
+          clean(setup),
+          clean(load) + '，观察' + on + '，记录末间距、拉伸器做功、峰值拉力',
+          '拆下拉伸器，只观察' + free + '，' + clean(objective),
+        ],
+        notes: [
+          '先核对产物连通性，达到成键要求后再安装装置。',
+          '对同一对原子加载，测量实际间距和装置做功。',
+          '移除拉伸器，在无拉伸外力的时间窗中检查目标。',
+        ],
+      };
+    }
+  }
   function plan(question, policy = {}) {
     if (typeof question !== 'string' || !question.trim() || question.length > 3600)
       reject('问题长度需要在1到3600字之间');
@@ -368,10 +523,20 @@ const LiveProtocolPlan = (() => {
       typeof policy !== 'object' ||
       Object.keys(policy).some(
         (k) =>
-          !['repair', 'align', 'hardware', 'repairLimit'].includes(k) ||
-          (k === 'repairLimit'
-            ? !Number.isInteger(policy[k]) || policy[k] < 0 || policy[k] > 5
-            : typeof policy[k] !== 'boolean'),
+          ![
+            'repair',
+            'align',
+            'hardware',
+            'repairLimit',
+            'backtrack',
+            'branchBudget',
+            'learn',
+          ].includes(k) ||
+          (k === 'branchBudget'
+            ? !Number.isInteger(policy[k]) || policy[k] < 1 || policy[k] > 48
+            : k === 'repairLimit'
+              ? !Number.isInteger(policy[k]) || policy[k] < 0 || policy[k] > 5
+              : typeof policy[k] !== 'boolean'),
       )
     )
       reject('修正设置无效');
@@ -380,8 +545,10 @@ const LiveProtocolPlan = (() => {
     const grouping =
       /再加(?:入)?[^；。]{1,32}(?:制备|合成|制取)/.test(question) &&
       !/观察|运行|测量|记录|达到/.test(question.split('再加')[0]);
-    const parts = split(grouping ? question.replace(/再加(?:入)?/g, '和') : question);
-    const auto = parts.length ? decompose(parts[0]) : null;
+    const timed = windows(question);
+    const parts =
+      timed?.parts || split(grouping ? question.replace(/再加(?:入)?/g, '和') : question);
+    const auto = !timed && parts.length ? decompose(parts[0]) : null;
     const items = parts.map((text, i) => {
       if (i && /^(?:稳定)?(?:保持|维持)\d/.test(I.normal(text)))
         return {
@@ -421,6 +588,10 @@ const LiveProtocolPlan = (() => {
       };
     });
     if (auto) items.splice(0, 1, ...auto);
+    if (timed)
+      items.forEach((s, i) => {
+        s.why = timed.notes[i];
+      });
     if (!items.length || items.length > 6 || items.some((x) => x.text.length > 1200))
       reject('支持 1–6 个阶段，每阶段最多1200字');
     // Plan instruments backwards. Measurement values are still resolved
@@ -442,12 +613,19 @@ const LiveProtocolPlan = (() => {
       format: 'world-lab/protocol-1',
       question,
       policy: policyFor(question, policy),
-      strategy: auto
-        ? '由目标反推前序条件'
-        : items.some((i) => i.hold)
-          ? '达标后连续检验'
-          : '按问题中的时间顺序',
-      stages: items.map((item, i) => ({ index: i + 1, title: title(item.text), ...item })),
+      strategy: timed
+        ? '由装置时序拆分'
+        : auto
+          ? '由目标反推前序条件'
+          : items.some((i) => i.hold)
+            ? '达标后连续检验'
+            : '按问题中的时间顺序',
+      stages: items.map((item, i) => ({
+        index: i + 1,
+        title: title(item.text),
+        ...item,
+        ...(i < items.length - 1 ? { upstream: true } : {}),
+      })),
     };
   }
   const topology = (o) =>
@@ -544,7 +722,15 @@ const LiveProtocolPlan = (() => {
             piece,
           );
         if (coordinate) {
-          const clause = piece.slice(coordinate[0].indexOf(coordinate[1]));
+          // A device and a measurement may share a line. Keep the trailing
+          // experiment directives out of the coordinate/equipment parser.
+          const split = piece.search(
+            /,(?=(?:只|仅)?(?:观察|测量|记录|核对|探测时间|要求|目标|运行|跟踪|追踪|调节|固定|锁定|允许|禁止|设置|打开|关闭|保持|(?:装置|光电门|探针)(?:固定|锁定)))/,
+          );
+          const clause = piece.slice(
+            coordinate[0].indexOf(coordinate[1]),
+            split < 0 ? undefined : split,
+          );
           let extra;
           if (p.kit === 'micro') {
             const fragment = B.initial('micro');
@@ -552,7 +738,10 @@ const LiveProtocolPlan = (() => {
             extra = fragment.parts[0];
           } else {
             const inserted = A.compose(
-              clause.toLowerCase().replace(/°/g, '度'),
+              clause
+                .toLowerCase()
+                .replace(/°/g, '度')
+                .replace(/^(光电门.*?,)半径/, '$1探测半径'),
               (x, u, f) => I.convert(x, u === '度' ? '°' : u, f.unit),
               true,
             );
@@ -564,7 +753,7 @@ const LiveProtocolPlan = (() => {
           }
           if (!extra) reject('新增器材坐标不完整');
           newItems.push(extra);
-          return '';
+          return split < 0 ? '' : piece.slice(split + 1);
         }
         return piece;
       })
@@ -695,7 +884,12 @@ const LiveProtocolPlan = (() => {
       } else {
         if (['induced', 'partial', 'dipole', 'polarEnergy'].includes(g.key))
           use('field', -0.25, 0.25);
-        if (['cleaveTime', 'cleaves', 'pullForce', 'pullEnergy'].includes(g.key) && /拉伸/.test(s))
+        if (
+          ['cleaveTime', 'cleaves', 'pullForce', 'pullEnergy', 'pullWork', 'pullPeak'].includes(
+            g.key,
+          ) &&
+          /拉伸/.test(s)
+        )
           use('bench.pullK', 0, 36);
         if (target && D.charge(target) && /^(pos|vel)[xyz]$/.test(g.key)) {
           const a = g.key.at(-1);
@@ -788,10 +982,75 @@ const LiveProtocolPlan = (() => {
       reject('每段最多同时采集6个观测通道');
     return watch;
   }
+  // Optional hardware stays outside the initial trial. Explicit signed pulses
+  // do run in the initial trial and cannot be retuned by backtracking.
+  function actuator(raw) {
+    let s = I.normal(raw);
+    const offer =
+      /(?:允许|可以)(?:自动)?(?:加装|安装|使用|添加)(?:一个|1个)?([XYZ])?向?(?:脉冲)?(推力器|电偏转器|偏转器)([XYZ])?/i;
+    const direct = /脉冲(推力|电场)([XYZ])(?:为|=)?([+-]?(?:\d+(?:\.\d+)?|\.\d+))(N|V\/Å)/i;
+    const cap = /(?:推力上限|场强上限|脉冲上限|最大推力|最大场强)(?:为|=)?(\d*\.?\d+)(N|V\/Å)/i;
+    const width = /(?:脉冲时长|脉冲宽度|通电时长)(?:为|=)?(\d*\.?\d+)(fs|ps|ms|s|步)/i;
+    const maybe = offer.exec(s),
+      fixed = direct.exec(s),
+      bound = cap.exec(s),
+      t = width.exec(s);
+    if (!maybe && !fixed) {
+      if (bound || t || /脉冲(?:电场|推力)[XYZ]/i.test(s))
+        reject('请说明脉冲类型、方向和单位，例如允许加装X向推力器，推力上限6N');
+      return { text: raw };
+    }
+    const denied = /(?:禁止|不得|不允许|不可以|不许|不要)(?:自动)?(?:加装|安装|使用|添加)/.test(s);
+    if ((maybe && fixed) || (fixed && bound)) reject('同一阶段只能指定一个固定脉冲或一个候选装置');
+    const macro = fixed ? fixed[1] === '推力' : maybe[2] === '推力器';
+    const axis = (fixed ? fixed[2] : maybe[1] || maybe[3])?.toLowerCase() || null;
+    const val = fixed ? Number(fixed[3]) : bound ? Number(bound[1]) : macro ? 10 : 0.25;
+    const unit = fixed ? fixed[4] : bound?.[2];
+    if (
+      (unit && unit.toLowerCase() !== (macro ? 'n' : 'v/å')) ||
+      !Number.isFinite(val) ||
+      !val ||
+      Math.abs(val) > (macro ? 10000 : 1)
+    )
+      reject('脉冲上限或单位无效，推力使用 N，场强使用 V/Å');
+    s = s.replace(offer, '').replace(direct, '').replace(cap, '').replace(width, '');
+    if (offer.test(s) || direct.test(s) || cap.test(s) || width.test(s)) reject('重复的脉冲定义');
+    return {
+      text: s,
+      build(p) {
+        if (macro !== (p.kit === 'blank')) reject('脉冲量纲与本段实验不符');
+        const clock = B.kinds[p.kit];
+        const ticks = t
+          ? t[2] === '步'
+            ? +t[1]
+            : I.convert(+t[1], t[2], clock.unit) / clock.dt
+          : Math.max(1, Math.floor(p.values.steps / 2));
+        if (
+          Math.abs(ticks - Math.round(ticks)) > 1e-7 ||
+          ticks < 1 - 1e-7 ||
+          ticks > p.values.steps + 1e-7
+        )
+          reject('脉冲时长应为本段内的正整数步');
+        if (maybe && denied) return null;
+        const drive = {
+          kind: macro ? 'thrust' : 'electric',
+          steps: Math.round(ticks),
+          axis,
+          value: val,
+        };
+        if (fixed) {
+          p.bench.pulse = drive;
+          return null;
+        }
+        return drive;
+      },
+    };
+  }
   function compile(stage, start, mode = {}) {
     if (stage.hold) return hold(stage, start, mode);
     const notes = [];
-    let s = resolve(compact(stage.text), mode.records || [], notes),
+    const act = actuator(stage.text);
+    let s = resolve(compact(act.text), mode.records || [], notes),
       previous = null,
       projection = null;
     if (start) {
@@ -805,11 +1064,25 @@ const LiveProtocolPlan = (() => {
       continue: !!start,
       stationary: !!start || /只观察|核对|仅测量/.test(stage.text),
       allowFixed: true,
+      defer: !!stage.upstream,
     });
     if (parsed.review) reject(parsed.notes.join(' '));
     inferControls(parsed.plan, parsed, start, notes, stage.text);
     const p = parsed.plan;
     if (!p.bench || p.source) reject('连续实验必须从空白环境组装');
+    const pulse = act.build?.(p);
+    if ((pulse || p.bench.pulse) && stage.until) reject('脉冲段需要明确的观察时长，不能达标即停');
+    if (pulse)
+      notes.push(
+        '后段受阻时可在本段安装' +
+          (pulse.kind === 'thrust' ? '推力器' : '电偏转器') +
+          '，持续 ' +
+          pulse.steps +
+          ' 步，初试不通电',
+      );
+    if (p.bench.pulse)
+      notes.push(D.pulse.describe(p.bench.pulse) + '，持续 ' + p.bench.pulse.steps + ' 步');
+    const rewritable = !/锁定本段|本段锁定|本段不可改|不回调|禁止回调/.test(stage.text);
     if (start && p.kit !== projection.p.kit) reject('连续实验不能切换长度和时间单位');
     if (
       start &&
@@ -855,6 +1128,10 @@ const LiveProtocolPlan = (() => {
       projection,
       watch,
       moveFeed,
+      reserve: rewritable ? parsed.ranges.filter((v) => parsed.requested.includes(v.key)) : [],
+      rewritable,
+      pulse,
+      heaterLimit: policyFor(stage.text, {}).heaterLimit,
       supplement: canSupply(s),
       until: stage.until,
       extendMax,
@@ -900,6 +1177,18 @@ const LiveProtocolPlan = (() => {
     }
     return notes;
   }
-  return { examples, plan, compile, snapshot, split, title, compact, deficit, supplement };
+  return {
+    examples,
+    recovery,
+    plan,
+    compile,
+    snapshot,
+    split,
+    windows,
+    title,
+    compact,
+    deficit,
+    supplement,
+  };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveProtocolPlan;

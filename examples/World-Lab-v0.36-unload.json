@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "从空白制备 CO，成键后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度 3 到 24 eV/Å²，加载6 fs，卸载后观察12 fs，要求首次断键时刻3 fs。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

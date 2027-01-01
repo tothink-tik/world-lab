@@ -47,7 +47,18 @@ const LiveInterventions = (() => {
   function validCommand(cmd, kit) {
     fail(
       own(types, kit) &&
-        exact(cmd, ['at', 'next', 'require', 'links', 'parts', 'edit', 'env', 'tune', 'pull']),
+        exact(cmd, [
+          'at',
+          'next',
+          'require',
+          'links',
+          'parts',
+          'edit',
+          'env',
+          'tune',
+          'pull',
+          ...(cmd?.pulse !== undefined ? ['pulse'] : []),
+        ]),
       '分段干预格式错误',
     );
     fail(
@@ -142,6 +153,13 @@ const LiveInterventions = (() => {
         (kit === 'micro' && (cmd.pull === false || D.matter.validPull(cmd.pull))),
       '无效的拉伸器',
     );
+    if (cmd.pulse !== undefined)
+      fail(
+        exact(cmd.pulse, ['id', 'drive']) &&
+          id(cmd.pulse.id) &&
+          D.pulse.valid(cmd.pulse.drive, kit === 'blank'),
+        '脉冲驱动参数无效',
+      );
     return cmd;
   }
   function validProgram(data, kit) {
@@ -156,9 +174,14 @@ const LiveInterventions = (() => {
       '实验阶段格式无效',
     );
     let last = 0;
-    for (const s of data.commands) {
+    for (const [i, s] of data.commands.entries()) {
       validCommand(s, kit);
       fail(s.at > last && s.at < data.end, '阶段必须按时间先后排列');
+      if (s.pulse)
+        fail(
+          s.at + s.pulse.drive.steps <= (data.commands[i + 1]?.at ?? data.end),
+          '脉冲持续时间超出当前阶段',
+        );
       last = s.at;
     }
     return true;
@@ -291,6 +314,7 @@ const LiveInterventions = (() => {
       cmd.pull = v.pullK
         ? { a: actual(ids, b.a), b: actual(ids, b.b), k: v.pullK, length: v.pullL }
         : false;
+    if (b.pulse) cmd.pulse = { id: actual(ids, b.a), drive: structuredClone(b.pulse) };
     return { cmd: validCommand(cmd, p.kit), observer: mapped(p, ids) };
   }
   function apply(source, cmd) {
@@ -328,6 +352,7 @@ const LiveInterventions = (() => {
           '阶段仪表绑定无效',
         );
       }
+    if (cmd.pulse) D.pulse.install(w, cmd.pulse.id, cmd.pulse.drive);
     if (w.macro) {
       Object.assign(w.macro, cmd.tune);
     } else {

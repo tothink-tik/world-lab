@@ -272,6 +272,24 @@ function createSpaceCanvas(canvas, api) {
       );
   }
   function actuators(w, labels) {
+    if (w.pulse) {
+      const { drive: d, target } = w.pulse,
+        anchor = D.byId(w, target);
+      if (anchor) {
+        const u = V(0, 0, 0);
+        u[d.axis] = 1;
+        const direction = Math.sign(d.value * (w.macro ? 1 : D.charge(anchor)));
+        const side = d.axis === 'z' ? V(0, 1, 0) : V(0, 0, 1),
+          c = w.macro ? '#ffc073' : '#85e6ff';
+        if (direction) velocityArrow(anchor, times(u, direction * 0.74), 20, c);
+        if (!w.macro) {
+          for (const sign of [-1, 1]) {
+            const a = offset(anchor, u, sign * 0.62);
+            line([proj(offset(a, side, -0.38)), proj(offset(a, side, 0.38))], c, 3, 0.6);
+          }
+        }
+      }
+    }
     const load = D.matter.pull(w);
     if (load && !D.blocked(w, load.a, load.b)) {
       const n = unit(diff(load.b, load.a)),
@@ -1947,6 +1965,36 @@ function createSpaceCanvas(canvas, api) {
       const pt = proj(o),
         size = Math.max(9, Math.min(r, 60));
       used.push({ x: pt.x - size, y: pt.y - size, w: 2 * size, h: 2 * size });
+    }
+    if (w.pulse && opt.labels) {
+      // Reserve space before object captions are placed, away from meter boxes.
+      const { drive: d, at } = w.pulse;
+      const left = at + d.steps - w.frame;
+      const label = D.pulse.describe(d) + ' · 剩余 ' + left + ' 步';
+      const c = w.macro ? '#ffc073' : '#85e6ff';
+      ctx.save();
+      ctx.font = "600 11px 'Segoe UI', 'Microsoft YaHei UI', sans-serif";
+      const width = Math.min(W - 16, Math.ceil(ctx.measureText(label).width) + 18);
+      const candidates = [
+        { x: 10, y: 10 },
+        { x: Math.max(8, (W - width) / 2), y: 10 },
+        { x: 10, y: 42 },
+      ];
+      const place =
+        candidates.find((s) =>
+          used.every(
+            (box) =>
+              s.x + width < box.x || s.x > box.x + box.w || s.y + 25 < box.y || s.y > box.y + box.h,
+          ),
+        ) || candidates[0];
+      const { x, y } = place;
+      ctx.fillStyle = '#0c1a28ed';
+      ctx.fillRect(x, y, width, 25);
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y + 23, (width * left) / d.steps, 2);
+      text(label, { x: x + width / 2, y: y + 12 }, c, 11, 'center', true);
+      ctx.restore();
+      used.push({ x, y, w: width, h: 26 });
     }
     for (const [o, sel, r] of labels.sort((a, b) => Number(b[1]) - Number(a[1]))) {
       if (o.k === 'meter' || (!sel && o.k === 'wheel' && w.hinges?.some((s) => s.b === o.id)))

@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "1个电子，初速X 0.3 Å/fs，前2fs允许安装Y向电偏转器，场强上限0.4 V/Å，脉冲时长1fs，断电后漂移4fs，要求末位置 Y 0.25 Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

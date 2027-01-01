@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先在零重力中放一个小球，初速 X 3 m/s，调节初速 X 0.5 到 4 m/s，观察1秒，记录末位置 X。然后加入光电门位置(2,0,1) m，半径0.3 m，锁定装置，观察2秒，记录过门时间。",
+  "policy": {
+    "align": true,
+    "hardware": false,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

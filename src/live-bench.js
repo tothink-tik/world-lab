@@ -126,6 +126,7 @@ const LiveBench = (() => {
         'reactive',
         'domains',
         ...(b?.species !== undefined ? ['species'] : []),
+        ...(b?.pulse !== undefined ? ['pulse'] : []),
         ...(b?.anchor === true ? ['anchor'] : []),
       ]) ||
       !exact(b.values, Object.keys(fields(p))) ||
@@ -136,6 +137,11 @@ const LiveBench = (() => {
     if (p.kit === 'micro' && (b.spring || b.gate || b.meter))
       throw Error('微观实验不能接入米制连接或仪表');
     if (b.anchor && !b.spring) throw Error('固定端需要弹簧');
+    if (
+      b.pulse !== undefined &&
+      (!D.pulse.valid(b.pulse, p.kit === 'blank') || b.pulse.steps > p.values.steps)
+    )
+      throw Error('脉冲需在本阶段内结束并使用正确的力或场强单位');
     if (
       b.species !== undefined &&
       (p.kit !== 'micro' ||
@@ -247,6 +253,7 @@ const LiveBench = (() => {
         );
       }
     }
+    if (b.pulse) D.pulse.install(w, b.a, b.pulse);
   }
   function readouts(p) {
     const m = p.kit === 'blank',
@@ -277,6 +284,8 @@ const LiveBench = (() => {
     add('dx', a + ' 水平位移', d, 1, 0.02);
     add('speed', a + ' 末速率', u, 1, m ? 0.02 : 0.002);
     add('kinetic', a + ' 平动动能', m ? 'J' : 'eV', 1, 0.02);
+    add('pulseImpulse', a + ' 脉冲轴向冲量', m ? 'N·s' : 'eV·fs/Å', 1, 0.001);
+    add('pulseWork', a + ' 脉冲做功', m ? 'J' : 'eV', 1, 0.001);
     add('distance', ab + ' 末间距', d, 1, 0.01);
     add('closest', ab + ' 最小间距', d, 0.5, 0.01);
     add('momentum', '系统总动量模', m ? 'kg·m/s' : 'eV·fs/Å', 0, 1e-6);
@@ -311,8 +320,13 @@ const LiveBench = (() => {
       add('probeTime', a + ' 首次到达探针', t, 2, 0.01);
       add('probeSpeed', a + ' 探针速率', u, 0.3, 0.002);
       add('fieldWork', a + ' 外电场功', 'eV', 0.1, 0.001);
+      add('pairEnergy', ab + ' 相对机械能', 'eV', -1, 0.01);
+      add('radialSpeed', ab + ' 径向相对速度', 'Å/fs', 0, 0.001);
+      add('pairDepth', ab + ' 脱离势阱所需能量估计', 'eV', 1, 0.01);
       add('pullForce', ab + ' 拉伸力大小', 'eV/Å', 1, 0.01);
       add('pullEnergy', ab + ' 拉伸势能', 'eV', 1, 0.01);
+      add('pullWork', ab + ' 拉伸器做功', 'eV', 1, 0.01);
+      add('pullPeak', ab + ' 峰值拉力', 'eV/Å', 1, 0.01);
       add('cleaveTime', '首次断键时刻', t, 5, 0.051);
       if (b.species) {
         add('products', b.species + ' 独立产物数', '个', 1, 0.01);
@@ -444,6 +458,10 @@ const LiveBench = (() => {
       });
     };
     if (!a || a.pin || a.held || start.triggers.some((t) => t.action !== 'pause')) return rows;
+    if (start.pulse) {
+      D.pulse.reference(start, a, D.mass(a), D.charge(a), elapsed, start.macro ? M.dt : D.DT, test);
+      return rows;
+    }
     const pair = straightCollision(start, b);
     if (pair && pair.a.vx > pair.r.vx) {
       const dv = a.vx - pair.r.vx;
@@ -589,6 +607,22 @@ const LiveBench = (() => {
     const check = (status, ok, bad) => (status ? checks.push(ok) : errors.push(bad));
     const mobile = (o) => !!o && eligible(p, o.k) && (p.kit !== 'blank' || M.isBody(o));
     check(mobile(a), '主对象 #' + b.a + ' 已定位', '主对象 A 缺失或量纲不符，请重新绑定');
+    if (w.pulse)
+      check(
+        D.pulse.check(w) && w.pulse.target === b.a,
+        D.pulse.describe(w.pulse.drive) + ' · ' + w.pulse.drive.steps + ' 步',
+        '驱动对象已失效',
+      );
+    if (has('pulseWork', 'pulseImpulse'))
+      check(!!w.pulse, '按实际位移和受力时间核对脉冲', '脉冲读数需要本段安装的推力器或电偏转器');
+    if (has('pairEnergy', 'radialSpeed', 'pairDepth')) {
+      const channel = a && peer && C.channels[[a.k, peer.k].sort().join('')];
+      check(
+        !!channel && a !== peer && !D.blocked(w, a, peer),
+        '按约化质量和双体势计算，不含其他原子的贡献',
+        '双体能量需要未隔离且有对应作用通道的两个原子',
+      );
+    }
     if (
       b.spring ||
       has(
@@ -681,7 +715,7 @@ const LiveBench = (() => {
           errors.push('主对象初始位于探针内，无法测量首次进入');
       }
       if (has('fieldWork') && !D.charge(a || {})) errors.push('电场功观测需要自由带电粒子');
-      if (w.pull || has('pullForce', 'pullEnergy')) {
+      if (w.pull || has('pullForce', 'pullEnergy', 'pullWork', 'pullPeak')) {
         check(
           a && peer && w.pull && H.validPull(w.pull) && H.pull(w) && !D.blocked(w, a, peer),
           '拉伸器连接两个独立原子',
@@ -846,7 +880,20 @@ const LiveBench = (() => {
     scatter: '未出现中子散射',
   };
   function eventNotes(audit) {
-    if (!audit?.changes?.length && !audit?.link) return [];
+    if (!audit) return [];
+    const extra = [];
+    const load = audit.load;
+    if (load)
+      extra.push(
+        '拉伸器做功 ' +
+          tidy(load.work) +
+          ' eV · 装置势能下降 ' +
+          tidy(load.release) +
+          ' eV · 逐步核对最大残差 ' +
+          tidy(load.maxError) +
+          ' eV',
+      );
+    if (!audit.changes?.length && !audit.link) return extra;
     const out = audit.changes.map(
       (c) =>
         '第 ' +
@@ -862,6 +909,7 @@ const LiveBench = (() => {
         ' · ' +
         c.orbitals,
     );
+    out.push(...extra);
     const l = audit.link;
     if (l)
       out.push(
@@ -909,6 +957,15 @@ const LiveBench = (() => {
       peakHeatError = 0,
       stock = new Map(),
       products = [];
+    const actuator = D.pulse.observer(start, first, dt, first ? D.charge(first) : 0);
+    let drive = null;
+    // Integrate the signed radial load, not absolute tension. The separate
+    // elastic energy check concerns the pulling device alone.
+    const initialLoad = H.pull(start);
+    let lastLoad = initialLoad;
+    const loadAudit = initialLoad
+      ? { work: 0, release: 0, peak: Math.abs(initialLoad.tension), maxError: 0 }
+      : null;
     let work = 0,
       priorCharge = first && D.charge(first),
       previous = first;
@@ -950,6 +1007,8 @@ const LiveBench = (() => {
       ...(b.species && { products }),
       ...(!start.macro && { finalCounts, changes, link }),
       checkedFrames,
+      ...(drive && { drive }),
+      ...(loadAudit && { load: loadAudit }),
       peakForceError,
       analytic: ref,
       runtime: failed ? 'invalid' : checkedFrames ? 'checked' : 'pending',
@@ -1032,6 +1091,10 @@ const LiveBench = (() => {
       const a = ar?.state,
         r = br?.state;
       const result = {};
+      if (actuator) {
+        drive = actuator(a, local);
+        Object.assign(result, drive);
+      }
       if (a) {
         for (const k of 'xyz') {
           result['pos' + k] = a[k];
@@ -1143,14 +1206,48 @@ const LiveBench = (() => {
           if (work !== null)
             work +=
               priorCharge * inner(diff(a, previous), D.internalField(w.rules) || P.V(0, 0, 0));
-          result.fieldWork = work;
+          result.fieldWork =
+            work === null || result.pulseWork === null ? null : work + (result.pulseWork || 0);
           previous = a;
+        }
+        if (
+          (keys.includes('pairEnergy') ||
+            keys.includes('radialSpeed') ||
+            keys.includes('pairDepth')) &&
+          a &&
+          r &&
+          a !== r &&
+          C.isAtom(a) &&
+          C.isAtom(r) &&
+          !D.blocked(w, a, r) &&
+          C.channels[[a.k, r.k].sort().join('')]
+        ) {
+          const pair = C.pair(a, r, w.chem?.settings || C.defaults);
+          result.pairEnergy = pair.E;
+          result.radialSpeed = pair.dr;
+          result.pairDepth = Math.max(0, -pair.E);
         }
         if (w.pull) {
           const load = H.pull(w);
           if (load && !D.blocked(w, load.a, load.b)) {
             result.pullForce = Math.abs(load.tension);
             result.pullEnergy = load.energy;
+            if (lastLoad && loadAudit) {
+              loadAudit.work -= 0.5 * (lastLoad.tension + load.tension) * (load.r - lastLoad.r);
+              loadAudit.peak = Math.max(loadAudit.peak, Math.abs(load.tension));
+              loadAudit.release = initialLoad.energy - load.energy;
+              const err = Math.abs(loadAudit.work - loadAudit.release);
+              loadAudit.maxError = Math.max(loadAudit.maxError, err);
+              if (!(err <= 1e-8 * (1 + initialLoad.energy + load.energy)))
+                failed = '拉伸器做功与装置势能变化不符';
+              result.pullPeak = loadAudit.peak;
+              result.pullWork = loadAudit.work;
+              lastLoad = load;
+            }
+          } else {
+            lastLoad = null;
+            if (keys.includes('pullWork') || keys.includes('pullPeak'))
+              failed = '拉伸器连接中断，缺少完整做功路径';
           }
         }
         if (b.species) {

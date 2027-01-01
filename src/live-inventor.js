@@ -590,10 +590,17 @@ const LiveInventor = (() => {
     ['probeTime', /到达探针时间|首次入探针|探针时间|探针到达时间/],
     ['probeSpeed', /过探针速度|探针速率|探针速度/],
     ['fieldWork', /外电场功|电场做功|电场功/],
+    ['pulseWork', /脉冲做功|脉冲功/],
+    ['pulseImpulse', /脉冲冲量|脉冲轴向冲量/],
+    ['pairEnergy', /相对机械能|原子对总能|双体相对能/],
+    ['radialSpeed', /径向相对速度|径向速度/],
+    ['pairDepth', /势阱余量|双体束缚余量/],
     ['products', /产物数量|产物数/],
     ['productAge', /产物连续存在时长|产物保持时间|产物寿命|产物持续时长/],
     ['pullForce', /拉伸力大小|拉伸力/],
     ['pullEnergy', /拉伸势能/],
+    ['pullWork', /拉伸器?做功|拉伸器?功/],
+    ['pullPeak', /峰值拉力|峰值拉伸力|拉伸峰值力/],
     ['cleaveTime', /首次断键时刻|断键时间|断键时刻/],
     ['meter', /仪表读数|表读数/],
     ['linkDelay', /(?:俘获|捕获)后成键延迟|(?:俘获|捕获)(?:到|至)成键(?:间隔|时间|时差|延迟)/],
@@ -735,7 +742,9 @@ const LiveInventor = (() => {
       if (p.kit === 'micro') {
         if (['dipole', 'induced', 'partial', 'polarEnergy', 'fieldWork'].includes(k))
           add('field', -0.25, 0.25);
-        else if (['cleaves', 'cleaveTime', 'pullForce', 'pullEnergy'].includes(k)) {
+        else if (
+          ['cleaves', 'cleaveTime', 'pullForce', 'pullEnergy', 'pullWork', 'pullPeak'].includes(k)
+        ) {
           add('bench.pullK', 0, 32);
           add('bench.pullL', 1, 5);
         } else if (b.groups.length && !['hydrogen', 'electrons', 'capture', 'bound'].includes(k)) {
@@ -1146,7 +1155,12 @@ const LiveInventor = (() => {
     p.name = (isSI ? '自由力学' : '粒子与物质') + ' · ' + B.readouts(p)[metric].name;
     const next = B.choice(p, metric);
     next.mode = 'compare';
-    if (!goals.length && /优化|调节|达到目标|目标为/.test(s) && !/只观察/.test(s))
+    if (
+      !goals.length &&
+      /优化|调节|达到目标|目标为/.test(s) &&
+      !/只观察/.test(s) &&
+      !(options.defer && vars.length)
+    )
       notes.push('需要明确目标数值或最大化、最小化方向，当前仅可试跑');
     if (
       goals.length &&
@@ -1186,7 +1200,15 @@ const LiveInventor = (() => {
       vars.some((v) => /^bench\.(bend|depth|drag|dwell|competition|coupling|hopping)$/.test(v.key))
     )
       assumptions.push('包含力场拟合，不能作为独立的现实预测');
-    if (!goals.length && vars.length) notes.push('已取区间内初值，需补充目标才能执行优化');
+    if (!goals.length && vars.length) {
+      if (options.defer) {
+        if (vars.length > 5 || new Set(vars.map((v) => v.key)).size !== vars.length)
+          throw Error('前段只允许 1–5 个不重复的回溯变量');
+        assumptions.push(
+          '本段先按初值测量，后段受阻时可回调 ' + vars.map((v) => controls[v.key].name).join('、'),
+        );
+      } else notes.push('已取区间内初值，需补充目标才能执行优化');
+    }
     const plan =
       goals.length && vars.length
         ? S.attach(next, { goals, variables: vars, budget })
@@ -1207,6 +1229,7 @@ const LiveInventor = (() => {
       ...(options.details && {
         fixed: [...fixed],
         requested: declared,
+        ranges: structuredClone(vars),
         goals,
         budget,
         observed,

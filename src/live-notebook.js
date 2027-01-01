@@ -540,11 +540,16 @@ const LiveNotebook = (() => {
         if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
       }
       if (w.pull !== undefined && (w.macro || !D.matter.validPull(w.pull))) fail();
+      if (w.pulse !== undefined && !D.pulse.check(w)) fail();
       if (w.program !== undefined)
         (node ? require('./live-interventions') : LiveInterventions).validProgram(
           w.program,
           w.macro ? 'blank' : 'micro',
         );
+      if (w.pulse && w.program) {
+        const boundary = w.program.commands.find((c) => c.at > w.pulse.at)?.at ?? w.program.end;
+        if (w.pulse.at + w.pulse.drive.steps > boundary) fail();
+      }
       if (!D.macro.valid(w) || !D.meter.valid(w) || !D.chemistry.valid(w)) fail();
       const seen = new Set();
       for (const o of w.bodies) {

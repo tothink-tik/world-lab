@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "零重力下质量3kg的小球，初速X 0.8m/s，前1.5秒允许加装X向推力器，推力上限6N，脉冲时长0.4秒，关机后滑行2.5秒，目标末位置X 5.6米。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

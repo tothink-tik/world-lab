@@ -15,6 +15,10 @@ const input = {
     align: flag,
     hardware: flag,
     repairLimit: { type: 'integer', minimum: 0, maximum: 5 },
+    backtrack: flag,
+    branchBudget: { type: 'integer', minimum: 1, maximum: 48 },
+    learn: flag,
+    historyJson: { type: 'string', maxLength: 40000 },
   }),
   required: ['question'],
 };
@@ -57,7 +61,7 @@ const output = object({
           edits: list(text, 32),
           reason: text,
         }),
-        16,
+        24,
       ),
       attempts: num,
       winner: value,
@@ -67,14 +71,45 @@ const output = object({
     6,
     1,
   ),
+  backtracks: list(
+    object({
+      failed: num,
+      from: num,
+      verified: flag,
+      attempts: num,
+      winner: value,
+      reason: text,
+      edits: list(text, 16),
+      evidence: list(text, 64),
+    }),
+    5,
+  ),
+  learning: object({
+    enabled: flag,
+    before: num,
+    after: num,
+    added: num,
+    matched: num,
+    proposals: list(text, 64),
+    returned: num,
+  }),
+  historyJson: text,
   report: text,
   inputJson: text,
   sceneJson: text,
 });
-function run({ question, action = 'draft', ...policy }) {
+function run({ question, action = 'draft', historyJson = '', ...policy }) {
   try {
     const solved = action === 'run';
-    const result = solved ? B.complete(A.run(question, policy)) : A.plan(question, policy);
+    if (typeof historyJson !== 'string' || historyJson.length > 40000)
+      throw Error('历史样本输入超限');
+    const E = A.experience,
+      book = historyJson ? E.read(historyJson) : E.empty();
+    const result = solved
+      ? B.complete(A.run(question, policy, null, book))
+      : A.plan(question, policy);
+    const data = E.encode(book, 40000);
+    const m = result.learning;
     return {
       status: result.status || 'draft',
       strategy: result.strategy,
@@ -105,6 +140,26 @@ function run({ question, action = 'draft', ...policy }) {
         controls: IO.withdrawals(s),
         stability: IO.stability(s),
       })),
+      backtracks: (result.backtracks || []).map((b) => ({
+        failed: b.failed,
+        from: b.from,
+        verified: b.verified,
+        attempts: b.rows.length,
+        winner: b.winner,
+        reason: b.reason,
+        edits: b.edits,
+        evidence: IO.rewindLines(b),
+      })),
+      learning: {
+        enabled: m?.enabled ?? false,
+        before: m?.before ?? 0,
+        after: m?.after ?? 0,
+        added: m?.added ?? 0,
+        matched: m?.matched ?? 0,
+        proposals: (m?.proposals || []).map(IO.describeTransfer),
+        returned: E.count(E.read(data)),
+      },
+      historyJson: data,
       report: solved ? IO.report(result) : '',
       inputJson: JSON.stringify(IO.input(question, policy)),
       sceneJson: result.verified ? JSON.stringify(IO.scene(result)) : '',

@@ -5,6 +5,10 @@ const LiveSearch = (() => {
     typeof module === 'object' && module.exports ? require('./live-builder.js') : LiveBuilder;
   const ops = { target: '接近', atMost: '不超过', atLeast: '至少', max: '尽量大', min: '尽量小' };
   const phases = {
+    aim: '根据探测窗口反推',
+    project: '按前段约束校正',
+    memory: '历史响应提议',
+    correct: '根据新读数修正',
     base: '原始条件',
     design: '探索边界',
     learn: '响应模型提议',
@@ -532,7 +536,7 @@ const LiveSearch = (() => {
     const center = best?.x || base;
     const points = [],
       queued = new Set();
-    const model = best?.complete ? fit(h, best, goals) : null;
+    const model = best?.complete && goals.length ? fit(h, best, goals) : null;
     const add = (candidate, phase) => {
       const p = encode(candidate);
       if (queued.has(p.token) || seen.has(p.token)) return;
@@ -631,6 +635,127 @@ const LiveSearch = (() => {
     if (compare(pick.quality, best) >= 0 && i % 3 === 0 && wide) return wide;
     return { ...pick, trained: model.count };
   }
+  // At most one suggestion per search. The current, independently measured
+  // baseline is always first. An old result never participates in ranking.
+  function recall(state, predict) {
+    if (!predict) return null;
+    // If the first transfer overshoots, interpolate on two *freshly*
+    // measured points. Do not use the historical forecast as a measurement.
+    if (
+      state.history.length === 2 &&
+      state.transferred &&
+      state.base.length === 1 &&
+      state.goals.length === 1
+    ) {
+      const [a, b] = state.history,
+        g = state.goals[0];
+      const y0 = a.measured[g.key],
+        y1 = b.measured[g.key];
+      if (
+        a.complete &&
+        b.complete &&
+        !b.feasible &&
+        g.op === 'target' &&
+        Math.abs(y1 - y0) > 1e-10
+      ) {
+        const t = (g.value - y0) / (y1 - y0);
+        if (t > 0 && t < 1) {
+          const p = state.encode([a.x[0] + t * (b.x[0] - a.x[0])]);
+          if (!state.seen.has(p.token))
+            return { ...p, phase: 'correct', pred: { [g.key]: { value: g.value } }, trained: 2 };
+        }
+      }
+    }
+    if (state.history.length !== 1 || !state.history[0].complete) return null;
+    const hint = predict(state.base, state.history[0].measured);
+    if (
+      !hint ||
+      hint.x.length !== state.base.length ||
+      !hint.x.every((v) => finite(v) && v >= 0 && v <= 1)
+    )
+      return null;
+    const p = state.encode(hint.x);
+    if (state.seen.has(p.token)) return null;
+    state.transferred = true;
+    return { ...p, phase: 'memory', pred: hint.pred, trained: hint.trained };
+  }
+  // The same active search can span several stages; the caller performs the
+  // actual integrations and must attest every earlier constraint before add().
+  function experiment(axes, goals, predict, aim, protect) {
+    if (
+      !axes.length ||
+      axes.length > 5 ||
+      axes.some(
+        (a) =>
+          ![a.min, a.max, a.value].every(finite) ||
+          a.max <= a.min ||
+          a.value < a.min ||
+          a.value > a.max,
+      )
+    )
+      throw Error('跨段调节范围无效');
+    const from = (v) => v.map((t, i) => (t - axes[i].min) / (axes[i].max - axes[i].min));
+    const base = from(axes.map((v) => v.value));
+    const encode = (z) => {
+      const params = axes.map((v, i) =>
+        z[i] === base[i]
+          ? v.value
+          : clip(round(v.min + clip(z[i]) * (v.max - v.min)), v.min, v.max),
+      );
+      return { params, x: from(params), token: params.join(',') };
+    };
+    const state = {
+      history: [],
+      best: null,
+      goals,
+      scale: 0.38,
+      base,
+      seen: new Set(),
+      encode,
+      seed: 0,
+    };
+    function next() {
+      const directed = aim && state.history.length === 1 ? encode(from(aim)) : null;
+      let p =
+        recall(state, predict) ||
+        (directed && !state.seen.has(directed.token)
+          ? { ...directed, phase: 'aim' }
+          : propose(state));
+      if (p && protect && p.phase !== 'memory' && p.phase !== 'base') {
+        const correction = protect(p.x);
+        if (correction) {
+          const candidate = encode(correction.x);
+          if (!state.seen.has(candidate.token) && candidate.token !== p.token)
+            p = { ...candidate, phase: 'project', trained: correction.samples };
+        }
+      }
+      if (!p || state.seen.has(p.token)) return null;
+      state.seen.add(p.token);
+      return p;
+    }
+    function add(point, readings, valid = true) {
+      const r = assess(goals, valid ? readings : {});
+      const measured = Object.fromEntries(
+        goals.map((g) => [g.key, valid ? (readings[g.key]?.value ?? null) : null]),
+      );
+      const row = { ...r, x: point.x, measured, index: state.history.length + 1 };
+      const improved = !state.best || compare(row, state.best) < 0;
+      if (improved) state.best = row;
+      if (row.index > axes.length * 2 + 2 && point.phase !== 'space')
+        state.scale = clip(state.scale * (improved ? 1.2 : 0.6), 0.00001, 0.44);
+      state.history.push(row);
+      return {
+        ...row,
+        phase: point.phase,
+        params: point.params,
+        training: point.trained || 0,
+        forecast: point.pred
+          ? Object.fromEntries(Object.entries(point.pred).map(([k, v]) => [k, round(v.value)]))
+          : null,
+      };
+    }
+    return { next, add };
+  }
   function materialize(plan, params) {
     const checked = B.validate(plan);
     const axes = checked.research?.variables;
@@ -684,7 +809,7 @@ const LiveSearch = (() => {
       const point =
         options.spaceOnly && i > 1
           ? encode(base.map((_, j) => radical(i - 1, primes[j])))
-          : propose(state);
+          : recall(state, options.prior) || propose(state);
       if (!point || seen.has(point.token)) break;
       seen.add(point.token);
       const { params, x, phase = 'space', pred } = point;
@@ -810,6 +935,9 @@ const LiveSearch = (() => {
     compare,
     optimize,
     materialize,
+    experiment,
+    solve,
+    boundedMove,
     preferences,
     isLimit,
     isExtreme,
