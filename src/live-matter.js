@@ -163,6 +163,90 @@ const LiveMatter = (() => {
       theta: regions <= 2 ? 180 : regions === 3 ? 120 : (Math.acos(-1 / 3) * 180) / Math.PI,
     };
   }
+  // Segment/sphere entry on a force-free drift substep. The incoming particle
+  // can cross the whole instrument between two recorded trajectory samples.
+  function probeEntry(from, to, sensor) {
+    const u = diff(to, from),
+      r = diff(from, sensor),
+      a = inner(u, u),
+      c = inner(r, r) - sensor.rad * sensor.rad,
+      b = inner(r, u);
+    if (a < 1e-26 || c <= 0 || b >= 0) return null;
+    const d = b * b - a * c;
+    if (d < 0) return null;
+    const t = c / (-b + Math.sqrt(d));
+    return t <= 1 && t >= 0 ? t : null;
+  }
+
+  // External actuator, independent of the bond classifier. It remains attached
+  // to the same atom IDs when their chemical connection breaks.
+  function validPull(load) {
+    return (
+      !!load &&
+      Object.keys(load).length === 4 &&
+      [load.a, load.b].every((x) => Number.isSafeInteger(x) && x > 0) &&
+      load.a !== load.b &&
+      Number.isFinite(load.k) &&
+      load.k > 0 &&
+      load.k <= 80 &&
+      Number.isFinite(load.length) &&
+      load.length >= 0.25 &&
+      load.length <= 12
+    );
+  }
+  function pull(w) {
+    const c = w.pull;
+    if (!c) return null;
+    const a = w.bodies.find((o) => o.id === c.a),
+      b = w.bodies.find((o) => o.id === c.b);
+    if (!a || !b || !numbers[a.k] || !numbers[b.k]) return null;
+    const d = diff(b, a),
+      r = norm(d);
+    if (r < 1e-10) return null;
+    const extension = r - c.length,
+      tension = c.k * extension;
+    return { a, b, r, tension, energy: 0.5 * tension * extension, force: times(d, tension / r) };
+  }
+  // Inventory of connected components, never inferred from a count of edges
+  // alone. Signatures include atom identities, so exchanges reset residence.
+  function composition(counts) {
+    const signature = ['c', 'h', 'n', 'o']
+      .map((k) => (counts[k] ? k.toUpperCase() + (counts[k] === 1 ? '' : counts[k]) : ''))
+      .join('');
+    // Conventional labels only. Connectivity and atomic inventory are measured separately.
+    return { HO: 'OH', H3N: 'NH3', H2N: 'NH2', HN: 'NH' }[signature] || signature;
+  }
+  function compounds(w) {
+    const nodes = new Map(),
+      parts = [];
+    for (const a of w.bodies) {
+      if (a.k === 'm') parts.push({ formula: 'H2', ids: [a.id] });
+      if (numbers[a.k]) nodes.set(a.id, { k: a.k, peers: [] });
+    }
+    for (const { a, b } of w.chem?.edges || []) {
+      if (!nodes.has(a) || !nodes.has(b)) continue;
+      nodes.get(a).peers.push(b);
+      nodes.get(b).peers.push(a);
+    }
+    const seen = new Set();
+    for (const id of nodes.keys()) {
+      if (seen.has(id)) continue;
+      const ids = [],
+        stack = [id],
+        tally = {};
+      while (stack.length) {
+        const i = stack.pop();
+        if (seen.has(i)) continue;
+        seen.add(i);
+        ids.push(i);
+        const atom = nodes.get(i);
+        tally[atom.k] = (tally[atom.k] || 0) + 1;
+        stack.push(...atom.peers);
+      }
+      parts.push({ ids: ids.sort((a, b) => a - b), formula: composition(tally) });
+    }
+    return parts;
+  }
   return {
     symbols,
     numbers,
@@ -183,6 +267,11 @@ const LiveMatter = (() => {
     inertia,
     neutralize,
     domains,
+    probeEntry,
+    validPull,
+    pull,
+    compounds,
+    composition,
   };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveMatter;

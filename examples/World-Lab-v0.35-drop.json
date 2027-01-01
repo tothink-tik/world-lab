@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先让一个小球从3米高处落下，调节重力1到12m/s2，要求落地时间1秒，观察2秒。随后记录最终高度，观察1秒。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

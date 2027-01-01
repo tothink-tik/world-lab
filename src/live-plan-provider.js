@@ -279,7 +279,50 @@ const LivePlanProvider = (() => {
       review: !!warnings.length,
     };
   }
-  async function request({ endpoint, model, key, question, free = false }, signal, send = fetch) {
+  function protocolMessages(question) {
+    if (typeof question !== 'string' || !question.trim() || question.length > 3600)
+      throw Error('请先填写实验问题');
+    return [
+      {
+        role: 'system',
+        content: [
+          '你为本机物理模拟器编写分阶段实验指令。仅返回 JSON 对象 {"stages":["阶段1文字","阶段2文字"],"notes":["必要假设"]}。不要提供预测答案、脚本、链接、轨迹或模拟结果。无法完成时返回空 stages 和原因。',
+          '1 到 6 段，每段不超过 500 字。第一段从空白开始逐件给出器材与初值。后续段继承同一世界的时间、编号、坐标、速度和连接，只写新增装置、变更的物理量和本段目标。禁止改写已有粒子坐标。不能在同一实验混用 m,s 和 Å,fs。',
+          '保留题目明确给定的目标、上限、禁止项、单位、变量和预算。不得自行允许加热、更改耗散、移动投料、延长时长或放宽要求。每段要有观察时长，例如观察5fs，和具体测量或数值目标。用逗号分隔条件，用分号分隔各件器材。不要在段内使用然后、接着等分段词。',
+          '可写“记录末速度X、末位置Y”同时测量。保持目标时把“保持2秒”作为单独一段。仅当原题明确允许时，才可增加“允许自动隔热”、“允许关闭电场”、“允许调整投料位置”、“允许延长观察至4fs”等授权。',
+          '支持质子、电子、中子、正离子，H/C/N/O 原子；球体、平面、光电门、弹簧、有限热浴。可用“电子位置(0,0,0) Å，速度(0.5,0,0) Å/fs”、“调节电场X -0.2到0.2 V/Å”、“目标末速度X比上一阶段提高20%”、“追踪产物CO，要求产物数至少1”等语法。温度采用 K，热容采用 J/K。',
+        ].join('\n'),
+      },
+      { role: 'user', content: question },
+    ];
+  }
+  function protocolProposal(raw) {
+    const data = decode(raw);
+    checkObject(data, ['stages', 'notes']);
+    const ok = (s) =>
+      typeof s === 'string' &&
+      s.trim().length > 0 &&
+      s.length <= 500 &&
+      !/[\u0000-\u0008<>]|https?:\/\//i.test(s);
+    const notes = data.notes ?? [];
+    if (
+      !Array.isArray(data.stages) ||
+      data.stages.length > 6 ||
+      !data.stages.every(ok) ||
+      !Array.isArray(notes) ||
+      notes.length > 8 ||
+      !notes.every(ok)
+    )
+      throw Error('请检查模型返回的阶段与说明');
+    if (!data.stages.length) throw Error(notes.join(' ') || '模型未给出可行步骤');
+    const text = data.stages.map((s, i) => '第' + (i + 1) + '阶段 ' + s.trim()).join('\n');
+    return { text, notes };
+  }
+  async function request(
+    { endpoint, model, key, question, free = false, protocol = false },
+    signal,
+    send = fetch,
+  ) {
     let url;
     try {
       url = new URL(endpoint);
@@ -296,7 +339,10 @@ const LivePlanProvider = (() => {
     )
       throw Error('只支持 HTTPS 或本机 HTTP，地址不能含密钥或查询参数');
     if (!model?.trim()) throw Error('请填写模型名称');
-    const body = JSON.stringify({ model: model.trim(), messages: messages(question, free) });
+    const body = JSON.stringify({
+      model: model.trim(),
+      messages: protocol ? protocolMessages(question) : messages(question, free),
+    });
     let data;
     try {
       const response = await send(url.href, {
@@ -334,8 +380,8 @@ const LivePlanProvider = (() => {
       );
     }
     if (signal?.aborted) throw Error('请求已停止或超时');
-    return proposal(data, question, free);
+    return protocol ? protocolProposal(data) : proposal(data, question, free);
   }
-  return { catalog, blankCatalog, messages, proposal, request };
+  return { catalog, blankCatalog, messages, proposal, request, protocolMessages, protocolProposal };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LivePlanProvider;

@@ -562,6 +562,8 @@ const LiveBuilder = (() => {
     plan.values.rate = String(page.rate || 1);
     plan.name = (page.name.trim() + ' · 初态').slice(0, 28);
     const world = structuredClone(state);
+    // Explicitly capture just the first apparatus, excluding future actions.
+    delete world.program;
     world.events = [];
     delete world.overflow;
     plan.source = { world, level: page.level || 'micro' };
@@ -756,6 +758,7 @@ const LiveBuilder = (() => {
       const { world, level } = plan.source;
       if (
         !record(world) ||
+        world.program !== undefined ||
         !!world.macro !== k.macro ||
         !['atom', 'micro'].includes(level) ||
         world.frame !== 0 ||

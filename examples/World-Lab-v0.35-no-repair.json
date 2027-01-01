@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "用一个氧正离子、一个电子和一个氢原子制备 OH，初始俘获耗散为0，允许恢复耗散。希望诱导偶极达到 0.009 e·Å，调节电场 X 0 到 0.24 V/Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": false,
+    "repairLimit": 3
+  }
+}

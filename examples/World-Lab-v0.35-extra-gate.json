@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先从空白开始，零重力；小球位置(-1,0,1)m，速度(2,0,0)m/s；观察2秒，要求过门时间1秒。然后加装光电门位置(5,0,1)m，探测半径1m；观察2秒，记录过门时间。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

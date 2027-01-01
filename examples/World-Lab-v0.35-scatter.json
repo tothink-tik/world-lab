@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先让中子撞向质子，调节速度 X 0.1 到 0.6 Å/fs，要求散射时间2.5fs，观察6fs。然后记录末速度X，观察2fs。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

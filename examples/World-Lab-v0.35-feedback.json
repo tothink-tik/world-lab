@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放一个电子，初速度(0.5,0.08,0) Å/fs，观察2 fs，记录末速度 X。然后观察4 fs，要求末速度 X 比上一阶段提高20%。最后调节电场 X -0.2 到 0.2 V/Å，观察4 fs，要求末速度 X 恢复到第1阶段水平。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

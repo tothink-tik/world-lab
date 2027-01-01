@@ -539,6 +539,12 @@ const LiveNotebook = (() => {
         if (['fieldY', 'fieldZ'].includes(k) && Math.abs(w.rules[k]) > 1) fail();
         if (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 10) fail();
       }
+      if (w.pull !== undefined && (w.macro || !D.matter.validPull(w.pull))) fail();
+      if (w.program !== undefined)
+        (node ? require('./live-interventions') : LiveInterventions).validProgram(
+          w.program,
+          w.macro ? 'blank' : 'micro',
+        );
       if (!D.macro.valid(w) || !D.meter.valid(w) || !D.chemistry.valid(w)) fail();
       const seen = new Set();
       for (const o of w.bodies) {
@@ -618,6 +624,7 @@ const LiveNotebook = (() => {
           fail();
         if (o.k === 'beam' && (o.period < 0.5 || o.energy < 0)) fail();
         if (o.k === 'probe' && (!Array.isArray(o.inside) || o.rad <= 0)) fail();
+        if (o.swept !== undefined && (o.k !== 'probe' || typeof o.swept !== 'boolean')) fail();
         if (
           o.k === 'timer' &&
           (!(o.rad >= 0.01 && o.rad <= 100) ||

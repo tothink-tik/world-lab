@@ -172,7 +172,9 @@ const ready = { jsonrpc: '2.0', method: 'notifications/initialized' };
 test('MCP 握手与错误边界', () => {
   const send = session();
   assert.ok(send(msg(1, 'tools/list')).error);
-  assert.equal(send(handshake).result.protocolVersion, protocolVersion);
+  const initialized = send(handshake).result;
+  assert.equal(initialized.protocolVersion, protocolVersion);
+  assert.equal(initialized.serverInfo.version, require('./contracts/openapi.json').info.version);
   assert.equal(send(ready), undefined);
   const exposed = send(msg(2, 'tools/list')).result.tools.map((tool) => tool.name);
   assert.deepEqual(
@@ -182,6 +184,7 @@ test('MCP 握手与错误边界', () => {
       'world_isotope',
       'world_reference',
       'world_setup',
+      'world_protocol',
       'world_optimize',
       'world_structure',
       'world_chemistry',

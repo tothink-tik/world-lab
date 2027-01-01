@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先从空白开始；电子位置(0,0,0) Å，速度(0.5,0,0) Å/fs；探针位置(1.6,0.85,0) Å，半径0.1 Å；观察4 fs，测量探针时间。接着施加磁场 Z 45000 T，调节电场 Y -0.25 到 0.25 V/Å，观察6 fs，要求末位置 Y 1 Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

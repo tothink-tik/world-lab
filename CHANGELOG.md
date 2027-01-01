@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=free) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.34.1&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.34.md) · [每周进度](docs/progress.md)
+[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=free) · [操作与验收](docs/lab-0.35.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## 2027-01-01 · v0.35.0 连续实验、失败诊断与重试
+
+- **从目标拆解阶段。** 由离子制备分子时，先核对电子占据，再按原子清单投料并判断持续连通，最后测试外场或加载。也可以写明多个阶段、引用早先读数或要求达标后保持一段时间。
+- **根据失败证据改变装置。** 读取实际轨迹和接线，修复错接的表、错位的探针或通光孔。允许时重新布置新增投料点、安装热源、恢复耗散、延长观察或切断外场。每项修正附单独撤回对照。
+- **补充底层模拟。** 微观探针检测单步内的穿越，匀强电磁场有独立解析核对。有限热浴承接球体换热与外部输入功。可按原子身份追踪指定产物，用外部拉伸器测量首次断键。
+- **保存与复算。** 在线与离线入口支持条件、试算数据、CSV、报告和可编辑场景。新增 MCP 工具 `world_protocol`、HTTP 路径 `/v1/protocol` 及 `npm run check:protocol`。
+- **适用范围。** 当前只允许同一量纲的阶段串联。局部模型的拟合、解析解和数值复算各有适用范围，详见[验收与限制](docs/lab-0.35.md)。
 
 ## v0.34.1 · 2027-01-01 · 俘获与成键事件复验
 

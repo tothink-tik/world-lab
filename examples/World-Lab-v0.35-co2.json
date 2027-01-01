@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "用一个碳正离子和一个电子，再加两个氧原子制备 CO2，诱导偶极目标0.01 e·Å",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

@@ -2,7 +2,7 @@
 // Optional local adapters. This entry point does not run when opening the editor.
 const http = require('node:http');
 const { timingSafeEqual } = require('node:crypto');
-const { call, tools, table } = require('./interfaces.cjs');
+const { call, tools, table, apiVersion } = require('./interfaces.cjs');
 const MAX = 65536;
 const protocolVersion = '2025-11-25';
 const publicError = (e) => (e instanceof RangeError ? e.message : '运行失败，未返回部分结果');
@@ -79,7 +79,7 @@ function session() {
       return ok({
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'world-lab-design', version: '1.25.0' },
+        serverInfo: { name: 'world-lab-design', version: apiVersion },
       });
     }
     if (phase !== 'ready') return fault(-32002, 'Initialize first');

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.25.0"
+    "version": "1.26.0"
   },
   "servers": [
     {
@@ -23,6 +23,324 @@
     }
   },
   "paths": {
+    "/v1/protocol": {
+      "post": {
+        "operationId": "world_protocol",
+        "summary": "从 question 生成连续实验，默认 draft。run 会从空场景逐段积分、诊断、修改装置与优化并从初态复算。repair、align、hardware 可禁止修正、仪器对准或加装。repairLimit 限制每阶段装置修正次数。仅全部通过后返回可在实验室导入的 sceneJson。没有外部服务、文件或执行脚本。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "passed",
+                        "blocked"
+                      ]
+                    },
+                    "strategy": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "resolved": {
+                      "type": "number"
+                    },
+                    "frames": {
+                      "type": "number"
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "number"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "from": {
+                            "type": "number"
+                          },
+                          "to": {
+                            "type": "number"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "notes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 256
+                          },
+                          "readings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "unit": {
+                                  "type": "string"
+                                },
+                                "target": {
+                                  "type": "string"
+                                },
+                                "initial": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "final": {
+                                  "oneOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "pass": {
+                                  "type": "boolean"
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "name",
+                                "unit",
+                                "target",
+                                "initial",
+                                "final",
+                                "pass",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 0,
+                            "maxItems": 6
+                          },
+                          "rounds": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "cause": {
+                                  "type": "string"
+                                },
+                                "evidence": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 32
+                                },
+                                "edits": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 0,
+                                  "maxItems": 32
+                                },
+                                "reason": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "cause",
+                                "evidence",
+                                "edits",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 0,
+                            "maxItems": 16
+                          },
+                          "attempts": {
+                            "type": "number"
+                          },
+                          "winner": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "controls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 12
+                          },
+                          "stability": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 5
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "title",
+                          "task",
+                          "why",
+                          "status",
+                          "verified",
+                          "from",
+                          "to",
+                          "reason",
+                          "notes",
+                          "readings",
+                          "rounds",
+                          "attempts",
+                          "winner",
+                          "controls",
+                          "stability"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 6
+                    },
+                    "report": {
+                      "type": "string"
+                    },
+                    "inputJson": {
+                      "type": "string"
+                    },
+                    "sceneJson": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "strategy",
+                    "verified",
+                    "resolved",
+                    "frames",
+                    "stages",
+                    "report",
+                    "inputJson",
+                    "sceneJson"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3600,
+                    "pattern": "\\S"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "run"
+                    ]
+                  },
+                  "repair": {
+                    "type": "boolean"
+                  },
+                  "align": {
+                    "type": "boolean"
+                  },
+                  "hardware": {
+                    "type": "boolean"
+                  },
+                  "repairLimit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 5
+                  }
+                },
+                "required": [
+                  "question"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/optimize": {
       "post": {
         "operationId": "world_optimize",

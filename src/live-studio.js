@@ -2553,6 +2553,19 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
   }
   function updateSummary() {
     const info = N.summarize(tape, cascade.active || forecast, cascade.calc());
+    const schedule = now().program;
+    if (schedule)
+      info.rows.unshift(
+        '连续实验 · 第 ' +
+          (1 + schedule.commands.filter((c) => c.at < now().frame).length) +
+          ' / ' +
+          (1 + schedule.commands.length) +
+          ' 阶段 · ' +
+          now().frame +
+          ' / ' +
+          schedule.end +
+          ' 步',
+      );
     const reading = LiveBuilder.describe(tape);
     if (reading) info.rows.unshift(reading);
     const status = playing ? '实时实验总结' : '实验总结';
@@ -3185,7 +3198,11 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       }
       if (ev.length) persist();
     }
-    if (w.stop && pg().setup && w.frame === pg().setup.values.steps) {
+    const stepNotice = D.frameEvents(w).find((x) => x.type === 'stage');
+    if (stepNotice) flash(stepNotice.text);
+    if (w.stop && w.program && w.frame === w.program.end)
+      flash('已完成 ' + (w.program.commands.length + 1) + ' 阶段连续积分。可回溯、干预或继续演算');
+    else if (w.stop && pg().setup && w.frame === pg().setup.values.steps) {
       flash(
         LiveBuilder.describe(tape) || '已在第 ' + w.frame + ' 步暂停，可查看实验总结或继续计算',
       );

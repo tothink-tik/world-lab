@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先在零重力下搭建；小球位置(-1,0,1) m；小球位置(0,0,1) m，速度 X 1 到 5 m/s，速度 Z 0 到 1 m/s；光电门位置(2.4,0,3.6) m，探测半径0.65 m；速度表绑定 1；跟踪对象2，观察2秒，要求过门时间0.75秒，最终高度2米。然后在原场景调节重力 0 到 6 m/s²，观察1秒，要求最终高度1.2米。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

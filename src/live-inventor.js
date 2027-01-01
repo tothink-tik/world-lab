@@ -45,7 +45,7 @@ const LiveInventor = (() => {
     ],
   ];
   const number = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;
-  const suffix = String.raw`(?:e[·*]?[åÅ]|e(?![a-z])|kg\/m3|g\/cm3|w\/\(?m2[·*]?k\)?|j\/\(?kg[·*]?k\)?|m\/s2|[åÅ]\/fs|nm\/fs|pm\/fs|cm\/s|m\/s|n\/m|v\/[åÅ]|fs-1|fs|ps|ms|ev|kg|mm|cm|nm|pm|[åÅ]|[gskmtnj]|%|°|条|个|次|步)`;
+  const suffix = String.raw`(?:ev\/[åÅ]2?|j\/k|e[·*]?[åÅ]|e(?![a-z])|kg\/m3|g\/cm3|w\/\(?m2[·*]?k\)?|j\/\(?kg[·*]?k\)?|m\/s2|[åÅ]\/fs|nm\/fs|pm\/fs|cm\/s|m\/s|n\/m|v\/[åÅ]|fs-1|fs|ps|ms|ev|kg|mm|cm|nm|pm|kw|[åÅ]|[wgskmtnj]|%|°|条|个|次|步)`;
   const quantity = new RegExp(
     '(' + number + ')(' + suffix + ')?(?:[~至到–—-](' + number + ')(' + suffix + ')?)?',
     'i',
@@ -70,12 +70,15 @@ const LiveInventor = (() => {
       .replace(/秒/g, 's')
       .replace(/每/g, '/')
       .replace(/特斯拉/g, 'T')
+      .replace(/千瓦/g, 'kW')
+      .replace(/瓦/g, 'W')
       .replace(/(\d)度/g, '$1°')
       .replace(
-        /[一二两三四五六七八九十](?=[个组对颗块只台球条道粒步质中电氢氮碳氧])/g,
+        /[一二两三四五六七八九十](?!氧化碳)(?=[个组对颗块只台球条道粒步质中电氢氮碳氧])/g,
         (x) => digits[x],
       )
-      .replace(/(?:零重力|失重|无重力)/g, '重力0m/s2')
+      .replace(/(?:零重力|失重|无重力)/g, '重力0')
+      .replace(/(?:1个)?(\([+\-\d.,eE]+\)(?:Å\/fs|m\/s))的(?:初始|初)?速度/g, '初速度$1')
       .replace(/(?:月球重力|月球上?)/g, '重力1.62m/s2')
       .replace(/(?:零电场|无电场)/g, '电场X0V/Å')
       .replace(/关闭电荷(?:相互)?作用/g, '电荷作用0')
@@ -98,6 +101,7 @@ const LiveInventor = (() => {
       cm: { m: 0.01 },
       mm: { m: 0.001 },
       g: { kg: 0.001 },
+      kw: { w: 1000 },
       nm: { å: 10 },
       pm: { å: 0.01 },
       'cm/s': { 'm/s': 0.01 },
@@ -238,6 +242,12 @@ const LiveInventor = (() => {
       list.sort((a, b) => Number(b === 'ion') - Number(a === 'ion'));
     }
     const form = formula(match ? skip.replace(ionTerm, '') : skip);
+    // A leading velocity declaration alone introduces its subject. Repeated
+    // labels in a composition or later intervention never create duplicates.
+    if (!list.length && !form.length) {
+      const subject = /^(电子|质子|中子)(?:的)?(?:初始|初)?速/.exec(s);
+      if (subject) push(particles[subject[1]], 1);
+    }
     if (!list.length) list.push(...form);
     else if (
       form.length &&
@@ -388,7 +398,8 @@ const LiveInventor = (() => {
   const A = node ? require('./live-assembly.js') : LiveAssembly;
   const macroText =
     /小球|钢球|球体|木块|方块|落球|光电门|球撞|碰撞球|两球|\d(?:个|颗)?球|弹簧|浮力|浸没|液面|球温|热浴|换热|液体密度|抛射|平抛|投球|落地时间/;
-  const microText = /质子|电子|中子|离子|电场|磁场|成键|原子|分子|键角|键长|化学式|氢气|甲烷/;
+  const microText =
+    /质子|电子|中子|离子|电场|磁场|成键|原子|分子|键角|键长|化学式|氢气|甲烷|拉伸器|断键/;
   const active = (raw) =>
     /从零|不依赖预设|不使用预设|无预设|白纸|空白微观|自由推演|从空白开始|空白场景|空白搭建|空白放|空白生成|中子|氦离子|氧离子|磁场|浸没|浮力|换热系数/.test(
       raw,
@@ -528,6 +539,14 @@ const LiveInventor = (() => {
       const item = ion ? B.part(p, 'ion', ionState(spec, x)) : B.part(p, kinds[k]);
       p.parts.push(item);
       let rest = vectorsInto(p, x, p.parts.length);
+      if (item.kind === 'probe')
+        rest = rest.replace(
+          new RegExp('(?:探测)?半径(?:为|=)?(' + number + ')([åÅ]|nm|pm)?', 'i'),
+          (_, v, u) => {
+            item.values.rad = convert(+v, u, 'Å');
+            return '';
+          },
+        );
       if (ion)
         rest = rest
           .replace(spec[0], '')
@@ -563,8 +582,19 @@ const LiveInventor = (() => {
     ['buoyancy', /浮力/],
     ['sphereK', /最终温度|末温度|末温|终温/],
     ['bathHeat', /吸热量|累计吸热/],
+    ['reservoirK', /热浴末温度|热浴终温|热浴末温|水浴终温/],
+    ['heatError', /热收支残差/],
+    ['heaterWork', /加热器输入能量|加热器做功/],
+    ['probeTime', /到达探针时间|首次入探针|探针时间|探针到达时间/],
+    ['probeSpeed', /过探针速度|探针速率|探针速度/],
+    ['fieldWork', /外电场功|电场做功|电场功/],
+    ['products', /产物数量|产物数/],
+    ['productAge', /产物连续存在时长|产物保持时间|产物寿命|产物持续时长/],
+    ['pullForce', /拉伸力大小|拉伸力/],
+    ['pullEnergy', /拉伸势能/],
+    ['cleaveTime', /首次断键时刻|断键时间|断键时刻/],
     ['meter', /仪表读数|表读数/],
-    ['linkDelay', /俘获后成键延迟|俘获到成键(?:间隔|时间)|俘获至成键间隔/],
+    ['linkDelay', /(?:俘获|捕获)后成键延迟|(?:俘获|捕获)(?:到|至)成键(?:间隔|时间|时差|延迟)/],
     ['bondTime', /成键时间|成键时刻/],
     ['bonds', /化学键数|成键数|键数|形成几条键/],
     ['cleaves', /断键次数/],
@@ -605,6 +635,10 @@ const LiveInventor = (() => {
     ['bench.surface', /液面(?:高度|位置)?/],
     ['bench.bathK', /浴温|环境温度|液体温度|水温|热浴温度/],
     ['bench.film', /换热系数/],
+    ['bench.bathCapacity', /热浴热容|水浴热容/],
+    ['bench.bathPower', /加热器功率|热浴功率|加热功率/],
+    ['bench.pullK', /拉伸器刚度|拉伸刚度|拉伸器劲度/],
+    ['bench.pullL', /拉伸器静长|拉伸器原长|拉伸静长/],
     ['bench.stiffness', /劲度(?:系数)?|刚度系数/],
     ['bench.damping', /弹簧阻尼|阻尼系数/],
     ['bench.length', /原长/],
@@ -697,8 +731,12 @@ const LiveInventor = (() => {
       out.push({ key: k.startsWith('@') ? address(p, b.a, k.slice(1)) : k, min, max });
     for (const k of keys) {
       if (p.kit === 'micro') {
-        if (['dipole', 'induced', 'partial', 'polarEnergy'].includes(k)) add('field', -0.25, 0.25);
-        else if (b.groups.length && !['hydrogen', 'electrons', 'capture', 'bound'].includes(k)) {
+        if (['dipole', 'induced', 'partial', 'polarEnergy', 'fieldWork'].includes(k))
+          add('field', -0.25, 0.25);
+        else if (['cleaves', 'cleaveTime', 'pullForce', 'pullEnergy'].includes(k)) {
+          add('bench.pullK', 0, 32);
+          add('bench.pullL', 1, 5);
+        } else if (b.groups.length && !['hydrogen', 'electrons', 'capture', 'bound'].includes(k)) {
           if (k === 'angle' && b.groups.length > 2) add('bench.opening', 72, 145);
           add('bench.inward', 0.003, 0.065);
           if (k === 'bond' || k === 'pairBond')
@@ -723,7 +761,7 @@ const LiveInventor = (() => {
         const a = Lab.objects(p).find((o) => o.id === b.a);
         const scale = ((4 * Math.PI) / 3) * (a?.radius ?? 0.1) ** 3 * (b.values.fluid || 1000);
         add('@massKg', Math.max(0.001, scale * 0.2), Math.min(10000, 2 * scale));
-      } else if (['sphereK', 'bathHeat'].includes(k)) add('bench.film', 1, 4000);
+      } else if (['sphereK', 'bathHeat', 'reservoirK'].includes(k)) add('bench.film', 1, 4000);
       else if (['period', 'extension'].includes(k)) add('bench.stiffness', 1, 50);
       else if (['posz', 'height', 'landing', 'velz'].includes(k)) add('@vz', -2, 8);
       else if (['posy', 'vely'].includes(k)) add('@vy', -3, 3);
@@ -815,10 +853,25 @@ const LiveInventor = (() => {
     }
     return key;
   }
-  function plan(raw, previous = null) {
+  function plan(raw, previous = null, options = {}) {
     if (typeof raw !== 'string' || !raw.trim() || raw.length > 1200)
       throw Error('请输入 1–1200 字的问题');
     let s = normal(raw);
+    // Separate the requested component from the ingredients before building.
+    let species = null;
+    s = s.replace(
+      /(?:追踪产物|跟踪产物|目标产物|监测产物)(?:为|=|:)?([a-zA-Z0-9]+)/g,
+      (_, formulaText) => {
+        const keys = formula(formulaText);
+        if (!keys.length || !/^(?:[CHNO]\d*)+$/.test(formulaText))
+          throw Error('请输入 H、C、N、O 组成的分子式');
+        if (species) throw Error('每阶段只跟踪一种指定产物');
+        const counts = {};
+        for (const k of keys) counts[k] = (counts[k] || 0) + 1;
+        species = D.matter.composition(counts);
+        return '';
+      },
+    );
     s = s.replace(/从(\d*\.?\d+)(m|cm|mm)(?:的)?高(?:处|度)?/g, ',球心高度$1$2,');
     if (
       /(?:酸碱|核聚变|核裂变|核反应|电解|导电率|相变|蒸发|pH值|焓变|溶剂|氧化还原|光谱线|折射率|盐酸|氯化|钠离子|硫酸|NaCl|H2SO4|极化率|垂直磁场梯度|非均匀磁场|光速|℃|英尺|英寸|(?:毫|微)克|km\/h)/i.test(
@@ -833,6 +886,7 @@ const LiveInventor = (() => {
     if (newMacro && newMicro)
       throw Error('问题同时需要秒和飞秒。请拆成两次实验并说明传递量，不能直接混用长度与时钟');
     const switched =
+      !options.continue &&
       previous &&
       ((newMacro && previous.kit !== 'blank') ||
         (newMicro && previous.kit !== 'micro') ||
@@ -864,6 +918,11 @@ const LiveInventor = (() => {
     } else assumptions.push('沿用对象编号和未修改的条件');
     if (switched) assumptions.push('已切换场景，清除旧仪器与目标');
     const b = p.bench;
+    if (species) {
+      if (isSI) throw Error('产物跟踪仅支持微观阶段');
+      b.species = species;
+      assumptions.push('从实际连通分量核对 ' + species);
+    }
     for (const m of s.matchAll(
       /(主对象|配对对象|第三对象|跟踪(?:对象)?|键角中心|门编号|表编号)(?:为|=|#)?(\d+)/g,
     )) {
@@ -927,6 +986,7 @@ const LiveInventor = (() => {
     const defs = B.readouts(p);
     const controls = S.controls(p);
     let observed = null;
+    const watch = new Set();
     function putVariable(k, min, max) {
       const f = controls[k];
       if (!f) throw Error('该器材没有可调量 ' + k);
@@ -964,6 +1024,7 @@ const LiveInventor = (() => {
           return;
         }
         observed ??= key;
+        watch.add(key);
         const op = /尽量小|最小化|尽可能小|降至最低/.test(text)
           ? 'min'
           : /尽量大|最大化|尽可能大|越大越好/.test(text)
@@ -1004,6 +1065,14 @@ const LiveInventor = (() => {
     }
     for (const clause of s.split(/[;,]/)) {
       if (!clause) continue;
+      if (
+        options.details &&
+        /(?:测量|记录|观测|读取|测出|测定)(?!仪表|结果|数据)/.test(clause) &&
+        !matching(clause, targets) &&
+        !matching(clause, settings) &&
+        !/^(?:观测|记录)\d+(?:fs|s|步)$/.test(clause)
+      )
+        notes.push('未识别观测「' + clause + '」');
       if (/(?:质子数|中子数|电子数)/.test(clause) && !/束缚|自由|核外/.test(clause)) continue;
       if (
         !matching(clause, settings) &&
@@ -1012,7 +1081,7 @@ const LiveInventor = (() => {
         !(
           /\d(?:颗|个)(?:小球|钢球|木块|球|方块)/.test(clause) && !/\d(?:kg|cm|m|s)/.test(clause)
         ) &&
-        !/质子|电子|氢原子|氮原子|碳原子|氧原子|中子|[HOCN]\d|He\+|对象|门编号|表编号|主对象|配对对象|第三对象|\d球|\d个小球|跟踪/i.test(
+        !/质子|电子|氢原子|氮原子|碳原子|氧原子|中子|离子|[HOCN]\d|He\+|对象|门编号|表编号|主对象|配对对象|第三对象|\d球|\d个小球|跟踪/i.test(
           clause,
         )
       )
@@ -1088,7 +1157,8 @@ const LiveInventor = (() => {
       putVariable('bench.magZ', -120000, 120000);
       assumptions.push('沿 Z 轴搜索磁场，保留初速度');
     }
-    if (goals.length && !vars.length) {
+    const declared = vars.map((x) => x.key);
+    if (goals.length && !vars.length && !options.stationary) {
       for (const v of preferred(p, goals)) {
         if (
           vars.length >= Math.min(3, goals.length + 1) ||
@@ -1108,16 +1178,17 @@ const LiveInventor = (() => {
       if (vars.length)
         assumptions.push('推荐调节 ' + vars.map((v) => controls[v.key].name).join('、'));
     }
-    if (goals.length && !vars.length)
+    if (goals.length && !vars.length && !options.allowFixed)
       throw Error('没有剩余的可调条件，请声明允许调整的参数及上下限');
     if (
       vars.some((v) => /^bench\.(bend|depth|drag|dwell|competition|coupling|hopping)$/.test(v.key))
     )
       assumptions.push('包含力场拟合，不能作为独立的现实预测');
     if (!goals.length && vars.length) notes.push('已取区间内初值，需补充目标才能执行优化');
-    const plan = goals.length
-      ? S.attach(next, { goals, variables: vars, budget })
-      : B.validate(next);
+    const plan =
+      goals.length && vars.length
+        ? S.attach(next, { goals, variables: vars, budget })
+        : B.validate(next);
     const matches = [...explicit].map((id) => ({
       id,
       label: controls[id].name,
@@ -1131,9 +1202,29 @@ const LiveInventor = (() => {
       route: { source: keep ? '沿用当前实验' : '空白推演', key: plan.kit },
       notes,
       review: !!notes.length,
+      ...(options.details && {
+        fixed: [...fixed],
+        requested: declared,
+        goals,
+        budget,
+        observed,
+        watch: [...watch],
+      }),
       alternatives: [],
     };
   }
-  return { plan, active, examples, normal, formula, infer };
+  const observedKey = (s) => matching(s, targets)?.key;
+  return {
+    plan,
+    active,
+    examples,
+    normal,
+    formula,
+    infer,
+    inventory,
+    convert,
+    explicitMicro,
+    observedKey,
+  };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveInventor;

@@ -265,9 +265,23 @@ const LiveSearch = (() => {
       if (key === 'cycle' && [min, max].some((n) => Math.abs(n * 10 - Math.round(n * 10)) > 1e-8))
         throw Error('周期上下限需精确到 0.1 fs');
     }
+    validateGoals(plan, s.goals);
+    const primary = s.goals[0];
+    if (
+      primary.key !== plan.metric ||
+      primary.value !== plan.goal ||
+      plan.mode !== (isExtreme(primary) ? primary.op : 'target')
+    )
+      throw Error('主观测不一致，请重新设置研究目标');
+    return plan;
+  }
+  // Fixed-condition stages have the same goal contract even without a search.
+  function validateGoals(plan, goals) {
+    if (!Array.isArray(goals) || !goals.length || goals.length > 5)
+      throw Error('请选择 1–5 项观测');
     const read = B.readouts(plan),
       byKey = new Map();
-    for (const g of s.goals) {
+    for (const g of goals) {
       shape(g, ['key', 'op', 'value', 'tolerance', 'weight']);
       if (
         typeof g.key !== 'string' ||
@@ -298,14 +312,7 @@ const LiveSearch = (() => {
       )
         throw Error(read[g.key].name + ' 的目标和上下限相互矛盾');
     }
-    const primary = s.goals[0];
-    if (
-      primary.key !== plan.metric ||
-      primary.value !== plan.goal ||
-      plan.mode !== (isExtreme(primary) ? primary.op : 'target')
-    )
-      throw Error('主观测不一致，请重新设置研究目标');
-    return plan;
+    return goals;
   }
   const isLimit = (g) => g.op === 'atLeast' || g.op === 'atMost';
   const isExtreme = (g) => g.op === 'min' || g.op === 'max';
@@ -657,7 +664,7 @@ const LiveSearch = (() => {
       chosen = null,
       winningRun = null;
     const run = function* (p, index, phase, params) {
-      const trial = B.trial(p, view);
+      const trial = (options.trial || B.trial)(p, view);
       for (;;) {
         const step = trial.next();
         if (step.done) return step.value;
@@ -688,7 +695,13 @@ const LiveSearch = (() => {
         failure = '';
       try {
         r = yield* run(p, i, phase, params);
-        if (r.steps !== plan.values.steps) failure = '未完成指定观察步数';
+        if (options.required?.some((k) => !finite(r.readings[k]?.value)))
+          failure = '本组缺少要求同步记录的读数';
+        if (
+          r.steps !== plan.values.steps &&
+          !(options.until && r.steps > 0 && r.steps < plan.values.steps)
+        )
+          failure = '未完成指定观察步数';
       } catch (e) {
         if (i === 1) throw e;
         failure = e.message;
@@ -757,7 +770,7 @@ const LiveSearch = (() => {
     if (chosen) {
       const again = yield* run(chosen, rows.length, 'verify', rows[best.index - 1].params);
       if (
-        again.steps !== chosen.values.steps ||
+        again.steps !== (options.until ? winningRun.steps : chosen.values.steps) ||
         JSON.stringify(again.readings) !== JSON.stringify(winningRun.readings)
       )
         throw Error('候选独立复算未通过，已停止采用');
@@ -787,6 +800,7 @@ const LiveSearch = (() => {
     goal,
     defaults,
     validate,
+    validateGoals,
     sync,
     attach,
     ops,

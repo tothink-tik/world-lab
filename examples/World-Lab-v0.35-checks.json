@@ -1,0 +1,2456 @@
+{
+  "version": "0.35.0",
+  "summary": {
+    "cases": 27,
+    "passed": 19,
+    "blocked": 8,
+    "verifiedStages": 48,
+    "withdrawals": 31,
+    "attempts": 216,
+    "modelProposals": 166,
+    "frames": 17480
+  },
+  "runs": [
+    {
+      "id": "ion",
+      "title": "从离子到响应",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 506,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "cooling",
+            "accepted"
+          ],
+          "edits": [
+            "恢复俘获耗散 0 → 0.02 fs⁻¹"
+          ],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 7,
+              "final": 8,
+              "pass": true
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 1,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "cooling",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "bound": 7,
+                "electrons": 1
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 33,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 33,
+          "to": 73,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.1141836 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.009,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 6,
+          "modelProposals": 4,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bath",
+      "title": "有限热浴",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 2080,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 100,
+          "rounds": [
+            "heater",
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "加装独立热源，功率在 0 到 2500 W 内搜索。初温、热容、目标和时长保持不变",
+            "换热系数 350 → 1527.063 W/(m²·K)",
+            "加热器功率 0 → 1400 W"
+          ],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 295.850702,
+              "final": 305,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "unit": "K",
+              "initial": 304.149298,
+              "final": 309,
+              "pass": true
+            }
+          ],
+          "attempts": 14,
+          "modelProposals": 11,
+          "controls": [
+            {
+              "key": "bench.bathPower",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 299.784618,
+                "reservoirK": 300.215382
+              }
+            },
+            {
+              "key": "bench.film",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 298.194861,
+                "reservoirK": 315.805139
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 305,
+              "actual": 305,
+              "error": 5.68434189e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "method": "双热容解析解",
+              "expected": 309,
+              "actual": 309,
+              "error": 5.68434189e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 1.8735590856522322e-10
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 100,
+          "to": 140,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 306.569162,
+              "final": 306.569162,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 306.569162,
+              "actual": 306.569162,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "title": "修复光电门",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 900,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "wire",
+            "alignGate",
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "仪表 #4 的输入从 #1 改接到 #2",
+            "沿门面平移光电门 (2.4, 0, 3.6) → (2.4, 0, 1) m",
+            "器材 2 · 速度 X 3 → 3.2 m/s",
+            "器材 2 · 速度 Z 0 → 0.5 m/s"
+          ],
+          "readings": [
+            {
+              "key": "gateTime",
+              "unit": "s",
+              "initial": null,
+              "final": 0.75,
+              "pass": true
+            },
+            {
+              "key": "posz",
+              "unit": "m",
+              "initial": 1,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 8,
+          "controls": [
+            {
+              "key": "wire",
+              "valid": false,
+              "passed": false,
+              "values": {}
+            },
+            {
+              "key": "alignGate",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "gateTime": null,
+                "posz": 2
+              }
+            },
+            {
+              "key": "part.1.vx",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "gateTime": 0.8,
+                "posz": 2
+              }
+            },
+            {
+              "key": "part.1.vz",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "gateTime": 0.75,
+                "posz": 1
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "重力 −Z 0 → 2.6 m/s²"
+          ],
+          "readings": [
+            {
+              "key": "posz",
+              "unit": "m",
+              "initial": 2.5,
+              "final": 1.2,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "gravity",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "posz": 2.5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pull",
+      "title": "断键时刻",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 1760,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 70,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 70,
+          "to": 250,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "拉伸器刚度 13.5 → 12.07584 eV/Å²"
+          ],
+          "readings": [
+            {
+              "key": "cleaveTime",
+              "unit": "fs",
+              "initial": 11.1,
+              "final": 12,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "bench.pullK",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "cleaveTime": 11.1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thermal",
+      "title": "热浴与保温",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 980,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "换热系数 350 → 1526.949 W/(m²·K)"
+          ],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 290.504567,
+              "final": 315,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "unit": "K",
+              "initial": 349.495433,
+              "final": 325,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "bench.film",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 290.504567,
+                "reservoirK": 349.495433
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 315,
+              "actual": 315,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "method": "双热容解析解",
+              "expected": 325,
+              "actual": 325,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 60,
+          "to": 100,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 315,
+              "final": 315,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "unit": "K",
+              "initial": 325,
+              "final": 325,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "heatErrorJ": 0
+        }
+      ]
+    },
+    {
+      "id": "particle",
+      "title": "粒子探针",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 700,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "alignProbe",
+            "accepted"
+          ],
+          "edits": [
+            "平移探针到最近的轨迹点 (1.6, 0.85, 0) → (1.6, 0, 0) Å"
+          ],
+          "readings": [
+            {
+              "key": "probeTime",
+              "unit": "fs",
+              "initial": null,
+              "final": 3,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "alignProbe",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "probeTime": null
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 100,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 Y 0 → -0.02726149 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "posy",
+              "unit": "Å",
+              "initial": 0.891931666,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "fieldY",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "posy": 0.891931666
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "posy",
+              "method": "匀强电磁场位移",
+              "expected": 0.999999938,
+              "actual": 1,
+              "error": 6.44100631e-8,
+              "tolerance": 0.000015566817718610665,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feedback",
+      "title": "读数反馈",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 800,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 20,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.5,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 20,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → -0.11 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.6,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "velx": 0.5
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": 0.6,
+              "actual": 0.6,
+              "error": 1.49880108e-14,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 60,
+          "to": 100,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X -0.11 → 0.11 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.7,
+              "final": 0.5,
+              "pass": true
+            }
+          ],
+          "attempts": 6,
+          "modelProposals": 4,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "velx": 0.7
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": 0.5,
+              "actual": 0.5,
+              "error": 1.72084569e-14,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "limit",
+      "title": "不可达对照",
+      "source": "editor",
+      "status": "blocked",
+      "verified": false,
+      "frames": 40,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "blocked",
+          "from": 0,
+          "to": null,
+          "reason": "保留原目标，后续阶段暂停",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "hitTime",
+              "unit": "s",
+              "initial": 0.8,
+              "final": 0.8,
+              "pass": false
+            },
+            {
+              "key": "transfer",
+              "unit": "m/s",
+              "initial": 1.33333333,
+              "final": 1.33333333,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "hitTime",
+              "method": "相对运动",
+              "expected": 0.8,
+              "actual": 0.8,
+              "error": 1.55431223e-15,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "transfer",
+              "method": "一维正碰",
+              "expected": 1.33333333,
+              "actual": 1.33333333,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "replan",
+      "title": "调场再规划",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 790,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "adjust",
+            "extend",
+            "adjust",
+            "extend",
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "观察从 10 步改为 20 步，按原边界重新估计响应。剩余 16 组",
+            "观察从 20 步改为 40 步，按原边界重新估计响应。剩余 8 组",
+            "电场 X 0 → -0.0385 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.535,
+              "pass": true
+            }
+          ],
+          "attempts": 29,
+          "modelProposals": 23,
+          "controls": [
+            {
+              "key": "extend",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "velx": 0.50875
+              }
+            },
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "velx": 0.5
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": 0.535,
+              "actual": 0.535,
+              "error": 1.94289029e-14,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 50,
+          "rounds": [
+            "electricOff",
+            "accepted"
+          ],
+          "edits": [
+            "撤去电场并保留速度，检验漂移是否消失"
+          ],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.54375,
+              "final": 0.535,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "electricOff",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "velx": 0.54375
+              }
+            }
+          ],
+          "stability": {
+            "samples": 11,
+            "pass": true,
+            "channels": [
+              {
+                "key": "velx",
+                "first": null,
+                "failed": 0,
+                "peak": 0,
+                "missing": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "stability",
+      "title": "漂移与隔热",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 1000,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "换热系数 350 → 728.5399 W/(m²·K)"
+          ],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 302.30274,
+              "final": 310,
+              "pass": true
+            }
+          ],
+          "attempts": 10,
+          "modelProposals": 8,
+          "controls": [
+            {
+              "key": "bench.film",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 302.30274
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 310,
+              "actual": 310,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 60,
+          "to": 100,
+          "rounds": [
+            "isolate",
+            "accepted"
+          ],
+          "edits": [
+            "隔热，将换热系数由 728.5399 W/(m²·K) 变为零，保留两侧温度"
+          ],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 315.192502,
+              "final": 310,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "isolate",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 315.192502
+              }
+            }
+          ],
+          "stability": {
+            "samples": 41,
+            "pass": true,
+            "channels": [
+              {
+                "key": "sphereK",
+                "first": null,
+                "failed": 0,
+                "peak": 0,
+                "missing": 0
+              }
+            ]
+          },
+          "heatErrorJ": 0
+        }
+      ]
+    },
+    {
+      "id": "feed",
+      "title": "错位投料",
+      "source": "editor",
+      "status": "passed",
+      "verified": true,
+      "frames": 1780,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 10,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "speed",
+              "unit": "Å/fs",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 10,
+          "to": 90,
+          "rounds": [
+            "feed",
+            "accepted"
+          ],
+          "edits": [
+            "从阶段起点重试，只调整本轮新增的 B 投料位置 (6, 0, 1.25) → (1.508, 0, 1.25) Å，保留速度"
+          ],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 0,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "feed",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "products": 0
+              }
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 90,
+          "to": 270,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "拉伸器刚度 13.5 → 10.67375 eV/Å²"
+          ],
+          "readings": [
+            {
+              "key": "cleaveTime",
+              "unit": "fs",
+              "initial": 10.3,
+              "final": 12,
+              "pass": true
+            }
+          ],
+          "attempts": 4,
+          "modelProposals": 2,
+          "controls": [
+            {
+              "key": "bench.pullK",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "cleaveTime": 10.3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "co2",
+      "title": "碳离子到 CO₂",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 666,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 6,
+              "final": 6,
+              "pass": true
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 33,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 33,
+          "to": 73,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → -0.02501546 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.01,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nh3",
+      "title": "氮离子到 NH₃",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 666,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 7,
+              "final": 7,
+              "pass": true
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 33,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 33,
+          "to": 73,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → -0.04941271 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.008,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "methane",
+      "title": "碳离子到 CH₄",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 666,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 6,
+              "final": 6,
+              "pass": true
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 33,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 33,
+          "to": 73,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.05231042 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.011,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "title": "氧离子到 H₂O",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 586,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 8,
+              "final": 8,
+              "pass": true
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 33,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 33,
+          "to": 73,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.09422338 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.013,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 9,
+          "modelProposals": 7,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hydrogen",
+      "title": "电子和质子到氢分子",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 130,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "hydrogen",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 65,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "linkDelay",
+              "unit": "fs",
+              "initial": 0.8,
+              "final": 0.8,
+              "pass": true
+            },
+            {
+              "key": "bonds",
+              "unit": "条",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "pairBond",
+              "unit": "Å",
+              "initial": 0.781646534,
+              "final": 0.781646534,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "channels",
+      "title": "三通道与相对目标",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 310,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 20,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.5,
+              "pass": true
+            },
+            {
+              "key": "vely",
+              "unit": "Å/fs",
+              "initial": 0.08,
+              "final": 0.08,
+              "pass": true
+            },
+            {
+              "key": "posx",
+              "unit": "Å",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 20,
+          "to": 50,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 Y 0 → -0.02933333 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "vely",
+              "unit": "Å/fs",
+              "initial": 0.08,
+              "final": 0.1,
+              "pass": true
+            },
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.5,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "fieldY",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "vely": 0.08,
+                "velx": 0.5
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": 0.5,
+              "actual": 0.5,
+              "error": 0,
+              "tolerance": 0.000002,
+              "pass": true
+            },
+            {
+              "key": "vely",
+              "method": "匀强电磁场速度",
+              "expected": 0.1,
+              "actual": 0.1,
+              "error": 9.85322934e-16,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scatter",
+      "title": "中子散射",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 580,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "器材 1 · 速度 X 0.18 → 0.3862267 Å/fs"
+          ],
+          "readings": [
+            {
+              "key": "scatter",
+              "unit": "fs",
+              "initial": 4.1,
+              "final": 2.5,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "part.0.vx",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "scatter": 4.1
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 60,
+          "to": 80,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": -0.128498803,
+              "final": -0.128498803,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "extra-gate",
+      "title": "第二道光电门",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 160,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "addGate",
+            "accepted"
+          ],
+          "edits": [
+            "根据当前初速度，在估计路径中段添加光电门。X = 1 m"
+          ],
+          "readings": [
+            {
+              "key": "gateTime",
+              "unit": "s",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "addGate",
+              "valid": false,
+              "passed": false,
+              "values": {}
+            }
+          ],
+          "analytic": [
+            {
+              "key": "gateTime",
+              "method": "沿 X 匀速过门",
+              "expected": 1,
+              "actual": 1,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 80,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "gateTime",
+              "unit": "s",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "gateTime",
+              "method": "沿 X 匀速过门",
+              "expected": 1,
+              "actual": 1,
+              "error": 2.26485497e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "title": "落地后继续",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 640,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "重力 −Z 9.81 → 5.6 m/s²"
+          ],
+          "readings": [
+            {
+              "key": "landing",
+              "unit": "s",
+              "initial": 0.755541023,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "gravity",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "landing": 0.755541023
+              }
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 60,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "posz",
+              "unit": "m",
+              "initial": 0.499439588,
+              "final": 0.499439588,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "no-power",
+      "title": "封闭热浴",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 100,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "blocked",
+          "from": 0,
+          "to": null,
+          "reason": "未允许外部供能，保留封闭系统",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 295.850702,
+              "final": 295.850702,
+              "pass": false
+            },
+            {
+              "key": "reservoirK",
+              "unit": "K",
+              "initial": 304.149298,
+              "final": 304.149298,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 295.850702,
+              "actual": 295.850702,
+              "error": 5.68434189e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "reservoirK",
+              "method": "双热容解析解",
+              "expected": 304.149298,
+              "actual": 304.149298,
+              "error": 5.68434189e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        },
+        {
+          "stage": 2,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "locked",
+      "title": "保持仪表接线",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 0,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "blocked",
+          "from": 0,
+          "to": null,
+          "reason": "接线已锁定",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "short",
+      "title": "限制通电时长",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 540,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "blocked",
+          "from": 0,
+          "to": null,
+          "reason": "在给定边界和预算内未获得同时满足要求的读数",
+          "rounds": [
+            "adjust",
+            "extend",
+            "adjust",
+            "exhausted"
+          ],
+          "edits": [
+            "观察从 10 步改为 20 步，按原边界重新估计响应。剩余 16 组",
+            "电场 X 0 → -0.05 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": 0.5,
+              "final": 0.522727273,
+              "pass": false
+            }
+          ],
+          "attempts": 32,
+          "modelProposals": 28,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": 0.522727273,
+              "actual": 0.522727273,
+              "error": 1.55431223e-15,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "drift",
+      "title": "不允许隔热",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 880,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "换热系数 350 → 728.5399 W/(m²·K)"
+          ],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 302.30274,
+              "final": 310,
+              "pass": true
+            }
+          ],
+          "attempts": 10,
+          "modelProposals": 8,
+          "controls": [
+            {
+              "key": "bench.film",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "sphereK": 302.30274
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 310,
+              "actual": 310,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        },
+        {
+          "stage": 2,
+          "status": "blocked",
+          "from": 60,
+          "to": null,
+          "reason": "没有其余允许的干预，保留初始状态和目标",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "sphereK",
+              "unit": "K",
+              "initial": 315.192502,
+              "final": 315.192502,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "stability": {
+            "samples": 41,
+            "pass": false,
+            "channels": [
+              {
+                "key": "sphereK",
+                "first": {
+                  "index": 1,
+                  "time": 0.05,
+                  "value": 310.181436
+                },
+                "failed": 40,
+                "peak": 5.192502,
+                "missing": 0
+              }
+            ]
+          },
+          "analytic": [
+            {
+              "key": "sphereK",
+              "method": "双热容解析解",
+              "expected": 315.192502,
+              "actual": 315.192502,
+              "error": 5.68434189e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "heatErrorJ": 0
+        }
+      ]
+    },
+    {
+      "id": "fixed-feed",
+      "title": "保持投料原位",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 100,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 10,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "speed",
+              "unit": "Å/fs",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "blocked",
+          "from": 10,
+          "to": null,
+          "reason": "投料位置未获调整许可",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "no-repair",
+      "title": "只观察耗散关闭时的俘获",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 20,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "blocked",
+          "from": 0,
+          "to": null,
+          "reason": "只诊断，保留原始装置和条件",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bound",
+              "unit": "个",
+              "initial": 7,
+              "final": 7,
+              "pass": false
+            },
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "title": "未测温度不可用作反馈",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 100,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 50,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "bonds",
+              "unit": "条",
+              "initial": 4,
+              "final": 4,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "blocked",
+          "from": 50,
+          "to": null,
+          "reason": "第 1 阶段缺少对应的已验证读数",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    }
+  ]
+}

@@ -4,6 +4,34 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
+## 多阶段实验 · v0.35
+
+调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.26.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
+
+```json
+{
+  "question": "先放一个电子，初速度(0.5,0.08,0) Å/fs，观察2 fs，记录末速度X、末速度Y、末位置X。然后观察3fs，要求末速度Y比上一阶段提高25%，记录末速度X。",
+  "action": "run",
+  "repair": true,
+  "align": true,
+  "hardware": true,
+  "repairLimit": 3
+}
+```
+
+第一段实际读出 Y 速度 0.08 Å/fs，第二段据此得到 0.1 Å/fs 的目标。修改初速度或第一段的场强，第二段的目标也会变。调用方可先检查 `stages[].task` 和 `why`，再决定是否运行。
+
+| 字段 | 含义 |
+| --- | --- |
+| `question` | 必填，最多 3600 字。每段最多 1200 字，总共 1–6 段。支持[问题示例与限制](../docs/lab-0.35.md)。 |
+| `repair`、`align`、`hardware` | 默认开启。分别控制失败后的重试、接线与对准、补装装置。问题里的锁定条件和未授权操作仍生效。 |
+| `repairLimit` | 0–5 的整数，默认每段允许 3 次装置或观察策略修正。连续变量试算按问题中另行指定的预算计数。 |
+| `status`、`verified`、`resolved` | 整体状态为 `draft`、`passed` 或 `blocked`。仅当所有阶段从起点复算、整页复算都一致且目标满足时，`verified` 才为真。`resolved` 为通过的阶段数。 |
+| `stages[]` | 含阶段时间范围、目标和读数、诊断及证据、实际改动、试算总组数、末轮所选序号、撤回对照与稳定性核对。缺测为 `null`。受阻段后的步骤标注为 `skipped`。 |
+| `inputJson`、`sceneJson`、`report` | 前者可在多阶段面板中导入。仅全部验证通过才提供可在实验室打开的场景，其他情况为空串。报告以 Markdown 输出。 |
+
+接口不连接外部模型，不写本地实验页。接口无法解析的整体问题返回输入错误。能拆分但装置不成立、前段缺测或预算耗尽的实验返回带原因的 `blocked`。调用方应同时检查响应状态和 `verified`。如需逐步轨迹、每次提议与对应模拟值，可用页面的 **数据** 和 **CSV** 导出。
+
 ## 从空白实验接入 · v0.34.1
 
 空白微观实验将初始核组成与观测目标分开。设置 `bound`、`electrons` 或 `capture` 时可分别检查中心束缚电子数、自由电子数和首次俘获时刻。`linkDelay` 使用同一中心从俘获到首次确认成键的间隔，单位为 fs。对应事件缺失时该值为空。试算的 `audit` 中保留 `initialCounts`、`finalCounts`、`changes` 和 `link`，见[多阶段实验](../examples/World-Lab-v0.34-sequence.json)。
@@ -39,6 +67,7 @@
 
 | 操作 | HTTP | MCP 工具 | 请求与返回 |
 | --- | --- | --- | --- |
+| 连续实验 | `POST /v1/protocol` | `world_protocol` | [由问题规划、诊断与复验](../docs/lab-0.35.md)，返回修正记录和可重算的场景。 |
 | 联合实验 | `POST /v1/optimize` | `world_optimize` | [问题、限制和复验方法](../docs/lab-0.33.md)。可先检查 draft，再用确认过的 presetJson 执行 optimize。 |
 | 实验搭建 | `POST /v1/setup` | `world_setup` | 从问题或条件构造可导入的初态预设，按需运行、对照或搜索一个变量。[字段与复现](../docs/lab-0.32.md#机器接口) |
 | 电子响应对照 | `POST /v1/reference` | `world_reference` | 在相同初态和电场下分别积分两种参考方法，逐帧输出偶极、张量、受力和位置差 |

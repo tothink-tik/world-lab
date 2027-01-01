@@ -66,7 +66,7 @@ const LiveAssembly = (() => {
     /坐标|位置|速度\s*[(（]|[xyz]\s*=|绕[xyz]|探测半径|倾角|器材\s*[0-9]/.test(t) &&
     /[;。\n]/.test(t) &&
     !/微观/.test(t);
-  function compose(text, convert) {
+  function compose(text, convert, fragmentOnly = false) {
     const plan = B.initial('blank'),
       notes = [],
       rest = [],
@@ -180,7 +180,7 @@ const LiveAssembly = (() => {
       plan.parts.push({ kind, values });
       roles.push(name);
     }
-    if (!plan.parts.length || !B.selected(plan))
+    if (!plan.parts.length || (!fragmentOnly && !B.selected(plan)))
       throw Error('自建场景需要至少一个球、方块或车轮。请用分号分隔装置。');
     if (plan.parts.length > 24) throw Error('自建场景最多追加 24 件器材');
     return { parts: plan.parts, variables, notes, roles, text: rest.join(';') };

@@ -271,6 +271,102 @@ function createSpaceCanvas(canvas, api) {
         true,
       );
   }
+  function actuators(w, labels) {
+    const load = D.matter.pull(w);
+    if (load && !D.blocked(w, load.a, load.b)) {
+      const n = unit(diff(load.b, load.a)),
+        tangent = unit(P.cross(n, Math.abs(n.z) < 0.9 ? V(0, 0, 1) : V(0, 1, 0)));
+      const c = load.tension < 0 ? '#ffba72' : '#85d2ff';
+      const center = offset(load.a, n, load.r / 2);
+      const height = Math.min(0.28, load.r * 0.22);
+      const path = [
+        load.a,
+        offset(load.a, tangent, height),
+        offset(load.b, tangent, height),
+        load.b,
+      ].map(proj);
+      line(path, c, 1.4, 0.7, [4, 3]);
+      for (const [o, s] of [
+        [load.a, 1],
+        [load.b, -1],
+      ]) {
+        const anchor = proj(offset(o, tangent, height));
+        dot(anchor, 3, c, 0.92);
+        velocityArrow(
+          o,
+          times(
+            n,
+            Math.sign(load.tension) * s * Math.min(0.55, Math.log1p(Math.abs(load.tension)) * 0.14),
+          ),
+          14,
+          c,
+        );
+      }
+      if (labels) {
+        const p = proj(offset(center, tangent, height));
+        text(
+          '拉伸器  ' + Number(Math.abs(load.tension).toPrecision(4)) + ' eV/Å',
+          { x: p.x, y: p.y - 30 },
+          c,
+          11,
+          'center',
+          true,
+        );
+      }
+    }
+    const r = w.macro;
+    if (!r?.bathCapacity) return;
+    if (labels) {
+      text(
+        '热浴  ' + r.bathK.toFixed(2) + ' K    ' + Number((r.bathPower || 0).toPrecision(5)) + ' W',
+        { x: 13, y: r.fluid ? 36 : 18 },
+        '#ffcc8a',
+        11,
+        'left',
+        true,
+      );
+    }
+    for (const ball of w.bodies.filter((o) => D.macro.isBall(o) && o.tempK != null)) {
+      const p = proj(ball),
+        gap = r.bathK - ball.tempK,
+        color = gap > 0 ? '#f6a354' : '#79dbff';
+      const radius = Math.max(12, p.f * ball.radius) + 7;
+      const area =
+        4 *
+        Math.PI *
+        ball.radius ** 2 *
+        (r.fluid ? Math.max(0, Math.min(1, (1 + (r.surface - ball.z) / ball.radius) / 2)) : 1);
+      const watts = area * r.film * gap;
+      if (Math.abs(watts) > 1e-5) {
+        const len = Math.min(29, Math.log1p(Math.abs(watts)) * 3);
+        for (let j = 0; j < 10; j++) {
+          const u = (tau * (j + 0.5)) / 10;
+          const point = (d, t = 0) => ({
+            x: p.x + d * Math.cos(u) - t * Math.sin(u),
+            y: p.y + d * Math.sin(u) + t * Math.cos(u),
+          });
+          const start = radius + (gap > 0 ? len : 0),
+            end = radius + (gap < 0 ? len : 0);
+          line([point(start), point(end)], color, 1.7, 0.8);
+          const base = end + Math.sign(gap) * Math.min(5, len / 2);
+          line([point(base, -2.4), point(end), point(base, 2.4)], color, 1.4, 0.85);
+        }
+      }
+      if (labels)
+        text(
+          ball.tempK.toFixed(2) +
+            ' K  ' +
+            (watts > 0 ? '+' : '') +
+            Number(watts.toPrecision(4)) +
+            ' W',
+          { x: p.x, y: p.y + radius + 40 },
+          color,
+          11,
+          'center',
+          true,
+        );
+    }
+  }
   function fieldDirections(w, labels) {
     if (!labels || w.macro || (!w.rules.polarize && !D.matter.magnetic.some((k) => w.rules[k])))
       return;
@@ -1700,6 +1796,7 @@ function createSpaceCanvas(canvas, api) {
     for (const o of order) if (o.k === 'beam') lightPath(w, o);
     const gauge = D.gauge(w, selected);
     const showChem = drawBonds(w, selected, opt);
+    actuators(w, opt.labels);
     const links = drawChargeLinks(w, opt) || showChem;
     for (const pair of D.macro.coupling.pairs(w)) spring(pair);
     if (w.rods?.length) rods(w, cur);

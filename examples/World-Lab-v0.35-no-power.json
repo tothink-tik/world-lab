@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先在零重力中放一个小球，质量1kg，半径0.1米，球温290K，比热容500，热浴温度310K，热浴热容500 J/K。调节换热系数100到5000，观察5秒，要求末温度305K，热浴末温度309K。禁止加装加热器，功率上限2500W。随后关闭加热器，继续换热2秒，记录末温度。",
+  "policy": {
+    "align": true,
+    "hardware": false,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

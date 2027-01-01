@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先在空白场景放一个质子和一个电子，观察2fs，要求氢原子数1，达标即停。然后加入一个氢原子，观察6fs，记录从俘获到成键时差、成键数、指定键长。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

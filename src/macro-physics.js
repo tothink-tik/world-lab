@@ -60,7 +60,8 @@ const MacroPhysics = (() => {
   const applied = (o) => V(o.fx, o.fy, o.fz);
   // Infinite quiescent liquid below Z = surface. The displaced volume is an
   // exact spherical cap. Drag uses the displaced fraction as an area proxy.
-  const bath = { fluid: 0, surface: 0, bathK: 293.15, film: 0 };
+  // A zero heat capacity setting denotes the original thermostatted reservoir.
+  const bath = { fluid: 0, surface: 0, bathK: 293.15, film: 0, bathCapacity: 0, bathPower: 0 };
   function immersion(r, o) {
     if (!r.fluid || !isBall(o)) return 0;
     const t = Math.max(0, Math.min(2, 1 + ((r.surface ?? 0) - o.z) / o.radius));
@@ -70,22 +71,72 @@ const MacroPhysics = (() => {
   const dragFactor = (r, o, flow, fraction = 0) =>
     0.5 * (r.air * (1 - fraction) + (r.fluid || 0) * fraction) * o.cd * body.area(o, flow);
   const medium = (r, f) => times(wind(r), 1 - f);
+  function heatInventory(w) {
+    if (!w.macro?.bathCapacity) return null;
+    return w.bodies.reduce(
+      (sum, o) =>
+        sum + (isBall(o) && o.tempK != null ? o.massKg * (o.heatCapacity ?? 900) * o.tempK : 0),
+      w.macro.bathCapacity * w.macro.bathK,
+    );
+  }
   function exchangeHeat(w) {
     const r = w.macro;
-    if (!r?.film) return;
-    for (const o of w.bodies)
-      if (isBall(o) && o.tempK != null) {
-        const area =
-          4 *
-          Math.PI *
-          o.radius ** 2 *
-          (r.fluid ? Math.max(0, Math.min(1, (1 + ((r.surface ?? 0) - o.z) / o.radius) / 2)) : 1);
-        const capacity = o.massKg * (o.heatCapacity ?? 900),
-          bathT = r.bathK ?? 293.15;
-        const delta = (bathT - o.tempK) * -Math.expm1((-r.film * area * dt) / capacity);
-        o.tempK += delta;
-        o.bathHeat = (o.bathHeat || 0) + capacity * delta;
+    if (!r?.film && !r?.bathPower) return;
+    const finite = r.bathCapacity > 0;
+    const bodies = w.bodies.filter((o) => isBall(o) && o.tempK != null);
+    // For a finite reservoir the temperature difference decays exponentially
+    // with rate hA(1/Cs+1/Cb). Exchange exactly the same energy on each side.
+    // Use symmetric splitting for several objects sharing this reservoir.
+    const power = finite ? r.bathPower || 0 : 0;
+    const oldBath = r.bathK;
+    const previous = power ? bodies.map((o) => [o, o.tempK, o.bathHeat]) : null;
+    function transfer(o, duration, powered = false) {
+      const area =
+        4 *
+        Math.PI *
+        o.radius ** 2 *
+        (r.fluid ? Math.max(0, Math.min(1, (1 + ((r.surface ?? 0) - o.z) / o.radius) / 2)) : 1);
+      const capacity = o.massKg * (o.heatCapacity ?? 900),
+        bathT = r.bathK ?? 293.15;
+      const effective = finite
+        ? (capacity * r.bathCapacity) / (capacity + r.bathCapacity)
+        : capacity;
+      const x = (r.film * area * duration) / effective;
+      const loss = -Math.expm1(-x);
+      const delta = (bathT - o.tempK) * loss;
+      // Constant input into the bath, integrated along with the exchange.
+      const external = powered ? power * duration : 0;
+      const response = x < 1e-5 ? x * (0.5 - x / 6 + (x * x) / 24) : 1 - loss / x;
+      const q =
+        effective * delta + (external ? ((external * effective) / r.bathCapacity) * response : 0);
+      o.tempK += finite ? q / capacity : delta;
+      if (finite) r.bathK += (external - q) / r.bathCapacity;
+      o.bathHeat = (o.bathHeat || 0) + q;
+    }
+    if (!finite || bodies.length <= 1) {
+      for (const o of bodies) transfer(o, dt, true);
+      if (!bodies.length && power) r.bathK += (power * dt) / r.bathCapacity;
+    } else {
+      r.bathK += (power * dt) / (2 * r.bathCapacity);
+      bodies.sort((a, b) => a.id - b.id);
+      for (const o of bodies) transfer(o, dt / 2);
+      for (let j = bodies.length - 1; j >= 0; j--) transfer(bodies[j], dt / 2);
+      r.bathK += (power * dt) / (2 * r.bathCapacity);
+    }
+    if (power && (!(r.bathK <= 5000) || bodies.some((o) => !(o.tempK <= 5000)))) {
+      // Reject the entire electrical pulse. Recompute this interval with no
+      // supply, so both the accepted energy and the saved state stay valid.
+      r.bathK = oldBath;
+      r.bathPower = 0;
+      for (const [o, t, q] of previous) {
+        o.tempK = t;
+        if (q === undefined) delete o.bathHeat;
+        else o.bathHeat = q;
       }
+      exchangeHeat(w);
+      return false;
+    }
+    return true;
   }
   function read(r, o, world) {
     const v = speed(o),
@@ -239,9 +290,13 @@ const MacroPhysics = (() => {
         surface: [-1000, 1000],
         bathK: [1, 5000],
         film: [0, 1e5],
+        bathCapacity: [0, 1e8],
+        bathPower: [0, 1000000],
       }).some(
         ([k, [lo, hi]]) => r[k] !== undefined && (!Number.isFinite(r[k]) || r[k] < lo || r[k] > hi),
       ) ||
+      (r.bathCapacity > 0 && (r.bathCapacity < 0.01 || !Number.isFinite(r.bathK))) ||
+      (r.bathPower > 0 && !r.bathCapacity) ||
       (r.fluid > 0 && (r.gx !== 0 || r.gy !== 0 || r.gravity < 0)) ||
       w.bodies.some((o) =>
         Object.entries({ tempK: [1, 5000], heatCapacity: [1, 1e5], bathHeat: [-1e18, 1e18] }).some(
@@ -581,6 +636,7 @@ const MacroPhysics = (() => {
     immersion,
     buoyancy,
     exchangeHeat,
+    heatInventory,
     environment,
     sphere,
     pneumatics,

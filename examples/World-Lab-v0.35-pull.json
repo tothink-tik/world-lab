@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先从空白搭建 CO，追踪产物 CO，观察 7 fs，要求产物数至少1。然后安装拉伸器，拉伸器静长3.6 Å，调节拉伸器刚度 3 到 24 eV/Å²，观察 18 fs，要求首次断键时刻12 fs。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

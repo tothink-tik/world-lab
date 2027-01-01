@@ -1,6 +1,293 @@
 {
   "tools": [
     {
+      "name": "world_protocol",
+      "description": "从 question 生成连续实验，默认 draft。run 会从空场景逐段积分、诊断、修改装置与优化并从初态复算。repair、align、hardware 可禁止修正、仪器对准或加装。repairLimit 限制每阶段装置修正次数。仅全部通过后返回可在实验室导入的 sceneJson。没有外部服务、文件或执行脚本。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3600,
+            "pattern": "\\S"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "run"
+            ]
+          },
+          "repair": {
+            "type": "boolean"
+          },
+          "align": {
+            "type": "boolean"
+          },
+          "hardware": {
+            "type": "boolean"
+          },
+          "repairLimit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "passed",
+              "blocked"
+            ]
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "resolved": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "number"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "notes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 256
+                },
+                "readings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "type": "string"
+                      },
+                      "initial": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "final": {
+                        "oneOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "pass": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "name",
+                      "unit",
+                      "target",
+                      "initial",
+                      "final",
+                      "pass",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 6
+                },
+                "rounds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "cause": {
+                        "type": "string"
+                      },
+                      "evidence": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 0,
+                        "maxItems": 32
+                      },
+                      "edits": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 0,
+                        "maxItems": 32
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "cause",
+                      "evidence",
+                      "edits",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                },
+                "attempts": {
+                  "type": "number"
+                },
+                "winner": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "controls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 12
+                },
+                "stability": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 0,
+                  "maxItems": 5
+                }
+              },
+              "required": [
+                "index",
+                "title",
+                "task",
+                "why",
+                "status",
+                "verified",
+                "from",
+                "to",
+                "reason",
+                "notes",
+                "readings",
+                "rounds",
+                "attempts",
+                "winner",
+                "controls",
+                "stability"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 6
+          },
+          "report": {
+            "type": "string"
+          },
+          "inputJson": {
+            "type": "string"
+          },
+          "sceneJson": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "strategy",
+          "verified",
+          "resolved",
+          "frames",
+          "stages",
+          "report",
+          "inputJson",
+          "sceneJson"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "world_optimize",
       "description": "用 question、kit 或 presetJson 之一构建联合实验。问题以“从空白开始”开头可逐件装配，notes 给出装置核对与适用的解析检查。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。",
       "inputSchema": {

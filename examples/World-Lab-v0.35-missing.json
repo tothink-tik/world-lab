@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先从空白开始，甲烷，观察5fs，要求成键数4。接着记录末温度比上一阶段升高2 K。最后测量诱导偶极。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

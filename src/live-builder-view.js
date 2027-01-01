@@ -18,6 +18,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
    <span class="wb-icon">${icon('stack')}</span>
    <div><h2 id="wb-title">搭建实验</h2><span>先在副本中试算，创建后可继续编辑</span></div>
    <div class="wb-space"></div>
+   <button type="button" id="wb-sequence" aria-pressed="false">多阶段实验</button>
    <button type="button" id="wb-jump" class="wb-link">看试算 ↓</button>
    <button type="button" id="wb-library" aria-expanded="false">我的预设</button>
    <button type="button" id="wb-close" aria-label="关闭搭建器" title="返回当前实验">×</button>
@@ -226,6 +227,31 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     $('empty').hidden = !!w.bodies.length;
   }
   new ResizeObserver(() => paint()).observe($('canvas'));
+  const sequence = createProtocolView({
+    el,
+    safe,
+    downloadable,
+    plot,
+    publish(page) {
+      publish([page], true);
+      returnState = null;
+      el.close();
+    },
+  });
+  function showSequence(text, run = false) {
+    stop();
+    clearTimeout(timer);
+    queued = false;
+    toggleLibrary(false);
+    sequence.open(text, run);
+  }
+  $('sequence').onclick = () => {
+    if (sequence.visible()) {
+      sequence.hide();
+      ready();
+      paint();
+    } else showSequence();
+  };
   const readStore = () => {
     try {
       const data = JSON.parse(localStorage.getItem(storeKey) || '[]');
@@ -891,6 +917,17 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     stop();
     clearResult();
     try {
+      if (
+        freeMode &&
+        advanced &&
+        text.trim() &&
+        $('carry').getAttribute('aria-pressed') !== 'true' &&
+        (LiveProtocolPlan.split(text).length > 1 ||
+          (/制备|合成|制取/.test(text) && /诱导偶极|拉伸器/.test(text)))
+      ) {
+        showSequence(text, run);
+        return;
+      }
       const compareWorlds =
         /(?:地球.*月球|月球.*地球)/.test(text) &&
         /谁先|哪.*更快|比较|对比|差异|对照|先落地/.test(text) &&
@@ -925,7 +962,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     }
   }
 
-  function plot(a, b) {
+  function plot(a, b, clockUnit = B.kinds[draft.kit].unit) {
     const values = [...a.samples, ...(b?.samples || [])].filter(Number.isFinite);
     if (!values.length) return '';
     const lo = Math.min(...values),
@@ -950,7 +987,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
    <svg class="wb-plot" role="img" aria-label="${safe(a.trace[0])}随时间变化" viewBox="0 0 516 96" preserveAspectRatio="none">
    <path d="M10 10H506M10 48H506M10 86H506" stroke="#344c5e" stroke-dasharray="3 4" fill="none"/>
    ${line(a, '#73ead0', 'none')}${b ? line(b, '#f5c075', '6 4') : ''}</svg>
-   <div class="wb-caption"><span>0</span><span>${number(a.dt * a.steps)} ${B.kinds[draft.kit].unit}</span></div>`;
+   <div class="wb-caption"><span>0</span><span>${number(a.dt * a.steps)} ${clockUnit}</span></div>`;
   }
   function result(data) {
     computation = data;
@@ -1556,6 +1593,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     else el.querySelector('.wb-results').scrollIntoView({ block: 'start' });
   };
   el.onclose = () => {
+    sequence.hide();
     stop();
     clearTimeout(timer);
     queued = false;
@@ -1574,7 +1612,9 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.showModal();
     const source = context().setup;
     try {
-      if (entry === 'free') {
+      if (entry === 'sequence') {
+        showSequence();
+      } else if (entry === 'free') {
         mode(true);
         $('prompt').value = P.inventor.examples[0][1];
         generate($('prompt').value, true);
@@ -1593,7 +1633,8 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       message('预设无法恢复，已打开默认条件', true);
     }
     if (badStore) message('已有预设无法读取，已保护原数据。可使用导入和导出。', true);
-    if (!matchMedia('(max-width: 760px)').matches) $('prompt').focus({ preventScroll: true });
+    if (sequence.visible()) $('sequence').focus({ preventScroll: true });
+    else if (!matchMedia('(max-width: 760px)').matches) $('prompt').focus({ preventScroll: true });
     else $('close').focus({ preventScroll: true });
   }
   return {

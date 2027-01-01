@@ -15,6 +15,8 @@ const LiveBench = (() => {
   const tidy = (n) => (finite(n) ? +n.toPrecision(9) : null);
   const f = (name, unit, value, min, max, step = 0.01) => ({ name, unit, value, min, max, step });
   const micro = {
+    pullK: f('拉伸器刚度', 'eV/Å²', 0, 0, 80, 0.1),
+    pullL: f('拉伸器静长', 'Å', 2, 0.25, 12, 0.05),
     polarize: f('通用键场响应', '×', 1, 0, 2, 0.05),
     inward: f('各组靠近速度', 'Å/fs', 0, -0.6, 0.6, 0.001),
     span: f('首臂初始间距', 'Å', 1, 0.25, 12, 0.01),
@@ -34,6 +36,8 @@ const LiveBench = (() => {
     ),
   };
   const macro = {
+    bathCapacity: f('热浴热容 · 0 恒温', 'J/K', 0, 0, 1e8, 10),
+    bathPower: f('加热器功率', 'W', 0, 0, 1000000, 10),
     fluid: f('液体密度', 'kg/m³', 0, 0, 10000, 1),
     surface: f('水平液面 Z', 'm', 0, -1000, 1000),
     film: f('换热系数', 'W/(m²·K)', 0, 0, 1e5, 1),
@@ -79,6 +83,10 @@ const LiveBench = (() => {
       ]),
     );
     if (w && p.kit === 'micro') values.polarize = w.rules.polarize ?? 0;
+    if (w?.pull) {
+      values.pullK = w.pull.k;
+      values.pullL = w.pull.length;
+    }
     p.bench = {
       groups: [],
       a: ids[0] || 0,
@@ -104,6 +112,10 @@ const LiveBench = (() => {
   }
   function validate(p) {
     const b = p.bench;
+    // Setups saved before finite reservoirs and the actuator were introduced.
+    if (b?.values && typeof b.values === 'object' && !Array.isArray(b.values))
+      for (const key of p.kit === 'micro' ? ['pullK', 'pullL'] : ['bathCapacity', 'bathPower'])
+        if (!own(b.values, key)) b.values[key] = fields(p)[key].value;
     if (
       !kinds.has(p.kit) ||
       !exact(b, [
@@ -113,6 +125,7 @@ const LiveBench = (() => {
         'spring',
         'reactive',
         'domains',
+        ...(b?.species !== undefined ? ['species'] : []),
         ...(b?.anchor === true ? ['anchor'] : []),
       ]) ||
       !exact(b.values, Object.keys(fields(p))) ||
@@ -123,6 +136,15 @@ const LiveBench = (() => {
     if (p.kit === 'micro' && (b.spring || b.gate || b.meter))
       throw Error('微观实验不能接入米制连接或仪表');
     if (b.anchor && !b.spring) throw Error('固定端需要弹簧');
+    if (
+      b.species !== undefined &&
+      (p.kit !== 'micro' ||
+        typeof b.species !== 'string' ||
+        !/^(?:[CHNO](?:[2-9]|1\d|2[0-4])?){1,4}$/.test(b.species))
+    )
+      throw Error('产物化学式不适用');
+    if (b.values.bathCapacity > 0 && b.values.bathCapacity < 0.01)
+      throw Error('有限热浴热容至少 0.01 J/K');
     if (
       !Array.isArray(b.groups) ||
       b.groups.length > 24 ||
@@ -197,6 +219,9 @@ const LiveBench = (() => {
       }
     } else {
       for (const k of H.magnetic) w.rules[k] = v[k];
+      for (const o of w.bodies) if (o.k === 'probe') o.swept = true;
+      if (v.pullK) w.pull = { a: b.a, b: b.b, k: v.pullK, length: v.pullL };
+      else delete w.pull;
       w.rules.polarize = v.polarize;
       if (b.groups.length) releaseGroups(w, b.groups, v);
       if (
@@ -269,6 +294,9 @@ const LiveBench = (() => {
       add('buoyancy', a + ' 浮力', 'N', 1, 0.02);
       add('sphereK', a + ' 末温度', 'K', 300, 0.1);
       add('bathHeat', a + ' 累计吸热', 'J', 50, 1);
+      add('reservoirK', '热浴末温度', 'K', 310, 0.1);
+      add('heatError', '热交换收支残差', 'J', 0, 1e-6);
+      add('heaterWork', '阶段加热器输入能量', 'J', 100, 0.01);
       const meter = objects(p).find((o) => o.id === b.meter && o.k === 'meter'),
         channel = D.meter.channels[meter?.channel];
       if (channel) add('meter', '仪表 #' + b.meter + ' · ' + channel[0], channel[1], 1, 0.02);
@@ -280,6 +308,16 @@ const LiveBench = (() => {
       add('capture', '首次电子俘获', t, 0.5, 0.05);
       add('linkDelay', '同一中心俘获后成键延迟', t, 1, 0.051);
       add('scatter', '首次中子散射', t, 1, 0.05);
+      add('probeTime', a + ' 首次到达探针', t, 2, 0.01);
+      add('probeSpeed', a + ' 探针速率', u, 0.3, 0.002);
+      add('fieldWork', a + ' 外电场功', 'eV', 0.1, 0.001);
+      add('pullForce', ab + ' 拉伸力大小', 'eV/Å', 1, 0.01);
+      add('pullEnergy', ab + ' 拉伸势能', 'eV', 1, 0.01);
+      add('cleaveTime', '首次断键时刻', t, 5, 0.051);
+      if (b.species) {
+        add('products', b.species + ' 独立产物数', '个', 1, 0.01);
+        add('productAge', b.species + ' 连续存在时长', t, 2, 0.051);
+      }
       add('bonds', '持续化学键数', '条', 1, 0.01);
       add('bond', '已成键平均键长', d, 1, 0.01);
       add('bondTime', '首次持续成键', t, 2, 0.051);
@@ -435,7 +473,19 @@ const LiveBench = (() => {
       const timer = D.byId(start, b.gate);
       if (timer && r.gx === 0 && !a.fx && a.vx && Math.abs(P.basis(timer).n.x) > 1 - 1e-14)
         test('gateTime', (timer.x - a.x) / a.vx, '沿 X 匀速过门');
-      if (a.tempK != null && r.film)
+      if (a.tempK != null && r.film && r.bathCapacity) {
+        const c = a.massKg * a.heatCapacity,
+          cb = r.bathCapacity,
+          total = c + cb;
+        const watts = r.bathPower || 0;
+        const equilibrium = (c * a.tempK + cb * r.bathK + watts * elapsed) / total;
+        const rate = r.film * 4 * Math.PI * a.radius ** 2 * (1 / c + 1 / cb);
+        const delta =
+          (a.tempK - r.bathK) * Math.exp(-rate * elapsed) +
+          (watts / (cb * rate)) * Math.expm1(-rate * elapsed);
+        test('sphereK', equilibrium + (delta * cb) / total, '双热容解析解');
+        test('reservoirK', equilibrium - (delta * c) / total, '双热容解析解');
+      } else if (a.tempK != null && r.film)
         test(
           'sphereK',
           r.bathK +
@@ -447,7 +497,57 @@ const LiveBench = (() => {
         );
     } else {
       const r = start.rules;
-      if (r.gravity || r.field || r.fieldY || r.fieldZ || !D.charge(a)) return rows;
+      if (r.gravity || !D.charge(a)) return rows;
+      if (r.field || r.fieldY || r.fieldZ) {
+        const acc = times(P.V(r.field, r.fieldY || 0, r.fieldZ || 0), D.charge(a) / D.mass(a));
+        const magnetic = P.V(r.magX || 0, r.magY || 0, r.magZ || 0);
+        const omega = (D.charge(a) * norm(magnetic) * 1e-5) / D.mass(a);
+        const theta = omega * elapsed;
+        let position = offset(offset(a, v, elapsed), acc, 0.5 * elapsed ** 2),
+          velocity = offset(v, acc, elapsed);
+        if (Math.abs(theta) > 1e-6) {
+          const axis = P.unit(magnetic),
+            f1 = Math.sin(theta) / omega,
+            f2 = 2 * (Math.sin(theta / 2) / omega) ** 2;
+          const para = (x) => times(axis, inner(axis, x));
+          const integrate = (x) =>
+            offset(
+              offset(times(para(x), elapsed), diff(x, para(x)), f1),
+              P.cross(x, axis),
+              omega * f2,
+            );
+          const vRot = offset(
+            offset(para(v), diff(v, para(v)), Math.cos(theta)),
+            P.cross(v, axis),
+            Math.sin(theta),
+          );
+          velocity = offset(vRot, integrate(acc));
+          position = offset(
+            offset(
+              offset(offset(a, integrate(v)), para(acc), 0.5 * elapsed ** 2),
+              diff(acc, para(acc)),
+              f2,
+            ),
+            P.cross(acc, axis),
+            (elapsed - f1) / omega,
+          );
+        }
+        const tolerance = Math.max(
+          2e-6,
+          Math.abs(omega * 0.01) ** 2 * (1 + Math.abs(theta)) * (1 + norm(v) + elapsed * norm(acc)),
+        );
+        for (const k of 'xyz') {
+          test('pos' + k, position[k], '匀强电磁场位移', tolerance * Math.max(1, elapsed));
+          test('vel' + k, velocity[k], '匀强电磁场速度', tolerance);
+        }
+        test(
+          'fieldWork',
+          0.5 * D.mass(a) * (inner(velocity, velocity) - inner(v, v)),
+          '电场功与动能变化',
+          tolerance * D.mass(a) * (1 + norm(velocity)),
+        );
+        return rows;
+      }
       const mag = P.V(r.magX || 0, r.magY || 0, r.magZ || 0),
         freq = (D.charge(a) * norm(mag) * 1e-5) / D.mass(a);
       if (!freq) return rows;
@@ -473,7 +573,9 @@ const LiveBench = (() => {
   }
   function audit(p, w) {
     const b = p.bench,
-      keys = [...new Set([p.metric, ...(p.research?.goals || []).map((g) => g.key)])],
+      keys = [
+        ...new Set([p.metric, ...(p.research?.goals || []).map((g) => g.key), ...(p.watch || [])]),
+      ],
       has = (...ks) => keys.some((k) => ks.includes(k));
     const errors = [],
       warnings = [],
@@ -556,9 +658,15 @@ const LiveBench = (() => {
           '弹簧连接 A 与 B',
           '缺少连接 A、B 的弹簧',
         );
-      if (has('sphereK', 'bathHeat', 'immersion', 'buoyancy'))
+      if (has('sphereK', 'bathHeat', 'immersion', 'buoyancy', 'reservoirK', 'heatError'))
         check(M.isBall(a), '球体介质模型', '液体与换热观测需绑定球体');
       if (has('sphereK', 'bathHeat') && !finite(a?.tempK)) errors.push('缺少球体初始温度');
+      if (has('heatError') && !w.macro.bathCapacity) errors.push('热收支测量需要有限热浴热容');
+      if (w.macro.bathPower && !w.macro.bathCapacity)
+        errors.push('加热器需要有限热浴，先设置热浴热容');
+      if (w.macro.bathPower)
+        checks.push('加热器功率 ' + tidy(w.macro.bathPower) + ' W，输入功单独入账');
+      if (w.macro.bathCapacity) checks.push('共用有限热浴 ' + w.macro.bathCapacity + ' J/K');
       if (has('immersion', 'buoyancy') && !w.macro.fluid) warnings.push('液体密度为零，当前无浮力');
       if (has('sphereK', 'bathHeat') && !w.macro.film) warnings.push('换热系数为零，当前绝热');
       if (has('transfer', 'hitTime') && (!M.isBall(a) || !M.isBall(peer)))
@@ -566,6 +674,21 @@ const LiveBench = (() => {
     } else {
       const inv = H.ledger(w),
         centres = w.bodies.filter((o) => C.isAtom(o) || o.k === 'p' || o.k === 'ion');
+      if (has('probeTime', 'probeSpeed')) {
+        const sensor = w.bodies.find((o) => o.k === 'probe');
+        check(sensor?.swept, '探针 #' + sensor?.id + ' 使用子步交点', '缺少微观探针');
+        if (sensor && a && norm(diff(sensor, a)) <= sensor.rad)
+          errors.push('主对象初始位于探针内，无法测量首次进入');
+      }
+      if (has('fieldWork') && !D.charge(a || {})) errors.push('电场功观测需要自由带电粒子');
+      if (w.pull || has('pullForce', 'pullEnergy')) {
+        check(
+          a && peer && w.pull && H.validPull(w.pull) && H.pull(w) && !D.blocked(w, a, peer),
+          '拉伸器连接两个独立原子',
+          '拉伸器需要未被隔离的独立原子 A、B 和正刚度',
+        );
+      }
+      if (b.species) checks.push('按连通分量和原子身份跟踪 ' + b.species);
       if (
         has(
           'bonds',
@@ -584,7 +707,13 @@ const LiveBench = (() => {
           '存在成键前体',
           '缺少成键前体，至少需要两个原子或可俘获电子的中心',
         );
-      if (has('capture', 'linkDelay'))
+      if (
+        has('capture') ||
+        (has('linkDelay') &&
+          !(
+            w.frame > 0 && w.events.some((e) => ['shell', 'h'].includes(e.type) && D.byId(w, e.id))
+          ))
+      )
         check(
           inv.freeElectrons && centres.some((o) => D.charge(o) > 0),
           '存在正电中心与自由电子',
@@ -708,12 +837,16 @@ const LiveBench = (() => {
     angle: '末帧所选 B–A–C 没有形成两条持续键',
     pairBond: '末帧所选对象没有形成持续键',
     capture: '未发生电子俘获',
+    probeTime: '未通过指定微观探针',
+    probeSpeed: '未通过指定微观探针',
+    cleaveTime: '未出现断键',
+    productAge: '指定产物未持续存在',
     linkDelay: '未记录到同一个中心先俘获电子再形成持续键',
     bondTime: '未发生持续成键',
     scatter: '未出现中子散射',
   };
   function eventNotes(audit) {
-    if (!audit?.changes?.length) return [];
+    if (!audit?.changes?.length && !audit?.link) return [];
     const out = audit.changes.map(
       (c) =>
         '第 ' +
@@ -768,11 +901,28 @@ const LiveBench = (() => {
       second = D.byId(start, b.b),
       third = D.byId(start, b.c);
     const baseline = H.ledger(start);
+    const startHeat = M.heatInventory(start),
+      origin = start.frame;
+    const sensor = start.bodies.find((o) => o.k === 'probe');
+    let probe = null,
+      firstCleave = null,
+      peakHeatError = 0,
+      stock = new Map(),
+      products = [];
+    let work = 0,
+      priorCharge = first && D.charge(first),
+      previous = first;
     const captured = new Map(),
       changes = [],
       ionCounts = new Map(
         start.bodies.filter((o) => o.k === 'ion').map((o) => [o.id, o.electrons]),
       );
+    // An earlier verified capture can be the antecedent of a NEW bond.
+    // Other instantaneous observations reset at the boundary.
+    if (origin > 0)
+      for (const e of start.events)
+        if (['shell', 'h'].includes(e.type) && D.byId(start, e.id) && e.frame <= origin)
+          captured.set(e.id, { frame: e.frame });
     let finalCounts = baseline,
       link = null;
     let closest = Infinity,
@@ -796,6 +946,8 @@ const LiveBench = (() => {
     const checks = () => ({
       ...auditResult,
       initialCounts: baseline,
+      ...(startHeat !== null && { peakHeatError }),
+      ...(b.species && { products }),
       ...(!start.macro && { finalCounts, changes, link }),
       checkedFrames,
       peakForceError,
@@ -805,11 +957,15 @@ const LiveBench = (() => {
     });
     function step(w) {
       const frame = w.frame,
-        t = frame * dt;
-      const next = D.frameEvents(w);
+        local = frame - origin,
+        t = local * dt;
+      const next = local > 0 ? D.frameEvents(w) : [];
       for (const e of next) {
-        if (e.type !== 'trigger' && events.length < 40) events.push({ frame, text: e.text });
+        if (e.type !== 'trigger' && e.type !== 'stage' && events.length < 40)
+          events.push({ frame, text: e.text });
         if (e.type === 'cross' && e.id === b.a && e.target === b.gate) gate ??= e;
+        if (e.type === 'sense' && e.id === b.a && e.target === sensor?.id && finite(e.fs))
+          probe ??= e;
         if (e.type === 'hit' && e.id === b.a && ['plane', 'board'].includes(D.byId(w, e.target)?.k))
           landing ??= e;
         if (
@@ -823,7 +979,7 @@ const LiveBench = (() => {
           const o = D.byId(w, e.id),
             old = e.type === 'h' ? 0 : ionCounts.get(e.id);
           const count = o && H.inventory(o)?.electrons;
-          const electron = e.parents?.[1];
+          const electron = e.type === 'h' ? e.inputs?.find((o) => o.k === 'e')?.id : e.parents?.[1];
           if (
             !Number.isInteger(old) ||
             count !== old + 1 ||
@@ -863,7 +1019,10 @@ const LiveBench = (() => {
               };
           }
         }
-        if (e.type === 'cleave' || e.type === 'break') cleaves++;
+        if (e.type === 'cleave' || e.type === 'break') {
+          cleaves++;
+          firstCleave ??= t;
+        }
         if (e.type === 'scatter') scatter ??= t;
       }
       if (w.solverLimited || w.eventLimit) failed = '积分或事件数量达到上限';
@@ -897,18 +1056,31 @@ const LiveBench = (() => {
         if (a) {
           highest = Math.max(highest, a.z);
           Object.assign(result, {
-            gateTime: gate?.seconds,
+            gateTime: gate ? gate.seconds - origin * dt : null,
             gateSpeed: gate?.speed,
-            landing: landing?.seconds,
+            landing: landing ? landing.seconds - origin * dt : null,
             range: landing ? landing.x - first.x : null,
-            hitTime: hit?.seconds,
+            hitTime: hit ? hit.seconds - origin * dt : null,
             transfer: hit?.after?.[hit?.id === b.b ? 0 : 1]?.x,
             height: highest,
             immersion: M.immersion(w.macro, a) * 100,
             buoyancy: norm(M.buoyancy(w.macro, a)),
             sphereK: a.tempK,
             bathHeat: a.bathHeat ?? 0,
+            reservoirK: w.macro.bathK,
           });
+          if (startHeat !== null) {
+            result.heaterWork = (w.macro.bathPower || 0) * t;
+            result.heatError = M.heatInventory(w) - startHeat - result.heaterWork;
+            if (w.macro.bathK > 5000 || w.macro.bathK < 1 || a.tempK > 5000 || a.tempK < 1)
+              failed = '温度超过热模型适用范围';
+            peakHeatError = Math.max(peakHeatError, Math.abs(result.heatError));
+            if (
+              !finite(peakHeatError) ||
+              peakHeatError > Math.max(1e-7, Math.abs(startHeat) * 1e-11)
+            )
+              failed = '热浴与球体的热量收支不闭合';
+          }
           const m = D.byId(w, b.meter);
           if (m?.k === 'meter' && m.subject === b.a && m.readAt === frame) {
             result.meter = m.reading;
@@ -938,7 +1110,7 @@ const LiveBench = (() => {
             if (roots.length >= 2) result.period = roots.at(-1) - roots.at(-2);
           }
         }
-        if (frame > 0) {
+        if (local > 0) {
           for (const o of w.bodies.filter((o) => M.isBody(o) && !o.pin && !o.held)) {
             const balance = F.forces(w, o);
             if (balance.measured) {
@@ -961,7 +1133,39 @@ const LiveBench = (() => {
           bondTime,
           scatter,
           cleaves,
+          cleaveTime: firstCleave,
+          probeTime: probe ? probe.fs - origin * dt : null,
+          probeSpeed: probe?.speed,
         });
+        if (keys.includes('fieldWork')) {
+          if (!a || !previous || !priorCharge || a.k !== first.k || D.charge(a) !== priorCharge)
+            work = null;
+          if (work !== null)
+            work +=
+              priorCharge * inner(diff(a, previous), D.internalField(w.rules) || P.V(0, 0, 0));
+          result.fieldWork = work;
+          previous = a;
+        }
+        if (w.pull) {
+          const load = H.pull(w);
+          if (load && !D.blocked(w, load.a, load.b)) {
+            result.pullForce = Math.abs(load.tension);
+            result.pullEnergy = load.energy;
+          }
+        }
+        if (b.species) {
+          const current = new Map();
+          products = H.compounds(w).filter((x) => x.formula === b.species);
+          for (const product of products) {
+            const identity = product.ids.join('/');
+            const born = stock.get(identity) ?? frame;
+            current.set(identity, born);
+            product.age = tidy((frame - born) * dt);
+          }
+          result.products = products.length;
+          result.productAge = products.length ? Math.max(...products.map((x) => x.age)) : null;
+          stock = current;
+        }
         if (keys.includes('thermal')) result.thermal = thermal(w);
         const center = ar?.host,
           x = br?.host,
@@ -1027,7 +1231,7 @@ const LiveBench = (() => {
           }
         }
       }
-      if (frame > 0) checkedFrames++;
+      if (local > 0) checkedFrames++;
       for (const key of keys) samples[key].push(tidy(result[key]));
       last = result;
     }

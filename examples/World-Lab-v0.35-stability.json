@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "在零重力中放小球，质量1 kg，半径0.1 m，球温290 K，比热容500，热浴温度350 K，热浴热容500 J/K。调节换热系数10到3500，观察3秒，要求末温度310 K。达标后保持2秒，允许自动隔热。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

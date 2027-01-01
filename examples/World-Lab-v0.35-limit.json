@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先让两球对撞，A球质量0.5 kg，B球质量1 kg，调整速度 X 1 到 5 m/s，恢复系数0.2到1，观察2秒，要求相撞时间0.7秒，碰后 B 球速度1.6 m/s。然后观察1秒，测量末速率。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

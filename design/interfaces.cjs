@@ -1,4 +1,5 @@
 'use strict';
+const apiVersion = '1.26.0';
 const S = require('./domain.js');
 const E = require('./engine.js');
 const L = require('../src/study.js');
@@ -177,7 +178,16 @@ const isotope = require('./isotope.cjs');
 const referenceStudy = require('./reference.cjs');
 const setup = require('./setup.cjs');
 const optimize = require('./optimize.cjs');
+const protocol = require('./protocol.cjs');
 const table = [
+  [
+    'world_protocol',
+    'POST',
+    '/v1/protocol',
+    '从 question 生成连续实验，默认 draft。run 会从空场景逐段积分、诊断、修改装置与优化并从初态复算。repair、align、hardware 可禁止修正、仪器对准或加装。repairLimit 限制每阶段装置修正次数。仅全部通过后返回可在实验室导入的 sceneJson。没有外部服务、文件或执行脚本。',
+    protocol.input,
+    protocol.run,
+  ],
   [
     'world_optimize',
     'POST',
@@ -469,6 +479,7 @@ const stepReading = object({
 });
 stepReading.properties.meanRod = vec;
 const outputs = {
+  world_protocol: protocol.output,
   world_setup: setup.output,
   world_optimize: optimize.output,
   world_reference: referenceStudy.output,
@@ -690,7 +701,7 @@ function openapi() {
   }
   return {
     openapi: '3.1.1',
-    info: { title: 'World Lab · local workflow API', version: '1.25.0' },
+    info: { title: 'World Lab · local workflow API', version: apiVersion },
     servers: [{ url: 'http://127.0.0.1:8787' }],
     security: [{ localToken: [] }],
     components: { securitySchemes: { localToken: { type: 'http', scheme: 'bearer' } } },
@@ -715,4 +726,4 @@ if (require.main === module) {
   for (const [file, value] of Object.entries(artifacts()))
     fs.writeFileSync(path.join(dir, file), JSON.stringify(value, null, 2) + '\n');
 }
-module.exports = { call, table, tools, artifacts };
+module.exports = { call, table, tools, artifacts, apiVersion };

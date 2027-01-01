@@ -787,6 +787,16 @@ const LiveDynamics = (() => {
     // v0.8 replay keeps its sequential damping. All new scenes evaluate each
     // charge pair from the same velocities, including when cross is set to zero.
     const initial = rules.cross !== undefined && parts.length > 2 ? [] : null;
+    if (chemWorld?.pull) {
+      const load = matter.pull(chemWorld);
+      if (load && !separated(sides, load.a, load.b)) {
+        for (const [o, sign] of [
+          [load.a, 1],
+          [load.b, -1],
+        ])
+          if (!held(o)) putV(o, offset(vel(o), load.force, (sign * dt) / mass(o)));
+      }
+    }
     for (const a of parts) {
       if (!held(a)) {
         a.vz -= rules.gravity * dt;
@@ -1437,10 +1447,26 @@ const LiveDynamics = (() => {
       : null;
   }
   function step(w, predict = false, trace = null, coarse = false) {
+    const transition = w.program
+      ? (node ? require('./live-interventions') : LiveInterventions).enter(w)
+      : null;
     w.frame++;
     delete w.overflow;
     delete w.eventLimit;
     w.stop = false;
+    if (transition?.error) {
+      metric(w, 'stage', '阶段未执行 · ' + transition.error, null, { ok: false });
+      w.stop = true;
+      return w;
+    }
+    if (transition)
+      metric(
+        w,
+        'stage',
+        '进入第 ' + transition.index + ' 阶段 · 新增 ' + transition.added + ' 件',
+        null,
+        { ok: true, phase: transition.index },
+      );
     // Existing molecules also respond to changes in the potential well.
     for (const o of w.bodies.slice()) {
       if (o.k !== 'm' || held(o) || w.bodies.length >= 48) continue;
@@ -1462,7 +1488,11 @@ const LiveDynamics = (() => {
       dt = DT / sub;
     if (w.macro) {
       macro.step(w, sides, metric, coarse);
-      macro.exchangeHeat(w);
+      if (macro.exchangeHeat(w) === false) {
+        w.stop = true;
+        w.solverLimited = true;
+        metric(w, 'limit', '本步供电将超出 5000 K 的模型范围。已断开热源，保留被动换热并暂停');
+      }
     }
     crossKick(parts, sides, w.rules, DT / 2);
     const e = trace && A.find(w, trace.e),
@@ -1470,12 +1500,35 @@ const LiveDynamics = (() => {
     const freePair = e?.index === -1 && p?.index === -1;
     const relative = () => diff(vel(e.state), vel(p.state));
     const magnetic = w.rules.magX || w.rules.magY || w.rules.magZ;
+    const detectors = !w.macro && w.bodies.filter((o) => o.k === 'probe' && o.swept);
+    const swept = detectors?.length ? new Map(detectors.map((p) => [p, new Set(p.inside)])) : null;
     for (let i = 0; i < sub; i++) {
       const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
       kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + i / sub);
       if (magnetic) for (const o of parts) matter.rotate(o, w.rules, mass(o), dt / 2);
       if (record) record.halfV = relative();
-      for (const o of parts) travel(w, o, sides, dt);
+      for (const o of parts) {
+        const last = swept && xyz(o);
+        travel(w, o, sides, dt);
+        if (swept)
+          for (const [probe, inside] of swept) {
+            const fraction = inside.has(o.id) ? null : matter.probeEntry(last, o, probe);
+            if (fraction !== null) {
+              const fs = (w.frame - 1) * DT + (i + fraction) * dt;
+              probe.hits++;
+              probe.siSpeed = false;
+              probe.lastSpeed = norm(vel(o));
+              metric(w, 'sense', symbols[o.k] + ' ' + o.id + ' 穿过探针 ' + probe.id, o, {
+                ...xyz(offset(last, diff(o, last), fraction)),
+                target: probe.id,
+                speed: probe.lastSpeed,
+                fs,
+              });
+            }
+            if (norm(diff(probe, o)) <= probe.rad) inside.add(o.id);
+            else inside.delete(o.id);
+          }
+      }
       for (let j = 0; j < parts.length; j++)
         for (let k = j + 1; k < parts.length; k++) {
           const a = parts[j],
@@ -1520,6 +1573,10 @@ const LiveDynamics = (() => {
       }
     }
     for (const probe of w.bodies.filter((b) => b.k === 'probe')) {
+      if (swept?.has(probe)) {
+        probe.inside = [...swept.get(probe)].filter((id) => byId(w, id));
+        continue;
+      }
       const si = probe.inside.filter((id) => macro.isBody(byId(w, id)));
       const inside = w.bodies.filter(
         (o) => mobile(o) && !macro.isBody(o) && norm(diff(probe, o)) <= probe.rad,
@@ -1547,6 +1604,7 @@ const LiveDynamics = (() => {
     return step(w, 'refined', null, profile === 'half' ? 'half' : false);
   }
   function finishFrame(w) {
+    if (w.program?.end === w.frame) w.stop = true;
     meter.step(w, metric);
     const events = frameEvents(w);
     for (const t of w.triggers) {

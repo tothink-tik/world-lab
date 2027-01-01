@@ -68,6 +68,7 @@ if (
     'default',
     'builder',
     'free',
+    'sequence',
     'ai',
     'cases',
     'cart',
@@ -92,8 +93,8 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'free'
-      ? page.replace('<body>', '<body data-open-builder="free">')
+    : scene === 'free' || scene === 'sequence'
+      ? page.replace('<body>', '<body data-open-builder="' + scene + '">')
       : scene === 'ai'
         ? page.replace('<body>', '<body data-open-builder="ai">')
         : scene === 'builder'

@@ -141,7 +141,8 @@ const crossed = clean(missed);
 crossed.parts[3].values.subject = 1;
 assert.throws(() => B.build(crossed), /仪表/);
 const report = {
-  version: require('../package.json').version,
+  // Keep the published blank-bench reference tied to its original release.
+  version: '0.34.1',
   runs,
   controls: {
     changedGoalsIdentical: true,

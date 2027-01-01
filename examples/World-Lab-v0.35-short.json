@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放1个电子，初速度(0.5,0,0) Å/fs，调节电场 X -0.05 到 0.05 V/Å，观察 1 fs，要求末速度 X 0.535 Å/fs，允许延长观察至2fs，预算32组。达标后保持1fs，允许关闭电场。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}
