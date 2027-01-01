@@ -7,6 +7,7 @@ const LivePlanner = (() => {
   const S = node ? require('./live-search.js') : LiveSearch;
   const I = node ? require('./live-intent.js') : LiveIntent;
   const A = node ? require('./live-assembly.js') : LiveAssembly;
+  const inventor = node ? require('./live-inventor.js') : LiveInventor;
   const examples = [
     [
       '越障投球',
@@ -298,6 +299,25 @@ const LivePlanner = (() => {
       .replace(/(?<=\d)\s*-\s*(?=\d)/g, '–')
       .replace(/(\d)\s*度/g, '$1度');
     if (previous) B.validate(previous);
+    if (previous?.bench || inventor.active(input)) {
+      try {
+        return inventor.plan(input, previous);
+      } catch (err) {
+        return {
+          plan: null,
+          route: { source: '空白推演' },
+          review: true,
+          notes: [err.message],
+          matches: [],
+          alternatives: [],
+        };
+      }
+    }
+    if (previous && /(?:换成|改做|改为研究|更换实验|重新搭建)/.test(text)) {
+      const next = planQuestion(input, null);
+      if (next.plan) next.assumptions.unshift('更换装置，已清空上一组的对象与目标');
+      return next;
+    }
     const assembly = !previous && A.active(text) ? A.compose(text, convert) : null;
     const route = previous
         ? { key: previous.kit, source: '沿用当前实验' }
@@ -847,6 +867,6 @@ const LivePlanner = (() => {
           : parsed.alternatives.filter((a) => key !== 'hurdle' || a !== 'launch'),
     };
   }
-  return { examples, plan: planQuestion, intent, command };
+  return { examples, plan: planQuestion, intent, command, inventor };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LivePlanner;

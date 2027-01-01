@@ -1,0 +1,103 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "blank",
+  "name": "自由力学 · A1 浸没比例",
+  "values": {
+    "gravity": 9.81,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 60,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "ball",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 0.6,
+        "vx": 0,
+        "vy": 0,
+        "vz": 0,
+        "massKg": 3,
+        "rest": 0.65,
+        "mu": 0.35,
+        "radius": 0.1,
+        "tempK": 290,
+        "heatCapacity": 900
+      }
+    },
+    {
+      "kind": "meter",
+      "values": {
+        "x": -1.65,
+        "y": 0.25,
+        "z": 1.2,
+        "subject": 1,
+        "channel": "sphereK",
+        "every": 1
+      }
+    }
+  ],
+  "mode": "target",
+  "metric": "immersion",
+  "axis": "gravity",
+  "goal": 70,
+  "other": 9.81,
+  "bench": {
+    "groups": [],
+    "a": 1,
+    "b": 0,
+    "c": 0,
+    "gate": 0,
+    "meter": 2,
+    "values": {
+      "fluid": 1000,
+      "surface": 1,
+      "film": 350,
+      "bathK": 350,
+      "length": 1,
+      "stiffness": 9,
+      "damping": 0.1
+    },
+    "spring": false,
+    "reactive": true,
+    "domains": true
+  },
+  "research": {
+    "goals": [
+      {
+        "key": "immersion",
+        "op": "target",
+        "value": 70,
+        "tolerance": 0.5,
+        "weight": 1
+      },
+      {
+        "key": "sphereK",
+        "op": "target",
+        "value": 302,
+        "tolerance": 0.1,
+        "weight": 1
+      }
+    ],
+    "variables": [
+      {
+        "key": "part.0.massKg",
+        "min": 2,
+        "max": 6
+      },
+      {
+        "key": "bench.film",
+        "min": 100,
+        "max": 6000
+      }
+    ],
+    "budget": 32
+  }
+}

@@ -182,7 +182,7 @@ const table = [
     'world_optimize',
     'POST',
     '/v1/optimize',
-    '用 question、kit 或 presetJson 之一构建联合实验。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。',
+    '用 question、kit 或 presetJson 之一构建联合实验。问题以“从空白开始”开头可逐件装配，notes 给出装置核对与适用的解析检查。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。',
     optimize.input,
     optimize.run,
   ],

@@ -184,10 +184,14 @@ test('多选操作的撤销与重做保留时间轴，追加编辑会使旧的�
   h.accept(structuredClone(t.page));
   assert.equal(h.go(t.page, true), null);
 });
-test('逐步独立核对 mΔv/Δt，包含弹簧、空气、四轮转轴、气缸和球面冲量', () => {
+test('逐步独立核对 mΔv/Δt，包含弹簧、空气、液体浮力、四轮转轴、气缸和球面冲量', () => {
   const air = C.forecastScene();
   Object.assign(air.macro, { air: 1.4, windY: 4 });
   air.bodies[0].fx = 2;
+  const bath = D.blank();
+  D.macro.enable(bath);
+  Object.assign(bath.macro, { fluid: 1000, surface: 1 });
+  D.add(bath, 'ball', { massKg: 3, radius: 0.1, z: 0.45 });
   const kinds = new Set();
   for (const w of [
     C.driveScene(),
@@ -195,6 +199,7 @@ test('逐步独立核对 mΔv/Δt，包含弹簧、空气、四轮转轴、气�
     C.cartScene(),
     C.interactionScene('spring'),
     air,
+    bath,
     C.pistonScene(),
   ]) {
     for (let i = 0; i < (w.pistons ? 312 : 60); i++) {

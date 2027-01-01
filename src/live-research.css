@@ -1,4 +1,138 @@
 /* A compact two-column workbench. The editor and the actual solver share a draft. */
+#ws-builder .wl-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  margin: 0 0 12px;
+  background: #0e1822;
+}
+#ws-builder .wl-modes button {
+  border: none;
+  color: #adbfce;
+  background: transparent;
+}
+#ws-builder .wl-modes button[aria-pressed='true'] {
+  background: #20473f;
+  color: #9ef2d7;
+  box-shadow: inset 0 0 0 1px #377867;
+}
+#ws-builder .wl-slots {
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  margin-top: 8px;
+}
+#ws-builder .wl-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 10px 4px 0;
+  font-size: 12px;
+}
+#bench #ws-builder #wb-wire .wl-switch {
+  width: auto;
+  max-width: 100%;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 0;
+}
+#bench #ws-builder #wb-wire .wl-switch input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+  flex: none;
+  margin: 0 3px 0 0;
+  accent-color: #61dec8;
+}
+#bench #ws-builder .wl-modes button[aria-pressed='true'] {
+  background: #285c50;
+  color: #a3ffe2;
+  box-shadow: inset 0 0 0 1px #4aa08c;
+}
+#bench #ws-builder .wl-modes button[aria-pressed='false'] {
+  background: #14212d;
+  color: #afc3d6;
+  border: 1px solid transparent;
+}
+#ws-builder .wl-groups {
+  font-size: 12px;
+  color: #b9cada;
+  line-height: 1.6;
+}
+#ws-builder .wl-audit {
+  border: 1px solid #2b4954;
+  border-radius: 9px;
+  background: #132630;
+  color: #bed0e1;
+  font-size: 12px;
+  padding: 8px 12px;
+  line-height: 1.55;
+  margin: 8px 0;
+}
+#ws-builder .wl-audit summary {
+  cursor: pointer;
+  color: #8ce4cd;
+}
+#ws-builder #wb-live-data {
+  color: #d5e2f1;
+  margin-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#ws-builder .wl-audit details div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  padding: 8px 0 2px;
+}
+#ws-builder .wl-audit details div span {
+  border-left: 2px solid #49938d;
+  padding-left: 7px;
+}
+#ws-builder #wb-wire details {
+  padding: 6px 0;
+  border-bottom: 1px solid #364b5b;
+}
+#ws-builder #wb-wire summary {
+  cursor: pointer;
+  color: #a2cce5;
+  font-size: 12px;
+  line-height: 1.8;
+}
+#ws-builder #wb-free-examples {
+  flex-wrap: wrap;
+}
+#ws-builder #wb-live-strip {
+  position: absolute;
+  pointer-events: none;
+  bottom: 7px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #b3cad7;
+}
+#ws-builder #wb-live-strip span {
+  border-radius: 5px;
+  padding: 4px 7px;
+  background: #0a1829ed;
+  border: 1px solid #335661;
+}
+#ws-builder #wb-live-strip b {
+  color: #86f0d3;
+  font-variant-numeric: tabular-nums;
+}
+#ws-builder #wb-live-strip[hidden] {
+  display: none;
+}
+@media (max-width: 530px) {
+  #ws-builder #wb-live-strip span:nth-child(n + 3) {
+    display: none;
+  }
+}
 #bench #ws-builder[open] {
   display: flex;
   flex-direction: column;

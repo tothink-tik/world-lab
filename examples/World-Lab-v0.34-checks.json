@@ -1,0 +1,1582 @@
+{
+  "version": "0.34.0",
+  "runs": [
+    {
+      "title": "粒子成键",
+      "question": "从空白开始，让两对质子和电子靠近一个氧原子。观察 13 fs，要求成键数至少 2，键角 107°，平均键长 0.99 Å。调节靠近速度 0.005 到 0.06 Å/fs，初始夹角 80 到 130°，最多 24 组。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "氧原子",
+          "count": 1
+        },
+        {
+          "title": "质子",
+          "count": 2
+        },
+        {
+          "title": "电子",
+          "count": 2
+        }
+      ],
+      "variables": [
+        {
+          "key": "bench.inward",
+          "min": 0.005,
+          "max": 0.06
+        },
+        {
+          "key": "bench.opening",
+          "min": 80,
+          "max": 130
+        }
+      ],
+      "goals": [
+        {
+          "key": "bonds",
+          "op": "atLeast",
+          "value": 2,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "angle",
+          "op": "target",
+          "value": 107,
+          "tolerance": 0.5,
+          "weight": 1
+        },
+        {
+          "key": "bond",
+          "op": "target",
+          "value": 0.99,
+          "tolerance": 0.01,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 14,
+      "learnt": 11,
+      "first": {
+        "bonds": 2,
+        "angle": 118.142876,
+        "bond": 0.98917228
+      },
+      "selected": {
+        "bonds": 2,
+        "angle": 107,
+        "bond": 0.99
+      },
+      "params": [
+        0.02446043354,
+        118.830456
+      ],
+      "winner": 14,
+      "checks": [
+        {
+          "key": "bonds",
+          "value": 2,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "angle",
+          "value": 107,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "bond",
+          "value": 0.99,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 130,
+        "peak": 2,
+        "events": [
+          {
+            "frame": 5,
+            "text": "p⁺ + e⁻ → H"
+          },
+          {
+            "frame": 5,
+            "text": "p⁺ + e⁻ → H"
+          },
+          {
+            "frame": 20,
+            "text": "成键 · O1–H7"
+          },
+          {
+            "frame": 20,
+            "text": "成键 · O1–H6"
+          }
+        ],
+        "final": {
+          "protons": 10,
+          "neutrons": 8,
+          "electrons": 10,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 2
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "配对 #2 已定位",
+            "第三对象 #4 已定位",
+            "存在成键前体",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "bonds",
+            "angle",
+            "bond"
+          ],
+          "initial": 5,
+          "initialCounts": {
+            "protons": 10,
+            "neutrons": 8,
+            "electrons": 10,
+            "charge": 0,
+            "freeElectrons": 2,
+            "freeProtons": 2,
+            "hydrogen": 0
+          },
+          "checkedFrames": 130,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 5,
+          "text": "p⁺ + e⁻ → H"
+        },
+        {
+          "frame": 5,
+          "text": "p⁺ + e⁻ → H"
+        },
+        {
+          "frame": 20,
+          "text": "成键 · O1–H7"
+        },
+        {
+          "frame": 20,
+          "text": "成键 · O1–H6"
+        }
+      ]
+    },
+    {
+      "title": "三维偏转",
+      "question": "从空白放一个电子，初速 (0.6,0,0.08) Å/fs，磁场 Z 10000 到 120000 T，观察 8 fs，目标末位置 Y 2.5 Å，最多 16 组。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "电子",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "bench.magZ",
+          "min": 10000,
+          "max": 120000
+        }
+      ],
+      "goals": [
+        {
+          "key": "posy",
+          "op": "target",
+          "value": 2.5,
+          "tolerance": 0.02,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 6,
+      "learnt": 4,
+      "first": {
+        "posy": 2.52122862
+      },
+      "selected": {
+        "posy": 2.5
+      },
+      "params": [
+        64284.84955
+      ],
+      "winner": 6,
+      "checks": [
+        {
+          "key": "posy",
+          "value": 2.5,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 80,
+        "peak": 0,
+        "events": [],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 1,
+          "charge": -1,
+          "freeElectrons": 1,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "posy"
+          ],
+          "initial": 1,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 1,
+            "charge": -1,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 80,
+          "peakForceError": 0,
+          "analytic": [
+            {
+              "key": "posy",
+              "method": "匀强磁场螺旋运动",
+              "expected": 2.49999945,
+              "actual": 2.5,
+              "error": 5.48340241e-7,
+              "tolerance": 0.000037036035808686605,
+              "pass": true
+            }
+          ],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": []
+    },
+    {
+      "title": "浮力与换热",
+      "question": "从空白搭建，液面 1 m，液体密度 1000 kg/m³，环境温度 350 K。小球半径 0.1 m，球心高度 0.6 m，球温 290 K，比热容 900。调节质量 2 到 6 kg，换热系数 100 到 6000。观察 3 秒，要求浸没比例 70%，末温度 302 K，最多 32 组。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 1
+        },
+        {
+          "title": "仪表 · 球温",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.0.massKg",
+          "min": 2,
+          "max": 6
+        },
+        {
+          "key": "bench.film",
+          "min": 100,
+          "max": 6000
+        }
+      ],
+      "goals": [
+        {
+          "key": "immersion",
+          "op": "target",
+          "value": 70,
+          "tolerance": 0.5,
+          "weight": 1
+        },
+        {
+          "key": "sphereK",
+          "op": "target",
+          "value": 302,
+          "tolerance": 0.1,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 18,
+      "learnt": 15,
+      "first": {
+        "immersion": 68.3676134,
+        "sphereK": 292.036628
+      },
+      "selected": {
+        "immersion": 70,
+        "sphereK": 302
+      },
+      "params": [
+        2.993810618,
+        2261.05781
+      ],
+      "winner": 18,
+      "checks": [
+        {
+          "key": "immersion",
+          "value": 70,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "sphereK",
+          "value": 302,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 60,
+        "peak": 0,
+        "events": [],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "仪表 #2 绑定 A1",
+            "球体介质模型",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "immersion",
+            "sphereK"
+          ],
+          "initial": 2,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 60,
+          "peakForceError": 2.566835632933362e-13,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": []
+    },
+    {
+      "title": "双球测量",
+      "question": "从空白开始，零重力；小球位置(-2,0,1) m，质量 1 kg；小球位置(0,0,1) m，质量 2 kg，速度 X 1 到 5 m/s，速度 Z 0 到 1 m/s；光电门位置(2,0,1.4) m，探测半径 1 m；速度表绑定 2；跟踪对象 2，观察 2 秒，要求过门时间 0.8 秒，最终高度 2.2 米。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 2
+        },
+        {
+          "title": "光电门",
+          "count": 1
+        },
+        {
+          "title": "仪表 · 速率",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.1.vx",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "part.1.vz",
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "goals": [
+        {
+          "key": "gateTime",
+          "op": "target",
+          "value": 0.8,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "posz",
+          "op": "target",
+          "value": 2.2,
+          "tolerance": 0.02,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 11,
+      "learnt": 8,
+      "first": {
+        "gateTime": 0.666666667,
+        "posz": 1
+      },
+      "selected": {
+        "gateTime": 0.8,
+        "posz": 2.2
+      },
+      "params": [
+        2.499999999,
+        0.5999999979
+      ],
+      "winner": 11,
+      "checks": [
+        {
+          "key": "gateTime",
+          "value": 0.8,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "posz",
+          "value": 2.2,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 40,
+        "peak": 0,
+        "events": [
+          {
+            "frame": 17,
+            "text": "球 2 正向过门 3 · 2.571 m/s"
+          }
+        ],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #2 已定位",
+            "过门事件锁定 #3",
+            "仪表 #4 绑定 A2",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "gateTime",
+            "posz"
+          ],
+          "initial": 4,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 40,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 14,
+          "text": "球 2 正向过门 3 · 3 m/s"
+        }
+      ]
+    },
+    {
+      "title": "离子俘获",
+      "question": "从空白放一个氦离子与一个电子，观察 5 fs，调节电子速度 Y 0.2 到 2.2 Å/fs，要求束缚电子数 2。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "多电子离子",
+          "count": 1
+        },
+        {
+          "title": "电子",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.1.vy",
+          "min": 0.2,
+          "max": 2.2
+        }
+      ],
+      "goals": [
+        {
+          "key": "bound",
+          "op": "target",
+          "value": 2,
+          "tolerance": 0.01,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 1,
+      "learnt": 0,
+      "first": {
+        "bound": 2
+      },
+      "selected": {
+        "bound": 2
+      },
+      "params": [
+        0.65
+      ],
+      "winner": 1,
+      "checks": [
+        {
+          "key": "bound",
+          "value": 2,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 50,
+        "peak": 0,
+        "events": [],
+        "final": {
+          "protons": 2,
+          "neutrons": 2,
+          "electrons": 3,
+          "charge": -1,
+          "freeElectrons": 1,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "bound"
+          ],
+          "initial": 2,
+          "initialCounts": {
+            "protons": 2,
+            "neutrons": 2,
+            "electrons": 3,
+            "charge": -1,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 50,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": []
+    },
+    {
+      "title": "键场响应",
+      "question": "从空白搭建 CO，初始间距 1.2 Å，调节电场 X 0 到 0.25 V/Å，观察 4 fs，要求诱导偶极 0.02 e·Å，最多 16 组。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "碳原子",
+          "count": 1
+        },
+        {
+          "title": "氧原子",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "field",
+          "min": 0,
+          "max": 0.25
+        }
+      ],
+      "goals": [
+        {
+          "key": "induced",
+          "op": "target",
+          "value": 0.02,
+          "tolerance": 0.0001,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 5,
+      "learnt": 3,
+      "first": {
+        "induced": 0
+      },
+      "selected": {
+        "induced": 0.02
+      },
+      "params": [
+        0.1433291161
+      ],
+      "winner": 5,
+      "checks": [
+        {
+          "key": "induced",
+          "value": 0.02,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 40,
+        "peak": 1,
+        "events": [
+          {
+            "frame": 8,
+            "text": "成键 · C1=O2"
+          }
+        ],
+        "final": {
+          "protons": 14,
+          "neutrons": 14,
+          "electrons": 14,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "按成键与孤对电子数求角势方向",
+            "电场与原子受力共用响应能",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "induced"
+          ],
+          "initial": 2,
+          "initialCounts": {
+            "protons": 14,
+            "neutrons": 14,
+            "electrons": 14,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 40,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 8,
+          "text": "成键 · C1=O2"
+        }
+      ]
+    },
+    {
+      "title": "对撞边界",
+      "question": "从空白搭建两球对撞，A球质量 0.5 kg，B球质量 1 kg，调整速度 X 1 到 5 m/s，恢复系数 0.2 到 1，观察 2 秒，要求相撞时间 0.7 秒，碰后 B 球速度 1.6 m/s。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 2
+        },
+        {
+          "title": "仪表 · 速率",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.0.vx",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "part.0.rest",
+          "min": 0.2,
+          "max": 1
+        }
+      ],
+      "goals": [
+        {
+          "key": "hitTime",
+          "op": "target",
+          "value": 0.7,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "transfer",
+          "op": "target",
+          "value": 1.6,
+          "tolerance": 0.01,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": false,
+      "attempts": 24,
+      "learnt": 21,
+      "first": {
+        "hitTime": 0.8,
+        "transfer": 1.33333333
+      },
+      "selected": {
+        "hitTime": 0.67169411,
+        "transfer": 1.58802445
+      },
+      "params": [
+        2.382036669,
+        1
+      ],
+      "winner": 21,
+      "checks": [
+        {
+          "key": "hitTime",
+          "value": 0.67169411,
+          "delta": -0.02830589,
+          "pass": false,
+          "reason": ""
+        },
+        {
+          "key": "transfer",
+          "value": 1.58802445,
+          "delta": -0.01197555,
+          "pass": false,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 40,
+        "peak": 0,
+        "events": [
+          {
+            "frame": 14,
+            "text": "球 2 接触球 1 · 法向接近速度 2.382 m/s"
+          }
+        ],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "配对 #2 已定位",
+            "仪表 #3 绑定 A1",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [
+            "按一维正碰公式，即使取允许的最大恢复系数，碰撞不早于 0.69 s 时 B 球速度上限为 1.54589372 m/s，低于要求下界 1.59 m/s。"
+          ],
+          "errors": [],
+          "targets": [
+            "hitTime",
+            "transfer"
+          ],
+          "initial": 3,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 40,
+          "peakForceError": 0,
+          "analytic": [
+            {
+              "key": "hitTime",
+              "method": "相对运动",
+              "expected": 0.67169411,
+              "actual": 0.67169411,
+              "error": 2.33146835e-15,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "transfer",
+              "method": "一维正碰",
+              "expected": 1.58802445,
+              "actual": 1.58802445,
+              "error": 2.22044605e-16,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 17,
+          "text": "球 2 接触球 1 · 法向接近速度 2 m/s"
+        }
+      ]
+    },
+    {
+      "title": "指定单球弹簧",
+      "question": "空白场景里搭一个小球与弹簧连接，调节劲度系数 1–60 N/m，目标振动周期 1 秒，观察 4 秒，最多24组。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 2
+        },
+        {
+          "title": "仪表 · 速率",
+          "count": 1
+        },
+        {
+          "title": "弹簧",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "bench.stiffness",
+          "min": 1,
+          "max": 60
+        }
+      ],
+      "goals": [
+        {
+          "key": "period",
+          "op": "target",
+          "value": 1,
+          "tolerance": 0.025,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 13,
+      "learnt": 11,
+      "first": {
+        "period": 1.94689362
+      },
+      "selected": {
+        "period": 1
+      },
+      "params": [
+        39.47866253
+      ],
+      "winner": 13,
+      "checks": [
+        {
+          "key": "period",
+          "value": 1,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 80,
+        "peak": 0,
+        "events": [
+          {
+            "frame": 8,
+            "text": "球 2 接触球 1 · 法向接近速度 4.185 m/s"
+          },
+          {
+            "frame": 25,
+            "text": "球 2 接触球 1 · 法向接近速度 2.216 m/s"
+          }
+        ],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "配对 #2 已定位",
+            "仪表 #3 绑定 A1",
+            "弹簧连接 A 与 B",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "period"
+          ],
+          "initial": 3,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 80,
+          "peakForceError": 5.3013149425851225e-14,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 17,
+          "text": "球 2 接触球 1 · 法向接近速度 1.88 m/s"
+        },
+        {
+          "frame": 53,
+          "text": "球 2 接触球 1 · 法向接近速度 0.593 m/s"
+        }
+      ]
+    },
+    {
+      "title": "变更磁场目标",
+      "question": "空白场景中让电子沿 X 轴入射，初速 (0.46,0,0.07) Å/fs，磁场 Z 0 到 130000 T，观察 6 fs，目标末位置 Y 1.35 Å，最多16组。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "电子",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "bench.magZ",
+          "min": 0,
+          "max": 130000
+        }
+      ],
+      "goals": [
+        {
+          "key": "posy",
+          "op": "target",
+          "value": 1.35,
+          "tolerance": 0.02,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 9,
+      "learnt": 7,
+      "first": {
+        "posy": 0
+      },
+      "selected": {
+        "posy": 1.35
+      },
+      "params": [
+        79123.23778
+      ],
+      "winner": 9,
+      "checks": [
+        {
+          "key": "posy",
+          "value": 1.35,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 60,
+        "peak": 0,
+        "events": [],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 1,
+          "charge": -1,
+          "freeElectrons": 1,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "posy"
+          ],
+          "initial": 1,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 1,
+            "charge": -1,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 60,
+          "peakForceError": 0,
+          "analytic": [
+            {
+              "key": "posy",
+              "method": "匀强磁场螺旋运动",
+              "expected": 1.34999956,
+              "actual": 1.35,
+              "error": 4.3578657e-7,
+              "tolerance": 0.00004033654723875987,
+              "pass": true
+            }
+          ],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": []
+    },
+    {
+      "title": "对撞可达对照",
+      "question": "从空白搭建两球对撞，A球质量 0.5 kg，B球质量 1 kg，调整速度 X 1 到 5 m/s，恢复系数 0.2 到 1，观察 2 秒，要求相撞时间 0.7 秒，碰后 B 球速度 1.3 m/s。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 2
+        },
+        {
+          "title": "仪表 · 速率",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.0.vx",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "key": "part.0.rest",
+          "min": 0.2,
+          "max": 1
+        }
+      ],
+      "goals": [
+        {
+          "key": "hitTime",
+          "op": "target",
+          "value": 0.7,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "transfer",
+          "op": "target",
+          "value": 1.3,
+          "tolerance": 0.01,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 14,
+      "learnt": 11,
+      "first": {
+        "hitTime": 0.8,
+        "transfer": 1.33333333
+      },
+      "selected": {
+        "hitTime": 0.7,
+        "transfer": 1.3
+      },
+      "params": [
+        2.285714285,
+        0.7062500066
+      ],
+      "winner": 14,
+      "checks": [
+        {
+          "key": "hitTime",
+          "value": 0.7,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "transfer",
+          "value": 1.3,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 40,
+        "peak": 0,
+        "events": [
+          {
+            "frame": 15,
+            "text": "球 2 接触球 1 · 法向接近速度 2.286 m/s"
+          }
+        ],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "配对 #2 已定位",
+            "仪表 #3 绑定 A1",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "hitTime",
+            "transfer"
+          ],
+          "initial": 3,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 40,
+          "peakForceError": 0,
+          "analytic": [
+            {
+              "key": "hitTime",
+              "method": "相对运动",
+              "expected": 0.7,
+              "actual": 0.7,
+              "error": 1.88737914e-15,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "transfer",
+              "method": "一维正碰",
+              "expected": 1.3,
+              "actual": 1.3,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 17,
+          "text": "球 2 接触球 1 · 法向接近速度 2 m/s"
+        }
+      ]
+    },
+    {
+      "title": "换热范围受限",
+      "question": "从空白搭建，液面 1 m，液体密度 1000 kg/m³，环境温度 350 K。小球半径 0.1 m，球心高度 0.6 m，球温 290 K，比热容 900。调节质量 2 到 6 kg，换热系数 100 到 2000。观察 3 秒，要求浸没比例 70%，末温度 302 K，最多 32 组。",
+      "kit": "blank",
+      "inputs": [
+        {
+          "title": "碰撞球",
+          "count": 1
+        },
+        {
+          "title": "仪表 · 球温",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.0.massKg",
+          "min": 2,
+          "max": 6
+        },
+        {
+          "key": "bench.film",
+          "min": 100,
+          "max": 2000
+        }
+      ],
+      "goals": [
+        {
+          "key": "immersion",
+          "op": "target",
+          "value": 70,
+          "tolerance": 0.5,
+          "weight": 1
+        },
+        {
+          "key": "sphereK",
+          "op": "target",
+          "value": 302,
+          "tolerance": 0.1,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": false,
+      "attempts": 32,
+      "learnt": 29,
+      "first": {
+        "immersion": 68.3676134,
+        "sphereK": 292.036628
+      },
+      "selected": {
+        "immersion": 71.6745976,
+        "sphereK": 299.929305
+      },
+      "params": [
+        3.946952241,
+        1829.838905
+      ],
+      "winner": 32,
+      "checks": [
+        {
+          "key": "immersion",
+          "value": 71.6745976,
+          "delta": 1.6745976,
+          "pass": false,
+          "reason": ""
+        },
+        {
+          "key": "sphereK",
+          "value": 299.929305,
+          "delta": -2.070695,
+          "pass": false,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 60,
+        "peak": 0,
+        "events": [],
+        "final": {
+          "protons": 0,
+          "neutrons": 0,
+          "electrons": 0,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 0
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "仪表 #2 绑定 A1",
+            "球体介质模型",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "immersion",
+            "sphereK"
+          ],
+          "initial": 2,
+          "initialCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 0,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "checkedFrames": 60,
+          "peakForceError": 7.949196856316121e-14,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": []
+    },
+    {
+      "title": "成键观察时刻变更",
+      "question": "从空白开始，让两对质子和电子靠近一个氧原子。观察 15 fs，要求成键数至少 2，键角 107°，平均键长 0.99 Å。调节靠近速度 0.005 到 0.06 Å/fs，初始夹角 80 到 130°，最多 24 组。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "氧原子",
+          "count": 1
+        },
+        {
+          "title": "质子",
+          "count": 2
+        },
+        {
+          "title": "电子",
+          "count": 2
+        }
+      ],
+      "variables": [
+        {
+          "key": "bench.inward",
+          "min": 0.005,
+          "max": 0.06
+        },
+        {
+          "key": "bench.opening",
+          "min": 80,
+          "max": 130
+        }
+      ],
+      "goals": [
+        {
+          "key": "bonds",
+          "op": "atLeast",
+          "value": 2,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "angle",
+          "op": "target",
+          "value": 107,
+          "tolerance": 0.5,
+          "weight": 1
+        },
+        {
+          "key": "bond",
+          "op": "target",
+          "value": 0.99,
+          "tolerance": 0.01,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": false,
+      "attempts": 24,
+      "learnt": 21,
+      "first": {
+        "bonds": 2,
+        "angle": 110.884366,
+        "bond": 0.833804007
+      },
+      "selected": {
+        "bonds": 2,
+        "angle": 108.667036,
+        "bond": 0.833511102
+      },
+      "params": [
+        0.06,
+        94.82393552
+      ],
+      "winner": 19,
+      "checks": [
+        {
+          "key": "bonds",
+          "value": 2,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "angle",
+          "value": 108.667036,
+          "delta": 1.667036,
+          "pass": false,
+          "reason": ""
+        },
+        {
+          "key": "bond",
+          "value": 0.833511102,
+          "delta": -0.156488898,
+          "pass": false,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 150,
+        "peak": 2,
+        "events": [
+          {
+            "frame": 5,
+            "text": "p⁺ + e⁻ → H"
+          },
+          {
+            "frame": 5,
+            "text": "p⁺ + e⁻ → H"
+          },
+          {
+            "frame": 14,
+            "text": "成键 · O1–H7"
+          },
+          {
+            "frame": 15,
+            "text": "成键 · O1–H6"
+          }
+        ],
+        "final": {
+          "protons": 10,
+          "neutrons": 8,
+          "electrons": 10,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 2
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "配对 #2 已定位",
+            "第三对象 #4 已定位",
+            "存在成键前体",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "bonds",
+            "angle",
+            "bond"
+          ],
+          "initial": 5,
+          "initialCounts": {
+            "protons": 10,
+            "neutrons": 8,
+            "electrons": 10,
+            "charge": 0,
+            "freeElectrons": 2,
+            "freeProtons": 2,
+            "hydrogen": 0
+          },
+          "checkedFrames": 150,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 5,
+          "text": "p⁺ + e⁻ → H"
+        },
+        {
+          "frame": 5,
+          "text": "p⁺ + e⁻ → H"
+        },
+        {
+          "frame": 20,
+          "text": "成键 · O1–H7"
+        },
+        {
+          "frame": 20,
+          "text": "成键 · O1–H6"
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "changedGoalsIdentical": true,
+    "electricalOffBonds": 0,
+    "missingGate": {
+      "verified": false,
+      "feasible": false,
+      "firstReason": "指定对象没有穿过所选光电门"
+    },
+    "wrongInstrumentRejected": true
+  }
+}

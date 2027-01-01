@@ -4,6 +4,7 @@
 const LiveChemistry = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
+  const matter = node ? require('./live-matter.js') : LiveMatter;
   const TB = node ? require('./live-valence.js') : LiveValence;
   const Motion = node ? require('./live-field-motion.js') : LiveFieldMotion;
   const Fiber = node ? require('./live-fiber.js') : LiveFiber;
@@ -32,6 +33,14 @@ const LiveChemistry = (() => {
     oo: { order: 2, r0: TB.lengths.oo, depth: 5.1, alpha: 2.35 },
     nn: { order: 3, r0: TB.lengths.nn, depth: 9.7, alpha: 2.65 },
     cc: { order: 1, r0: TB.lengths.cc, depth: 3.6, alpha: 1.85 },
+    // Only enabled by the blank electron-domain model. Mixed single-link
+    // estimate from the C and N channels, without a molecular lookup.
+    cn: {
+      order: 1,
+      r0: TB.lengths.cn,
+      depth: Math.sqrt(3.6 * 9.7 * 0.55),
+      alpha: 2.1,
+    },
   };
   const mass = Object.fromEntries(
     Object.entries(elements).map(([k, o]) => [k, H.MASS * (o.weight / elements.h.weight)]),
@@ -94,6 +103,7 @@ const LiveChemistry = (() => {
       schema(v, [
         ...Object.keys(fields),
         ...(v?.nitrogenOxygen === true ? ['nitrogenOxygen'] : []),
+        ...(v?.domains === true ? ['domains'] : []),
         ...(typeof v?.site === 'string' ? ['site', 'stateAngle', 'stateK', 'umbrella'] : []),
         ...(v?.armA !== undefined ? jointTerms : []),
       ]) &&
@@ -126,6 +136,7 @@ const LiveChemistry = (() => {
     if (patch.site !== undefined && patch.armA === undefined)
       for (const k of jointTerms) delete settings[k];
     if (patch.nitrogenOxygen === false) delete settings.nitrogenOxygen;
+    if (patch.domains === false) delete settings.domains;
     if (!validSettings(settings)) throw Error('成键参数超出范围');
     if (
       w.chem?.gauge &&
@@ -155,7 +166,8 @@ const LiveChemistry = (() => {
   const mu = (a, b) => 1 / (1 / atomMass(a) + 1 / atomMass(b));
   const symbol = (o) => (o.nuclide ? Nu.symbol(o) : elements[o.k].symbol);
   const tag = (o) => symbol(o) + o.id;
-  const linkName = (a, b) => tag(a) + ['', '–', '=', '≡'][channels[kind(a, b)].order] + tag(b);
+  const linkName = (a, b, order = channels[kind(a, b)].order) =>
+    tag(a) + ['', '–', '=', '≡'][order] + tag(b);
   function valid(w) {
     if (!w.bodies.every(Nu.valid)) return false;
     const g = w.chem;
@@ -203,7 +215,7 @@ const LiveChemistry = (() => {
     for (const list of [g.edges, g.pending])
       for (const e of list) {
         if (
-          !schema(e, ['a', 'b', 'since']) ||
+          !schema(e, ['a', 'b', 'since', ...(e.order !== undefined ? ['order'] : [])]) ||
           !Number.isSafeInteger(e.since) ||
           e.since < 0 ||
           e.since > w.frame ||
@@ -217,13 +229,21 @@ const LiveChemistry = (() => {
           !isAtom(b) ||
           (!g.reaction && compactPair(a, b)) ||
           !channels[kind(a, b)] ||
+          (e.order !== undefined &&
+            (!Number.isInteger(e.order) ||
+              e.order < 1 ||
+              e.order > channels[kind(a, b)].order ||
+              list !== g.edges)) ||
           (kind(a, b) === 'no' && !g.settings.nitrogenOxygen) ||
+          (kind(a, b) === 'cn' && !g.settings.domains) ||
           seen.has(key(a, b))
         )
           return false;
         seen.add(key(a, b));
         for (const o of [a, b]) {
-          const n = (used.get(o) || 0) + channels[kind(a, b)].order;
+          const n =
+            (used.get(o) || 0) +
+            (g.reaction && g.settings.domains ? 1 : channels[kind(a, b)].order);
           if (n > elements[o.k].capacity) return false;
           used.set(o, n);
         }
@@ -333,15 +353,17 @@ const LiveChemistry = (() => {
     const local = s.site && s.site === siteOf(center, shell);
     const target = local
       ? s.stateAngle
-      : center.k === 'o'
-        ? s.waterAngle
-        : center.k === 'n'
-          ? 106.7
-          : a.k === 'o' && b.k === 'o'
-            ? 180
-            : a.k === 'o' || b.k === 'o'
-              ? 120
-              : 109.47;
+      : s.domains
+        ? matter.domains(center, shell, (x, y) => channels[kind(x, y)]?.order || 1).theta
+        : center.k === 'o'
+          ? s.waterAngle
+          : center.k === 'n'
+            ? 106.7
+            : a.k === 'o' && b.k === 'o'
+              ? 180
+              : a.k === 'o' || b.k === 'o'
+                ? 120
+                : 109.47;
     const err = cos - Math.cos((target * Math.PI) / 180);
     const linear = target === 180;
     const da = times(offset(v, u, -cos), 1 / la),
@@ -437,6 +459,12 @@ const LiveChemistry = (() => {
       competitions = [];
     const energy = { pairs: 0, angles: 0, repulsion: 0, electronic: 0 };
     for (const p of candidates) {
+      // Competing sigma links use one slot each. The diagnostic integer order
+      // is assigned after the force calculation; only smooth weights enter U.
+      if (s.domains && p.order > 1) {
+        p.maximum = p.order;
+        p.order = 1;
+      }
       const t = Math.min(1, Math.max(0, (p.r / p.r0 - 1.04) / 0.88));
       p.weight = (1 - t) ** 2 * (1 + 2 * t);
       p.dWeight = (-6 * t * (1 - t)) / (0.88 * p.r0);
@@ -447,6 +475,34 @@ const LiveChemistry = (() => {
         scores.set(atom, scores.get(atom) + p.order * p.weight);
       }
     }
+    if (s.domains)
+      for (const p of candidates) {
+        if (!p.maximum) continue;
+        const others = [...neighbors.get(p.a), ...neighbors.get(p.b)].filter((q) => q !== p);
+        const demand = (o) => neighbors.get(o).reduce((z, q) => (q === p ? z : z + q.weight), 0);
+        const need = (o) =>
+          Math.min(1, Math.max(0, demand(o) + p.maximum - elements[o.k].capacity));
+        const x = need(p.a),
+          y = need(p.b),
+          smooth = (t) => t * t * (3 - 2 * t);
+        const mix = 1 - (1 - smooth(x)) * (1 - smooth(y));
+        // Phenomenological broad well when other ligands share the valence.
+        // The old cutoff also gates the longer-range term and its gradient.
+        const base = channels[p.type],
+          law = local ? local(p.a, p.b) : s;
+        const single = well({ ...base, r0: base.r0 * 1.18, depth: base.depth * 0.55 }, p.r, law);
+        const t = Math.max(0, Math.min(1, (p.r / p.r0 - 1.5) / 0.62));
+        const taper = (-6 * t * (1 - t)) / (0.62 * p.r0);
+        const delta = single.V * p.smooth - p.V;
+        p.V += mix * delta;
+        p.gradient += mix * (single.gradient * p.smooth + single.V * taper - p.gradient);
+        p.share = mix;
+        for (const q of others) {
+          const atA = q.a === p.a || q.b === p.a,
+            v = atA ? x : y;
+          q.response += delta * 6 * v * (1 - v) * (1 - smooth(atA ? y : x));
+        }
+      }
     for (const p of candidates) {
       const excess = (o) =>
         Math.max(0, scores.get(o) - p.order * p.weight + p.order - elements[o.k].capacity);
@@ -511,7 +567,7 @@ const LiveChemistry = (() => {
             center,
             b,
             law,
-            law.site ? active.map((r) => other(r, center)) : undefined,
+            law.site || law.domains ? active.map((r) => other(r, center)) : undefined,
           );
           if (!t) continue;
           const weight = p.weight * q.weight;
@@ -542,12 +598,21 @@ const LiveChemistry = (() => {
       const g = p.gradient + s.drag * p.weight * p.reduced * p.dr;
       apply(p.a, p.u, g);
       apply(p.b, p.u, -g);
+      if (s.domains && !p.edge && (p.r > 1.32 * p.r0 || p.E >= -0.01)) continue;
       if (remaining.get(p.a) < p.order || remaining.get(p.b) < p.order) continue;
       links.push(p);
       remaining.set(p.a, remaining.get(p.a) - p.order);
       remaining.set(p.b, remaining.get(p.b) - p.order);
       if (p.edge) confirmed.add(p.id);
     }
+    if (s.domains)
+      for (const p of links) {
+        if (!p.maximum) continue;
+        const extra = Math.min(p.maximum - 1, remaining.get(p.a), remaining.get(p.b));
+        p.order += extra;
+        p.effective *= 1 + (1 - p.share) * (p.maximum - 1);
+        for (const o of [p.a, p.b]) remaining.set(o, remaining.get(o) - extra);
+      }
     for (const t of angular)
       if (confirmed.has(key(t.center, t.a)) && confirmed.has(key(t.center, t.b))) angles.push(t);
     for (const [a, b] of excluded) {
@@ -607,8 +672,63 @@ const LiveChemistry = (() => {
   }
   // Match already occupied valences first. Remaining channels compete by
   // scaled distance then stable atom IDs, independent of the scene list order.
+  // Blank-world bond response. For d=b-a, t=d·E,
+  // U=-w(r)[q0*t + (alpha*t² + beta*|E|²)/2]. Both force and dipole
+  // are analytic derivatives of this same energy, including dw/dr. Only
+  // effective parameters are used. Calibrated Motion scenes have priority.
+  function polarize(w, out) {
+    const scale = w.rules?.polarize;
+    if (!scale || w.chem?.drive || !out.candidates?.length) return out;
+    const E = V(w.rules.field, w.rules.fieldY || 0, w.rules.fieldZ || 0),
+      E2 = inner(E, E);
+    const value = (k) => {
+      const s = TB.sites[k];
+      return s.p == null ? s.s : (s.s + 3 * s.p) / 4;
+    };
+    const response = {
+      energy: 0,
+      moment: V(0, 0, 0),
+      induced: V(0, 0, 0),
+      charge: new Map(),
+      pairs: [],
+    };
+    for (const p of out.candidates) {
+      if (!p.smooth) continue;
+      const { a, b, r0, r } = p,
+        d = diff(b, a),
+        t = inner(d, E);
+      const q0 = (value(b.k) - value(a.k)) / 24;
+      const alpha = 0.065 * Math.sqrt(p.maximum || p.order),
+        beta = 0.02 * r0 * r0;
+      const x = Math.max(0, Math.min(1, (r / r0 - 1.5) / 0.62));
+      const weight = scale * p.smooth,
+        derivative = (-scale * 6 * x * (1 - x)) / (0.62 * r0);
+      const term = q0 * t + 0.5 * (alpha * t * t + beta * E2),
+        q = weight * (q0 + alpha * t);
+      const induced = offset(times(d, weight * alpha * t), E, weight * beta);
+      const force = offset(times(E, -q), p.u, -term * derivative);
+      if (E2) {
+        out.forces.set(a, offset(out.forces.get(a), force));
+        out.forces.set(b, offset(out.forces.get(b), force, -1));
+        p.V -= weight * term;
+        p.E -= weight * term;
+      }
+      response.charge.set(a.id, (response.charge.get(a.id) || 0) - q);
+      response.charge.set(b.id, (response.charge.get(b.id) || 0) + q);
+      response.energy -= weight * term;
+      response.moment = offset(offset(response.moment, d, weight * q0), induced);
+      response.induced = offset(response.induced, induced);
+      response.pairs.push({ id: p.id, q, force });
+    }
+    if (out.energy) {
+      out.energy.polarization = response.energy;
+      out.energy.total += response.energy;
+    }
+    out.polarization = response;
+    return out;
+  }
   function evaluate(w, blocked, parts = w.bodies, frame = w.frame) {
-    return Motion.apply(w, internal(w, blocked, parts), frame);
+    return Motion.apply(w, polarize(w, internal(w, blocked, parts)), frame);
   }
   function internal(w, blocked, parts) {
     const s = params(w),
@@ -633,7 +753,9 @@ const LiveChemistry = (() => {
         const a = atoms[i],
           b = atoms[j],
           c =
-            (!w.chem?.reaction && compactPair(a, b)) || (!s.nitrogenOxygen && kind(a, b) === 'no')
+            (!w.chem?.reaction && compactPair(a, b)) ||
+            (!s.nitrogenOxygen && kind(a, b) === 'no') ||
+            (!s.domains && kind(a, b) === 'cn')
               ? null
               : channels[kind(a, b)];
         if (blocked(a, b)) continue;
@@ -780,12 +902,12 @@ const LiveChemistry = (() => {
       b = w.bodies.find((x) => x.id === e.b);
     if (!a || !b) return;
     const p = pair(a, b, settingsFor(w, [a.id, b.id]));
-    metric(w, 'cleave', '断键 · ' + linkName(a, b) + ' · ' + why, a, {
+    metric(w, 'cleave', '断键 · ' + linkName(a, b, e.order) + ' · ' + why, a, {
       a: e.a,
       b: e.b,
       r: p.r,
       energy: p.E,
-      order: p.order,
+      order: e.order ?? p.order,
       since: e.since,
       reason: why,
     });
@@ -815,7 +937,20 @@ const LiveChemistry = (() => {
     const kept = new Set();
     for (const p of out.links)
       if (p.edge) {
-        edges.push(p.edge);
+        if (s.domains && w.chem?.reaction && p.edge.order !== p.order) {
+          if (p.edge.order !== undefined)
+            metric(
+              w,
+              'order',
+              '配位改变 · ' +
+                linkName(p.a, p.b, p.edge.order) +
+                ' → ' +
+                linkName(p.a, p.b, p.order),
+              p.a,
+              { a: p.a.id, b: p.b.id, previous: p.edge.order, order: p.order },
+            );
+          edges.push({ ...p.edge, order: p.order });
+        } else edges.push(p.edge);
         kept.add(p.edge);
       }
     for (const e of w.chem?.edges || []) {
@@ -846,8 +981,13 @@ const LiveChemistry = (() => {
         pending.push(e);
         continue;
       }
-      edges.push({ a: a.id, b: b.id, since: w.frame });
-      metric(w, 'bond', '成键 · ' + linkName(a, b), a, {
+      edges.push({
+        a: a.id,
+        b: b.id,
+        since: w.frame,
+        ...(s.domains && w.chem?.reaction ? { order: p.order } : {}),
+      });
+      metric(w, 'bond', '成键 · ' + linkName(a, b, p.order), a, {
         a: a.id,
         b: b.id,
         r: p.r,

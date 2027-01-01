@@ -23,6 +23,10 @@ const LiveControls = (() => {
   const flag = (name) => ({ type: 'checkbox', name });
   const menu = (name, choices) => ({ type: 'select', name, choices });
   const rules = {
+    polarize: number('通用键场响应', 0, 2, '×', 0.05),
+    ...Object.fromEntries(
+      D.matter.magnetic.map((k) => [k, number('磁场 ' + k.at(-1), -1e6, 1e6, 'T', 100)]),
+    ),
     electric: number('电荷作用', 0, 2, '×'),
     cross: number('跨组作用', 0, 1, '×'),
     exchange: flag('允许竞争重配'),
@@ -35,6 +39,10 @@ const LiveControls = (() => {
     damping: number('双氢耗散', 0, 0.15, 'fs⁻¹', 0.005),
   };
   const macroRules = {
+    fluid: number('液体密度', 0, 10000, 'kg/m³', 1),
+    surface: number('液面高度', -1000, 1000, 'm'),
+    bathK: number('环境温度', 1, 5000, 'K'),
+    film: number('对流换热系数', 0, 1e5, 'W/(m²·K)'),
     gravity: number('重力 −Z', -10000, 10000, 'm/s²', 0.1),
     gx: number('重力 X', -10000, 10000, 'm/s²'),
     gy: number('重力 Y', -10000, 10000, 'm/s²'),
@@ -116,16 +124,26 @@ const LiveControls = (() => {
     },
   };
   const keyOf = (o, uid) =>
-    uid ? 'p:' + uid : !o ? '' : D.charge(o) ? 'p:' + A.identity(o) : 'o:' + o.id;
+    uid ? 'p:' + uid : !o ? '' : D.matter.free(o) ? 'p:' + A.identity(o) : 'o:' + o.id;
   const nameOf = (p) => D.labels[p.k] + ' ' + p.uid;
   function resolve(w, key) {
     if (key === 'macro' && w.macro)
-      return { key, label: '宏观环境', data: w.macro, schema: macroRules };
+      return { key, label: '宏观环境', data: { ...D.macro.bath, ...w.macro }, schema: macroRules };
     if (key === 'world')
       return {
         key,
         label: '世界规则',
-        data: { cross: 0, exchange: false, fieldY: 0, fieldZ: 0, ...w.rules },
+        data: {
+          cross: 0,
+          exchange: false,
+          fieldY: 0,
+          fieldZ: 0,
+          magX: 0,
+          magY: 0,
+          magZ: 0,
+          polarize: 0,
+          ...w.rules,
+        },
         schema: rules,
       };
     const p = key.startsWith('p:') ? A.find(w, key.slice(2)) : null;
@@ -157,7 +175,19 @@ const LiveControls = (() => {
       for (const [i, a] of angles.entries())
         schema[a] = number('旋转 ' + 'XYZ'[i], -360, 360, '°', 1);
     Object.assign(schema, B.body(host) ? bodySchema(host) : specific[k]);
+    if (k === 'ion')
+      Object.assign(schema, {
+        protons: number('质子数 Z', 2, 10, '', 1),
+        neutrons: number('中子数 N', 0, 20, '', 1),
+        electrons: number('电子数', 0, 10, '', 1),
+      });
     if (B.body(host)) {
+      if (k === 'ball') {
+        data.tempK ??= 293.15;
+        data.heatCapacity ??= 900;
+        schema.tempK = number('球温', 1, 5000, 'K');
+        schema.heatCapacity = number('质量比热容', 1, 1e5, 'J/(kg·K)');
+      }
       data.massMode ??= 'manual';
       data.rho ??= host.massKg / B.volume(host);
     }
@@ -215,7 +245,7 @@ const LiveControls = (() => {
   function targets(w) {
     const all = [];
     for (const host of w.bodies) {
-      if (!D.charge(host)) all.push([keyOf(host), D.labels[host.k] + ' ' + host.id]);
+      if (!D.matter.free(host)) all.push([keyOf(host), D.labels[host.k] + ' ' + host.id]);
       for (const p of A.members(host))
         all.push([
           keyOf(host, p.uid),
@@ -352,6 +382,8 @@ const LiveControls = (() => {
         D.pneumatics.link(w, o.id)?.mode === 'adiabatic')
     )
       throw Error('含水时只支持 298.15 K 等温。请将用水量调为 0，或调整温度和工作模式。');
+    if (!D.matter.valid(o)) throw Error('请检查离子的整数核组成及电子数');
+    D.matter.neutralize(o);
     if (o.k === 'plane') w.pairs = {};
     else if (D.mobile(o)) clearTimers(w, o.id);
   }

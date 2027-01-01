@@ -21,6 +21,7 @@ function createLiveValence() {
     oo: 1.21,
     nn: 1.1,
     cc: 1.54,
+    cn: Math.sqrt(1.54 * 1.1 * 1.18),
   });
   const orbitals = (k) => (k === 'h' ? ['1s'] : ['2s', '2px', '2py', '2pz']);
   const matrix = (n) => Array.from({ length: n }, () => new Float64Array(n));

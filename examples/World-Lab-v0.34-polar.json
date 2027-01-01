@@ -1,0 +1,102 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "micro",
+  "name": "粒子与物质 · 键场诱导偶极",
+  "values": {
+    "electric": 1,
+    "cross": 0.02,
+    "exchange": "allow",
+    "strength": 1,
+    "field": 0,
+    "fieldY": 0,
+    "fieldZ": 0,
+    "gravity": 0,
+    "cooling": 0.02,
+    "damping": 0.055,
+    "steps": 40,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "c",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 1.25,
+        "vx": 0,
+        "vy": 0,
+        "vz": 0
+      }
+    },
+    {
+      "kind": "o",
+      "values": {
+        "x": 1.566,
+        "y": 0,
+        "z": 1.25,
+        "vx": 0,
+        "vy": 0,
+        "vz": 0
+      }
+    }
+  ],
+  "mode": "target",
+  "bench": {
+    "groups": [
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ],
+    "a": 1,
+    "b": 2,
+    "c": 0,
+    "gate": 0,
+    "meter": 0,
+    "values": {
+      "polarize": 1,
+      "inward": 0.024,
+      "span": 1.2,
+      "opening": 109,
+      "magX": 0,
+      "magY": 0,
+      "magZ": 0,
+      "drag": 0.085,
+      "bend": 1,
+      "depth": 1,
+      "dwell": 0.8,
+      "competition": 2.3,
+      "coupling": 0.025,
+      "hopping": 1
+    },
+    "spring": false,
+    "reactive": true,
+    "domains": true
+  },
+  "metric": "induced",
+  "axis": "field",
+  "goal": 0.02,
+  "other": 0,
+  "research": {
+    "goals": [
+      {
+        "key": "induced",
+        "op": "target",
+        "value": 0.02,
+        "tolerance": 0.0001,
+        "weight": 1
+      }
+    ],
+    "variables": [
+      {
+        "key": "field",
+        "min": 0,
+        "max": 0.25
+      }
+    ],
+    "budget": 16
+  }
+}

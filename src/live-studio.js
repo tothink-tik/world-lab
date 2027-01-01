@@ -84,6 +84,8 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
  <div id="ws-palette">${[
    'p',
    'e',
+   'neutron',
+   'ion',
    'h',
    'o',
    'c',
@@ -120,6 +122,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
          piston: '气缸',
          cell: '气室',
          plane: '平面',
+         ion: '离子',
        }[k] || D.labels[k];
      const title = {
        ball: '宏观力学 · 质量、重力、初速度',
@@ -1631,7 +1634,7 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       b.onclick = (event) => {
         const host = D.byId(now(), +b.dataset.object);
         if (event.ctrlKey || event.metaKey) return toggleSelection(host.id);
-        if (event.shiftKey && host && D.charge(host) && previewPeer(A.identity(host))) return;
+        if (event.shiftKey && host && D.matter.free(host) && previewPeer(A.identity(host))) return;
         select(+b.dataset.object);
       };
     editor.bindChips($('tree'), previewPeer);
@@ -2662,6 +2665,34 @@ function createLiveStudio({ safe, icon, tab, downloadable, goRecord }) {
       }
       if (o.k === 'p' || o.k === 'e')
         rows.push(['粒子编号', D.scale.identity(o)], ['电荷', D.charge(o) + ' e']);
+      if (D.macro.isBall(o) && w.macro?.fluid) {
+        rows.push(
+          ['浸没体积', fmt(D.macro.immersion(w.macro, o) * 100) + ' %'],
+          ['浮力', fmt(P.norm(D.macro.buoyancy(w.macro, o))) + ' N'],
+        );
+      }
+      if (D.macro.isBall(o) && o.tempK != null)
+        rows.push(['球温', fmt(o.tempK) + ' K'], ['累计吸热', fmt(o.bathHeat || 0) + ' J']);
+      if (o.k === 'ion' || o.k === 'neutron' || D.chemistry.isAtom(o)) {
+        const inv = D.matter.inventory(o),
+          shells = D.matter.levels(inv.electrons);
+        rows.push(
+          ['质子 / 中子 / 电子', [inv.protons, inv.neutrons, inv.electrons].join(' / ')],
+          ['净电荷', D.charge(o) + ' e'],
+        );
+        if (o.k !== 'neutron')
+          rows.push(['孤立态占据近似', shells.orbitals], ['K / L 层', shells.K + ' / ' + shells.L]);
+        if (o.k === 'neutron') note = '中子参与运动和有效硬球散射。未模拟核反应。';
+        if (o.k === 'ion') note = '核组成由输入确定。正离子可俘获电子，按有效质量与净电荷受力。';
+        if (w.rules.polarize && D.chemistry.isAtom(o)) {
+          const f = D.inspectChem(w).polarization;
+          if (f?.charge.has(o.id))
+            rows.push(
+              ['键场部分电荷', fmt(f.charge.get(o.id)) + ' e'],
+              ['体系诱导偶极', fmt(P.norm(f.induced)) + ' e·Å'],
+            );
+        }
+      }
       if (g?.b) {
         rows.push([
           '至 ' + D.symbols[g.b.k] + ' ' + A.identity(g.b),

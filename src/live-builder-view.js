@@ -32,11 +32,14 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   <div class="wb-body">
    <div class="wb-form">
     <div class="wb-question">
+     <div class="wl-modes" aria-label="问题解析方式"><button id="wb-free" aria-pressed="false">从空白推演</button><button id="wb-guided" aria-pressed="true">已有实验</button></div>
+     <div class="wb-row" id="wb-empty-tools" hidden><span class="wb-label">手动起步</span><button class="wb-link" id="wb-fresh-micro">空白微观页</button><button class="wb-link" id="wb-fresh-macro">空白力学页</button></div>
      <div class="wb-row"><label for="wb-prompt" class="wb-label">你想验证什么？</label><button type="button" id="wb-carry" class="wb-link" aria-pressed="false">沿用当前方案追问</button></div>
      <div class="wb-prompt-box">
       <textarea id="wb-prompt" rows="4" maxlength="1200" placeholder="写出装置、环境和目标。例如，月球落球，调整释放高度和恢复系数，首次触地时间 1.8 秒，反弹高度 0.8 米。"></textarea>
      </div>
      <div class="wj-prompt-actions"><button id="wb-generate">生成方案</button><button id="wb-auto" class="wb-accent">AI 搭建并优化</button></div>
+     <div id="wb-free-examples" class="wb-examples" hidden>${P.inventor.examples.map(([label], i) => `<button data-free="${i}">${label}</button>`).join('')}</div>
      <div class="wb-examples wj-examples">${P.examples.map(([label], i) => `<button data-prompt="${i}">${label}</button>`).join('')}</div>
      <div class="wb-examples wj-basics"><span>基础练习</span>${Q.examples.map(([label], i) => `<button data-example="${i}">${label}</button>`).join('')}</div>
      <div id="wb-mapping" role="status"></div>
@@ -54,6 +57,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
        .map(([value, k]) => `<option value="${value}">${safe(k.title)}</option>`)
        .join('')}</select>
      <div id="wb-objects" aria-label="装置清单"></div>
+     <div id="wb-wire" hidden></div>
      <div id="wb-primary" class="wb-fields"></div>
      <details id="wb-additions">
       <summary>添加器材与边界 <span id="wb-extra-count"></span></summary>
@@ -83,10 +87,12 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     </div>
     <div class="wb-stage">
      <canvas id="wb-canvas" tabindex="0" aria-label="三维装置预览，可拖动旋转和滚轮缩放"></canvas>
+     <div id="wb-live-strip" hidden></div>
      <span id="wb-empty">从左边添加器材，或创建空白实验页</span>
      <div id="wb-progress" hidden><div></div></div>
     </div>
     <div class="wb-tip" id="wb-tip"></div>
+    <section class="wl-audit" id="wb-audit" aria-label="装置校验" hidden></section>
     <div id="wb-learning" hidden></div>
     <div id="wb-study">
      <div class="wb-row wb-modes"><strong class="wb-label">条件试验</strong>
@@ -140,6 +146,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     queued = false;
   let lastMapping = null,
     viewError = '';
+  let freeMode = false;
   const quiet = () => {};
   const joint = createLiveResearch({
     rerun: (index) => publishPlan('candidate', index),
@@ -160,7 +167,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         stop(true);
         return;
       }
-      if (!askPending && draft.research) start('test');
+      if (!askPending && draft.research && freeMode === !!draft.bench) start('test');
       else generate($('prompt').value, true, true);
     },
     reset: () => {
@@ -197,7 +204,24 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     const w = tape.now,
       k = B.kinds[draft.kit];
     settings.level = tape.page.level;
-    viewport.draw(tape, null, w.bodies[0]?.id || 0, settings);
+    viewport.draw(tape, null, draft.bench?.a || w.bodies[0]?.id || 0, settings);
+    if (draft.bench) trace(w);
+    const strip = $('live-strip');
+    strip.hidden = !draft.bench || !tape.measured || !job;
+    if (!strip.hidden) {
+      strip.replaceChildren(
+        ...Object.values(tape.measured)
+          .slice(0, 3)
+          .map(({ name, value, unit }) => {
+            const span = document.createElement('span');
+            span.textContent = name.replace(/末帧|末位置|已成键|当前连续/, '') + '  ';
+            const b = document.createElement('b');
+            b.textContent = value === null ? '待测' : Number(value.toPrecision(5)) + ' ' + unit;
+            span.appendChild(b);
+            return span;
+          }),
+      );
+    }
     set('clock-label', w.frame + ' 步 · ' + number(w.frame * k.dt) + ' ' + k.unit);
     $('empty').hidden = !!w.bodies.length;
   }
@@ -315,7 +339,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       select(
         'metric',
         '观测量',
-        Object.entries(k.read)
+        Object.entries(B.readouts(draft))
           .map(([id, item]) => option(id, item.name))
           .join(''),
       ) +
@@ -346,6 +370,261 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       const [lo, hi] = B.span(draft);
       set('bound', '当前 ' + input + '，搜索 ' + number(lo) + ' – ' + number(hi) + ' ' + f.unit);
     } else set('bound', 'A 组 ' + input + '，其他初始条件相同');
+  }
+  function mode(on) {
+    freeMode = on;
+    const followOn = $('carry').getAttribute('aria-pressed') === 'true';
+    $('free').setAttribute('aria-pressed', String(on));
+    $('guided').setAttribute('aria-pressed', String(!on));
+    $('empty-tools').hidden = !on || followOn;
+    for (const b of all('.wb-examples'))
+      b.hidden = followOn || (b === $('free-examples') ? !on : on);
+    if (!followOn)
+      $('prompt').placeholder = on
+        ? '说出对象、环境、可调范围和观测目标。也可以每行写一件器材及三维坐标。'
+        : '描述问题，选择已有实验作为起点。';
+  }
+  $('fresh-micro').onclick = () => {
+    load(B.initial('micro'));
+    mode(true);
+  };
+  $('fresh-macro').onclick = () => {
+    load(B.initial('blank'));
+    mode(true);
+  };
+  $('free').onclick = () => {
+    if (job) stop(true);
+    if (!freeMode) {
+      follow(false);
+      mode(true);
+      if (!draft.bench && !B.bench.kinds.has(draft.kit)) load(B.initial('micro'));
+      $('prompt').value = '';
+      $('prompt').oninput();
+      message('自由搭建已开启，可输入问题或点选一条示例问题');
+    }
+    $('prompt').focus();
+  };
+  $('guided').onclick = () => {
+    if (job) stop(true);
+    follow(false);
+    mode(false);
+    $('prompt').value = '';
+    $('prompt').oninput();
+    message('输入新问题或选择已有实验');
+  };
+  function wiring() {
+    const panel = $('wire'),
+      b = draft.bench;
+    panel.hidden = !B.bench.kinds.has(draft.kit);
+    if (panel.hidden) return;
+    const list = B.bench.objects(draft);
+    const mobile = (o) => B.bench.eligible(draft, o.k);
+    if (!b) {
+      panel.innerHTML =
+        '<button type="button" class="wb-secondary" id="wb-bind">绑定对象与观测量</button>';
+      $('bind').disabled = !list.some(mobile);
+      $('bind').onclick = () => {
+        try {
+          load(B.instrument(draft));
+        } catch (e) {
+          message(e.message, true);
+        }
+      };
+      return;
+    }
+    const opened = panel.querySelector('details')?.open;
+    const macro = draft.kit === 'blank';
+    let slots = '';
+    for (const [key, name] of Object.entries(B.bench.slots)) {
+      const device = key === 'gate' ? 'timer' : key === 'meter' ? 'meter' : null;
+      if (!macro && device) continue;
+      const options = list.filter((o) => (device ? o.k === device : mobile(o)));
+      if (device && !options.length && !b[key]) continue;
+      slots +=
+        '<label class="wb-f"><span>' +
+        name +
+        '</span><select data-slot="' +
+        key +
+        '">' +
+        option(0, '未连接') +
+        options.map((o) => option(o.id, '#' + o.id + ' ' + D.labels[o.k])).join('') +
+        '</select></label>';
+    }
+    const toggle = (key, title) =>
+      '<label class="wl-switch"><input type="checkbox" data-flag="' +
+      key +
+      '" ' +
+      (b[key] ? 'checked' : '') +
+      '>' +
+      title +
+      '</label>';
+    const fields = Object.entries(B.bench.controls(draft))
+      .map(
+        ([key, f]) =>
+          '<label class="wb-f"><span>' +
+          safe(f.name) +
+          ' <small>' +
+          safe(f.unit) +
+          '</small></span><input type="number" step="any" data-env="' +
+          key.slice(6) +
+          '" min="' +
+          f.min +
+          '" max="' +
+          f.max +
+          '" value="' +
+          b.values[key.slice(6)] +
+          '"></label>',
+      )
+      .join('');
+    panel.innerHTML =
+      '<div class="wb-fields wl-slots">' +
+      slots +
+      '</div>' +
+      (macro
+        ? toggle('spring', 'A、B 间连接弹簧') + (b.spring ? toggle('anchor', '固定端 B') : '')
+        : list.filter((o) => mobile(o)).length > 1
+          ? toggle('reactive', '连续多体作用') + toggle('domains', '电子域角势')
+          : '') +
+      (b.groups.length
+        ? '<div class="wl-groups">发射组 ' +
+          b.groups.map((g) => g.join('+')).join(' / ') +
+          ' <button id="wb-ungroup" class="wb-link">转为逐粒子初值</button></div>'
+        : '') +
+      '<details ' +
+      (opened ? 'open' : '') +
+      '><summary>' +
+      (macro ? '液体、热浴与连接' : '磁场、成键与入射参数') +
+      '</summary><div class="wb-fields">' +
+      fields +
+      '</div></details>';
+    for (const s of panel.querySelectorAll('[data-slot]')) s.value = b[s.dataset.slot];
+    if ($('ungroup'))
+      $('ungroup').onclick = () => {
+        try {
+          const world = B.build(draft).edits[0].state;
+          const p = structuredClone(draft);
+          for (const id of b.groups.flat()) {
+            const values = p.parts[id - 1].values,
+              o = D.byId(world, id);
+            for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz']) values[k] = o[k];
+          }
+          p.bench.groups = [];
+          delete p.research;
+          p.mode = 'compare';
+          load(p);
+          message('保留当前坐标与初速度，移除整组变量后可逐粒子调整');
+        } catch (e) {
+          message(e.message, true);
+        }
+      };
+  }
+  $('wire').addEventListener('change', (e) => {
+    const t = e.target,
+      d = t.dataset,
+      b = draft.bench;
+    if (!b) return;
+    if (d.slot) b[d.slot] = Number(t.value);
+    else if (d.flag) {
+      b[d.flag] = t.checked;
+      if (!b.spring || !b.anchor) delete b.anchor;
+      if (
+        draft.research?.variables.some(
+          (v) => v.key.startsWith('bench.') && !Object.hasOwn(B.bench.controls(draft), v.key),
+        )
+      ) {
+        delete draft.research;
+        draft.mode = 'compare';
+        message('控制项改变，已取消不适用的搜索范围');
+      }
+    } else return;
+    if (!B.selected(draft)) {
+      delete draft.research;
+      draft.mode = 'compare';
+      draft = B.choice(draft, draft.kit === 'blank' ? 'posz' : 'speed');
+    }
+    wiring();
+    study();
+    invalidate(true);
+  });
+  $('wire').addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.env && draft.bench) {
+      draft.bench.values[t.dataset.env] = t.valueAsNumber;
+      invalidate(true);
+    }
+  });
+  function trace(w) {
+    if (!$('live-data')) return;
+    const inv = D.matter.ledger(w),
+      a = D.byId(w, draft.bench.a);
+    const first = w.macro
+      ? a
+        ? 'A' +
+          a.id +
+          ' · Z ' +
+          number(a.z) +
+          ' m · ' +
+          number(Math.hypot(a.vx, a.vy, a.vz)) +
+          ' m/s'
+        : '等待主对象'
+      : inv.protons +
+        ' p⁺ · ' +
+        inv.neutrons +
+        ' n⁰ · ' +
+        inv.electrons +
+        ' e⁻ · 净电荷 ' +
+        inv.charge +
+        ' e';
+    const next = w.macro
+      ? (D.byId(w, draft.bench.meter)?.reading ?? null)
+      : w.bodies.filter((o) => o.k === 'm').length + (w.chem?.edges.length || 0);
+    set(
+      'live-data',
+      first + (next == null ? '' : w.macro ? ' · 表读数 ' + number(next) : ' · ' + next + ' 条键'),
+    );
+  }
+  function audit(w, error = null, result = null) {
+    const target = $('audit');
+    target.hidden = !draft.bench;
+    if (target.hidden) return;
+    if (error) {
+      target.innerHTML = '<span class="wb-alert">装置未通过 · ' + safe(error) + '</span>';
+      return;
+    }
+    const r = (result?.alternative || result?.base)?.audit || B.bench.audit(draft, w);
+    const detail = [...r.checks, ...r.errors, ...r.warnings, r.failure].filter(Boolean);
+    for (const check of r.analytic || [])
+      detail.push(
+        check.method +
+          ' · 解析值 ' +
+          number(check.expected) +
+          '，模拟值 ' +
+          number(check.actual) +
+          '，误差 ' +
+          number(check.error),
+      );
+    if (r.checkedFrames)
+      detail.push(
+        w.macro
+          ? '逐步受力核对，最大残差 ' + number(r.peakForceError) + ' N'
+          : '逐步检查质子、中子、电子总数与净电荷',
+      );
+    const status = r.failure
+      ? '运行校验未通过'
+      : r.checkedFrames
+        ? '已检查 ' + r.checkedFrames + ' 步'
+        : r.warnings.length
+          ? '装置有提示'
+          : '装置校验通过';
+    target.innerHTML =
+      '<details ' +
+      (r.failure || r.warnings.length ? 'open' : '') +
+      '><summary><b>' +
+      status +
+      '</b> <span id="wb-live-data"></span></summary><div>' +
+      detail.map((v) => '<span>' + safe(v) + '</span>').join('') +
+      '</div></details>';
+    trace(w);
   }
   function editor() {
     const k = B.kinds[draft.kit],
@@ -379,12 +658,17 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     $('additions').open = !!draft.parts.length || ['blank', 'micro'].includes(draft.kit);
     set(
       'tip',
-      draft.source
-        ? '已取本页第 0 步的器材和连接。可更换环境、追加器材，建页后能移动所有对象。'
-        : k.note,
+      draft.bench
+        ? k.macro
+          ? '模拟时钟以秒计。仪表只接受指定物体，球体液浴采用水平液面近似。'
+          : '模拟时钟以飞秒计。粒子使用有效质量，核组成为输入，多体力场只覆盖 H、C、N、O。'
+        : draft.source
+          ? '已取本页第 0 步的器材和连接。可更换环境、追加器材，建页后能移动所有对象。'
+          : k.note,
     );
     stationState();
     parts();
+    wiring();
     study();
   }
   function mapping(data) {
@@ -419,7 +703,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
             ' 项观测。'
           : '') +
         (data.assumptions || []).join('。') +
-        (data.route?.source === '沿用当前实验' ? '' : ' 其余参数采用装置初值。');
+        (data.route?.source === '沿用当前实验' || data.plan.bench ? '' : ' 其余参数采用装置初值。');
       out.append(div);
     }
     for (const note of data.notes) {
@@ -481,6 +765,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     if ($('goal') && !Number.isFinite($('goal').valueAsNumber)) $('test').disabled = true;
   }
   function stop(notice = false) {
+    $('live-strip').hidden = true;
     version++;
     joint.cancelRequest();
     joint.progress(null);
@@ -508,6 +793,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     try {
       const p = B.build(draft);
       current = new N.Tape(p);
+      audit(current.now);
       const items = B.inventory(current.now);
       $('objects').innerHTML = items.length
         ? items.map(({ title, count }) => `<span>${safe(title)} <b>× ${count}</b></span>`).join('')
@@ -528,6 +814,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       }
     } catch (err) {
       viewError = err.message;
+      audit(null, err.message);
       current = null;
       $('canvas').hidden = true;
       $('empty').hidden = false;
@@ -563,6 +850,8 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     follow(false);
     mapping(data);
     draft = structuredClone(plan);
+    if (draft.bench) mode(true);
+    else if (!B.bench.kinds.has(draft.kit)) mode(false);
     if (!data) $('prompt').value = '';
     editor();
     invalidate(true, true);
@@ -579,6 +868,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     $('ask-model').disabled = on;
     $('provider').hidden = on;
     for (const b of all('.wb-examples')) b.hidden = on;
+    mode(freeMode);
   }
   $('carry').onclick = () => {
     const on = $('carry').getAttribute('aria-pressed') !== 'true';
@@ -602,8 +892,9 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         /(?:地球.*月球|月球.*地球)/.test(text) &&
         /谁先|哪.*更快|比较|对比|差异|对照|先落地/.test(text) &&
         !/优化|目标|至少|不超过/.test(text);
-      const result =
-        $('carry').getAttribute('aria-pressed') === 'true'
+      const result = freeMode
+        ? P.inventor.plan(text, $('carry').getAttribute('aria-pressed') === 'true' ? draft : null)
+        : $('carry').getAttribute('aria-pressed') === 'true'
           ? P.plan(text, draft)
           : compareWorlds
             ? Q.parse(text, null, true)
@@ -660,6 +951,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   }
   function result(data) {
     computation = data;
+    if (draft.bench) audit(current?.now, null, data);
     const a = data.base,
       b = data.alternative,
       m = B.selected(draft),
@@ -770,11 +1062,13 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       const adaptive = isTest && !!plan.research;
       const work = isTest
         ? adaptive
-          ? S.optimize(plan, (t) => {
+          ? S.optimize(plan, (t, readings) => {
+              t.measured = readings;
               current = t;
             })
           : B.explore(plan)
-        : B.trial(plan, (t) => {
+        : B.trial(plan, (t, readings) => {
+            t.measured = readings;
             current = t;
           });
       clearResult();
@@ -822,7 +1116,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
             message(
               adaptive
                 ? step.value.verified
-                  ? '已复算，' +
+                  ? (step.value.feasible ? '已复算 · 目标达标。' : '已复算 · 仍有目标未达。') +
                     (step.value.next ? '当前显示 B 组。' : '当前显示原始条件。') +
                     '建页从初态开始'
                   : '缺少可用读数，请检查目标或观察步数'
@@ -979,6 +1273,12 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         $('prompt').value = Q.examples[d.example][1];
         generate($('prompt').value);
       }
+      if (d.free != null) {
+        follow(false);
+        mode(true);
+        $('prompt').value = P.inventor.examples[d.free][1];
+        generate($('prompt').value, true);
+      }
       if (d.station) {
         Object.assign(draft.values, B.environments(draft)[d.station][1]);
         if (draft.axis === 'cycle' && draft.values.wave === 'constant')
@@ -1012,7 +1312,25 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
               (_, i) => 'part.' + (+i > +d.remove ? +i - 1 : i) + '.',
             );
         }
+        if (draft.bench) {
+          const index = (draft.source?.world.next || 1) + Number(d.remove),
+            b = draft.bench;
+          for (const key of Object.keys(B.bench.slots))
+            b[key] = b[key] === index ? 0 : b[key] > index ? b[key] - 1 : b[key];
+          for (const item of draft.parts)
+            if (item.kind === 'meter' && item.values.subject >= index)
+              item.values.subject = item.values.subject === index ? 0 : item.values.subject - 1;
+          if (b.groups.flat().includes(index)) {
+            b.groups = [];
+            delete draft.research;
+            draft.mode = 'compare';
+          } else b.groups = b.groups.map((g) => g.map((id) => (id > index ? id - 1 : id)));
+        }
         draft.parts.splice(+d.remove, 1);
+        if (draft.bench) {
+          wiring();
+          study();
+        }
         if (draft.research) joint.render();
         parts();
         invalidate(true);
@@ -1022,6 +1340,7 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         const o = structuredClone(draft.parts[+d.copy]);
         o.values.x += 1;
         draft.parts.push(o);
+        wiring();
         if (draft.research) joint.render();
         parts(draft.parts.length - 1);
         invalidate(true);
@@ -1033,7 +1352,8 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
   $('kit').onchange = () => load(B.initial($('kit').value));
   $('capture').onclick = () => {
     try {
-      load(B.capture(context().page));
+      const snapshot = B.capture(context().page);
+      load(freeMode ? B.instrument(snapshot) : snapshot);
       message('已复制第 0 步的初态，未带入后续轨迹');
     } catch (e) {
       message(e.message, true);
@@ -1058,6 +1378,17 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       part.values.x = side * (1 + Math.floor(draft.parts.length / 2)) * 0.9;
     }
     draft.parts.push(part);
+    if (draft.bench) {
+      const b = draft.bench,
+        id = (draft.source?.world.next || 1) + draft.parts.length - 1;
+      if (B.bench.eligible(draft, kind)) {
+        const key = ['a', 'b', 'c'].find((k) => !b[k]);
+        if (key) b[key] = id;
+      }
+      if (kind === 'timer' && !b.gate) b.gate = id;
+      if (kind === 'meter' && !b.meter) b.meter = id;
+    }
+    wiring();
     if (draft.research) joint.render();
     parts(draft.parts.length - 1);
     invalidate(true);
@@ -1101,6 +1432,11 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
         cycle: (d.wave?.ticks || 120) / 10,
       });
     } else if (src) {
+      if (p.bench) {
+        const source = { ...src, ...(k.macro ? {} : w.chem?.reaction) };
+        for (const key of Object.keys(p.bench.values))
+          if (Object.hasOwn(source, key)) p.bench.values[key] = source[key];
+      }
       for (const key of Object.keys(k.env))
         if (Object.hasOwn(src, key))
           p.values[key] = key === 'exchange' ? (src.exchange ? 'allow' : 'block') : src[key];
@@ -1229,7 +1565,12 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.showModal();
     const source = context().setup;
     try {
-      if (entry === 'ai' || entry === 'research') {
+      if (entry === 'free') {
+        mode(true);
+        $('prompt').value = P.inventor.examples[0][1];
+        generate($('prompt').value, true);
+      } else if (entry === 'ai' || entry === 'research') {
+        mode(false);
         $('prompt').value = P.examples[0][1];
         generate($('prompt').value, true);
       } else if (entry === 'moon') {

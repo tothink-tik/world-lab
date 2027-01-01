@@ -111,14 +111,24 @@ const LiveSearch = (() => {
     // Numeric fields on user-added parts are also addressable. No arbitrary key paths.
     plan.parts.forEach(({ kind }, i) => {
       for (const [field, f] of Object.entries(B.partSchema(plan, kind))) {
-        if (!f.options && !['subject', 'every'].includes(field))
+        if (
+          !f.options &&
+          !['subject', 'every', 'protons', 'neutrons', 'electrons'].includes(field) &&
+          (!plan.bench || !['meter', 'timer', 'probe', 'screen'].includes(kind))
+        )
           result['part.' + i + '.' + field] = { ...f, name: '器材 ' + (i + 1) + ' · ' + f.name };
       }
     });
     // A captured page is a copy of frame zero. Its body IDs are stable, unlike insertion order.
-    if (plan.kit === 'blank' && plan.source)
+    if (plan.bench) Object.assign(result, B.bench.controls(plan));
+    if ((plan.kit === 'blank' || plan.bench) && plan.source)
       for (const o of plan.source.world.bodies) {
-        if (!['ball', 'box', 'wheel', 'plane', 'board', 'timer'].includes(o.k)) continue;
+        if (
+          !['ball', 'box', 'wheel', 'plane', 'board', 'timer'].includes(o.k) &&
+          !(plan.bench && B.bench.eligible(plan, o.k))
+        )
+          continue;
+        if (plan.bench && o.k === 'timer') continue;
         for (const [field, f] of Object.entries(B.partSchema(plan, o.k))) {
           if (f.options || !finite(o[field]) || o[field] < f.min || o[field] > f.max) continue;
           if (
@@ -135,6 +145,7 @@ const LiveSearch = (() => {
     return result;
   }
   function value(plan, key) {
+    if (key.startsWith('bench.')) return plan.bench.values[key.slice(6)];
     if (key.startsWith('body.')) {
       const [, id, field] = key.split('.');
       return plan.source?.world.bodies.find((o) => o.id === +id)?.[field];
@@ -144,6 +155,10 @@ const LiveSearch = (() => {
     return plan.parts[i]?.values[field];
   }
   function assign(plan, key, x) {
+    if (key.startsWith('bench.')) {
+      plan.bench.values[key.slice(6)] = x;
+      return;
+    }
     if (key.startsWith('body.')) {
       const [, id, field] = key.split('.');
       plan.source.world.bodies.find((o) => o.id === +id)[field] = x;
@@ -172,15 +187,21 @@ const LiveSearch = (() => {
     const [lo, hi] = span || [v - radius, v + radius];
     return { key, min: Math.max(f.min, Math.min(v, lo)), max: Math.min(f.max, Math.max(v, hi)) };
   }
-  function goal(plan, key, op = 'target', target = B.kinds[plan.kit].read[key]?.goal) {
-    return { key, op, value: target, tolerance: tolerance[key] || 0.03, weight: 1 };
+  function goal(plan, key, op = 'target', target = B.readouts(plan)[key]?.goal) {
+    return {
+      key,
+      op,
+      value: target,
+      tolerance: B.readouts(plan)[key]?.tol || tolerance[key] || 0.03,
+      weight: 1,
+    };
   }
   function defaults(plan, locked = []) {
     const axis = B.selected(plan);
     if (!axis) throw Error('请先搭好带观测量的装置');
     const f = controls(plan);
     let keys = preferences[plan.kit] || [axis.axis, ...B.axes(plan)];
-    if (plan.kit === 'blank') {
+    if (plan.kit === 'blank' || plan.bench) {
       keys = Object.keys(f).filter((k) => /^(part|body)\.\d+\.(vx|vz)$/.test(k));
       if (!keys.length) keys = B.axes(plan);
     }
@@ -201,8 +222,7 @@ const LiveSearch = (() => {
     p.metric = first.key;
     p.mode = ['max', 'min'].includes(first.op) ? first.op : 'target';
     p.goal = first.value;
-    p.axis =
-      variables.find((v) => B.axes(p).includes(v.key))?.key || B.kinds[p.kit].read[p.metric]?.axis;
+    p.axis = variables.find((v) => B.axes(p).includes(v.key))?.key || B.readouts(p)[p.metric]?.axis;
     p.other = p.values[p.axis];
     return p;
   }
@@ -245,7 +265,7 @@ const LiveSearch = (() => {
       if (key === 'cycle' && [min, max].some((n) => Math.abs(n * 10 - Math.round(n * 10)) > 1e-8))
         throw Error('周期上下限需精确到 0.1 fs');
     }
-    const read = B.kinds[plan.kit].read,
+    const read = B.readouts(plan),
       byKey = new Map();
     for (const g of s.goals) {
       shape(g, ['key', 'op', 'value', 'tolerance', 'weight']);
@@ -352,7 +372,7 @@ const LiveSearch = (() => {
     return 0;
   }
   function describe(p, r) {
-    const m = B.kinds[p.kit].read,
+    const m = B.readouts(p),
       s = assess(p.research.goals, r.readings);
     return (
       '第 ' +
@@ -698,6 +718,15 @@ const LiveSearch = (() => {
         ...new Set([failure, ...report.checks.map((c) => c.reason)].filter(Boolean)),
       ];
       const record = {
+        ...(r?.audit
+          ? {
+              audit: {
+                valid: r.audit.runtime === 'checked',
+                frames: r.audit.checkedFrames,
+                analytic: r.audit.analytic,
+              },
+            }
+          : {}),
         index: i,
         phase,
         params,

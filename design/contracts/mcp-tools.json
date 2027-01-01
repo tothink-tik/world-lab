@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "world_optimize",
-      "description": "用 question、kit 或 presetJson 之一构建联合实验。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。",
+      "description": "用 question、kit 或 presetJson 之一构建联合实验。问题以“从空白开始”开头可逐件装配，notes 给出装置核对与适用的解析检查。action 默认 draft，optimize 在模拟中学习并联合调整 1–5 个 variables，核对 1–5 个 goals。预算 8–96 组，候选要从第 0 步复算。读数向量按 observables 排列，缺失为 null。verified 表示时序复现，feasible 表示满足要求。不会访问外网或写入实验页。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -828,7 +828,7 @@
               "additionalProperties": false
             },
             "minItems": 0,
-            "maxItems": 12
+            "maxItems": 64
           },
           "metric": {
             "type": "string"
@@ -913,7 +913,7 @@
                     "additionalProperties": false
                   },
                   "minItems": 0,
-                  "maxItems": 12
+                  "maxItems": 40
                 }
               },
               "required": [
@@ -15691,6 +15691,16 @@
                       "type": "number",
                       "minimum": 1e-9,
                       "maximum": 1000000000
+                    },
+                    "tempK": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "heatCapacity": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -15707,6 +15717,26 @@
               "environment": {
                 "type": "object",
                 "properties": {
+                  "fluid": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "surface": {
+                    "type": "number",
+                    "minimum": -1000,
+                    "maximum": 1000
+                  },
+                  "bathK": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "film": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
                   "gravity": {
                     "type": "number",
                     "minimum": -10000,
@@ -16636,6 +16666,9 @@
                         "kinetic",
                         "rotational",
                         "energy",
+                        "buoyancy",
+                        "sphereK",
+                        "bathHeat",
                         "load",
                         "extension",
                         "rate",
@@ -18482,6 +18515,16 @@
                 "type": "number",
                 "minimum": 1e-9,
                 "maximum": 1000000000
+              },
+              "tempK": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "heatCapacity": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 100000
               }
             },
             "required": [
@@ -18572,6 +18615,26 @@
           "environment": {
             "type": "object",
             "properties": {
+              "fluid": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "surface": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "bathK": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "film": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
               "gravity": {
                 "type": "number",
                 "minimum": -10000,
@@ -19729,6 +19792,16 @@
                   "type": "number",
                   "minimum": 1e-9,
                   "maximum": 1000000000
+                },
+                "tempK": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 5000
+                },
+                "heatCapacity": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100000
                 }
               },
               "required": [
@@ -19745,6 +19818,26 @@
           "environment": {
             "type": "object",
             "properties": {
+              "fluid": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "surface": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "bathK": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "film": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100000
+              },
               "gravity": {
                 "type": "number",
                 "minimum": -10000,
@@ -20674,6 +20767,9 @@
                     "kinetic",
                     "rotational",
                     "energy",
+                    "buoyancy",
+                    "sphereK",
+                    "bathHeat",
                     "load",
                     "extension",
                     "rate",
@@ -23131,6 +23227,16 @@
                       "type": "number",
                       "minimum": 1e-9,
                       "maximum": 1000000000
+                    },
+                    "tempK": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 5000
+                    },
+                    "heatCapacity": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 100000
                     }
                   },
                   "required": [
@@ -23147,6 +23253,26 @@
               "environment": {
                 "type": "object",
                 "properties": {
+                  "fluid": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "surface": {
+                    "type": "number",
+                    "minimum": -1000,
+                    "maximum": 1000
+                  },
+                  "bathK": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "film": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
                   "gravity": {
                     "type": "number",
                     "minimum": -10000,
@@ -24076,6 +24202,9 @@
                         "kinetic",
                         "rotational",
                         "energy",
+                        "buoyancy",
+                        "sphereK",
+                        "bathHeat",
                         "load",
                         "extension",
                         "rate",
@@ -25328,6 +25457,26 @@
           "rules": {
             "type": "object",
             "properties": {
+              "polarize": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "magX": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "magY": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "magZ": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
               "electric": {
                 "type": "number",
                 "minimum": 0,

@@ -7,6 +7,8 @@ function createSpaceCanvas(canvas, api) {
     tau = 2 * Math.PI;
   const colors = {
     p: '#ff8057',
+    neutron: '#c9def0',
+    ion: '#e2a1ff',
     e: '#54cdff',
     h: '#76eadd',
     o: '#ff846e',
@@ -168,6 +170,8 @@ function createSpaceCanvas(canvas, api) {
         ? '#22598d'
         : {
             p: '#9e3627',
+            neutron: '#465970',
+            ion: '#873bbe',
             e: '#0a5ca9',
             h: '#147c82',
             o: '#a93732',
@@ -223,6 +227,94 @@ function createSpaceCanvas(canvas, api) {
     const p = proj(V(0, 0, 0));
     ring(p, 6, '#d6e9ed', 0.65);
     dot(p, 1.5, '#efffff');
+  }
+  function bathSurface(w, labels) {
+    const r = w.macro;
+    if (!r?.fluid) return;
+    const z = r.surface ?? 0,
+      c = V(cam.center.x, cam.center.y, z),
+      n = V(0, 0, 1);
+    const forwardFlat = P.cross(n, right);
+    const span = Math.max(0.15, Math.min(60, (W * 0.62) / S)),
+      depth = span * 0.55;
+    const point = (i, j) => offset(offset(c, right, i * span), forwardFlat, j * depth);
+    const rim = [point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)].map(proj);
+    polygon(rim, '#378ebc', 0.18);
+    for (let i = -5; i <= 5; i++) {
+      seg(point(i / 5, -1), point(i / 5, 1), '#65deed', 1, 0.23);
+      seg(point(-1, i / 5), point(1, i / 5), '#65deed', 1, 0.3);
+    }
+    seg(point(-1, 0), point(1, 0), '#5acdec', 1.25, 0.68, [4, 5]);
+    for (const o of w.bodies.filter(D.macro.isBall)) {
+      const sq = o.radius ** 2 - (o.z - z) ** 2;
+      if (sq <= 0) continue;
+      const ringPoints = [];
+      for (let j = 0; j <= 48; j++) {
+        const t = (tau * j) / 48;
+        ringPoints.push(
+          proj(V(o.x + Math.sqrt(sq) * Math.cos(t), o.y + Math.sqrt(sq) * Math.sin(t), z)),
+        );
+      }
+      line(ringPoints, '#94f9fa', 1.5, 0.93);
+    }
+    if (labels)
+      text(
+        '液面 ' +
+          Number(z.toPrecision(5)) +
+          ' m   ·   ' +
+          Number(r.fluid.toPrecision(5)) +
+          ' kg/m³',
+        { x: 13, y: 17 },
+        '#a2e9ff',
+        11,
+        'left',
+        true,
+      );
+  }
+  function fieldDirections(w, labels) {
+    if (!labels || w.macro || (!w.rules.polarize && !D.matter.magnetic.some((k) => w.rules[k])))
+      return;
+    const r = w.rules;
+    let row = 0;
+    for (const [name, v, tint, u] of [
+      ['B', V(r.magX || 0, r.magY || 0, r.magZ || 0), '#9ab9ff', 'T'],
+      ['E', V(r.field, r.fieldY || 0, r.fieldZ || 0), '#ffd485', 'V/Å'],
+    ]) {
+      if (!norm(v)) continue;
+      const n = unit(v);
+      text(
+        name + '  ' + Number(norm(v).toPrecision(5)) + ' ' + u,
+        { x: 13, y: 17 + row++ * 17 },
+        tint,
+        11,
+        'left',
+        true,
+      );
+      const dir = P.cross(n, Math.abs(n.z) < 0.8 ? V(0, 0, 1) : V(0, 1, 0));
+      const side = unit(dir),
+        up = P.cross(n, side),
+        gap = Math.min(4, Math.max(0.1, 58 / S));
+      const arrow = times(n, 0.16 * gap);
+      for (let j = -2; j <= 2; j++)
+        for (let k = -1; k <= 1; k++) {
+          if (!j && !k) continue;
+          const mid = offset(offset(cam.center, side, j * gap * 1.6), up, k * gap * 1.6);
+          const head = proj(offset(mid, arrow)),
+            tail = proj(offset(mid, arrow, -1));
+          const len = Math.hypot(head.x - tail.x, head.y - tail.y);
+          if (len < 3) continue;
+          const end = offset2(head, tail, 4),
+            dx = (head.y - end.y) * 0.58,
+            dy = (end.x - head.x) * 0.58;
+          line([tail, head], tint, 1, 0.39);
+          line(
+            [{ x: end.x + dx, y: end.y + dy }, head, { x: end.x - dx, y: end.y - dy }],
+            tint,
+            1.25,
+            0.62,
+          );
+        }
+    }
   }
   function board(o, sel) {
     const {
@@ -533,6 +625,8 @@ function createSpaceCanvas(canvas, api) {
         ({
           e: 0.118,
           p: 0.205,
+          neutron: 0.205,
+          ion: 0.32,
           h: 0.215,
           c: 0.305,
           n: 0.29,
@@ -650,6 +744,10 @@ function createSpaceCanvas(canvas, api) {
         const visible = inner(marker, forward) < 0 ? marker : times(marker, -1);
         const dot = proj(offset(o, visible, o.radius * 0.94));
         ring(dot, Math.max(1.6, r * 0.15), '#492a08', 0.95, 2);
+      }
+      if (o.k === 'ion' || o.k === 'neutron') {
+        if (sel && !o.pin) velocityArrow(o, D.vel(o), r);
+        text(D.matter.label(o), p, '#241f45', Math.max(10, r * 0.83), 'center', true);
       }
       if (D.chemistry.isAtom(o))
         text(
@@ -1536,6 +1634,8 @@ function createSpaceCanvas(canvas, api) {
     items = [];
     gizmos = [];
     floor(opt);
+    bathSurface(w, opt.labels);
+    fieldDirections(w, opt.labels);
     const order = w.bodies.slice().sort((a, b) => proj(b).d - proj(a).d);
     for (const o of order) {
       if (!D.mobile(o)) continue;

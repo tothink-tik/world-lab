@@ -4,6 +4,35 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
+## 从空白实验接入 · v0.34
+
+`world_optimize` 及 `world_setup` 都能读取空白装置。用「从空白开始」开头，或提交搭建器导出的 `presetJson`。先以 `draft` 检查器材、单位、可调范围和观测，再以 `optimize` 执行。下面是 `world_optimize` 的参数。
+
+```json
+{
+  "question": "从空白开始，电子初速 (0.6,0,0.08) Å/fs，磁场 Z 10000 到 120000 T，观察 8 fs，目标末位置 Y 2.5 Å，最多 16 组。",
+  "action": "optimize"
+}
+```
+
+返回的 `presetJson` 是原始条件，`alternativeJson` 是复算后的候选条件。可以把非空候选交给 `world_setup` 并指定 `action: "trial"` 单独重算。试次读数向量按 `observables` 的顺序排列。装置说明、物理上界和可用的解析式检查见 `notes`。解析失败时保留现有页面，目标缺测时没有有效候选。
+
+通过浏览器的 **从空白推演 → 连接语言模型 → 导出请求** 可取得仅含空白器材的目录和当前问题。模型可用 `kit: "micro"` 或 `kit: "blank"`，逐项填写 `parts`，并提供 `bench`。以下是有效的微观提案。
+
+```json
+{
+  "kit": "micro",
+  "settings": {"steps": 80},
+  "parts": [{"kind": "e", "values": {"vx": 0.6, "vz": 0.08}}],
+  "bench": {"a": 1, "values": {"magZ": 65000}},
+  "variables": [{"key": "bench.magZ", "min": 10000, "max": 120000}],
+  "goals": [{"key": "posy", "op": "target", "value": 2.5, "tolerance": 0.02}],
+  "budget": 16
+}
+```
+
+对象编号 `a`、`b`、`c`、`gate`、`meter` 从 1 开始，器材变量 `part.0.vx` 使用从 0 开始的数组下标。自动优化不会移动门或表来追求达标。微观角度为 B–A–C。宏观仪表的 `subject` 应与 A 相同。连接弹簧使用 `spring: true`，固定 B 端可追加 `anchor: true`。外部提案仅接受白名单数字和选项，不接受执行脚本与回放轨迹。复验见[空白实验手册](../docs/lab-0.34.md)。
+
 ## 1. 共用契约
 
 | 操作 | HTTP | MCP 工具 | 请求与返回 |

@@ -55,9 +55,51 @@ const LivePlanProvider = (() => {
     }
     return { kit, environments, parts };
   }
-  function messages(question) {
+  function blankCatalog() {
+    const result = {};
+    for (const key of ['blank', 'micro']) {
+      const p = B.instrument(B.initial(key)),
+        k = B.kinds[key];
+      result[key] = {
+        dt: k.dt,
+        unit: k.unit,
+        settings: compact(k.env),
+        physics: compact(B.bench.fields(p)),
+        sensors: Object.fromEntries(
+          Object.entries(B.readouts(p)).map(([key, g]) => [key, [g.name, g.unit]]),
+        ),
+        parts: Object.fromEntries(
+          B.allowed(p)
+            .filter(
+              (kind) =>
+                key === 'micro' ||
+                ['plane', 'board', 'ball', 'box', 'wheel', 'timer', 'probe', 'meter'].includes(
+                  kind,
+                ),
+            )
+            .map((kind) => [kind, compact(B.partSchema(p, kind))]),
+        ),
+      };
+    }
+    return result;
+  }
+  function messages(question, free = false) {
     if (typeof question !== 'string' || !question.trim() || question.length > 1200)
       throw Error('请先填写实验问题');
+    if (free)
+      return [
+        {
+          role: 'system',
+          content: [
+            '根据问题独立组装物理或化学实验。只返回 JSON 对象，不执行代码，不提供结果、轨迹、预设或外部地址。只可从空白开始。',
+            'kit 只允许 micro (Å,fs,eV) 或 blank (m,s,kg)。settings 填世界参数和 steps (整数1至600)。parts 数组每项为 {kind,values}，最多24件，没写的字段用默认值。字段的数组为名称、单位、最小、最大、默认，枚举为名称、合法选项。',
+            'bench 是必填对象，含 a 主对象和可选 b、c、gate、meter，按 parts 第1项起的编号。角度 B–A–C，过门必须放 timer。meter.subject 指向 a。bench.spring 仅可连接宏观 A、B。bench.values 中指定 physics 参数。初始粒子坐标及速度逐件给出，无固定分组。禁止 span、inward、opening，不预先成键。电子俘获可使用 p 和 e，或正离子 ion 和 e。化学键支持 h、c、n、o。',
+            'variables 为1至5项 {key,min,max}。key 对应 settings 参数、bench.物理参数或 part.0.vx 等以零为起点的器材字段。保留指定固定量与范围。goals 为1至5项 {key,op,value,tolerance,weight}，key 查 sensors，op 用 target/atLeast/atMost/min/max，tolerance 正数，weight=1。budget 为8至96次。notes 数组写假设或不支持的要求。若无法组装，只返回 notes。',
+            JSON.stringify(blankCatalog()),
+          ].join('\n'),
+        },
+        { role: 'user', content: question.trim() },
+      ];
     return [
       {
         role: 'system',
@@ -92,9 +134,18 @@ const LivePlanProvider = (() => {
     }
     return data;
   }
-  function proposal(raw, question = '') {
+  function proposal(raw, question = '', free = false) {
     const data = decode(raw);
-    checkObject(data, ['kit', 'settings', 'parts', 'variables', 'goals', 'budget', 'notes']);
+    checkObject(data, [
+      'kit',
+      'settings',
+      'parts',
+      'variables',
+      'goals',
+      'budget',
+      'notes',
+      'bench',
+    ]);
     const { kit, settings = {}, parts = [], variables, goals, budget = 32, notes = [] } = data;
     if (
       !Array.isArray(notes) ||
@@ -103,16 +154,44 @@ const LivePlanProvider = (() => {
     )
       throw Error('须核对的说明过长');
     if (!kit) throw Error(notes.join(' ') || '模型没有选出装置');
+    if (free && !own(data, 'bench')) throw Error('空白推演需要模型逐个指定物体与观测绑定');
+    if (own(data, 'bench') && !B.bench.kinds.has(kit))
+      throw Error('空白推演仅支持从空白微观或空白实验台起步');
     const p = B.initial(kit),
       k = B.kinds[kit];
     checkObject(settings, [...Object.keys(k.env), ...Object.keys(k.fields), 'steps']);
     for (const [key, x] of Object.entries(settings)) p.values[key] = x;
+    if (own(data, 'bench')) B.bench.prepare(p);
     if (!Array.isArray(parts) || parts.length > 24) throw Error('请限制追加器材数量');
     for (const item of parts) {
       checkObject(item, ['kind', 'values']);
       const f = B.partSchema(p, item.kind);
       checkObject(item.values, Object.keys(f));
       p.parts.push(B.part(p, item.kind, item.values));
+    }
+    if (own(data, 'bench')) {
+      const { bench } = data;
+      checkObject(bench, [
+        'a',
+        'b',
+        'c',
+        'meter',
+        'gate',
+        'spring',
+        'anchor',
+        'reactive',
+        'domains',
+        'values',
+      ]);
+      if (!Number.isInteger(bench.a) || !parts.length) throw Error('请指定起始器材和观测对象');
+      B.bench.prepare(p);
+      const { values = {}, ...bindings } = bench;
+      Object.assign(p.bench, bindings);
+      checkObject(
+        values,
+        Object.keys(B.bench.controls(p)).map((k) => k.slice(6)),
+      );
+      Object.assign(p.bench.values, values);
     }
     if (
       !Array.isArray(variables) ||
@@ -128,7 +207,7 @@ const LivePlanProvider = (() => {
       checkObject(g, ['key', 'op', 'value', 'tolerance', 'weight']);
       if (
         typeof g.key !== 'string' ||
-        !own(k.read, g.key) ||
+        !own(B.readouts(p), g.key) ||
         !own(g, 'op') ||
         (!own(g, 'value') && !S.isExtreme(g))
       )
@@ -141,12 +220,22 @@ const LivePlanProvider = (() => {
     let local;
     if (question) {
       try {
-        local = P.plan(question);
+        local = free ? P.inventor.plan(question) : P.plan(question);
       } catch {
         warnings.push('原问题存在条件冲突或单位不明，请核对模型给出的设置。');
       }
     }
     if (local?.plan) {
+      if (plan.bench && local.plan.bench) {
+        const target = local.plan.bench;
+        if (plan.bench.a !== target.a || plan.bench.b !== target.b || plan.bench.c !== target.c)
+          warnings.push('请核对物体编号与测量对象。');
+        if (
+          plan.parts.length !== local.plan.parts.length ||
+          plan.parts.some((o, i) => local.plan.parts[i].kind !== o.kind)
+        )
+          warnings.push('模型使用的器材清单与本地解析不同。');
+      }
       if (local.plan.kit !== kit) warnings.push('本地识别的装置和模型选择不同。');
       else {
         const vars = new Set(variables.map((v) => v.key));
@@ -190,7 +279,7 @@ const LivePlanProvider = (() => {
       review: !!warnings.length,
     };
   }
-  async function request({ endpoint, model, key, question }, signal, send = fetch) {
+  async function request({ endpoint, model, key, question, free = false }, signal, send = fetch) {
     let url;
     try {
       url = new URL(endpoint);
@@ -207,7 +296,7 @@ const LivePlanProvider = (() => {
     )
       throw Error('只支持 HTTPS 或本机 HTTP，地址不能含密钥或查询参数');
     if (!model?.trim()) throw Error('请填写模型名称');
-    const body = JSON.stringify({ model: model.trim(), messages: messages(question) });
+    const body = JSON.stringify({ model: model.trim(), messages: messages(question, free) });
     let data;
     try {
       const response = await send(url.href, {
@@ -245,8 +334,8 @@ const LivePlanProvider = (() => {
       );
     }
     if (signal?.aborted) throw Error('请求已停止或超时');
-    return proposal(data, question);
+    return proposal(data, question, free);
   }
-  return { catalog, messages, proposal, request };
+  return { catalog, blankCatalog, messages, proposal, request };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LivePlanProvider;

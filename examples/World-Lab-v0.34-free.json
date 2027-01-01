@@ -1,0 +1,159 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "micro",
+  "name": "粒子与物质 · 持续化学键数",
+  "values": {
+    "electric": 1,
+    "cross": 0.02,
+    "exchange": "allow",
+    "strength": 1,
+    "field": 0,
+    "fieldY": 0,
+    "fieldZ": 0,
+    "gravity": 0,
+    "cooling": 0.02,
+    "damping": 0.055,
+    "steps": 130,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "o",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 1.25,
+        "vx": 0,
+        "vy": 0,
+        "vz": 0
+      }
+    },
+    {
+      "kind": "p",
+      "values": {
+        "x": 1.3101188736305187,
+        "y": 0.01394712491668082,
+        "z": 1.2397489491721396,
+        "vx": -0.00434240325796276,
+        "vy": 0.023057277946487504,
+        "vz": 0.025389874392095505
+      }
+    },
+    {
+      "kind": "e",
+      "values": {
+        "x": 0.975116508397301,
+        "y": -0.3169801117427459,
+        "z": 1.482978427905918,
+        "vx": 0.09869098313551726,
+        "vy": -0.5240290442383523,
+        "vz": -0.5770425998203523
+      }
+    },
+    {
+      "kind": "p",
+      "values": {
+        "x": -0.3301864463662976,
+        "y": 1.2574046255188498,
+        "z": 1.271310407410064,
+        "vx": 0.003959005060636079,
+        "vy": -0.033943755797461346,
+        "vz": 0.0052237893616510775
+      }
+    },
+    {
+      "kind": "e",
+      "values": {
+        "x": -0.18339921829504427,
+        "y": 1.1967096851117012,
+        "z": 0.7656725588621822,
+        "vx": -0.08997738774172906,
+        "vy": 0.7714489953968486,
+        "vz": -0.11872248549206993
+      }
+    }
+  ],
+  "mode": "target",
+  "bench": {
+    "groups": [
+      [
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "a": 1,
+    "b": 2,
+    "c": 4,
+    "gate": 0,
+    "meter": 0,
+    "values": {
+      "polarize": 1,
+      "inward": 0.024,
+      "span": 1.310233,
+      "opening": 98,
+      "magX": 0,
+      "magY": 0,
+      "magZ": 0,
+      "drag": 0.085,
+      "bend": 1,
+      "depth": 1,
+      "dwell": 0.8,
+      "competition": 2.3,
+      "coupling": 0.025,
+      "hopping": 1
+    },
+    "spring": false,
+    "reactive": true,
+    "domains": true
+  },
+  "metric": "bonds",
+  "axis": "field",
+  "goal": 2,
+  "other": 0,
+  "research": {
+    "goals": [
+      {
+        "key": "bonds",
+        "op": "atLeast",
+        "value": 2,
+        "tolerance": 0.01,
+        "weight": 1
+      },
+      {
+        "key": "angle",
+        "op": "target",
+        "value": 107,
+        "tolerance": 0.5,
+        "weight": 1
+      },
+      {
+        "key": "bond",
+        "op": "target",
+        "value": 0.99,
+        "tolerance": 0.01,
+        "weight": 1
+      }
+    ],
+    "variables": [
+      {
+        "key": "bench.inward",
+        "min": 0.005,
+        "max": 0.06
+      },
+      {
+        "key": "bench.opening",
+        "min": 80,
+        "max": 130
+      }
+    ],
+    "budget": 24
+  }
+}

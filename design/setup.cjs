@@ -3,6 +3,7 @@
 // alternativeJson are the same files the browser imports in 我的预设.
 const B = require('../src/live-builder.js');
 const Q = require('../src/live-questions.js');
+const Planner = require('../src/live-planner.js');
 const { object, list, pick } = require('./domain.js');
 const number = { type: 'number' },
   text = { type: 'string' };
@@ -29,7 +30,7 @@ const reading = object({
   trace: text,
   unit: text,
   samples: list(maybe, 601),
-  events: list(object({ frame: number, text }), 12),
+  events: list(object({ frame: number, text }), 40),
 });
 const output = object({
   kit: text,
@@ -39,7 +40,7 @@ const output = object({
   notes: list(text, 512),
   inventory: list(object({ title: text, count: number }), 64),
   settings: list(object({ key: text, name: text, value: setting, unit: text }), 48),
-  metrics: list(object({ key: text, name: text, unit: text }), 12),
+  metrics: list(object({ key: text, name: text, unit: text }), 64),
   metric: text,
   unit: text,
   axis: text,
@@ -50,7 +51,11 @@ function run(args) {
   try {
     if (['question', 'kit', 'presetJson'].filter((key) => Object.hasOwn(args, key)).length !== 1)
       throw Error('请只提供 question、kit、presetJson 之一');
-    const parsed = args.question ? Q.parse(args.question) : null;
+    const parsed = args.question
+      ? Planner.inventor.active(args.question)
+        ? Planner.plan(args.question)
+        : Q.parse(args.question)
+      : null;
     if (parsed && !parsed.plan) throw Error(parsed.notes.join(' '));
     let p = parsed
       ? parsed.plan
@@ -69,7 +74,7 @@ function run(args) {
       edits.add(change.key);
     }
     if (args.metric !== undefined) {
-      if (!Object.hasOwn(k.read, args.metric)) throw Error('当前实验不提供该观测量');
+      if (!Object.hasOwn(B.readouts(p), args.metric)) throw Error('当前实验不提供该观测量');
       p = B.choice(p, args.metric);
     }
     if (args.axis !== undefined) {
@@ -105,7 +110,10 @@ function run(args) {
       name: p.name,
       presetJson: JSON.stringify(p),
       alternativeJson: '',
-      notes: parsed?.notes || [],
+      notes: [
+        ...(parsed?.notes || []),
+        ...(p.bench ? B.bench.audit(p, page.edits[0].state).warnings : []),
+      ],
       inventory: B.inventory(page.edits[0].state),
       settings: Object.entries(k.schema).map(([key, f]) => ({
         key,
@@ -113,7 +121,11 @@ function run(args) {
         value: p.values[key],
         unit: f.unit,
       })),
-      metrics: Object.entries(k.read).map(([key, f]) => ({ key, name: f.name, unit: f.unit })),
+      metrics: Object.entries(B.readouts(p)).map(([key, f]) => ({
+        key,
+        name: f.name,
+        unit: f.unit,
+      })),
       metric: p.metric || '',
       unit: m?.unit || '',
       axis: p.axis || '',

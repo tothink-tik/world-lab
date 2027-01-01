@@ -13,7 +13,8 @@ const LiveBalance = (() => {
   const data = [
     ['weight', '重力', '#ffb96e'],
     ['applied', '外力', '#fc9edd'],
-    ['drag', '风阻', '#b9aeff'],
+    ['drag', '介质阻力', '#b9aeff'],
+    ['buoyancy', '浮力', '#529eff'],
     ['spring', '弹力', '#73e8f5'],
     ['meanJoint', '转轴', '#ffda8d'],
     ['meanPiston', '活塞', '#7eebee'],
@@ -80,6 +81,7 @@ const LiveBalance = (() => {
       weight: raw.weight,
       applied: V(o.fx, o.fy, o.fz),
       drag: raw.drag,
+      buoyancy: raw.buoyancy,
       spring: raw.spring,
     };
     const rows = data.map(([key, label, color]) => {

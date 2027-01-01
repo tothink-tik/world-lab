@@ -517,6 +517,19 @@ const LiveNotebook = (() => {
       prev = w.frame;
       // Files created before cross-site forces were added replay with that term off.
       if (!w.rules || w.rules.cross < 0 || w.rules.cross > 1) fail();
+      if (
+        w.rules.polarize !== undefined &&
+        (!Number.isFinite(w.rules.polarize) || w.rules.polarize < 0 || w.rules.polarize > 2)
+      )
+        fail();
+      if (
+        D.matter.magnetic.some(
+          (k) =>
+            Object.hasOwn(w.rules, k) &&
+            (!Number.isFinite(w.rules[k]) || Math.abs(w.rules[k]) > 1000000),
+        )
+      )
+        fail();
       for (const k of Object.keys(D.rules)) {
         if (k === 'exchange') {
           if (w.rules.exchange !== undefined && typeof w.rules.exchange !== 'boolean') fail();
@@ -533,6 +546,7 @@ const LiveNotebook = (() => {
           typeof o.k !== 'string' ||
           !Object.hasOwn(D.labels, o.k) ||
           !D.scale.valid(o) ||
+          !D.matter.valid(o) ||
           (o.batch !== undefined && !chemLab().validBatch(o, w.frame)) ||
           !Number.isSafeInteger(o.id) ||
           o.id <= 0 ||

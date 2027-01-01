@@ -105,7 +105,7 @@ function run(args) {
     const spec = p.research || S.defaults(p);
     if (args.goals)
       spec.goals = args.goals.map((g) => {
-        if (!Object.hasOwn(k.read, g.key) || (!S.isExtreme(g) && !Object.hasOwn(g, 'value')))
+        if (!Object.hasOwn(B.readouts(p), g.key) || (!S.isExtreme(g) && !Object.hasOwn(g, 'value')))
           throw Error('请指定有效的观测量和目标值');
         return { ...S.goal(p, g.key, g.op, 0), ...g };
       });
@@ -122,6 +122,7 @@ function run(args) {
       notes: [
         ...(parsed?.notes || []),
         ...(parsed?.assumptions || []),
+        ...(p.bench ? B.bench.audit(p, page.edits[0].state).warnings : []),
         ...(!goalsProvided ? ['请指定研究目标。'] : []),
       ],
       presetJson: JSON.stringify(p),
@@ -136,7 +137,11 @@ function run(args) {
       variables: goalsProvided ? spec.variables : [],
       goals: goalsProvided ? spec.goals : [],
       budget: spec.budget,
-      observables: keys.map((key) => ({ key, name: k.read[key].name, unit: k.read[key].unit })),
+      observables: keys.map((key) => ({
+        key,
+        name: B.readouts(p)[key].name,
+        unit: B.readouts(p)[key].unit,
+      })),
       trials: [],
       winner: null,
       feasible: false,
@@ -147,10 +152,20 @@ function run(args) {
     if (args.action !== 'optimize') return result;
     if (result.review) throw Error('仍有条件或目标需核对，请先读取 draft，再提供确认后的预设');
     const out = B.complete(S.optimize(p));
+    const audit = (out.alternative || out.base).audit;
+    if (audit)
+      result.notes.push(
+        ...audit.checks,
+        '运行核对 ' + audit.checkedFrames + ' 步' + (audit.failure ? '，' + audit.failure : ''),
+        ...audit.analytic.map(
+          (r) => r.method + ' 解析值 ' + r.expected + '，模拟值 ' + r.actual + '，误差 ' + r.error,
+        ),
+      );
     for (const item of out.rows) {
+      const { audit, ...record } = item;
       const vector = (o) => keys.map((key) => o?.[key] ?? null);
       result.trials.push({
-        ...item,
+        ...record,
         forecast: vector(item.forecast),
         measured: vector(item.measured),
       });

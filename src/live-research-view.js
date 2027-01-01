@@ -41,7 +41,7 @@ function createLiveResearch({
       return;
     }
     const controls = S.controls(plan),
-      metrics = B.kinds[plan.kit].read;
+      metrics = B.readouts(plan);
     const { variables, goals, budget } = spec;
     const rows = variables
       .map(({ key, min, max }, i) => {
@@ -121,7 +121,7 @@ function createLiveResearch({
       const key = opts.find((k) => !s.variables.some((v) => v.key === k));
       if (key) s.variables.push(S.variable(p, key));
     } else if (b.id === 'wb-add-goal') {
-      const keys = Object.keys(B.kinds[p.kit].read);
+      const keys = Object.keys(B.readouts(p));
       let id = keys.find((key) => !s.goals.some((g) => g.key === key));
       if (id) s.goals.push(S.goal(p, id));
       else {
@@ -152,7 +152,7 @@ function createLiveResearch({
   }
   function matrix(p, data) {
     const spec = p.research,
-      m = B.kinds[p.kit].read;
+      m = B.readouts(p);
     const a = data.base,
       b = data.alternative;
     const scored = S.assess(spec.goals, (b || a).readings);
@@ -167,7 +167,7 @@ function createLiveResearch({
   }
   function contrasts(p, data) {
     const f = S.controls(p),
-      m = B.kinds[p.kit].read;
+      m = B.readouts(p);
     return data.effects.flatMap(({ key, base, impacts }) => {
       const field = f[key];
       const prefix = field.name + ' ' + n(base);
@@ -199,7 +199,7 @@ function createLiveResearch({
   }
   function report(p, data) {
     const f = S.controls(p),
-      m = B.kinds[p.kit].read,
+      m = B.readouts(p),
       b = data.alternative || data.base;
     const lines = [
       '# 世界实验室 · ' + B.kinds[p.kit].title + ' 联合优化',
@@ -221,6 +221,39 @@ function createLiveResearch({
           ? '第 ' + data.winner + ' 组再次从初态复算，全部观测时序一致。'
           : '请检查观察步数、装置和目标。'),
       '',
+      ...(b.audit
+        ? [
+            '## 装置与运行核对',
+            '',
+            ...b.audit.checks.map((v) => '- ' + v),
+            ...b.audit.warnings.map((v) => '- 提示 · ' + v),
+            '- 运行 ' +
+              b.audit.checkedFrames +
+              ' 步。' +
+              (b.audit.failure ||
+                (p.kit === 'micro'
+                  ? '核对粒子组成与净电荷'
+                  : '合力残差峰值 ' + b.audit.peakForceError + ' N')),
+            ...b.audit.analytic.map(
+              (c) =>
+                '- ' +
+                c.method +
+                ' · 解析值 ' +
+                c.expected +
+                '，模拟值 ' +
+                c.actual +
+                '，绝对误差 ' +
+                c.error +
+                '，容差 ' +
+                c.tolerance,
+            ),
+            '',
+            p.kit === 'micro'
+              ? '使用有效质量与近似力场。核组成由输入指定，单帧读数不代表平衡值。'
+              : '液体采用球冠排量和浸没比例近似，换热采用集中热容。',
+            '',
+          ]
+        : []),
       '## 可调条件',
       '',
       '|参数|范围|原值|所选值|',
@@ -287,7 +320,7 @@ function createLiveResearch({
       spec = p.research;
     const b = data.alternative,
       a = data.base,
-      m = B.kinds[p.kit].read,
+      m = B.readouts(p),
       f = S.controls(p);
     const isSearch = data.mode === 'joint',
       count = data.rows?.length || 0;
@@ -372,6 +405,14 @@ function createLiveResearch({
       config.scrollIntoView({ block: 'nearest' });
     };
     $('channel').onchange = trace;
+    if (b && p.bench) {
+      const change = (g) => {
+        const left = a.readings[g.key].value,
+          right = b.readings[g.key].value;
+        return left == null || right == null ? -1 : Math.abs(left - right) / g.tolerance;
+      };
+      $('channel').value = spec.goals.slice().sort((l, r) => change(r) - change(l))[0].key;
+    }
     trace();
     if (isSearch) {
       $('rows').onclick = (e) => {
@@ -474,6 +515,7 @@ function createLiveResearch({
     $('ask-model').textContent = '发送并规划';
     $('secret').value = '';
   }
+  const freeMode = () => $('free').getAttribute('aria-pressed') === 'true';
   $('ask-model').onclick = async () => {
     if (pending) {
       cancelRequest();
@@ -491,7 +533,13 @@ function createLiveResearch({
     message('等待模型返回装置和条件…');
     try {
       const parsed = await L.request(
-        { question: q, endpoint: $('endpoint').value.trim(), key, model: $('model').value },
+        {
+          question: q,
+          endpoint: $('endpoint').value.trim(),
+          key,
+          model: $('model').value,
+          free: freeMode(),
+        },
         ctl.signal,
       );
       if (pending !== ctl || !el.open) return;
@@ -507,7 +555,9 @@ function createLiveResearch({
   };
   $('packet').onclick = () => {
     try {
-      downloadable('world-lab.plan-request.json', { messages: L.messages($('prompt').value) });
+      downloadable('world-lab.plan-request.json', {
+        messages: L.messages($('prompt').value, freeMode()),
+      });
     } catch (e) {
       message(e.message, true);
     }
@@ -520,7 +570,7 @@ function createLiveResearch({
     try {
       if (file.size > 65536) throw Error('模型方案不能超过 64 KB');
       const q = $('prompt').value;
-      const result = L.proposal(await file.text(), q);
+      const result = L.proposal(await file.text(), q, freeMode());
       if (q === $('prompt').value && el.open) load(result.plan, result);
     } catch (e) {
       message(e.message, true);

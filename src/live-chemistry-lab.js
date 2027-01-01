@@ -207,7 +207,7 @@ const LiveChemistryLab = (() => {
           type: p.type,
           order: p.order,
           since: p.edge.since,
-          label: Q.linkName(p.a, p.b),
+          label: Q.linkName(p.a, p.b, p.order),
           r: p.r,
           dr: p.dr,
           energy: p.E,
@@ -563,12 +563,18 @@ const LiveChemistryLab = (() => {
     const j = p.reduced * (Math.sqrt(p.dr ** 2 + (2 * work) / p.reduced) - p.dr);
     D.putV(p.a, offset(D.vel(p.a), p.u, -j / D.mass(p.a)));
     D.putV(p.b, offset(D.vel(p.b), p.u, j / D.mass(p.b)));
-    D.metric(w, 'stretch', '拉伸 ' + Q.linkName(p.a, p.b) + ' · 输入 ' + work + ' eV', p.a, {
-      a: p.a.id,
-      b: p.b.id,
-      work,
-      impulse: j,
-    });
+    D.metric(
+      w,
+      'stretch',
+      '拉伸 ' + Q.linkName(p.a, p.b, p.order) + ' · 输入 ' + work + ' eV',
+      p.a,
+      {
+        a: p.a.id,
+        b: p.b.id,
+        work,
+        impulse: j,
+      },
+    );
     return j;
   }
   // Immutable, portable captures. Centre-relative positions, absolute velocities,
@@ -721,6 +727,7 @@ const LiveChemistryLab = (() => {
     else Q.configure(copy);
     if (sample.settings.nitrogenOxygen && !copy.chem.settings.nitrogenOxygen)
       Q.configure(copy, { nitrogenOxygen: true });
+    if (sample.settings.domains && !w.bodies.some(Q.isAtom)) Q.configure(copy, { domains: true });
     if (!w.bodies.some(Q.isAtom) && sample.settings.site && !copy.chem.settings.site) {
       const { site, stateAngle, stateK, umbrella } = sample.settings;
       const joint = Object.fromEntries(

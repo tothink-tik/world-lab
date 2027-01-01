@@ -1,0 +1,120 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "blank",
+  "name": "自由力学 · A1–B2 相撞时间",
+  "values": {
+    "gravity": 0,
+    "air": 0,
+    "windX": 0,
+    "gx": 0,
+    "gy": 0,
+    "windY": 0,
+    "windZ": 0,
+    "steps": 40,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "ball",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 1,
+        "vx": 2,
+        "vy": 0,
+        "vz": 0,
+        "massKg": 0.5,
+        "rest": 1,
+        "mu": 0,
+        "radius": 0.2,
+        "tempK": 293.15,
+        "heatCapacity": 900
+      }
+    },
+    {
+      "kind": "ball",
+      "values": {
+        "x": 2,
+        "y": 0,
+        "z": 1,
+        "vx": 0,
+        "vy": 0,
+        "vz": 0,
+        "massKg": 1,
+        "rest": 1,
+        "mu": 0,
+        "radius": 0.2,
+        "tempK": 293.15,
+        "heatCapacity": 900
+      }
+    },
+    {
+      "kind": "meter",
+      "values": {
+        "x": -1.65,
+        "y": 0.25,
+        "z": 1.6,
+        "subject": 1,
+        "channel": "speed",
+        "every": 1
+      }
+    }
+  ],
+  "mode": "target",
+  "metric": "hitTime",
+  "axis": "gravity",
+  "goal": 0.7,
+  "other": 0,
+  "bench": {
+    "groups": [],
+    "a": 1,
+    "b": 2,
+    "c": 0,
+    "gate": 0,
+    "meter": 3,
+    "values": {
+      "fluid": 0,
+      "surface": 0,
+      "film": 0,
+      "bathK": 293.15,
+      "length": 1,
+      "stiffness": 9,
+      "damping": 0.1
+    },
+    "spring": false,
+    "reactive": true,
+    "domains": true
+  },
+  "research": {
+    "goals": [
+      {
+        "key": "hitTime",
+        "op": "target",
+        "value": 0.7,
+        "tolerance": 0.01,
+        "weight": 1
+      },
+      {
+        "key": "transfer",
+        "op": "target",
+        "value": 1.6,
+        "tolerance": 0.01,
+        "weight": 1
+      }
+    ],
+    "variables": [
+      {
+        "key": "part.0.vx",
+        "min": 1,
+        "max": 5
+      },
+      {
+        "key": "part.0.rest",
+        "min": 0.2,
+        "max": 1
+      }
+    ],
+    "budget": 24
+  }
+}

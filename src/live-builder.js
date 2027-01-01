@@ -13,6 +13,21 @@ const LiveBuilder = (() => {
   const Chain = node ? require('./live-chain.js') : LiveChain;
   const Impact = node ? require('./live-impact.js') : LiveImpact;
   const E = node ? require('./live-scene-edit.js') : LiveSceneEdit;
+  const bench = node ? require('./live-bench.js') : LiveBench;
+  const readouts = (p) => (p.bench ? bench.readouts(p) : kinds[p.kit].read);
+  function instrument(input, settings = {}, metric = null) {
+    const p = structuredClone(input);
+    if (!p.bench) bench.prepare(p);
+    Object.assign(p.bench, settings);
+    for (const item of p.parts)
+      if (item.kind === 'ball') {
+        item.values.tempK ??= 293.15;
+        item.values.heatCapacity ??= 900;
+      }
+    delete p.research;
+    p.mode = 'compare';
+    return choice(p, metric || (p.kit === 'blank' ? 'posz' : p.bench.b ? 'distance' : 'speed'));
+  }
   const format = 'world-lab/setup-1';
   const own = (o, k) => Object.hasOwn(o, k);
   const num = (name, unit, value, min, max, step = 0.01) => ({ name, unit, value, min, max, step });
@@ -39,12 +54,14 @@ const LiveBuilder = (() => {
     windZ: speed('风速 Z', 0),
   };
   const microEnv = Object.fromEntries(
-    Object.entries(C.rules).map(([k, f]) => [
-      k,
-      k === 'exchange'
-        ? pick('竞争重配', 'allow', { allow: '允许', block: '禁止' })
-        : num(f.name, f.unit, k === 'cooling' ? 0.02 : D.rules[k], f.min, f.max, f.step),
-    ]),
+    Object.entries(C.rules)
+      .filter(([k]) => k !== 'polarize' && !D.matter.magnetic.includes(k))
+      .map(([k, f]) => [
+        k,
+        k === 'exchange'
+          ? pick('竞争重配', 'allow', { allow: '允许', block: '禁止' })
+          : num(f.name, f.unit, k === 'cooling' ? 0.02 : D.rules[k], f.min, f.max, f.step),
+      ]),
   );
   const field = {
     ex: num('电场 X', 'V/Å', 0.012, -0.02, 0.02, 0.001),
@@ -507,7 +524,7 @@ const LiveBuilder = (() => {
 
   const defaults = (s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.value]));
   function choice(plan, metric) {
-    const m = kinds[plan.kit].read[metric];
+    const m = readouts(plan)[metric];
     if (!m) throw Error('没有这项观测');
     return { ...plan, metric, axis: m.axis, goal: m.goal, other: m.other };
   }
@@ -579,7 +596,7 @@ const LiveBuilder = (() => {
       };
     return microStations;
   }
-  const microTypes = ['p', 'e', 'h', 'o', 'c', 'n', 'm'];
+  const microTypes = ['p', 'e', 'neutron', 'ion', 'h', 'o', 'c', 'n', 'm'];
   const commonTypes = ['plane', 'beam', 'gate', 'screen', 'probe', ...microTypes];
   const macroTypes = ['ball', 'box', 'wheel', 'board', 'timer', 'meter', 'cell'];
   function allowed(plan) {
@@ -599,6 +616,12 @@ const LiveBuilder = (() => {
       z: num('位置 Z', unit, kind === 'plane' ? 0 : 1.25, -1000, 1000, 0.1),
     };
     if (microTypes.includes(kind) || ['ball', 'box', 'wheel'].includes(kind)) {
+      if (kind === 'ion')
+        Object.assign(fields, {
+          protons: num('质子数 Z', '', 2, 2, 10, 1),
+          neutrons: num('中子数 N', '', 2, 0, 20, 1),
+          electrons: num('电子数', '', 1, 0, 10, 1),
+        });
       for (const k of 'xyz')
         fields['v' + k] = num(
           '速度 ' + k.toUpperCase(),
@@ -626,6 +649,10 @@ const LiveBuilder = (() => {
     }
     if (['ball', 'box', 'wheel'].includes(kind)) Object.assign(fields, { massKg: mass, rest, mu });
     if (['ball', 'wheel'].includes(kind)) fields.radius = radius;
+    if (plan.bench && kind === 'ball') {
+      fields.tempK = num('初始温度', 'K', 293.15, 1, 5000);
+      fields.heatCapacity = num('质量比热容', 'J/(kg·K)', 900, 1, 1e5);
+    }
     if (['box', 'board'].includes(kind))
       Object.assign(fields, {
         length: num('长', 'm', kind === 'board' ? 4 : 0.5, 0.05, 20),
@@ -718,6 +745,11 @@ const LiveBuilder = (() => {
     const base = initial(plan.kit),
       k = kinds[plan.kit];
     const keys = Object.keys(base);
+    if (own(plan, 'bench')) {
+      bench.validate(plan);
+      if (!base.metric) keys.push('goal', 'other', 'axis', 'metric');
+      keys.push('bench');
+    }
     if (own(plan, 'source')) {
       if (!['blank', 'micro'].includes(plan.kit)) throw Error('仅空白模板允许引用本页初态');
       exact(plan.source, ['world', 'level']);
@@ -754,13 +786,15 @@ const LiveBuilder = (() => {
     for (const item of plan.parts) {
       exact(item, ['kind', 'values']);
       checkFields(item.values, partSchema(plan, item.kind));
+      if (item.kind === 'ion' && !D.matter.valid({ ...item.values, k: 'ion' }))
+        throw Error('离子电子数不能超过质子数加 1');
     }
     if (!['compare', 'target', 'max', 'min'].includes(plan.mode))
       throw Error('请选择对照或目标优化');
-    if (base.metric) {
+    if (base.metric || plan.bench) {
       if (
         typeof plan.metric !== 'string' ||
-        !own(k.read, plan.metric) ||
+        !own(readouts(plan), plan.metric) ||
         !axes(plan).includes(plan.axis)
       )
         throw Error('请检查观测量与调节参数');
@@ -1019,6 +1053,7 @@ const LiveBuilder = (() => {
         D.add(w, kind, { ...values, edge: 'off' });
       } else D.add(w, kind, values);
     }
+    if (plan.bench) bench.configure(plan, w);
     return { w, camera };
   }
   function build(plan) {
@@ -1026,6 +1061,10 @@ const LiveBuilder = (() => {
     const k = kinds[plan.kit],
       { w, camera } = apparatus(plan);
     const p = N.page(plan.name.trim(), w);
+    if (plan.bench) {
+      const audit = bench.audit(plan, w);
+      if (!audit.ok) throw Error(audit.errors.join('；'));
+    }
     p.level = plan.source?.level || k.level;
     p.running = false;
     p.rate = Number(plan.values.rate);
@@ -1040,6 +1079,7 @@ const LiveBuilder = (() => {
             ? w.bodies[0].id
             : k.focus;
     if (!camera && (plan.source || plan.parts.length)) p.camera = frame(p);
+    if (plan.bench) p.selected = plan.bench.a;
     p.edits[0].action = '搭建 · ' + k.title;
     p.setup = structuredClone(plan);
     return N.validate(p);
@@ -1094,7 +1134,7 @@ const LiveBuilder = (() => {
       !plan.source?.world.bodies.some(D.macro.isBody)
     )
       return null;
-    return kinds[plan.kit].read[plan.metric] || null;
+    return readouts(plan)[plan.metric] || null;
   }
   function monitor(plan, start) {
     const key = selected(plan) ? plan.metric : null;
@@ -1323,6 +1363,7 @@ const LiveBuilder = (() => {
   }
   // One physical trajectory for all channels, including actual published pages.
   function instruments(plan, start) {
+    if (plan.bench) return bench.instruments(plan, start);
     if (!plan.research) return monitor(plan, start);
     const channels = [...new Set([plan.metric, ...plan.research.goals.map((g) => g.key)])].map(
       (metric) => monitor({ ...plan, metric }, start),
@@ -1358,7 +1399,7 @@ const LiveBuilder = (() => {
       )
         throw Error('积分出现无效值，请减小速度、受力或观察步数');
       watch.step(w);
-      if (view) view(tape);
+      if (view) view(tape, watch.live?.());
       if (view || i % 3 === 0 || w.stop) yield { frame: w.frame, total: plan.values.steps };
       if (w.stop) break;
     }
@@ -1514,6 +1555,7 @@ const LiveBuilder = (() => {
             { value, unit, reason },
           ]),
         );
+      if (r.audit) result.audit = r.audit;
       if (token) verified.set(p, { setup: s, token, observation: result });
       return result;
     } catch {
@@ -1523,7 +1565,7 @@ const LiveBuilder = (() => {
   function describe(tape) {
     const r = observation(tape);
     if (!r) return '';
-    if (r.readings)
+    if (r.readings && tape.page.setup.research)
       return (node ? require('./live-search.js') : LiveSearch).describe(tape.page.setup, r);
     if (r.reason) return r.reason;
     const s = tape.page.setup,
@@ -1548,6 +1590,10 @@ const LiveBuilder = (() => {
     format,
     bohr: R.bohr,
     kinds,
+    readouts,
+    bench,
+    instrument,
+    instruments,
     initial,
     capture,
     choice,

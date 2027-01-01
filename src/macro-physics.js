@@ -58,22 +58,54 @@ const MacroPhysics = (() => {
   const gravity = (r) => V(r.gx, r.gy, -r.gravity);
   const wind = (r) => V(r.windX, r.windY, r.windZ);
   const applied = (o) => V(o.fx, o.fy, o.fz);
-  const dragFactor = (r, o, flow) => 0.5 * r.air * o.cd * body.area(o, flow);
+  // Infinite quiescent liquid below Z = surface. The displaced volume is an
+  // exact spherical cap. Drag uses the displaced fraction as an area proxy.
+  const bath = { fluid: 0, surface: 0, bathK: 293.15, film: 0 };
+  function immersion(r, o) {
+    if (!r.fluid || !isBall(o)) return 0;
+    const t = Math.max(0, Math.min(2, 1 + ((r.surface ?? 0) - o.z) / o.radius));
+    return (t * t * (3 - t)) / 4;
+  }
+  const buoyancy = (r, o) => times(gravity(r), -(r.fluid || 0) * body.volume(o) * immersion(r, o));
+  const dragFactor = (r, o, flow, fraction = 0) =>
+    0.5 * (r.air * (1 - fraction) + (r.fluid || 0) * fraction) * o.cd * body.area(o, flow);
+  const medium = (r, f) => times(wind(r), 1 - f);
+  function exchangeHeat(w) {
+    const r = w.macro;
+    if (!r?.film) return;
+    for (const o of w.bodies)
+      if (isBall(o) && o.tempK != null) {
+        const area =
+          4 *
+          Math.PI *
+          o.radius ** 2 *
+          (r.fluid ? Math.max(0, Math.min(1, (1 + ((r.surface ?? 0) - o.z) / o.radius) / 2)) : 1);
+        const capacity = o.massKg * (o.heatCapacity ?? 900),
+          bathT = r.bathK ?? 293.15;
+        const delta = (bathT - o.tempK) * -Math.expm1((-r.film * area * dt) / capacity);
+        o.tempK += delta;
+        o.bathHeat = (o.bathHeat || 0) + capacity * delta;
+      }
+  }
   function read(r, o, world) {
     const v = speed(o),
       m = o.massKg,
       g = gravity(r),
-      u = diff(v, wind(r));
-    const drag = times(u, -dragFactor(r, o, u) * norm(u)),
+      f = immersion(r, o),
+      u = diff(v, medium(r, f));
+    const drag = times(u, -dragFactor(r, o, u, f) * norm(u)),
       weight = times(g, m);
     const spring = world?.springs?.length ? coupling.force(world, o) : zero();
-    const force = offset(offset(offset(weight, applied(o)), drag), spring);
+    const lift = buoyancy(r, o);
+    const force = offset(offset(offset(offset(weight, applied(o)), drag), spring), lift);
     const kinetic = (m * inner(v, v)) / 2,
       rotational = body.rotational(o),
       potential = -m * inner(o, g);
     return {
       speed: norm(v),
       weight,
+      buoyancy: lift,
+      immersion: f,
       drag,
       spring,
       force,
@@ -139,7 +171,9 @@ const MacroPhysics = (() => {
             s.ledger.mass > 0 &&
             vector(s.ledger.weight) &&
             vector(s.ledger.applied) &&
-            ['drag', 'spring'].every((k) => s.ledger[k] === undefined || vector(s.ledger[k])) &&
+            ['drag', 'buoyancy', 'spring'].every(
+              (k) => s.ledger[k] === undefined || vector(s.ledger[k]),
+            ) &&
             Array.isArray(s.ledger.peers) &&
             s.ledger.peers.length < 48 &&
             s.ledger.peers.every(
@@ -199,7 +233,22 @@ const MacroPhysics = (() => {
       typeof r !== 'object' ||
       Array.isArray(r) ||
       Object.keys(environment).some((k) => !Number.isFinite(r[k]) || Math.abs(r[k]) > 10000) ||
-      r.air < 0
+      r.air < 0 ||
+      Object.entries({
+        fluid: [0, 10000],
+        surface: [-1000, 1000],
+        bathK: [1, 5000],
+        film: [0, 1e5],
+      }).some(
+        ([k, [lo, hi]]) => r[k] !== undefined && (!Number.isFinite(r[k]) || r[k] < lo || r[k] > hi),
+      ) ||
+      (r.fluid > 0 && (r.gx !== 0 || r.gy !== 0 || r.gravity < 0)) ||
+      w.bodies.some((o) =>
+        Object.entries({ tempK: [1, 5000], heatCapacity: [1, 1e5], bathHeat: [-1e18, 1e18] }).some(
+          ([k, [lo, hi]]) =>
+            o[k] !== undefined && (!isBall(o) || !Number.isFinite(o[k]) || o[k] < lo || o[k] > hi),
+        ),
+      )
     )
       return false;
     return w.bodies.every(
@@ -227,14 +276,17 @@ const MacroPhysics = (() => {
     if (fixed(o)) return;
     const g = gravity(r),
       push = applied(o);
-    const a = offset(g, push, 1 / o.massKg);
+    const f = immersion(r, o),
+      lift = buoyancy(r, o);
+    const a = offset(g, offset(push, lift), 1 / o.massKg);
+    if (f) measure.reaction(o, 'buoyancy', lift, t);
     measure.reaction(o, 'weight', g, t * o.massKg);
     measure.reaction(o, 'applied', push, t);
     let v = offset(speed(o), a, t / 2);
-    if (r.air && o.cd) {
-      const flow = wind(r),
+    if ((r.air || f) && o.cd) {
+      const flow = medium(r, f),
         u = diff(v, flow);
-      const next = offset(flow, u, 1 / (1 + (t * dragFactor(r, o, u) * norm(u)) / o.massKg));
+      const next = offset(flow, u, 1 / (1 + (t * dragFactor(r, o, u, f) * norm(u)) / o.massKg));
       measure.reaction(o, 'drag', diff(next, v), o.massKg);
       v = next;
     }
@@ -525,6 +577,10 @@ const MacroPhysics = (() => {
   return {
     dt,
     substeps,
+    bath,
+    immersion,
+    buoyancy,
+    exchangeHeat,
     environment,
     sphere,
     pneumatics,

@@ -4,6 +4,7 @@ const LiveDynamics = (() => {
   const node = typeof module === 'object' && module.exports;
   const P = node ? require('./physics.js') : WorldPhysics;
   const chemistry = node ? require('./live-chemistry.js') : LiveChemistry;
+  const matter = node ? require('./live-matter.js') : LiveMatter;
   const macro = node ? require('./macro-physics.js') : MacroPhysics;
   const meter = node ? require('./live-meter.js') : LiveMeter;
   const positionLimit = 1e9;
@@ -78,6 +79,8 @@ const LiveDynamics = (() => {
     sub = K.constants.substeps,
     historySize = 2400;
   const labels = {
+    neutron: '中子',
+    ion: '多电子离子',
     p: '质子',
     e: '电子',
     h: '氢原子',
@@ -99,6 +102,8 @@ const LiveDynamics = (() => {
     cell: '活塞气室',
   };
   const symbols = {
+    neutron: 'n⁰',
+    ion: 'X⁺',
     p: 'p⁺',
     e: 'e⁻',
     h: 'H',
@@ -119,7 +124,7 @@ const LiveDynamics = (() => {
     screen: '▥',
     cell: '◫',
   };
-  const moving = ['p', 'e', 'h', 'c', 'n', 'o', 'm', 'ball', 'box', 'wheel'];
+  const moving = ['p', 'e', 'neutron', 'ion', 'h', 'c', 'n', 'o', 'm', 'ball', 'box', 'wheel'];
   // Reduced inertial masses for the capture sandbox, in eV fs² / Å².
   // Their sum matches the original Morse simulator. They are not the measured masses.
   const Nu = chemistry.Nu;
@@ -139,16 +144,19 @@ const LiveDynamics = (() => {
   const vel = (o) => V(o.vx, o.vy, o.vz);
   const putV = (o, v) => Object.assign(o, { vx: v.x, vy: v.y, vz: v.z });
   const mass = (o) =>
-    macro.isBody(o)
-      ? o.massKg
-      : o.k === 'ball'
-        ? (o.massScale ?? masses.ball)
-        : o.nuclide
-          ? o.k === 'p'
-            ? Nu.nucleus(o)
-            : chemistry.atomMass(o)
-          : masses[o.k] || Infinity;
-  const charge = (o) => (o.k === 'p' ? 1 : o.k === 'e' ? -1 : 0);
+    o.k === 'ion' || o.k === 'neutron'
+      ? matter.inertia(o)
+      : macro.isBody(o)
+        ? o.massKg
+        : o.k === 'ball'
+          ? (o.massScale ?? masses.ball)
+          : o.nuclide
+            ? o.k === 'p'
+              ? Nu.nucleus(o)
+              : chemistry.atomMass(o)
+            : masses[o.k] || Infinity;
+  const charge = matter.charge;
+  const hydrogenPair = (a, b) => matter.free(a) && matter.free(b) && a.k !== b.k;
   const mobile = (o) => moving.includes(o.k);
   const pos = (o, p) => Object.assign(o, xyz(p));
   const byId = (w, id) => w.bodies.find((o) => o.id === id);
@@ -171,6 +179,7 @@ const LiveDynamics = (() => {
       throw Error('请新建宏观场景放置刚体和有限板');
     const common = { k, x: 0, y: 0, z: 1.25, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, a: 0, pin: false };
     const defs = {
+      ion: matter.core,
       plane: { ...P.newPlane(0, 0, 1.25, 0, 90), rest: 0.86, mu: 0.03 },
       board: macro.structure.board,
       meter: meter.defaults,
@@ -205,6 +214,9 @@ const LiveDynamics = (() => {
       ...(w.frame ? { createdFrame: w.frame } : {}),
     };
     if (!Nu.valid(o)) throw Error('元素与同位素质量数不匹配');
+    if (!matter.valid(o))
+      throw Error('离子组成无效，需 2–10 个质子，0–20 个中子，电子数最多比质子数多 1 且不超过 10');
+    matter.neutralize(o);
     if (k === 'box') delete o.radius;
     if (props.material || props.massMode || props.rho !== undefined)
       macro.body.apply(o, { ...props, k, id: o.id, ...(w.frame ? { createdFrame: w.frame } : {}) });
@@ -583,15 +595,16 @@ const LiveDynamics = (() => {
         time: e ? round((w.frame - e.since + Number(!chem.edge)) * DT) : 0,
       };
     }
-    const atomic = charge(a) * charge(b) === -1,
+    const atomic = hydrogenPair(a, b),
       pair =
         chemistry.compactPair(a, b) &&
         !(field && (field.engaged.has(a.id) || field.engaged.has(b.id)));
-    const potential = atomic
-      ? K.potential(r, w.rules.electric)
-      : pair
-        ? H.potential(r) * w.rules.strength
-        : 0;
+    const potential =
+      charge(a) && charge(b)
+        ? -charge(a) * charge(b) * K.potential(r, w.rules.electric)
+        : pair
+          ? H.potential(r) * w.rules.strength
+          : 0;
     return {
       r,
       energy: kinetic + potential,
@@ -830,6 +843,7 @@ const LiveDynamics = (() => {
     const tangential = h / o.bond;
     return {
       omega: tangential / o.bond,
+      potential: strength * H.potential(o.bond),
       energy: (H.MASS / 4) * (o.rv ** 2 + tangential ** 2) + strength * H.potential(o.bond),
       force: H.MASS * strength * H.referenceAcceleration(o.bond),
     };
@@ -947,7 +961,7 @@ const LiveDynamics = (() => {
     if (!w.rules.exchange || !w.rules.cross || !w.rules.cooling || !w.rules.electric) return [];
     const options = [];
     const sources = w.bodies.filter(
-      (b) => charge(b) && !held(b) && targetOf(w, A.identity(b)) === 'auto',
+      (b) => matter.free(b) && !held(b) && targetOf(w, A.identity(b)) === 'auto',
     );
     if (!sources.length) return options;
     for (const host of w.bodies) {
@@ -1025,19 +1039,78 @@ const LiveDynamics = (() => {
     }
   }
 
+  // A free electron must remain bound continuously. The most strongly bound
+  // candidate wins. Identity of the nucleus survives, the electron becomes part
+  // of its inventory. A pinned charge or an explicit p/e assignment is respected.
+  function captureShell(w, parts, sides, pairs, used) {
+    if (!w.rules.cooling || !w.rules.electric || !parts.some((o) => o.k === 'ion')) return;
+    const proposals = [];
+    for (const a of parts) {
+      if (a.k !== 'ion' || charge(a) <= 0 || held(a)) continue;
+      for (const e of parts) {
+        if (
+          e.k !== 'e' ||
+          held(e) ||
+          targetOf(w, A.identity(e)) !== 'auto' ||
+          separated(sides, a, e)
+        )
+          continue;
+        const c = contact(a, e, w);
+        if (c.r < 0.76 && c.energy < -0.4) proposals.push({ a, e, c });
+      }
+    }
+    proposals.sort((u, v) => u.c.energy - v.c.energy || u.a.id - v.a.id || u.e.id - v.e.id);
+    const reserved = new Set();
+    for (const { a, e, c } of proposals) {
+      if (reserved.has(a) || reserved.has(e)) continue;
+      reserved.add(a);
+      reserved.add(e);
+      const key = identity(a, e),
+        time = round((w.pairs[key] || 0) + DT);
+      if (time < 0.5) {
+        pairs[key] = time;
+        continue;
+      }
+      const f = mass(e) / (mass(a) + mass(e)),
+        before = matter.label(a),
+        uid = A.identity(e);
+      putV(a, offset(vel(a), diff(vel(e), vel(a)), f));
+      pos(a, offset(a, diff(e, a), f));
+      a.electrons++;
+      const shells = matter.levels(a.electrons);
+      matter.neutralize(a);
+      used.add(e);
+      used.add(a);
+      remove(w, e.id);
+      metric(
+        w,
+        'shell',
+        before +
+          ' 俘获 e⁻ ' +
+          uid +
+          ' → ' +
+          (matter.label(a) || symbols[a.k]) +
+          ' · ' +
+          shells.orbitals,
+        a,
+        { uid, parents: [a.id, e.id], shells, charge: charge(a), energy: c.energy, time },
+      );
+    }
+  }
   function reactions(w, parts, sides) {
+    const used = new Set(),
+      pairs = {};
+    captureShell(w, parts, sides, pairs, used);
     const field = chemistry.active(w)
       ? chemistry.update(w, (a, b) => separated(sides, a, b), metric, DT)
       : null;
     const engaged = field?.engaged;
-    const used = new Set(),
-      pairs = {};
     for (let i = 0; i < parts.length; i++)
       for (let j = i + 1; j < parts.length; j++) {
         const a = parts[i],
           b = parts[j];
         if (used.has(a) || used.has(b) || held(a) || held(b) || separated(sides, a, b)) continue;
-        if (!(charge(a) * charge(b) === -1 || chemistry.compactPair(a, b))) continue;
+        if (!(hydrogenPair(a, b) || chemistry.compactPair(a, b))) continue;
         if (engaged && (engaged.has(a.id) || engaged.has(b.id))) continue;
         if (charge(a) && !permitted(w, a, b)) continue;
         const c = contact(a, b, w, field),
@@ -1387,27 +1460,42 @@ const LiveDynamics = (() => {
       parts = w.bodies.filter((o) => mobile(o) && !macro.isBody(o)),
       chemWorld = chemistry.active(w) ? w : null,
       dt = DT / sub;
-    if (w.macro) macro.step(w, sides, metric, coarse);
+    if (w.macro) {
+      macro.step(w, sides, metric, coarse);
+      macro.exchangeHeat(w);
+    }
     crossKick(parts, sides, w.rules, DT / 2);
     const e = trace && A.find(w, trace.e),
       p = trace && A.find(w, trace.p);
     const freePair = e?.index === -1 && p?.index === -1;
     const relative = () => diff(vel(e.state), vel(p.state));
+    const magnetic = w.rules.magX || w.rules.magY || w.rules.magZ;
     for (let i = 0; i < sub; i++) {
       const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
       kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + i / sub);
+      if (magnetic) for (const o of parts) matter.rotate(o, w.rules, mass(o), dt / 2);
       if (record) record.halfV = relative();
       for (const o of parts) travel(w, o, sides, dt);
       for (let j = 0; j < parts.length; j++)
         for (let k = j + 1; k < parts.length; k++) {
           const a = parts[j],
             b = parts[k];
+          if ((a.k === 'neutron' || b.k === 'neutron') && !separated(sides, a, b)) {
+            const impulse = matter.scatter(a, b, mass(a), mass(b));
+            if (impulse)
+              metric(w, 'scatter', '中性硬球散射 · ' + a.id + ' ↔ ' + b.id, a, {
+                target: b.id,
+                impulse,
+              });
+            continue;
+          }
           if (
             (a.k === 'ball' || b.k === 'ball' || a.k === 'm' || b.k === 'm') &&
             !separated(sides, a, b)
           )
             bump(w, a, b);
         }
+      if (magnetic) for (const o of parts) matter.rotate(o, w.rules, mass(o), dt / 2);
       kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + (i + 1) / sub);
       if (record) trace.steps.push({ ...record, r1: diff(e.state, p.state), v1: relative() });
     }
@@ -1499,6 +1587,7 @@ const LiveDynamics = (() => {
 
   return {
     macro,
+    matter,
     chemistry,
     inspectChem,
     reconcileChem,

@@ -442,7 +442,7 @@ function createStructureView(api) {
       const rows = on
         ? links
             .map((p) => {
-              const label = Q.linkName(p.a, p.b);
+              const label = Q.linkName(p.a, p.b, p.order);
               const linked = out.links.includes(p);
               return `<div class="xl-order"><strong>${label}</strong><span>${fmt(p.r, 3)} Å</span><span>${p.edge && linked ? '成键' : linked ? '接近' : '竞争'}</span><em>${fmt(p.effective, 3)}</em>
       <div style="width:${Math.min(100, (p.effective / p.order) * 100)}%;background:${linked ? '#65ebcb' : '#ffb060'}"></div></div>`;

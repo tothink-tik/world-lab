@@ -1,8 +1,15 @@
 # World Lab 更新记录
 
-[搭建实验](https://tothink-tik.github.io/world-lab/?v=0.33.0&build=ai) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.33.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.33.md) · [每周进度](docs/progress.md)
+[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=free) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.34.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.34.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.34 · 2027-01-01 · 从空白推演
+
+- 两种空白时钟共享器材清单、测量对象和装置检查。可从自由文本、逐件坐标或模型提交的参数开始。优化使用每轮模拟读数，正式页面从第零步运行。
+- 加入自由中子有效散射、离子核组成、电子层占据、电子俘获、三维磁场、通用键场响应、竞争配位和键长时间窗。新增球体浮力、分段介质阻力及热浴。
+- 在预览中显示实时读数、液面与场方向。受力、组成和可用的解析式单独核对。保留缺测、未达标、错误接线和越界条件。
+- [复验数据](examples/World-Lab-v0.34-checks.json)含 12 组问题及四项干预检查。科学模型使用范围见[手册](docs/lab-0.34.md)。
 
 ## v0.33 · 2026-12-30 · AI 搭建与多变量优化
 

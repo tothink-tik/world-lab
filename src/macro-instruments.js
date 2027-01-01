@@ -202,6 +202,7 @@ const MacroInstruments = (() => {
             weight: times(s.weight || zero(), 1 / dt),
             applied: times(s.applied || zero(), 1 / dt),
             ...(s.drag ? { drag: times(s.drag, 1 / dt) } : {}),
+            ...(s.buoyancy ? { buoyancy: times(s.buoyancy, 1 / dt) } : {}),
             ...(s.spring ? { spring: times(s.spring, 1 / dt) } : {}),
             peers: s.peers ? Array.from(s.peers.values()) : [],
           },

@@ -34,6 +34,9 @@ const LiveMeter = (() => {
     kinetic: ['平动动能', 'J'],
     rotational: ['转动动能', 'J'],
     energy: ['物体机械能', 'J'],
+    buoyancy: ['浮力', 'N'],
+    sphereK: ['球温', 'K'],
+    bathHeat: ['吸收热量', 'J'],
     load: ['弹簧拉力', 'N'],
     extension: ['弹簧伸长', 'm'],
     rate: ['轴相对角速度', 'rad/s'],
@@ -55,7 +58,12 @@ const LiveMeter = (() => {
   );
   const available = (o) =>
     Object.fromEntries(
-      Object.entries(names).filter(([k]) => !o || gasChannels.includes(k) === (o.k === 'cell')),
+      Object.entries(names).filter(
+        ([k]) =>
+          !o ||
+          (gasChannels.includes(k) === (o.k === 'cell') &&
+            (!['buoyancy', 'sphereK', 'bathHeat'].includes(k) || M.isBall(o))),
+      ),
     );
   const ok = (w, o) =>
     eligible(find(w, o.subject)) && Object.hasOwn(available(find(w, o.subject)), o.channel);
@@ -108,6 +116,9 @@ const LiveMeter = (() => {
       return p ? M.pneumatics.read(p)[k === 'stroke' ? 'x' : k] : null;
     }
     if (k === 'az') return b.stepReading?.actualAcceleration?.z ?? null;
+    if (k === 'sphereK') return b.tempK ?? null;
+    if (k === 'bathHeat') return b.tempK == null ? null : b.bathHeat || 0;
+    if (k === 'buoyancy') return norm(M.buoyancy(w.macro, b));
     if (k === 'distance') return norm(diff(b, find(w, o.reference) || o));
     if (k === 'angularSpeed') return norm(M.body.spin(b));
     if (['z', 'vx', 'vy', 'vz'].includes(k)) return b[k];

@@ -186,6 +186,22 @@ function createSolidView({ proj, seg, line, polygon, ring, dot, text, ctx, pick,
       : '未连接';
     if (source) seg(source, o, c, sel ? 1.4 : 0.9, sel ? 0.95 : 0.48, [4, 4]);
     const width = Math.max(94, 14 + Math.max(state.length * 7, name.length * 12 + 29));
+    // Move only the screen-space readout. Keep the 3-D object and probe at
+    // their edited coordinates, including during camera rotation.
+    if (source && D.macro.isBody(source)) {
+      const q = proj(source),
+        size = Math.max(16, (source.radius || 0.25) * q.f + 8);
+      const right = ctx.canvas.clientWidth;
+      if (Math.abs(q.x - p.x) < width / 2 + size && Math.abs(q.y - p.y) < 21 + size) {
+        const anchor = { ...p };
+        const dx = size + width / 2 + 9;
+        const side =
+          q.x + dx + width / 2 > right || (q.x > p.x && q.x - dx - width / 2 > 0) ? -1 : 1;
+        p.x = q.x + side * dx;
+        line([anchor, p], c, 1, 0.65, [3, 3]);
+        dot(anchor, 2.5, c);
+      }
+    }
     const h = 42,
       x = p.x - width / 2,
       y = p.y - h / 2;

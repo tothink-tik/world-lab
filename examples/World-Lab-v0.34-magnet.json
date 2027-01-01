@@ -1,0 +1,84 @@
+{
+  "format": "world-lab/setup-1",
+  "kit": "micro",
+  "name": "粒子与物质 · A1 末位置 Y",
+  "values": {
+    "electric": 1,
+    "cross": 0.02,
+    "exchange": "allow",
+    "strength": 1,
+    "field": 0,
+    "fieldY": 0,
+    "fieldZ": 0,
+    "gravity": 0,
+    "cooling": 0.02,
+    "damping": 0.055,
+    "steps": 80,
+    "rate": "1",
+    "pause": "yes"
+  },
+  "parts": [
+    {
+      "kind": "e",
+      "values": {
+        "x": 0,
+        "y": 0,
+        "z": 1.25,
+        "vx": 0.6,
+        "vy": 0,
+        "vz": 0.08
+      }
+    }
+  ],
+  "mode": "target",
+  "bench": {
+    "groups": [],
+    "a": 1,
+    "b": 0,
+    "c": 0,
+    "gate": 0,
+    "meter": 0,
+    "values": {
+      "polarize": 1,
+      "inward": 0,
+      "span": 1,
+      "opening": 110,
+      "magX": 0,
+      "magY": 0,
+      "magZ": 65000,
+      "drag": 0.085,
+      "bend": 1,
+      "depth": 1,
+      "dwell": 0.8,
+      "competition": 2.3,
+      "coupling": 0.025,
+      "hopping": 1
+    },
+    "spring": false,
+    "reactive": true,
+    "domains": true
+  },
+  "metric": "posy",
+  "axis": "field",
+  "goal": 2.5,
+  "other": 0,
+  "research": {
+    "goals": [
+      {
+        "key": "posy",
+        "op": "target",
+        "value": 2.5,
+        "tolerance": 0.02,
+        "weight": 1
+      }
+    ],
+    "variables": [
+      {
+        "key": "bench.magZ",
+        "min": 10000,
+        "max": 120000
+      }
+    ],
+    "budget": 16
+  }
+}
