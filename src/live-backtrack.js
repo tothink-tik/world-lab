@@ -9,6 +9,8 @@ const LiveBacktrack = (() => {
   const P = node ? require('./live-protocol-plan') : LiveProtocolPlan;
   const R = node ? require('./live-repair') : LiveRepair;
   const E = node ? require('./live-experience') : LiveExperience;
+  const Vector = node ? require('./live-vector-flight') : LiveVectorFlight;
+  const Similarity = node ? require('./live-similarity') : LiveSimilarity;
   const clone = structuredClone;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const num = (x) => (Number.isFinite(x) ? Number(x.toPrecision(8)) : null);
@@ -812,6 +814,10 @@ const LiveBacktrack = (() => {
     const search = axes.length
       ? S.experiment(axes, goals, model.propose, plan.aim, (x) => protect(track, x))
       : null;
+    const flight = draft.design?.flight;
+    const motion = flight
+      ? Vector.describe(old, axes, goals, Similarity.profile, Similarity.validate)
+      : null;
     let picked = null;
     const base = axes.map((a) => a.value);
     while (context.remaining > 0) {
@@ -904,13 +910,58 @@ const LiveBacktrack = (() => {
         track.winner = attempt;
         break;
       }
+      if (motion && attempt >= 2) {
+        const analysis = Vector.diagnose(motion, axes, goals, track.rows, flight);
+        if (analysis && analysis.current.peak > 1.000001) {
+          const needed = analysis.current.settings;
+          const key = Object.keys(needed).sort(
+            (a, b) => Math.abs(needed[b]) - Math.abs(needed[a]),
+          )[0];
+          const why =
+            key.toUpperCase() +
+            ' 向估计需要 ' +
+            num(Math.abs(needed[key])) +
+            ' ' +
+            flight.unit +
+            '，装置上限 ' +
+            flight.limit +
+            ' ' +
+            flight.unit +
+            '。';
+          track.schedule = { ...analysis, reason: why };
+          track.evidence.push(
+            why +
+              '用 ' +
+              analysis.probes +
+              ' 组已测响应比较 ' +
+              analysis.variants.length +
+              ' 种获准时序。',
+          );
+          if (analysis.changed) {
+            track.evidence.push(
+              '预计将峰值需求从上限的 ' +
+                num(100 * analysis.current.peak) +
+                '% 降至 ' +
+                num(100 * analysis.best.peak) +
+                '%。',
+            );
+            break;
+          }
+          // Keep searching within the original budget. The requested
+          // tolerance may still permit a clipped input.
+        }
+      }
       if (!search) break;
     }
     model.record?.(track.rows);
     if (!picked) {
-      track.reason =
-        (context.remaining ? '候选方案已用尽' : '已用完回溯预算') +
-        '，未找到同时通过各段的方案。保留已复核的原分支。';
+      track.reason = track.schedule
+        ? track.schedule.reason +
+          (track.schedule.changed
+            ? '改用预测峰值更低的获准时序。'
+            : '允许的时序中没有找到更低峰值的方案。')
+        : (context.remaining ? '候选方案已用尽' : '已用完回溯预算') +
+          '，未找到同时通过各段的方案。保留已复核的原分支。';
       const reached = track.rows.filter((r) => r.where === last + 1);
       track.evidence.push(
         '共 ' +

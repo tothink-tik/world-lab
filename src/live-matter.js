@@ -128,6 +128,44 @@ const LiveMatter = (() => {
     o.vy = u.y;
     o.vz = u.z;
   }
+  // Exact drift of one mobile charge during a tick of spatially uniform
+  // fields. The drive is piecewise constant, so the velocity rotation and
+  // its first two time integrals give displacement without phase drift.
+  function freeField(o, rules, m, h) {
+    const q = charge(o),
+      B = V(rules.magX || 0, rules.magY || 0, rules.magZ || 0);
+    const b = norm(B);
+    if (!b || !q || o.pin || o.held || !['e', 'p', 'ion'].includes(o.k)) return false;
+    const axis = times(B, 1 / b);
+    const a = V(
+      (q * (rules.field || 0)) / m,
+      (q * (rules.fieldY || 0)) / m,
+      (q * (rules.fieldZ || 0)) / m - (rules.gravity || 0),
+    );
+    const v = V(o.vx, o.vy, o.vz),
+      theta = (h * q * b * 1e-5) / m,
+      t2 = theta * theta;
+    const first = 2 * Math.sin(theta / 2) ** 2;
+    // Avoid subtracting nearly equal quantities in the weak-field limit.
+    const A =
+      Math.abs(theta) < 0.02
+        ? theta * (1 / 6 - t2 / 120 + (t2 * t2) / 5040)
+        : (theta - Math.sin(theta)) / t2;
+    const C =
+      Math.abs(theta) < 0.02 ? t2 * (1 / 24 - t2 / 720 + (t2 * t2) / 40320) : 0.5 - first / t2;
+    const S = theta === 0 ? 0 : first / theta;
+    const rotate = (x, p, s, c) => {
+      const k = cross(x, axis);
+      return offset(offset(times(x, p), k, s), cross(k, axis), c);
+    };
+    const u = offset(rotate(v, 1, Math.sin(theta), first), rotate(a, 1, S, theta * A), h);
+    const dr = offset(times(rotate(v, 1, S, theta * A), h), rotate(a, 0.5, A, C), h * h);
+    for (const k of 'xyz') {
+      o[k] += dr[k];
+      o['v' + k] = u[k];
+    }
+    return true;
+  }
   // Phenomenological hard cores at sandbox scale. Do not infer cross sections.
   function scatter(a, b, ma, mb) {
     if (!inventory(a) || !inventory(b) || a.k === 'e' || b.k === 'e') return null;
@@ -275,6 +313,7 @@ const LiveMatter = (() => {
     label,
     magnetic,
     rotate,
+    freeField,
     scatter,
     atom,
     inertia,

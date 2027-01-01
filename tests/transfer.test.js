@@ -229,7 +229,7 @@ test('跨量纲或只有两组样本时独立求解。关闭迁移不影响历�
 test('高偏差提议、预算用尽时不将预测写入实验页，也不会把失败标作成功', () => {
   const b = E.empty();
   run(source, b);
-  const r = run(A.pairs[8][2], b, { branchBudget: 2 });
+  const r = run(A.pairs[8][2], b, { branchBudget: 2, forceLearning: false });
   assert.ok(!r.verified && r.resolved === 2);
   assert.deepEqual(
     r.checks.map((c) => c.frame),
@@ -284,10 +284,10 @@ test('学习文件对元数据、单位类型和形状严格校验。v1 继续�
   assert.ok(run(source, converted).learning.matched > 0);
 });
 test('导入只读两道题的约束，CSV 内原始、预测与校正曲线逐帧可核对', () => {
-  const { r } = pair(8),
+  const r = B.complete(A.paired(source, A.pairs[8][2], { forceLearning: false })),
     v = r.learning.transfers[0];
   const packet = structuredClone(IO.packet(r));
-  const spec = IO.input(A.pairs[8][2], {}, source);
+  const spec = IO.input(A.pairs[8][2], { forceLearning: false }, source);
   packet.result.stages[2].selected.value = 999;
   packet.result.training.source.question = '冒充来源题';
   assert.deepEqual(IO.read(JSON.stringify(packet)), spec);
@@ -306,7 +306,11 @@ test('同一物质和载荷下同时保留端点模型、受力估计和真实�
     fixed = f.r.learning.transfers[0];
   assert.ok(v.law.points > 100 && v.law.drives >= 3);
   assert.equal(v.law.drives, n.r.training.source.attempts);
-  assert.ok(v.law.baselineFit.before > v.law.baselineFit.after);
+  assert.equal(v.law.order, 4);
+  // The short N2 baseline does not warrant four more degrees of freedom.
+  // The biased-source case separately requires and verifies a refit.
+  assert.equal(v.law.baselineFit, undefined);
+  assert.ok(v.law.adjustment < 1e-5 && v.reference.trace.length === v.trace.length);
   assert.ok(v.law.coefficients.every((x) => x > 0));
   assert.ok(Math.abs(v.error) < Math.abs(v.law.linear - v.observed));
   assert.deepEqual(v.law.coefficients, fixed.law.coefficients);
@@ -321,8 +325,8 @@ test('同一物质和载荷下同时保留端点模型、受力估计和真实�
   const observed = f.r.stages[2].selected.readings.distance.samples;
   assert.deepEqual(fixed.actual, observed);
 });
-test('H₂ 在高敏感区回溯并重估受力。首次预测、重估和最终实测不可混写', () => {
-  const { r } = pair(8);
+test('保留三项模型回归 · H₂ 在高敏感区回溯，首次预测、重估和最终实测不可混写', () => {
+  const r = B.complete(A.paired(source, A.pairs[8][2], { forceLearning: false }));
   const v = r.learning.transfers[0],
     track = r.backtracks[0];
   assert.ok(v.mismatch && v.refit && v.refit.drives === 2 && v.correction.accepted);
@@ -339,7 +343,7 @@ test('固定载荷预测超差仍能如实导出同一装置。没有目标就�
   const b = E.empty();
   run(source, b);
   const q = A.pairs[9][2].replace('N2', 'H2').replace('24 eV', '7 eV').replace('13 fs', '9.5 fs');
-  const r = run(q, b);
+  const r = run(q, b, { forceLearning: false });
   const v = r.learning.transfers[0];
   assert.ok(r.verified && v.mismatch && !v.verified);
   assert.equal(v.input, 7);

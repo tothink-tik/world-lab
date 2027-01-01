@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "设计实验，零重力下质量2 kg的小球在3秒后到达X 5.75米，初速X 1 m/s，最后2秒滑行，允许加装矩形推力器，推力上限8 N，脉冲时长0.5秒。",
+  "question": "请设计三维实验，月球重力下质量2 kg的小球，初速度(0.2,0,2) m/s，4秒后到达(4,-2,0.8) m，最后1秒滑行。允许安装三角推力器，推力上限12 N，先按XYZ顺序，允许调整驱动顺序。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

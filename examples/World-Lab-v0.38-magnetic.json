@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "请设计实验，让一个电子在6 fs后沿Y方向偏转0.25 Å，最后4 fs无电场。允许安装矩形脉冲电偏转器，场强上限0.3 V/Å，脉冲时长1 fs。",
+  "question": "请设计三维实验，一个质子初速度(0.01,0,0) Å/fs，磁场Z 45000 T，18 fs后到达(0.24,-0.05,1.3) Å，最后9 fs关断电场。允许安装三角电偏转器，场强上限0.5 V/Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

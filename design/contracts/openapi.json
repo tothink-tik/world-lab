@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.28.0"
+    "version": "1.29.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/protocol": {
       "post": {
         "operationId": "world_protocol",
-        "summary": "从 question 生成连续实验，默认 draft。run 从空场景逐段积分。repair、align、hardware、backtrack 控制修正、对准、加装与回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 控制学习，transfer 控制跨实验迁移。可传回 historyJson，或用 sourceQuestion 独立训练并比较目标实验的两种解法。transferTrials 包含事先预测、实际读数、偏差和调整。无服务端持久存储。仅全部通过后返回可导入的 sceneJson。",
+        "summary": "从 question 生成连续实验，默认 draft。run 从空场景逐段积分。repair、align、hardware、backtrack 控制修正、对准、加装与回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 控制学习，transfer 控制跨实验迁移。可传回 historyJson，或用 sourceQuestion 独立训练并比较目标实验的两种解法。autoSource 依据目标选择不同物质或装置，grid 用 materials 与 loads 列表指定包括主实验在内至多 16 组定载盲测。forceLearning 默认启用电子响应。transferTrials 含事先预测、三项模型对照、实际读数和偏差，schedules 给出候选时序，gridTrials 汇总各次盲测。无服务端持久存储。仅全部通过后返回可导入的 sceneJson。",
         "responses": {
           "200": {
             "description": "成功",
@@ -359,8 +359,242 @@
                     "redesign": {
                       "type": "string"
                     },
+                    "schedules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "order": {
+                            "type": "string"
+                          },
+                          "duration": {
+                            "type": "number"
+                          },
+                          "timeUnit": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "z": {
+                            "type": "number"
+                          },
+                          "peakRatio": {
+                            "type": "number"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "order",
+                          "duration",
+                          "timeUnit",
+                          "unit",
+                          "x",
+                          "y",
+                          "z",
+                          "peakRatio",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 12
+                    },
                     "connectivity": {
                       "type": "string"
+                    },
+                    "sourceDesign": {
+                      "type": "string"
+                    },
+                    "physicalChecks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "branch": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "number"
+                          },
+                          "frames": {
+                            "type": "number"
+                          },
+                          "tag": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "step": {
+                            "type": "number"
+                          },
+                          "absolute": {
+                            "type": "number"
+                          },
+                          "relative": {
+                            "type": "number"
+                          },
+                          "tolerance": {
+                            "type": "number"
+                          },
+                          "passed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "branch",
+                          "stage",
+                          "frames",
+                          "tag",
+                          "name",
+                          "unit",
+                          "step",
+                          "absolute",
+                          "relative",
+                          "tolerance",
+                          "passed"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 40
+                    },
+                    "gridSummary": {
+                      "type": "string"
+                    },
+                    "gridTrials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "question": {
+                            "type": "string"
+                          },
+                          "material": {
+                            "type": "string"
+                          },
+                          "load": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "frames": {
+                            "type": "number"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "matched": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "observation": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "prediction": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "residual": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "referencePrediction": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "referenceResidual": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "firstStep": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "maximum": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "question",
+                          "material",
+                          "load",
+                          "unit",
+                          "frames",
+                          "verified",
+                          "matched",
+                          "reason",
+                          "observation",
+                          "prediction",
+                          "residual",
+                          "referencePrediction",
+                          "referenceResidual",
+                          "firstStep",
+                          "maximum"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 16
                     },
                     "transferTrials": {
                       "type": "array",
@@ -394,7 +628,7 @@
                               "type": "string"
                             },
                             "minItems": 0,
-                            "maxItems": 8
+                            "maxItems": 12
                           },
                           "sources": {
                             "type": "array",
@@ -402,7 +636,7 @@
                               "type": "string"
                             },
                             "minItems": 0,
-                            "maxItems": 8
+                            "maxItems": 12
                           },
                           "samples": {
                             "type": "number"
@@ -451,6 +685,42 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "coefficients": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 0,
+                            "maxItems": 4
+                          },
+                          "referencePrediction": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "referenceResidual": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "referenceTrace": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 0,
+                            "maxItems": 601
                           },
                           "fixed": {
                             "type": "boolean"
@@ -575,6 +845,10 @@
                           "forceModel",
                           "localRefit",
                           "linear",
+                          "coefficients",
+                          "referencePrediction",
+                          "referenceResidual",
+                          "referenceTrace",
                           "fixed",
                           "residual",
                           "firstStep",
@@ -661,7 +935,12 @@
                     "learning",
                     "historyJson",
                     "redesign",
+                    "schedules",
                     "connectivity",
+                    "sourceDesign",
+                    "physicalChecks",
+                    "gridSummary",
+                    "gridTrials",
                     "transferTrials",
                     "comparison",
                     "report",
@@ -721,6 +1000,39 @@
                   },
                   "transfer": {
                     "type": "boolean"
+                  },
+                  "forceLearning": {
+                    "type": "boolean"
+                  },
+                  "autoSource": {
+                    "type": "boolean"
+                  },
+                  "grid": {
+                    "type": "object",
+                    "properties": {
+                      "materials": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 2
+                        },
+                        "minItems": 1,
+                        "maxItems": 10
+                      },
+                      "loads": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 1,
+                        "maxItems": 16
+                      }
+                    },
+                    "required": [
+                      "materials",
+                      "loads"
+                    ],
+                    "additionalProperties": false
                   },
                   "repair": {
                     "type": "boolean"

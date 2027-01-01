@@ -23,15 +23,24 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
            <select id="wp-pair" aria-label="选择迁移实验">${A.pairs.map(([label], i) => '<option value="' + i + '">' + label + '</option>').join('')}<option value="custom">自定义</option></select>
            <button class="wp-inline" id="wp-swap">交换</button></div>
           <textarea id="wp-source" maxlength="3600" aria-label="来源实验问题" placeholder="给出允许调整条件的来源实验"></textarea>
-          <div class="wp-row"><button id="wp-load-source" class="wp-inline">导入来源条件</button>
+          <div class="wp-row"><button id="wp-auto-source" class="wp-inline" title="按目标实验重新设计并替换上面的来源问题">AI 设计来源</button><button id="wp-load-source" class="wp-inline">导入来源条件</button>
            <input id="wp-source-file" type="file" accept=".json" hidden>
-           <span class="wt-note">只学 A。切到“多阶段实验”使用本机历史</span></div>
+           <span class="wt-note">只学 A，隔离本机历史</span></div>
+           <div class="wt-note" id="wp-picked" hidden></div>
         </section>
         <div class="wp-row"><strong id="wp-question-title">研究问题</strong><span class="wp-grow"></span>
          <button id="wp-blank" class="wp-inline">新建空白</button><button id="wp-import" class="wp-inline">导入</button>
          <input id="wp-file" type="file" accept=".json" hidden>
         </div>
         <textarea id="wp-question" maxlength="3600" aria-label="多阶段研究问题" placeholder="写下目标，或用「先……然后……」指定阶段。每件器材可单独写一行。"></textarea>
+        <details id="wp-sweep" hidden><summary>定载批量盲测　<span id="wp-batch-count">可选</span></summary>
+          <label><input id="wp-grid" type="checkbox"> 用同一份 A，独立复验每一组</label>
+          <div class="wt-grid">
+            <label>物质<input id="wp-materials" value="NH, CH, H₂" maxlength="70"></label>
+            <label>载荷 <span id="wp-grid-unit">eV/Å</span><input id="wp-loads" value="4, 5, 7, 8" maxlength="180"></label>
+          </div>
+          <p>按 B 的时间、基线与装置组合，最多 16 组。请包含 B 的物质和载荷，排除 A 的物质。主场景保留 B。</p>
+        </details>
         <div class="wp-row wp-launch">
           <button id="wp-plan">拆解问题</button>
           <button class="wb-accent" id="wp-run">▶　AI 运行并优化</button>
@@ -43,6 +52,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           <button class="wp-inline" id="wp-compare" title="分别关闭与开启历史学习，用同一问题独立执行两遍">同题对照</button>
         </div>
         <details id="wp-memory"><summary>本机学习库　<span id="wp-count"></span></summary>
+          <label><input type="checkbox" id="wp-force-learning" checked> 单独学习电子响应，关闭可复验 v0.37 三项受力模型</label>
           <p>保存实算样本、装置类别和归一化参数。普通模式可用已有历史。迁移对照只用本次 A 的数据，独立组不参与训练。关闭历史学习可暂停读写。</p>
           <div class="wp-line">
             <button class="wp-inline" id="wp-memory-out">导出样本</button><button class="wp-inline" id="wp-memory-in">导入样本</button>
@@ -118,6 +128,27 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   const toggle = el.querySelector('#wb-sequence');
   const num = IO.fmt;
   const comparisonPanel = createTransferPanel(panel, safe);
+  const entries = (id) =>
+    $(id)
+      .value.trim()
+      .split(/[、，,\s]+/)
+      .filter(Boolean);
+  function grid() {
+    if (!pairMode || !$('grid').checked) return;
+    const loads = entries('loads');
+    if (loads.some((x) => !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(x)))
+      throw Error('请在载荷列表中输入用逗号分隔的数字');
+    return { materials: entries('materials'), loads: loads.map(Number) };
+  }
+  function readGrid(config) {
+    $('grid').checked = !!config;
+    $('sweep').open = !!config;
+    if (config) {
+      $('materials').value = config.materials.join(', ');
+      $('loads').value = config.loads.join(', ');
+    }
+  }
+  let batch = null;
   let pairMode = false,
     arm = '',
     inFlight = null;
@@ -168,6 +199,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     backtrack: $('backtrack').checked,
     learn: $('learn').checked,
     transfer: $('transfer').checked,
+    forceLearning: $('force-learning').checked,
     branchBudget: +$('budget').value,
   });
   const set = (key, v) => {
@@ -177,6 +209,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     set(
       'chip',
       (arm === 'source' ? '来源 · ' : coldRun ? '独立 · ' : arm === 'warm' ? '迁移 · ' : '') +
+        (batch ? batch.number + '/' + batch.total + ' ' + batch.material + ' · ' : '') +
         label,
     );
     $('chip').dataset.type = type;
@@ -262,12 +295,17 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       'backtrack',
       'learn',
       'transfer',
+      'force-learning',
       'single',
       'paired',
       'source',
       'pair',
       'swap',
       'load-source',
+      'auto-source',
+      'grid',
+      'materials',
+      'loads',
       'source-file',
       'memory-in',
       'memory-file',
@@ -281,6 +319,13 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     $('compare').disabled = busy || !n || !$('learn').checked || draft?.policy.learn === false;
     $('compare').hidden = pairMode;
     $('pair-fields').hidden = $('arms').hidden = !pairMode;
+    $('sweep').hidden =
+      !pairMode || (!draft?.design?.probe && !$('grid').checked && !$('sweep').open);
+    set('grid-unit', draft?.design?.probe?.unit || '');
+    set(
+      'batch-count',
+      $('grid').checked ? entries('materials').length * entries('loads').length + ' 组' : '可选',
+    );
     $('single').setAttribute('aria-pressed', !pairMode);
     $('paired').setAttribute('aria-pressed', pairMode);
     $('transfer').disabled = busy || !$('learn').checked;
@@ -307,7 +352,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       busy
         ? '停止试算'
         : pairMode
-          ? '▶　学习并迁移'
+          ? $('grid').checked
+            ? '▶　运行批量盲测'
+            : '▶　学习并迁移'
           : report
             ? '重新运行并优化'
             : '▶　AI 运行并优化',
@@ -645,7 +692,15 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     set(
       'footer-text',
       report
-        ? report.resolved +
+        ? report.sweep
+          ? '定载 ' +
+            report.sweep.total +
+            ' 组 · ' +
+            report.sweep.frames +
+            ' 步 · 本机共 ' +
+            E.count(library) +
+            ' 组样本'
+          : report.resolved +
             ' / ' +
             draft.stages.length +
             ' 阶段通过 · ' +
@@ -674,6 +729,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     }
     stop();
     draft = report = latest = proposal = initial = failedView = null;
+    batch = null;
     cache = [];
     selected = 0;
     progress = 0;
@@ -696,6 +752,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     try {
       if (pairMode) A.plan($('source').value, options());
       draft = A.plan($('question').value, options());
+      if (pairMode && $('grid').checked)
+        A.matrix(A.plan($('source').value, options()), draft, grid(), options());
       const first = LiveProtocolPlan.compile(draft.stages[0]);
       initial = first;
       stages();
@@ -737,6 +795,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   }
   function finish(r) {
     runner = null;
+    batch = null;
     inFlight = null;
     if (pairMode)
       for (const tab of panel.querySelectorAll('[data-arm]')) tab.dataset.state = 'done';
@@ -770,7 +829,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           : '复算通过'
         : '未全部通过',
       r.verified
-        ? '从第 0 步连续复算一致 · ' +
+        ? r.sweep
+          ? '批量盲测 ' + r.sweep.within + ' / ' + r.sweep.total + ' 组在容差内，主实验已复算。'
+          : '从第 0 步连续复算一致 · ' +
             (r.backtracks.length ? r.backtracks.length + ' 次回溯' : count + ' 次装置或环境修正') +
             '。' +
             (IO.connectivity(r) || '点击阶段核对。')
@@ -780,7 +841,11 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
             (r.backtracks.findLast((b) => !b.verified && b.failed === selected + 1)?.reason ||
               r.stages[selected].reason ||
               '请核对实验设置'),
-      r.verified && !(r.probe && r.learning.transfers[0]?.mismatch) ? 'ok' : 'warn',
+      r.verified &&
+        !(r.probe && r.learning.transfers[0]?.mismatch) &&
+        (!r.sweep || r.sweep.within === r.sweep.total)
+        ? 'ok'
+        : 'warn',
     );
     $('inspect').scrollTop = 0;
     if (!matchMedia('(max-width:830px)').matches) panel.querySelector('.wp-output').scrollTop = 0;
@@ -789,6 +854,14 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     paint();
   }
   function receive(event) {
+    if (event.kind === 'score') {
+      notice(
+        event.matched ? '容差内' : '待核对',
+        '末值偏差 ' + num(event.error) + ' Å',
+        event.matched ? 'ok' : 'warn',
+      );
+      return 350;
+    }
     if (event.kind === 'arm' || event.kind === 'redesign' || event.kind === 'probe') {
       draft = event.draft;
       inFlight = latest = failedView = checkpoint = null;
@@ -797,12 +870,22 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       cache = [];
       chartKey.clear();
       if (event.kind === 'probe') {
-        notice(event.label, event.label + '拉力 ' + event.load + ' eV/Å，从制备阶段独立计算。');
+        notice(
+          event.label,
+          event.label +
+            draft.design.probe.driven +
+            ' ' +
+            event.load +
+            ' ' +
+            draft.design.probe.unit +
+            '，从制备阶段独立计算。',
+        );
       } else if (event.kind === 'arm') {
         arm = event.name;
+        batch = event.batch || null;
         coldRun = arm === 'cold';
         const active = ['source', 'cold', 'warm'].indexOf(arm);
-        progress = active / 3;
+        progress = (active + (batch ? (batch.number - 1) / batch.total : 0)) / 3;
         [...panel.querySelectorAll('[data-arm]')].forEach((el, i) => {
           el.dataset.state = i < active ? 'done' : i === active ? 'active' : 'waiting';
         });
@@ -816,8 +899,12 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
         );
       } else {
         notice(
-          '更换装置',
-          event.replan.previous + ' 未达标，回到加载段换用' + event.replan.replacement,
+          event.replan.schedule ? '调整驱动时序' : '更换装置',
+          event.replan.previous +
+            ' 未达标，回到第 ' +
+            event.replan.from +
+            ' 段改用 ' +
+            event.replan.replacement,
           'warn',
         );
         $('inspect').innerHTML =
@@ -844,8 +931,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           stage: event.index,
           attempt: event.attempt,
           actual: [],
-          other: v.other ? { ...v.other, actual: [] } : null,
+          other: v.other ? structuredClone(v.other) : null,
         };
+        for (const ch of IO.channels(inFlight)) ch.actual = [];
         $('inspect').innerHTML = transferCards(inFlight, true);
         notice('预测已登记', v.destination + ' · ' + IO.inputs(v) + '，开始实算');
         return 650;
@@ -861,7 +949,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
       (event.segment ?? event.index) === inFlight.stage &&
       event.attempt === inFlight.attempt
     ) {
-      for (const channel of [inFlight, inFlight.other].filter(Boolean)) {
+      for (const channel of IO.channels(inFlight)) {
         const v = latest?.measured?.[channel.key];
         if (v) {
           channel.channel = v.name;
@@ -1092,7 +1180,9 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
             ? 0.8 + (0.2 * (i + f)) / draft.stages.length
             : (0.8 * (i + within * 0.85)) / draft.stages.length;
         const cur = pairMode
-          ? (['source', 'cold', 'warm'].indexOf(arm) + pct) / 3
+          ? (['source', 'cold', 'warm'].indexOf(arm) +
+              (batch ? (batch.number - 1 + pct) / batch.total : pct)) /
+            3
           : comparing
             ? (coldRun ? 0 : 0.5) + pct / 2
             : pct;
@@ -1108,7 +1198,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   }
   let comparing = false;
   function* experiment(question, policy, view) {
-    if (pairMode) return yield* A.paired($('source').value, question, policy, view, library);
+    if (pairMode)
+      return yield* A.paired($('source').value, question, policy, view, library, grid());
     let cold;
     if (comparing) {
       cold = yield* A.run(question, { ...policy, learn: false }, view);
@@ -1119,7 +1210,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     return result;
   }
   function transferCards(v, live = false) {
-    return [v, v.other]
+    return IO.channels(v)
       .filter(Boolean)
       .map((item) => comparisonPanel.card(item, live))
       .join('');
@@ -1174,6 +1265,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     $('question').focus();
   };
   function pair(i) {
+    readGrid(null);
+    $('picked').hidden = true;
     pairMode = true;
     $('pair').value = String(i);
     $('source').value = A.pairs[i][1];
@@ -1198,13 +1291,34 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     if ($('pair').value !== 'custom') pair(+$('pair').value);
   };
   $('swap').onclick = () => {
+    readGrid(null);
+    $('picked').hidden = true;
     const q = $('question').value;
     $('question').value = $('source').value;
     $('source').value = q;
     $('pair').value = 'custom';
     prepare();
   };
+  $('auto-source').onclick = () => {
+    try {
+      const s = A.suggest($('question').value, options(), grid());
+      $('source').value = s.question;
+      $('pair').value = 'custom';
+      set('picked', s.why);
+      $('picked').hidden = false;
+      prepare();
+    } catch (e) {
+      error(e);
+    }
+  };
+  for (const id of ['materials', 'loads', 'grid'])
+    $(id).oninput = () => {
+      $('picked').hidden = true;
+      invalidate();
+      if (id === 'grid') prepare();
+    };
   $('question').oninput = $('source').oninput = () => {
+    $('picked').hidden = true;
     if (pairMode) $('pair').value = 'custom';
     invalidate();
   };
@@ -1216,6 +1330,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     'backtrack',
     'learn',
     'transfer',
+    'force-learning',
     'budget',
   ])
     $(id).onchange = () => {
@@ -1337,6 +1452,8 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
   function load(p) {
     const { question, policy } = p;
     pairMode = !!p.source;
+    readGrid(p.grid);
+    $('picked').hidden = true;
     if (pairMode) {
       $('source').value = p.source;
       $('pair').value = 'custom';
@@ -1349,6 +1466,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     $('backtrack').checked = policy.backtrack ?? true;
     $('learn').checked = policy.learn ?? true;
     $('transfer').checked = policy.transfer ?? true;
+    $('force-learning').checked = policy.forceLearning ?? true;
     $('budget').value = policy.branchBudget ?? 20;
     prepare();
   }
@@ -1384,6 +1502,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
         $('question').value,
         options(),
         pairMode ? $('source').value : undefined,
+        grid(),
       );
       if (!saved.some((p) => JSON.stringify(p) === JSON.stringify(input))) {
         if (saved.length >= 20) throw Error('已保存20个问题，请使用导出条件');
@@ -1405,7 +1524,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
     try {
       downloadable(
         'world-lab.protocol-input.json',
-        IO.input($('question').value, options(), pairMode ? $('source').value : undefined),
+        IO.input($('question').value, options(), pairMode ? $('source').value : undefined, grid()),
       );
     } catch (e) {
       error(e);

@@ -12,7 +12,7 @@ const LiveExperimentDesign = (() => {
     throw Error(s);
   };
   const request = (raw) =>
-    /(?:自主|自动|帮我|请|AI)?(?:设计|规划|安排|搭建)(?:一套|一个|一项|一次)?(?:多阶段|连续)?实验|自主(?:制备|设计|规划)|自动选装置|从目标反推/i.test(
+    /(?:自主|自动|帮我|请|AI)?(?:设计|规划|安排|搭建)(?:一套|一个|一项|一次)?(?:三维|3D)?(?:多阶段|连续)?实验|自主(?:制备|设计|规划)|自动选装置|从目标反推/i.test(
       raw,
     );
   // Track the quantities actually consumed by the compiler. A quantity
@@ -102,10 +102,15 @@ const LiveExperimentDesign = (() => {
         s,
         '(?:第|在|卸载后|卸载后第|经|经过|后)?' + time + '(?:时|后)?(?:发生|首次|首次发生)?断键',
       ) || one(s, '(?:首次)?断键(?:时间|时刻)(?:为|=|达到)?' + time);
-    const given = one(s, '(?:固定拉力|试验拉力|测试拉力)(?:为|=)?' + value + '(eV/Å)(?!2|²)');
-    const base = one(s, '(?:基线拉力|对照拉力)(?:为|=)?' + value + '(eV/Å)(?!2|²)');
+    const driven = hasSpring && !hasClamp ? '刚度' : '拉力';
+    const unit = driven === '刚度' ? 'eV/Å²' : 'eV/Å';
+    const dimension = driven === '刚度' ? '(eV/Å(?:2|²))' : '(eV/Å)(?!2|²)';
+    const given = one(s, '(?:固定|试验|测试)' + driven + '(?:为|=)?' + value + dimension);
+    const base = one(s, '(?:基线|对照)' + driven + '(?:为|=)?' + value + dimension);
+    const threshold = one(s, '(?:预测容差|允许偏差|测量容差)(?:为|=)?' + value + '(Å|pm|nm)');
     const probe = !!given && !!base;
-    if (!!given !== !!base) fail('正向预测需要分别给出基线拉力和固定拉力');
+    if (!!given !== !!base) fail('正向预测需要分别给出基线' + driven + '和固定' + driven);
+    if (threshold && !probe) fail('预测容差仅用于给定载荷的正向检验');
     if ([distance, when, probe].filter(Boolean).length !== 1)
       fail('请指定一个末间距目标、卸载后断键时刻，或用基线与固定拉力预测间距');
     const t = probe
@@ -159,23 +164,49 @@ const LiveExperimentDesign = (() => {
       fail('夹具载荷、静长或刚度超出允许范围');
     if (probe) {
       const origin = +base[1],
-        cap = maxF ? force : 160;
-      if (!hasClamp || hasSpring || release || choice || !/(?:核间距|末间距|原子间距)/.test(s))
-        fail('固定拉力预测需要持续加载的恒力夹具和间距读数');
+        cap = hasSpring ? (maxK ? k : 80) : maxF ? force : 160;
+      const tolerance = threshold ? I.convert(+threshold[1], threshold[2], 'Å') : 0.01;
+      if (!(tolerance >= 1e-7 && tolerance <= 1)) fail('预测容差范围为 0.0000001 至 1 Å');
+      if (release && !explicit) fail('卸载实验请给出预加载时间');
+      if (choice || !/(?:核间距|末间距|原子间距)/.test(s))
+        fail('正向预测需要指定一种加载器和间距读数');
       if (origin <= 0 || origin > cap || t > cap || Math.abs(origin - t) < 1e-6)
-        fail('请用两个不同的正拉力，且都不超过装置上限');
+        fail('请用两个不同的正' + driven + '，且都不超过装置上限');
       const loading = (x) =>
-        '安装恒力夹具，恒力夹具拉力' +
+        (hasSpring
+          ? '安装拉伸器，拉伸器静长' + L + ' Å，拉伸器刚度'
+          : '安装恒力夹具，恒力夹具拉力') +
         x +
-        ' eV/Å，观察' +
+        ' ' +
+        unit +
+        '，观察' +
         fs(on) +
         '，记录末间距、径向速度、拉伸器做功、峰值拉力';
       return {
         domain: 'molecule',
-        tool: '恒力夹具',
+        tool: hasSpring ? '弹性拉伸器' : '恒力夹具',
         goal: '给定载荷预测核间距',
-        conditions: [formula, origin + ' → ' + t + ' eV/Å', fs(total)],
-        probe: { origin, input: t, baseline: loading(origin) },
+        conditions: [
+          formula,
+          origin + ' → ' + t + ' ' + unit,
+          fs(total),
+          ...(hasSpring ? ['静长 ' + L + ' Å'] : []),
+          ...(release ? ['加载 ' + fs(on) + ' 后卸载'] : []),
+        ],
+        probe: {
+          origin,
+          input: t,
+          baseline: loading(origin),
+          unit,
+          driven,
+          tolerance,
+          release,
+          total,
+          on,
+          attachment: attachment ?? null,
+          cap,
+          ...(hasSpring && { length: L }),
+        },
         steps: [
           segment(
             '制备与成键',
@@ -187,13 +218,20 @@ const LiveExperimentDesign = (() => {
             loading(t),
             '先单独实算 ' +
               origin +
-              ' eV/Å 的基线。若历史支持预测，冻结预测后再施加 ' +
+              ' ' +
+              unit +
+              ' 的基线。若历史支持预测，冻结预测后再施加 ' +
               t +
-              ' eV/Å。',
+              ' ' +
+              unit +
+              '。',
           ),
           segment(
             '预测复核',
-            '只观察' + fs(off) + '，记录末间距、径向速度、相对机械能',
+            (release ? '拆下' + (hasSpring ? '拉伸器' : '恒力夹具') + '，' : '') +
+              '只观察' +
+              fs(off) +
+              '，记录末间距、径向速度、相对机械能',
             '只记录真实读数。固定载荷不参与优化。',
           ),
         ],
@@ -437,19 +475,245 @@ const LiveExperimentDesign = (() => {
       steps: sets,
     };
   }
+  function flightStages(f, order, width) {
+    const time = (t) => decimal(t * f.tick) + ' ' + f.timeUnit;
+    const directions = order.split('');
+    const steps = directions.map((axis, i) => {
+      const descriptor =
+        '允许加装' +
+        axis +
+        '向' +
+        f.device +
+        '，' +
+        f.limitName +
+        f.limit +
+        ' ' +
+        f.unit +
+        '，脉冲时长' +
+        time(width) +
+        '，观察' +
+        time(f.slots[i]) +
+        '，记录末位置' +
+        axis +
+        '、末速度' +
+        axis;
+      return segment(
+        axis + ' 向驱动',
+        (i === 0 ? f.initial + '，' : '') + descriptor,
+        (i === 0 ? '先测量未安装驱动的基线。' : '沿用上段位置和速度。') +
+          axis +
+          ' 向驱动 ' +
+          time(width) +
+          '，核对实际作用方向和通电时间。',
+      );
+    });
+    steps.push(
+      segment(
+        '关断与三轴核对',
+        (f.micro ? '关闭电场，' : '') + '只观察' + time(f.coast) + '，要求' + f.goal,
+        '关断各轴驱动，继续保留' +
+          (f.micro ? '磁场' : '重力') +
+          '。三项读数分别判定，超差时检查驱动顺序和载荷上限。',
+      ),
+    );
+    return { steps, tool: order + ' · ' + f.device + ' ' + time(width) };
+  }
+  function reorder(draft, choice) {
+    const next = structuredClone(draft),
+      f = next.design.flight;
+    if (
+      (choice.order !== f.order && !f.canOrder) ||
+      (choice.width !== f.width && !f.canWiden) ||
+      !Number.isInteger(choice.width) ||
+      choice.width < f.width ||
+      choice.width > f.slot ||
+      !/^(?:XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(choice.order)
+    )
+      fail('备选驱动违反实验权限或时间限制');
+    Object.assign(f, { order: choice.order, width: choice.width });
+    const spec = flightStages(f, f.order, f.width);
+    Object.assign(next.design, spec);
+    next.design.conditions = [f.initial, spec.tool, f.limitName + f.limit + ' ' + f.unit];
+    next.stages = next.stages.map((s, i) => ({ ...s, ...spec.steps[i] }));
+    return next;
+  }
+  function flight(s, policy, { one, interval }) {
+    const micro = /电子|质子/.test(s),
+      obj = s.includes('电子') ? '电子' : micro ? '质子' : '小球';
+    if (
+      (micro && /小球|质量|重力|推力器/.test(s)) ||
+      (!micro && /磁场|电场|偏转器/.test(s)) ||
+      /质子.*电子|电子.*质子|[2-9][个颗粒]|碰撞|相撞|初始位置|起点|反弹|平面|弹簧|空气|阻力|加热|温度|探针|末速度|末速率|保持速度|末动量|失效/.test(
+        s,
+      )
+    )
+      fail('三维终点规划只支持单个小球、电子或质子。额外设备或速度目标请分阶段输入');
+    if (
+      !policy.hardware ||
+      !/(?:允许|可以|使用|安装|加装|装置自选)/.test(s) ||
+      /(?:不许|不可|禁止|不允许|不可以|不能|不得|不要)(?:自动)?(?:使用|安装|加装|增加|选择)/.test(s)
+    )
+      fail('请明确允许安装分轴驱动装置');
+    const vector = '\\(' + value + ',' + value + ',' + value + '\\)';
+    const position = one(
+      s,
+      '(?:到达|抵达|终点|末位置|到达位置|目标位置)(?:为|是|=)?' + vector + '(Å|nm|pm|cm|mm|m)(?!/)',
+      '请给出三维终点与长度单位',
+    );
+    const velocity = one(
+      s,
+      '(?:初始速度|初速度|初速)(?:为|是|=)?' + vector + '(Å/fs|nm/fs|cm/s|m/s)',
+    );
+    if (!velocity && /初速|初始速度/.test(s)) fail('请用三个分量和单位给出完整初速');
+    const tUnit = micro ? 'fs' : 's',
+      pUnit = micro ? 'Å' : 'm',
+      vUnit = pUnit + '/' + tUnit;
+    const radius = one(
+      s,
+      '(?:三轴位置容差|三轴容差|位置容差|终点容差|到达容差)(?:为|=)?' +
+        value +
+        '(Å|nm|pm|cm|mm|m)(?!/)',
+    );
+    if (!radius && /容差|精度|偏差|误差/.test(s)) fail('三维终点请注明位置容差与长度单位');
+    const tolerance = radius ? decimal(I.convert(+radius[1], radius[2], pUnit)) : null;
+    if (radius && !(tolerance >= 1e-6 && tolerance <= 1))
+      fail('每轴位置容差应在 0.000001 与 1 ' + pUnit + ' 之间');
+    const v = velocity
+      ? velocity.slice(1, 4).map((t) => decimal(I.convert(+t, velocity[4], vUnit)))
+      : [0, 0, 0];
+    const y = position.slice(1, 4).map((t) => decimal(I.convert(+t, position[4], pUnit)));
+    const tick = micro ? D.DT : D.macro.dt;
+    const total =
+      interval(s, '(?:总时长|总用时|经过|需要在|要求在|到第|在|第)(?:为|=)?', tick) ||
+      interval(
+        s,
+        '(?<![\\d.])(?=\\d+(?:\\.\\d+)?(?:fs|ps|ms|s)(?:后|时|内))',
+        tick,
+        '请注明抵达终点的总时长',
+      );
+    const coast =
+      interval(s, '(?:最后|末段|末尾|滑行时间|漂移时间|自由滑行|无场漂移)(?:的|为|=)?', tick) ??
+      Math.max(1, Math.floor(total / 4));
+    const drive = total - coast,
+      slot = Math.floor(drive / 3);
+    const slots = [slot, slot, slot].map((t, i) => t + Number(i < drive - 3 * slot));
+    check([...slots, coast]);
+    const width =
+      interval(s, '(?:脉冲时长|通电时长|每次驱动|单次脉宽|脉冲宽度|驱动时长)(?:为|=)?', tick) ??
+      slot;
+    if (width > slot) fail('三段脉冲无法装入驱动时间，请缩短每段脉冲或更改总时长');
+    const profile = one(s, '(矩形|三角|渐强|渐弱)(?:脉冲|波)?')?.[1] || '矩形';
+    const cap = one(
+      s,
+      '(?:推力上限|最大推力|推力不超过|最大场强|场强上限|电场上限|场强不超过)(?:为|=)?' +
+        value +
+        '(V/Å|N)',
+      '请明确给出推力上限或场强上限',
+    );
+    const limit = +cap[1],
+      unit = micro ? 'V/Å' : 'N';
+    if (cap[2].toLowerCase() !== unit.toLowerCase() || limit <= 0 || limit > (micro ? 1 : 10000))
+      fail('三维驱动上限或单位无效');
+    const axes = one(s, '(?:先按|依次按|优先|顺序(?:为|是|=)?|按)([XYZ]{3})(?:顺序)?');
+    const order = axes?.[1].toUpperCase() || 'XYZ';
+    if (new Set(order).size !== 3) fail('三轴驱动顺序需各包含一次 X、Y、Z');
+    if (!axes && /[XYZ]{3}|先沿|先用[XYZ]|先[XYZ]后/i.test(s))
+      fail('请用“先按 XYZ 顺序”明确各轴顺序');
+    const canOrder =
+      /(?:允许|可以)(?:自动)?(?:调整|改动|调换|改变|重排|优化)(?:三轴)?(?:驱动|脉冲|推力器)?顺序/.test(
+        s,
+      ) &&
+      !/(?:禁止|不许|不可|不允许|不得|不能|不要)(?:自动)?(?:调换|重排|调整|改变|改动|优化)|锁定顺序|顺序固定/.test(
+        s,
+      );
+    const canWiden =
+      /(?:允许|可以)(?:自动)?(?:延长脉冲|增加脉宽|调整脉宽|延长通电)/.test(s) &&
+      !/(?:禁止|不许|不可|不允许|不得|不能|不要)(?:自动)?(?:延长|增加|调整脉宽)|脉宽固定|锁定脉宽/.test(
+        s,
+      );
+    let initial;
+    if (micro) {
+      const field = one(s, '磁场([XYZ])(?:为|=)?' + value + '(T)');
+      const mag = one(s, '磁场(?:为|=)?' + vector + '(T)');
+      if ((field && mag) || (!field && !mag && /磁场/.test(s)))
+        fail('请给出磁场方向或三维分量以及 T 单位');
+      const B = mag
+        ? mag.slice(1, 4).map(Number)
+        : [...'XYZ'].map((k) => (field?.[1].toUpperCase() === k ? +field[2] : 0));
+      if (B.some((z) => Math.abs(z) > 120000)) fail('磁场分量超出范围');
+      initial =
+        '放1个' +
+        obj +
+        '，初速度(' +
+        v.join(',') +
+        ') ' +
+        vUnit +
+        B.map((b, i) => (b ? '，磁场' + 'XYZ'[i] + ' ' + b + ' T' : '')).join('');
+    } else {
+      const mass = one(s, '质量(?:为|=)?' + value + '(kg|g)');
+      const g = one(s, '重力(?:加速度)?(?:为|=)?' + value + '(m/s2|m/s²)?');
+      if ((!g && /重力/.test(s)) || (!mass && /质量/.test(s))) fail('请给出重力加速度和质量单位');
+      const kg = mass ? I.convert(+mass[1], mass[2], 'kg') : 1;
+      if (!(kg > 0) || (g && +g[1] !== 0 && !g[2])) fail('质量须为正，重力需给出 m/s² 单位');
+      initial =
+        (g && +g[1] !== 0 ? '重力 ' + Number(g[1]) + ' m/s²' : '零重力') +
+        '，小球质量' +
+        kg +
+        ' kg，初速度(' +
+        v.join(',') +
+        ') ' +
+        vUnit;
+    }
+    const goal = y
+      .map(
+        (t, i) => '末位置' + 'XYZ'[i] + ' ' + t + ' ' + pUnit + (radius ? ' 容差' + tolerance : ''),
+      )
+      .join('、');
+    const f = {
+      initial,
+      goal,
+      tick,
+      slots,
+      slot,
+      width,
+      coast,
+      timeUnit: tUnit,
+      micro,
+      device: profile + (micro ? '电偏转器' : '推力器'),
+      limitName: micro ? '场强上限' : '推力上限',
+      limit,
+      unit,
+      order,
+      canOrder,
+      canWiden,
+    };
+    const plan = flightStages(f, order, width);
+    return {
+      domain: micro ? 'particle' : 'mechanics',
+      flight: f,
+      goal,
+      ...plan,
+      conditions: [initial, plan.tool, f.limitName + limit + ' ' + unit],
+    };
+  }
   function design(raw, policy) {
     if (!request(raw)) return null;
-    const s = I.normal(raw).replace(/₂/g, '2');
+    const s = I.normal(raw).replace(/₂/g, '2').replace(/3D/gi, '三维');
     if (/(?:然后|接着|第[一二三四五六1-6]阶段)/.test(raw)) return null;
     const read = quantities();
     let result;
     if (/核间距|末间距|原子间距|夹具|断键|成键后/.test(s)) result = molecule(s, policy, read);
+    else if (
+      /小球|电子|质子/.test(s) &&
+      /(?:到达|抵达|终点|末位置|到达位置|目标位置)(?:为|是|=)?\(/.test(s)
+    )
+      result = flight(s, policy, read);
     else if (/小球|电子|质子/.test(s) && /到达|偏转|末位置|滑行|漂移/.test(s))
       result = travel(s, policy, read);
     else return null;
     read.checkAll(s);
     return result;
   }
-  return { request, design };
+  return { request, design, reorder };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveExperimentDesign;

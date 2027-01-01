@@ -1509,7 +1509,16 @@ const LiveDynamics = (() => {
     const magnetic = w.rules.magX || w.rules.magY || w.rules.magZ;
     const detectors = !w.macro && w.bodies.filter((o) => o.k === 'probe' && o.swept);
     const swept = detectors?.length ? new Map(detectors.map((p) => [p, new Set(p.inside)])) : null;
-    for (let i = 0; i < sub; i++) {
+    // Any collision partner, detector or boundary requires the ordinary
+    // substep solver. A single free charge can integrate the tick exactly.
+    const freeField =
+      magnetic &&
+      !trace &&
+      !w.macro &&
+      parts.length === 1 &&
+      w.bodies.every((o) => o === parts[0] || o.k === 'meter' || o.k === 'timer') &&
+      matter.freeField(parts[0], w.rules, mass(parts[0]), DT);
+    for (let i = 0; !freeField && i < sub; i++) {
       const record = freePair ? { dt, r0: diff(e.state, p.state), v0: relative() } : null;
       kick(parts, sides, w.rules, dt / 2, predict, chemWorld, w.frame - 1 + i / sub);
       if (magnetic) for (const o of parts) matter.rotate(o, w.rules, mass(o), dt / 2);
@@ -1686,6 +1695,7 @@ const LiveDynamics = (() => {
     symbols,
     rules,
     DT,
+    substeps: sub,
     historySize,
     take,
     move,

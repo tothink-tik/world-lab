@@ -4,6 +4,33 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
+## 自动标定、批量定载与三轴时序 · v0.38
+
+HTTP 的 `POST /v1/protocol` 与 MCP 的 `world_protocol` 使用相同字段。在仓库根目录可以直接运行下面的调用。
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const query = require('./examples/World-Lab-v0.38-matrix.json');
+const args = { question: query.question, autoSource: true, grid: query.grid };
+const draft = call('world_protocol', args);
+console.log(draft.sourceDesign, JSON.parse(draft.inputJson).source);
+const run = call('world_protocol', { ...args, action: 'run' });
+console.table(run.gridTrials);
+console.table(run.physicalChecks);
+```
+
+| 字段 | 约定 |
+| --- | --- |
+| `autoSource` | 按目标选择来源。与 `sourceQuestion`、非空 `historyJson` 互斥。只生成计划时也会在 `inputJson` 返回完整来源问题 |
+| `grid` | `materials` 为分子式数组，`loads` 为沿用 B 装置单位的正数数组。最多 16 个组合，包括主实验，排除来源物质。需传 `autoSource: true` 或 `sourceQuestion` |
+| `forceLearning` | 默认开启电子响应。传 `false` 复验三项模型。经验文件新版为 `world-lab/experience-3`，兼容旧版 1 与 2 |
+| `gridTrials`、`gridSummary` | 各点分别返回预测、参考预测、实算、偏差和是否在容差内。`verified` 和 `sceneJson` 针对 B 主实验。主实验通过不代表每行预测均符合容差 |
+| `transferTrials` | 三轴各一项，重排前后的结果都保留。四项径向模型给出 `coefficients`。同载荷三项预测在 `referencePrediction`、`referenceResidual` 和 `referenceTrace` 中 |
+| `schedules` | 预计的轴向设置、脉宽与峰值占比。标签标记实际复算分支。使用[月球条件](../examples/World-Lab-v0.38-lunar.json)时把文件中的 `source` 作为 `sourceQuestion` 发送 |
+| `physicalChecks` | 逐段报告最大归一化残差所在步、绝对残差、单位和容差。适用于定载和三轴自动规划任务 |
+
+批量任务的每行各自从来源的只读副本开始。完整任务结束后才合并历史，来源和独立对照的开销分开统计。详见[复验指南](../docs/lab-0.38.md)。
+
 ## 跨实验迁移 · v0.37
 
 浏览器、`world_protocol` 和 `POST /v1/protocol` 使用同一套问题解析、物理积分与数值学习。以下代码在仓库根目录的 Node.js 环境中执行。条件文件仅包含输入。
@@ -34,7 +61,7 @@ console.table(result.transferTrials.map(t => ({
 
 ## 多阶段实验
 
-调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.28.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
+调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.29.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
 
 ```json
 {

@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "设计实验，零重力下质量2 kg的小球在3秒后到达X 5.75米，初速X 1 m/s，最后2秒滑行，允许加装矩形推力器，推力上限8 N，脉冲时长0.5秒。",
+  "question": "自主设计实验，质量2 kg的小球在零重力中，初速度(0,0,0) m/s，4秒后到达(3,2,1) m，最后1秒滑行，允许安装矩形推力器，推力上限3 N，脉冲时长0.3秒，允许延长脉冲。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

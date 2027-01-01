@@ -66,6 +66,39 @@ const LiveProtocolPlan = (() => {
     pairs[0][1],
     '自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。',
   ]);
+  for (const [kind, load] of [
+    ['NH', 4],
+    ['CH', 5],
+    ['H2', 7],
+    ['H2', 8],
+  ]) {
+    pairs.push([
+      kind.replace('2', '₂') + ' · 定载 ' + load,
+      pairs[0][1],
+      '自主制备 ' +
+        kind +
+        '，使用恒力夹具，基线拉力30 eV/Å，固定拉力' +
+        load +
+        ' eV/Å，成键后第9.5 fs 预测核间距。',
+    ]);
+  }
+  pairs.push(
+    [
+      '质子 · 磁场导航',
+      pairs[1][1],
+      '请设计三维实验，一个质子初速度(0.01,0,0) Å/fs，磁场Z 45000 T，18 fs后到达(0.24,-0.05,1.3) Å，最后9 fs关断电场。允许安装三角电偏转器，场强上限0.5 V/Å。',
+    ],
+    [
+      '月球 · 驱动重排',
+      pairs[2][1],
+      '请设计三维实验，月球重力下质量2 kg的小球，初速度(0.2,0,2) m/s，4秒后到达(4,-2,0.8) m，最后1秒滑行。允许安装三角推力器，推力上限12 N，先按XYZ顺序，允许调整驱动顺序。',
+    ],
+    [
+      '小球 · 脉冲展宽',
+      pairs[2][1],
+      '自主设计实验，质量2 kg的小球在零重力中，初速度(0,0,0) m/s，4秒后到达(3,2,1) m，最后1秒滑行，允许安装矩形推力器，推力上限3 N，脉冲时长0.3秒，允许延长脉冲。',
+    ],
+  );
   const recovery = [
     [
       '发射初速',
@@ -307,6 +340,7 @@ const LiveProtocolPlan = (() => {
       learn: policy.learn !== false && !/禁用历史|不使用历史|关闭学习|不从历史/.test(raw),
       transfer:
         policy.transfer !== false && !/关闭迁移|禁止迁移|不允许迁移|不迁移|仅同装置/.test(raw),
+      forceLearning: policy.forceLearning !== false && !/关闭电子响应学习|仅三项受力模型/.test(raw),
     };
   }
   function title(s) {
@@ -587,6 +621,7 @@ const LiveProtocolPlan = (() => {
             'repairLimit',
             'backtrack',
             'transfer',
+            'forceLearning',
             'branchBudget',
             'learn',
           ].includes(k) ||
@@ -1280,6 +1315,7 @@ const LiveProtocolPlan = (() => {
     pairs,
     recovery,
     plan,
+    reorder: Designer.reorder,
     compile,
     snapshot,
     split,

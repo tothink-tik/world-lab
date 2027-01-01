@@ -9,6 +9,8 @@ const LiveProtocol = (() => {
   const N = node ? require('./live-notebook') : LiveNotebook;
   const T = node ? require('./live-interventions') : LiveInterventions;
   const Planner = node ? require('./live-protocol-plan') : LiveProtocolPlan;
+  const Study = node ? require('./live-study') : LiveStudy;
+  const Balance = node ? require('./live-physics-audit') : LivePhysicsAudit;
   const R = node ? require('./live-repair') : LiveRepair;
   const E = node ? require('./live-experience') : LiveExperience;
   const Backtrack = node ? require('./live-backtrack') : LiveBacktrack;
@@ -340,18 +342,20 @@ const LiveProtocol = (() => {
   }
   // Recompute one uninterrupted notebook from frame zero. All moving objects,
   // event IDs and measurement series must agree with the checkpoint trials.
-  function* confirm(page, accepted, render) {
+  function* confirm(page, accepted, render, report) {
     const tape = new N.Tape(N.restore(JSON.parse(JSON.stringify({ version: N.version, page }))));
     const checks = [];
     for (const [i, a] of accepted.entries()) {
       const first = i ? T.apply(tape.now, a.action) : tape.now;
       const compare = B.instruments(a.observer, first);
+      const balance = Balance.observer(report.design, first, i + 1);
       compare.step(first);
       for (let step = 1; step <= a.result.steps; step++) {
         tape.advance();
         const w = tape.now;
         validateState(w);
         compare.step(w);
+        balance?.step(w);
         if (w.stop && w.frame !== page.edits[0].state.program.end) throw Error('连续复验提前停止');
         if (render) {
           tape.measured = compare.live();
@@ -361,6 +365,12 @@ const LiveProtocol = (() => {
           yield { kind: 'replay', index: i + 1, frame: step, total: a.result.steps, tick: w.frame };
       }
       const r = compare.result();
+      if (balance) {
+        const item = balance.finish();
+        (report.balances ??= []).push(item);
+        if (!item.passed)
+          throw Error('第 ' + item.stage + ' 段' + item.tag + '的独立物理收支核对未通过');
+      }
       const physical = (w) => {
         const { program, stop, events, overflow, ...state } = w;
         return state;
@@ -382,7 +392,12 @@ const LiveProtocol = (() => {
   function* conduct(draft, render, library, remaining, spent = 0, capture = null) {
     const accepted = [];
     const context = {
-      memory: E.session(library, draft.policy.learn, draft.policy.transfer),
+      memory: E.session(
+        library,
+        draft.policy.learn,
+        draft.policy.transfer,
+        draft.policy.forceLearning,
+      ),
       remaining,
       current: null,
     };
@@ -486,7 +501,7 @@ const LiveProtocol = (() => {
     }
     if (accepted.length) {
       const page = zeroPage(accepted);
-      report.checks = yield* confirm(page, accepted, render);
+      report.checks = yield* confirm(page, accepted, render, report);
       report.page = page;
     }
     report.frames = count.frames - spent;
@@ -496,7 +511,8 @@ const LiveProtocol = (() => {
     report.status = report.verified ? 'passed' : 'blocked';
     if (capture && report.verified) capture(accepted);
     report.learning = context.memory.finish();
-    for (const t of report.learning.transfers.flatMap((t) => (t.other ? [t, t.other] : [t]))) {
+    const io = node ? require('./live-protocol-io') : LiveProtocolIO;
+    for (const t of report.learning.transfers.flatMap(io.channels)) {
       const stage = report.stages[t.stage - 1];
       const selected = stage?.verified && stage.selected?.readings[t.key];
       t.final = selected ? selected.value : null;
@@ -520,14 +536,17 @@ const LiveProtocol = (() => {
   // A forward measurement has no desired answer. Use one independent
   // reference run and freeze the prediction before constructing the test run.
   function* fixed(draft, render, library) {
-    const { origin, input, baseline } = draft.design.probe,
+    const { origin, input, baseline, unit, driven, length, release, tolerance } =
+        draft.design.probe,
       policy = draft.policy;
+    const spring = length !== undefined,
+      control = spring ? 'bench.pullK' : 'bench.pullF';
     const reference = clone(draft);
     reference.stages[1].text = baseline;
     reference.stages[1].title = '基线载荷';
-    reference.stages[1].why = '用基线拉力实算响应，尚未施加测试载荷。';
+    reference.stages[1].why = '用基线' + driven + '实算响应，尚未施加测试载荷。';
     reference.stages[2].title = '测量基线';
-    const memo = E.session(library, policy.learn, policy.transfer);
+    const memo = E.session(library, policy.learn, policy.transfer, policy.forceLearning);
     let before, after;
     yield { kind: 'probe', draft: clone(reference), label: '基线', load: origin };
     const ref = yield* conduct(reference, render, null, 0, 0, (accepted) => {
@@ -540,7 +559,17 @@ const LiveProtocol = (() => {
       return ref;
     }
     function measurement(records, x, index) {
-      if (records.slice(1).some((s) => s.start.pull?.force !== x))
+      if (
+        records
+          .slice(1)
+          .some((s, i) =>
+            release && i > 0
+              ? !!s.start.pull
+              : spring
+                ? s.start.pull?.k !== x || s.start.pull?.length !== length
+                : s.start.pull?.force !== x,
+          )
+      )
         throw Error('实际加载量与固定值不符，中止定载复核');
       const measured = summarize(records.at(-1).result);
       if (!finite(measured.distance)) throw Error('未取得核间距读数');
@@ -555,16 +584,21 @@ const LiveProtocol = (() => {
     }
     const axis = {
       stage: 1,
-      control: 'bench.pullF',
-      key: '2.bench.pullF',
+      control,
+      key: '2.' + control,
       min: 0,
-      max: 160,
+      max: spring ? 80 : 160,
       value: origin,
     };
-    const signal = { op: 'observe', key: 'distance', tolerance: 0.01 };
+    const signal = { op: 'observe', key: 'distance', tolerance };
     const study = memo.study(
       'fixed',
-      [ref.stages[0].terminal, before.map((s) => s.result.steps), before[1].start.chem.settings],
+      [
+        ref.stages[0].terminal,
+        before.map((s) => s.result.steps),
+        before[1].start.chem.settings,
+        ...(spring || release ? [length ?? null, release] : []),
+      ],
       [axis],
       [signal],
       3,
@@ -599,8 +633,14 @@ const LiveProtocol = (() => {
     result.probe = {
       origin,
       input,
+      unit,
+      driven,
+      length,
+      release,
+      tolerance,
       frames: ref.frames,
       checks: ref.checks,
+      balances: ref.balances,
       baseline: ref.stages.at(-1).selected.readings.distance,
     };
     if (result.verified) {
@@ -626,8 +666,9 @@ const LiveProtocol = (() => {
     if (draft.design?.probe) return yield* fixed(draft, render, library);
     const { design, policy } = draft;
     const total = policy.branchBudget;
+    const flight = design?.flight;
     const swap =
-      design?.alternative &&
+      (design?.alternative || (flight && (flight.canOrder || flight.canWiden))) &&
       policy.hardware &&
       policy.repair &&
       policy.backtrack &&
@@ -635,10 +676,17 @@ const LiveProtocol = (() => {
       total >= 6;
     if (!swap) return yield* conduct(draft, render, library, total);
     const firstBook = library ? clone(library) : null;
-    const first = yield* conduct(draft, render, firstBook, Math.max(3, Math.floor(total * 0.45)));
+    const first = yield* conduct(
+      draft,
+      render,
+      firstBook,
+      flight ? total : Math.max(3, Math.floor(total * 0.45)),
+    );
     const used = first.backtracks.reduce((n, t) => n + t.rows.length, 0);
+    const schedule = first.backtracks.at(-1)?.schedule;
     if (
       first.verified ||
+      (flight && (!schedule?.changed || used >= total)) ||
       first.resolved < 1 ||
       !first.backtracks.length ||
       first.frames >= 119000 ||
@@ -648,17 +696,27 @@ const LiveProtocol = (() => {
       return first;
     }
     const alternative = design.alternative;
-    const next = clone(draft);
-    next.design = { ...design, ...alternative };
-    delete next.design.alternative;
-    next.stages = next.stages.map((stage, i) =>
-      i ? { ...stage, ...alternative.steps[i] } : stage,
-    );
+    const next = flight ? Planner.reorder(draft, schedule.best) : clone(draft);
+    if (!flight) {
+      next.design = { ...design, ...alternative };
+      delete next.design.alternative;
+      next.stages = next.stages.map((stage, i) =>
+        i ? { ...stage, ...alternative.steps[i] } : stage,
+      );
+    }
     const old = first.backtracks.at(-1);
+    if (flight)
+      for (const item of first.learning.transfers) {
+        for (let v = item; v; v = v.other) {
+          if (v.correction && !v.correction.retried)
+            v.correction.text = '当前时序受限，改从第一段重排驱动并复算。';
+        }
+      }
     const replan = {
       previous: design.tool,
-      replacement: alternative.tool,
-      from: 2,
+      replacement: next.design.tool,
+      from: flight ? 1 : 2,
+      ...(flight && { schedule }),
       failed: old.failed,
       goal: design.goal,
       spent: used,
@@ -674,10 +732,12 @@ const LiveProtocol = (() => {
     const secondBook = library ? clone(library) : null;
     const result = yield* conduct(next, render, secondBook, total - used, first.frames);
     if (
-      !equal(result.stages[0].terminal, first.stages[0].terminal) ||
+      (flight
+        ? !equal(result.stages[0].start, first.stages[0].start)
+        : !equal(result.stages[0].terminal, first.stages[0].terminal)) ||
       (result.stages.at(-1).goals && !equal(result.stages.at(-1).goals, first.stages.at(-1).goals))
     )
-      throw Error('重新设计时初始成键状态或目标改变，未采用新装置');
+      throw Error('重新设计时初态或目标改变，未采用新装置');
     result.replan = { ...replan, verified: result.verified };
     result.frames += first.frames;
     if (library && policy.learn) {
@@ -690,22 +750,48 @@ const LiveProtocol = (() => {
   }
   // Isolated transfer comparison: train on exactly one user-specified source,
   // freeze it, then solve a different target with and without that library.
-  function* paired(source, question, options = {}, render = null, library = null) {
+  function* paired(source, question, options = {}, render = null, library = null, grid) {
     const training = Planner.plan(source, options);
     const target = Planner.plan(question, options);
     if (!training.policy.learn || !target.policy.learn || !target.policy.transfer)
       throw Error('对照实验需要启用历史学习和跨实验迁移');
     if (training.question.trim() === target.question.trim())
       throw Error('请让来源实验和目标题使用不同条件');
+    const registration = grid === undefined ? null : Study.matrix(training, target, grid, options);
     const book = E.empty();
     yield { kind: 'arm', name: 'source', draft: clone(training) };
     const prior = yield* run(source, options, render, book);
     const frozen = E.encode(book);
     yield { kind: 'arm', name: 'cold', draft: clone(target) };
     const cold = yield* run(question, { ...options, learn: false }, render, null);
-    const isolated = E.read(frozen);
-    yield { kind: 'arm', name: 'warm', draft: clone(target) };
-    const warm = yield* run(question, options, render, isolated);
+    // Measure any additional grid points first so that the last live scene
+    // and all ordinary exports continue to represent the requested primary.
+    // Each run reads the exact same frozen source, never its neighbours.
+    const tasks = registration?.tasks || [target],
+      rows = [];
+    let warm,
+      collection = E.read(frozen);
+    for (const [j, task] of tasks.entries()) {
+      const isolated = E.read(frozen);
+      const batch = registration
+        ? {
+            number: j + 1,
+            total: tasks.length,
+            material: task.design.conditions[0],
+            load: task.design.probe.input,
+            unit: task.design.probe.unit,
+          }
+        : null;
+      yield { kind: 'arm', name: 'warm', draft: clone(task), ...(batch && { batch }) };
+      warm = yield* run(task.question, options, render, isolated);
+      if (registration) {
+        const row = Study.summarize(warm);
+        rows.push(row);
+        yield { kind: 'score', batch, matched: row.matched, error: row.signal?.error ?? null };
+      }
+      if (library) collection = registration ? E.merge(collection, isolated) : isolated;
+    }
+    if (registration) warm.sweep = Study.score(rows, registration.config);
     const io = node ? require('./live-protocol-io') : LiveProtocolIO;
     warm.comparison = io.comparison(cold, warm);
     const compact = (r) => ({
@@ -731,11 +817,13 @@ const LiveProtocol = (() => {
       groups: book.groups.map((g) => ({ id: g.id, count: g.data.length })),
       isolated: true,
     };
-    if (library) library.groups = E.merge(library, isolated).groups;
+    if (library) library.groups = E.merge(library, collection).groups;
     return warm;
   }
   return {
     plan: Planner.plan,
+    suggest: Study.suggest,
+    matrix: Study.matrix,
     examples: Planner.examples,
     recovery: Planner.recovery,
     pairs: Planner.pairs,

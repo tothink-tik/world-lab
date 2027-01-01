@@ -13,6 +13,12 @@ const input = {
     action: pick('draft', 'run'),
     sourceQuestion: { type: 'string', minLength: 1, maxLength: 3600, pattern: '\\S' },
     transfer: flag,
+    forceLearning: flag,
+    autoSource: flag,
+    grid: object({
+      materials: list({ type: 'string', maxLength: 2 }, 10, 1),
+      loads: list(num, 16, 1),
+    }),
     repair: flag,
     align: flag,
     hardware: flag,
@@ -97,7 +103,59 @@ const output = object({
   }),
   historyJson: text,
   redesign: text,
+  schedules: list(
+    object({
+      order: text,
+      duration: num,
+      timeUnit: text,
+      unit: text,
+      x: num,
+      y: num,
+      z: num,
+      peakRatio: num,
+      label: text,
+    }),
+    12,
+  ),
   connectivity: text,
+  sourceDesign: text,
+  physicalChecks: list(
+    object({
+      branch: text,
+      stage: num,
+      frames: num,
+      tag: text,
+      name: text,
+      unit: text,
+      step: num,
+      absolute: num,
+      relative: num,
+      tolerance: num,
+      passed: flag,
+    }),
+    40,
+  ),
+  gridSummary: text,
+  gridTrials: list(
+    object({
+      question: text,
+      material: text,
+      load: num,
+      unit: text,
+      frames: num,
+      verified: flag,
+      matched: flag,
+      reason: text,
+      observation: value,
+      prediction: value,
+      residual: value,
+      referencePrediction: value,
+      referenceResidual: value,
+      firstStep: value,
+      maximum: value,
+    }),
+    16,
+  ),
   transferTrials: list(
     object({
       stage: num,
@@ -107,8 +165,8 @@ const output = object({
       destination: text,
       key: text,
       unit: text,
-      sourceIds: list(text, 8),
-      sources: list(text, 8),
+      sourceIds: list(text, 12),
+      sources: list(text, 12),
       samples: num,
       prediction: num,
       observation: value,
@@ -118,6 +176,10 @@ const output = object({
       forceModel: text,
       localRefit: text,
       linear: value,
+      coefficients: list(num, 4),
+      referencePrediction: value,
+      referenceResidual: value,
+      referenceTrace: list(num, 601),
       fixed: flag,
       residual: value,
       firstStep: value,
@@ -146,20 +208,32 @@ const output = object({
   inputJson: text,
   sceneJson: text,
 });
-function run({ question, action = 'draft', historyJson = '', sourceQuestion, ...policy }) {
+function run({
+  question,
+  action = 'draft',
+  historyJson = '',
+  sourceQuestion,
+  autoSource = false,
+  grid,
+  ...policy
+}) {
   try {
     const solved = action === 'run';
     if (typeof historyJson !== 'string' || historyJson.length > 40000)
       throw Error('历史样本输入超限');
     const E = A.experience,
       book = historyJson ? E.read(historyJson) : E.empty();
+    if (autoSource && (sourceQuestion !== undefined || historyJson))
+      throw Error('自动标定不能同时指定来源或历史');
+    const proposal = autoSource ? A.suggest(question, policy, grid) : null;
+    if (proposal) sourceQuestion = proposal.question;
     if (sourceQuestion !== undefined && historyJson)
       throw Error('对照只从来源问题学习，请单独传入 sourceQuestion 或 historyJson');
-    const conditions = IO.input(question, policy, sourceQuestion);
+    const conditions = IO.input(question, policy, sourceQuestion, grid);
     const result = solved
       ? B.complete(
           sourceQuestion !== undefined
-            ? A.paired(sourceQuestion, question, policy, null, book)
+            ? A.paired(sourceQuestion, question, policy, null, book, grid)
             : A.run(question, policy, null, book),
         )
       : A.plan(question, policy);
@@ -216,7 +290,12 @@ function run({ question, action = 'draft', historyJson = '', sourceQuestion, ...
       },
       historyJson: data,
       redesign: IO.redesign(result),
+      schedules: IO.schedules(result),
       connectivity: IO.connectivity(result),
+      sourceDesign: proposal?.why || '',
+      physicalChecks: IO.physicalChecks(result),
+      gridSummary: result.sweep ? IO.sweepLine(result.sweep) : '',
+      gridTrials: IO.sweepRows(result),
       transferTrials: IO.transfers(result).map((v) => ({
         stage: v.stage,
         attempt: v.attempt,
@@ -234,6 +313,10 @@ function run({ question, action = 'draft', historyJson = '', sourceQuestion, ...
         forceModel: IO.fitLine(v),
         localRefit: IO.adjustedLine(v),
         linear: v.law?.linear ?? null,
+        coefficients: v.law?.coefficients || [],
+        referencePrediction: v.reference?.forecast ?? null,
+        referenceResidual: v.reference?.error ?? null,
+        referenceTrace: v.reference?.trace || [],
         fixed: !!v.fixed,
         prediction: v.forecast,
         observation: v.observed,

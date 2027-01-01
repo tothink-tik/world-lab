@@ -12,6 +12,9 @@ const N = require('../src/live-notebook');
 const E = A.experience;
 const Radial = require('../src/live-radial-response');
 const write = process.argv.includes('--write');
+const previous = process.argv.includes('--v037');
+if (previous && write) throw Error('历史基准只读');
+const model = previous ? { forceLearning: false } : {};
 const here = path.resolve(__dirname, '..', 'examples');
 const ids = [
   'clamp',
@@ -25,11 +28,14 @@ const ids = [
   'light',
   'probe',
 ];
-assert.equal(ids.length, A.pairs.length);
+assert.ok(A.pairs.length >= ids.length);
 const near = (a, b, d = 1e-6) =>
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < d, a + ' vs ' + b);
 const save = (name, x) => {
-  const file = path.join(here, 'World-Lab-v0.37-' + name + '.json');
+  const file = path.join(
+    here,
+    (previous ? 'World-Lab-v0.37-' : 'World-Lab-v0.38-') + name + '.json',
+  );
   if (write) fs.writeFileSync(file, JSON.stringify(x, null, 2) + '\n');
   else
     assert.deepEqual(
@@ -82,11 +88,11 @@ function readings(r) {
     };
   });
 }
-const paired = A.pairs.map(([label, x, y], i) => {
+const paired = A.pairs.slice(0, ids.length).map(([label, x, y], i) => {
   const input = IO.input(y, {}, x);
-  const r = B.complete(A.paired(x, y));
+  const r = B.complete(A.paired(x, y, model));
   save(ids[i], input);
-  assert.deepEqual(IO.read(JSON.stringify(IO.packet(r))), input);
+  assert.deepEqual(IO.read(JSON.stringify(IO.packet(r))), IO.input(y, model, x));
   assert.ok(
     r.training.isolated &&
       r.training.source.verified &&
@@ -207,7 +213,7 @@ function library(i) {
   const source = A.pairs[i][1];
   if (!libraries.has(source)) {
     const b = E.empty();
-    const prior = B.complete(A.run(source, {}, null, b));
+    const prior = B.complete(A.run(source, model, null, b));
     assert.ok(prior.verified);
     libraries.set(source, {
       raw: E.encode(b),
@@ -222,7 +228,7 @@ const holdout = cases.map(({ id, train, question }) => {
   const b = library(train),
     frozen = E.encode(b);
   const cold = B.complete(A.run(question, { learn: false }));
-  const warm = B.complete(A.run(question, {}, null, b));
+  const warm = B.complete(A.run(question, model, null, b));
   const comparison = IO.comparison(cold, warm);
   assert.equal(E.encode(library(train)), frozen);
   assert.equal(warm.learning.matched, 0);
@@ -261,7 +267,7 @@ for (const [species, fsTime, loads] of grids) {
   function estimate(distance) {
     const b = library(0),
       before = E.encode(b),
-      it = A.run(draft(distance).question, {}, null, b);
+      it = A.run(draft(distance).question, model, null, b);
     let point;
     for (const e of it)
       if (e.kind === 'transfer' && e.event === 'forecast') {
@@ -297,7 +303,7 @@ for (const [species, fsTime, loads] of grids) {
     near(Radial.fixed(changed.law, probe.force), probe.prediction, 1e-7);
     assert.ok(!probe.question.includes('调节') && !probe.question.includes('要求末间距'));
     const r = B.complete(
-      A.run(probe.question, { backtrack: false, repair: false }, null, library(0)),
+      A.run(probe.question, { ...model, backtrack: false, repair: false }, null, library(0)),
     );
     assert.ok(r.verified && r.backtracks.length === 0);
     const frozenPrediction = r.learning.transfers[0];
@@ -313,15 +319,17 @@ for (const [species, fsTime, loads] of grids) {
       originForce: frozen.x0,
       originDistance: frozen.y0,
       measured,
-      linearError: +Math.abs(measured - probe.linear).toFixed(7),
-      unadjustedError: +Math.abs(measured - probe.unadjusted).toFixed(7),
-      absError: +Math.abs(measured - probe.prediction).toFixed(7),
-      unchangedError: +Math.abs(measured - frozen.y0).toFixed(7),
+      linearError: +Math.abs(measured - probe.linear).toFixed(previous ? 7 : 10),
+      unadjustedError: +Math.abs(measured - probe.unadjusted).toFixed(previous ? 7 : 10),
+      absError: +Math.abs(measured - probe.prediction).toFixed(previous ? 7 : 10),
+      unchangedError: +Math.abs(measured - frozen.y0).toFixed(previous ? 7 : 10),
     });
   }
 }
 const q = A.pairs[0][2];
-const short = B.complete(A.run(A.pairs[8][2], { branchBudget: 2 }, null, library(0)));
+const short = B.complete(
+  A.run(A.pairs[8][2], { ...model, branchBudget: previous ? 2 : 1 }, null, library(0)),
+);
 assert.ok(!short.verified && short.resolved === 2);
 assert.throws(() => IO.scene(short));
 const off = B.complete(A.run(q, { transfer: false }, null, library(0)));
@@ -348,10 +356,10 @@ const sum = (cases, f) => cases.reduce((n, c) => n + f(c), 0);
 const scores = (cases) => ({
   n: cases.length,
   within001: count(cases, (r) => r.absError <= 0.01),
-  mae: +(sum(cases, (r) => r.absError) / cases.length).toFixed(6),
+  mae: +(sum(cases, (r) => r.absError) / cases.length).toFixed(previous ? 6 : 10),
   max: Math.max(...cases.map((r) => r.absError)),
-  unadjustedMAE: +(sum(cases, (r) => r.unadjustedError) / cases.length).toFixed(6),
-  linearMAE: +(sum(cases, (r) => r.linearError) / cases.length).toFixed(6),
+  unadjustedMAE: +(sum(cases, (r) => r.unadjustedError) / cases.length).toFixed(previous ? 6 : 10),
+  linearMAE: +(sum(cases, (r) => r.linearError) / cases.length).toFixed(previous ? 6 : 10),
 });
 const summary = {
   pairs: paired.length,
@@ -372,9 +380,11 @@ const summary = {
   within001: count(forward, (r) => r.absError <= 0.01),
   initialGrid: scores(forward.slice(0, 12)),
   additionalGrid: scores(forward.slice(12)),
-  maeAngstrom: +(sum(forward, (r) => r.absError) / forward.length).toFixed(6),
+  maeAngstrom: +(sum(forward, (r) => r.absError) / forward.length).toFixed(previous ? 6 : 10),
   maxErrorAngstrom: Math.max(...forward.map((r) => r.absError)),
-  unchangedMAE: +(sum(forward, (r) => r.unchangedError) / forward.length).toFixed(6),
+  unchangedMAE: +(sum(forward, (r) => r.unchangedError) / forward.length).toFixed(
+    previous ? 6 : 10,
+  ),
   biasedSources: stress.length,
   guards: 3,
 };

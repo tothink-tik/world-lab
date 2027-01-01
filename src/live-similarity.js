@@ -4,6 +4,7 @@
 const LiveSimilarity = (() => {
   const node = typeof module === 'object' && module.exports;
   const D = node ? require('./live-dynamics') : LiveDynamics;
+  const Vector = node ? require('./live-vector-flight') : LiveVectorFlight;
   const labels = {
     plate: '匀强电场',
     flat: '矩形脉冲',
@@ -120,7 +121,7 @@ const LiveSimilarity = (() => {
   }
   // records are the already-integrated baseline only. The final observation
   // value is intentionally NOT part of this descriptor or the source lookup.
-  function profile(records, axes, goals) {
+  function profile(records, axes, goals, vector = false) {
     if (
       !records?.length ||
       axes.length !== 1 ||
@@ -175,7 +176,10 @@ const LiveSimilarity = (() => {
       const dir = key.at(-1),
         v = signals.velocity.test(key);
       const fld = dir === 'x' ? 'field' : 'field' + dir.toUpperCase();
-      if (active.some((s) => s.start.rules.magX || s.start.rules.magY || s.start.rules.magZ))
+      if (
+        !vector &&
+        active.some((s) => s.start.rules.magX || s.start.rules.magY || s.start.rules.magZ)
+      )
         return null;
       if (axis.drive && axis.drive.axis === dir) {
         d.family = w.macro ? 'motion' : 'electric';
@@ -324,7 +328,27 @@ const LiveSimilarity = (() => {
   }
   function fit(group, d) {
     const src = group.scale;
-    if (!src || group.n !== 1 || group.m !== 1 || group.data.length < 3 || !compatible(src, d))
+    // A pair of complete traces can carry much more information than
+    // two endpoints. Keep the three-sample rule for ordinary secants.
+    const surface = group.law?.surface;
+    // For a two-drive calibration require both compression below the
+    // equilibrium and extension into the taper. Two separated endpoints
+    // or a truncated history cannot establish a four-component law.
+    const identified =
+      group.vector ||
+      (d.family === 'length' &&
+        surface?.points >= 24 &&
+        surface.drives === 2 &&
+        group.law.drives === 2 &&
+        surface.span[0] < 1 &&
+        surface.span[1] > 1.5);
+    if (
+      !src ||
+      group.n !== 1 ||
+      group.m !== 1 ||
+      group.data.length < (identified ? 2 : 3) ||
+      !compatible(src, d)
+    )
       return null;
     const rows = group.data.map(([x, y]) => [src.lo + x * src.span, y]);
     const event = d.family === 'rupture';
@@ -339,7 +363,7 @@ const LiveSimilarity = (() => {
         const slope = event ? (transform(y1) - transform(y0)) / dx : (y1 - y0) / dx;
         if (finite(slope)) slopes.push(slope);
       }
-    if (slopes.length < 3) return null;
+    if (slopes.length < (identified ? 1 : 3)) return null;
     const slope = median(slopes);
     if (!(slope > 1e-6 && slope < 100)) return null;
     const error = median(slopes.map((v) => Math.abs(v - slope))) / slope;
@@ -353,7 +377,8 @@ const LiveSimilarity = (() => {
       Math.min(2, Math.abs(Math.log(d.period / src.period)));
     return {
       id: group.id,
-      source: describe(src) + (group.derived ? ' · 双脉冲分解' : ''),
+      source:
+        describe(src) + (group.vector ? ' · 多轴响应分解' : group.derived ? ' · 双脉冲分解' : ''),
       rig: src.rig,
       kind: src.kind,
       metric: src.metric,
@@ -361,7 +386,7 @@ const LiveSimilarity = (() => {
       slope,
       intercept,
       error,
-      rank: shift + 2 * error,
+      rank: shift + 2 * error + (slopes.length < 3 ? 0.5 : 0),
       curve: src.curve,
       src,
       law: group.law,
@@ -424,6 +449,7 @@ const LiveSimilarity = (() => {
   // do we separate the two impulse contributions via their time moments.
   function expand(groups) {
     return groups.flatMap((g) => {
+      if (g.flight) return Vector.expanded(g);
       if (!g.basis) return [g];
       const b = g.basis;
       const ratio = b.parts.map(flightColumn);
@@ -480,6 +506,24 @@ const LiveSimilarity = (() => {
         error: mix((l) => l.error),
         sourceIds: trained.map((s) => s.id),
       };
+      const resolved = trained.filter((s) => s.law.surface);
+      if (resolved.length) {
+        const weight4 = (s) => weight(s) / (1 + s.law.surface.error * 100);
+        const w = resolved.reduce((n, s) => n + weight4(s), 0);
+        const mean = (f) =>
+          round(resolved.reduce((n, s) => n + weight4(s) * f(s.law.surface), 0) / w);
+        radial.surface = {
+          coefficients: [0, 1, 2, 3].map((j) => mean((l) => l.coefficients[j])),
+          error: mean((l) => l.error),
+          sourceIds: resolved.map((s) => s.id),
+          span: [
+            Math.min(...resolved.map((s) => s.law.surface.span[0])),
+            Math.max(...resolved.map((s) => s.law.surface.span[1])),
+          ],
+          points: resolved.reduce((n, s) => n + s.law.surface.points, 0),
+          drives: resolved.reduce((n, s) => n + s.law.surface.drives, 0),
+        };
+      }
     }
     return {
       slope,
@@ -714,12 +758,8 @@ const LiveSimilarity = (() => {
     };
     return propose;
   }
-  function examine(insight, row, result, stage, scope) {
-    const { key, forecast, tolerance, trace, target } = insight;
-    const observed = row.measured[key],
-      sensor = result?.readings?.[key];
+  function residuals({ forecast, trace }, observed, sensor, tolerance) {
     const error = finite(observed) ? round(observed - forecast) : null;
-    const margin = finite(observed) && finite(target) ? round(observed - target) : null;
     const n = trace?.length === sensor?.samples?.length && trace ? trace.length : 0;
     let first = null,
       worst = null,
@@ -736,6 +776,20 @@ const LiveSimilarity = (() => {
       count++;
     }
     const mismatch = error === null || Math.abs(error) > tolerance;
+    return { error, mismatch, actual, first, worst, mean: count ? round(total / count) : null };
+  }
+  function examine(insight, row, result, stage, scope) {
+    const { key, forecast, tolerance, target } = insight;
+    const observed = row.measured[key],
+      sensor = result?.readings?.[key];
+    const margin = finite(observed) && finite(target) ? round(observed - target) : null;
+    const scores = residuals(insight, observed, sensor, tolerance);
+    const { error, mismatch, first } = scores;
+    let reference;
+    if (insight.reference) {
+      const { actual, ...metrics } = residuals(insight.reference, observed, sensor, tolerance);
+      reference = { ...insight.reference, ...metrics };
+    }
     const flags = [
       ...new Set(
         insight.sources.flatMap((s) => [
@@ -764,8 +818,51 @@ const LiveSimilarity = (() => {
       reason = !finite(observed)
         ? '本次未取得有效间距，不评估预测。'
         : (mismatch ? '预测超差' : '预测落在容差内') +
-          '。固定拉力未调整。' +
+          (insight.axisUnit === 'eV/Å²' ? '。固定刚度未调整。' : '。固定拉力未调整。') +
           (mismatch ? '请结合基线偏移和加载范围核对跨物质模型。' : '');
+      if (mismatch && first && insight.law) {
+        const c = insight.law.condition;
+        const tick = c.total - c.window + first.step;
+        reason +=
+          '第 ' +
+          first.step +
+          ' 个观测步首次超差，发生在' +
+          (tick === c.active && tick < c.total
+            ? '卸载交接'
+            : tick > c.active
+              ? '卸载后'
+              : '加载中') +
+          '。';
+        if (finite(insight.law.slope)) {
+          const scale = Math.abs(insight.law.slope);
+          reason +=
+            '预测器给出的局部灵敏度为 ' +
+            Number(scale.toPrecision(4)) +
+            ' Å / (' +
+            insight.axisUnit +
+            ')。';
+          if (scale * 0.01 > tolerance) reason += '建议另开对照实验缩小载荷间隔，原实验保持不变。';
+        }
+      }
+    } else if (insight.vector) {
+      const limit = insight.controls.filter((x) => x.limited);
+      if (limit.length)
+        reason +=
+          '。' +
+          limit
+            .map(
+              (a) =>
+                a.axis.toUpperCase() +
+                ' 向需要 ' +
+                round(a.required) +
+                '，限幅后 ' +
+                a.input +
+                ' ' +
+                insight.axisUnit,
+            )
+            .join('，');
+      if (insight.compensated) reason += '。已按三轴位置容差联合分配剩余驱动力，补偿磁场引起的偏移';
+      if (mismatch) reason += '。利用各轴位移重新分解实际驱动响应';
     } else if (insight.controls) {
       if (mismatch) reason += '。根据两次驱动的时刻和漂移时间，联合检查冲量与位移';
     } else if (
@@ -826,17 +923,13 @@ const LiveSimilarity = (() => {
       unit: sensor?.unit || '',
       dt: result?.dt ?? null,
       channel: sensor?.trace[0] || key,
-      actual,
+      ...scores,
+      ...(reference && { reference }),
       observed: finite(observed) ? observed : null,
-      error,
       margin,
-      mismatch,
       response,
       verified: !!row.feasible && (!insight.fixed || !mismatch),
       reason,
-      first,
-      worst,
-      mean: count ? round(total / count) : null,
       correction: null,
     };
   }
@@ -859,7 +952,7 @@ const LiveSimilarity = (() => {
           follow.length +
           ' 组。' +
           (solution && log.controls
-            ? '两段控制量调到 ' +
+            ? '各段控制量调到 ' +
               log.controls.map((c) => Number(solution.params[c.index].toPrecision(5))).join('、') +
               ' ' +
               log.axisUnit +

@@ -1,0 +1,24 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "自主制备 OH，使用弹性拉伸器，静长2.976 Å，基线刚度0.92142857 eV/Å²，固定刚度6.91071429 eV/Å²，成键后第6 fs 预测核间距。",
+  "grid": {
+    "materials": [
+      "NH",
+      "CH",
+      "H2"
+    ],
+    "loads": [
+      4,
+      5,
+      7,
+      8
+    ]
+  },
+  "question": "自主制备 H2，使用恒力夹具，基线拉力30 eV/Å，固定拉力7 eV/Å，成键后第9.5 fs 预测核间距。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

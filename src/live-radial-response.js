@@ -5,6 +5,7 @@
 const LiveRadialResponse = (() => {
   const node = typeof module === 'object' && module.exports;
   const D = node ? require('./live-dynamics') : LiveDynamics;
+  const Surface = node ? require('./live-bond-response') : LiveBondResponse;
   const round = (x) => Number(x.toPrecision(10));
   const clip = (x, low = 0, high = 1) => Math.max(low, Math.min(high, x));
   const dot = (x, a) => x[0] * a[0] + x[1] * a[1] + x[2] * a[2];
@@ -13,7 +14,9 @@ const LiveRadialResponse = (() => {
       !!g &&
       typeof g === 'object' &&
       !Array.isArray(g) &&
-      Object.keys(g).sort().join(',') === 'coefficients,drives,error,points' &&
+      Object.keys(g).sort().join(',') ===
+        'coefficients,drives,error,points' + (Object.hasOwn(g, 'surface') ? ',surface' : '') &&
+      (!Object.hasOwn(g, 'surface') || Surface.valid(g.surface)) &&
       Number.isInteger(g.drives) &&
       g.drives >= minimum &&
       g.drives <= 64 &&
@@ -28,7 +31,7 @@ const LiveRadialResponse = (() => {
       g.coefficients.every((c) => Number.isFinite(c) && c > 0 && c < 12)
     );
   }
-  function describe(records, axis, d) {
+  function describe(records, axis, d, forceLearning = true) {
     if (d?.family !== 'length') return null;
     const stage = axis.stage ?? 0;
     const phase = records[stage],
@@ -66,6 +69,11 @@ const LiveRadialResponse = (() => {
     const total = records.slice(stage).reduce((n, s) => n + s.result.steps, 0);
     return {
       stage,
+      ...(forceLearning && {
+        kind: d.kind,
+        hopping: c.reaction.hopping,
+        coupling: c.reaction.coupling,
+      }),
       initial: p.r,
       speed: p.dr,
       equilibrium: p.r0,
@@ -100,6 +108,7 @@ const LiveRadialResponse = (() => {
   const external = (m, k, r) => (m.rig === 'clamp' ? k : k * (m.length - r));
   function learner(m) {
     if (!m) return null;
+    const response = Surface.experiment(m);
     const rows = [],
       drives = new Set();
     function record(row, records) {
@@ -116,6 +125,7 @@ const LiveRadialResponse = (() => {
           (m.rig === 'clamp' ? load.force !== k : load.k !== k || load.length !== m.length)
         )
           continue;
+        response?.observe(k, r, v);
         for (let i = 1; i < r.length; i++) {
           if (![r[i - 1], r[i], v[i - 1], v[i]].every(Number.isFinite)) continue;
           const relative = (r[i - 1] + r[i]) / (2 * m.equilibrium);
@@ -137,10 +147,17 @@ const LiveRadialResponse = (() => {
         rows.reduce((t, [x, y]) => t + (dot(x, coefficients) - y) ** 2, 0) / rows.length,
       );
       const model = { points: rows.length, drives: drives.size, coefficients, error: round(error) };
+      const surface = response?.learn(solve, minimum);
+      if (surface) model.surface = surface;
       return valid(model, minimum) ? model : null;
     }
     function condition(prior, solve) {
       if (!prior || drives.size !== 1 || rows.length < 8) return null;
+      if (response && prior.surface) {
+        const result = response.adapt(prior.surface, solve);
+        if (result) return { ...prior, surface: result };
+        return prior;
+      }
       // Ridge on the *difference* from the coefficients identified in
       // other experiments. No trial at a proposed setting is used here.
       const base = prior.coefficients;
@@ -171,6 +188,7 @@ const LiveRadialResponse = (() => {
   // A coarse midpoint forecast. No 3D force calls, bond transitions,
   // trajectory lookups or access to observations from another trial.
   function path(m, law, k) {
+    if (law.length === 4 && m.kind) return Surface.predict(m, law, k);
     let r = m.initial,
       v = m.speed;
     const dt = m.tick,
@@ -209,6 +227,25 @@ const LiveRadialResponse = (() => {
   }
   function propose(m, fit, d, goal, base, observed, baseline, fixedInput = null) {
     if (!m || !fit?.radial) return null;
+    const enhanced = m.kind && fit.radial.surface;
+    if (enhanced) {
+      const radial = {
+        ...enhanced,
+        sourceIds: enhanced.sourceIds || fit.radial.sourceIds,
+        order: 4,
+      };
+      const proposal = propose(
+        m,
+        { ...fit, radial },
+        d,
+        goal,
+        base,
+        observed,
+        baseline,
+        fixedInput,
+      );
+      if (proposal) return proposal;
+    }
     const x0 = d.lo + d.span * base[0],
       y0 = observed.distance;
     const model = forecast(m, fit, x0, baseline);
@@ -270,7 +307,7 @@ const LiveRadialResponse = (() => {
       if (unadjusted) law.priorOffset = unadjusted.offset;
     }
     const insight = {
-      method: '径向受力拟合与加载预测',
+      method: law.order === 4 ? '电子响应与径向受力学习' : '径向受力拟合与加载预测',
       family: 'length',
       destination: fit.destination,
       sources: fit.sources,

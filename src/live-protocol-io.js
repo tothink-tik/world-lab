@@ -7,6 +7,7 @@ const LiveProtocolIO = (() => {
   const CSV = node ? require('./research-csv') : ResearchCSV;
   const N = node ? require('./live-notebook') : LiveNotebook;
   const fmt = (x) => (Number.isFinite(x) ? String(+x.toPrecision(7)) : '缺测');
+  const distance = (x) => (Number.isFinite(x) ? String(+x.toPrecision(10)) : '缺测');
   const text = (s) =>
     String(s)
       .replace(/[\x00-\x1f|<>[\]#*_\\]/g, ' ')
@@ -163,10 +164,13 @@ const LiveProtocolIO = (() => {
       (t.verified ? '。本组达标。' : '。未达标，保留实算偏差。')
     );
   }
+  function channels(v) {
+    const out = [];
+    for (let t = v; t && out.length < 5; t = t.other) out.push(t);
+    return out;
+  }
   const transfers = (r) =>
-    [...(r.replan?.transfers || []), ...(r.learning?.transfers || [])].flatMap((t) =>
-      t.other ? [t, t.other] : [t],
-    );
+    [...(r.replan?.transfers || []), ...(r.learning?.transfers || [])].flatMap(channels);
   const inputs = (v) =>
     v.controls
       ? v.controls
@@ -177,12 +181,13 @@ const LiveProtocolIO = (() => {
     [...new Map(v.sources.map((s) => [s.id, s.rows])).values()].reduce((a, b) => a + b, 0);
   const fitLine = (v) =>
     v.law
-      ? '来源 ' +
+      ? (v.law.order === 4 ? '含电子响应 · ' : '三项受力 · ') +
+        '来源 ' +
         v.law.points +
         ' 个时间间隔 · 同一载荷下线性估计 ' +
         fmt(v.law.linear) +
         ' Å，受力模型 ' +
-        fmt(v.forecast) +
+        distance(v.forecast) +
         ' Å'
       : '';
   const adjustedLine = (v) =>
@@ -220,9 +225,9 @@ const LiveProtocolIO = (() => {
         ' ' +
         v.unit +
         '，预测 ' +
-        fmt(v.forecast) +
+        (v.law ? distance : fmt)(v.forecast) +
         '，实算 ' +
-        fmt(v.observed) +
+        (v.law ? distance : fmt)(v.observed) +
         '，偏差 ' +
         fmt(v.error) +
         ' ' +
@@ -232,7 +237,9 @@ const LiveProtocolIO = (() => {
     if (v.law)
       result.push(
         fitLine(v),
-        '受力模型的吸引、排斥和耗散系数为 ' +
+        (v.law.order === 4
+          ? '分项受力模型的吸引、排斥、耗散和电子响应系数为 '
+          : '受力模型的吸引、排斥和耗散系数为 ') +
           v.law.coefficients.map((x) => fmt(x)).join('、') +
           '。来源拟合的无量纲均方根误差 ' +
           fmt(v.law.error) +
@@ -242,6 +249,43 @@ const LiveProtocolIO = (() => {
           v.law.calls +
           ' 次。',
       );
+    if (v.law?.order === 4) {
+      result.push(
+        '训练跨度为平衡键长的 ' +
+          v.law.span.map(fmt).join(' 到 ') +
+          ' 倍。' +
+          (v.law.baselineFit ? '基线支持更新系数。' : '沿用来源系数，以本次基线校正轨迹偏移。') +
+          '三维积分和预测共享势能形式与材料参数，误差仅衡量模型内部一致性。',
+      );
+    }
+    if (v.reference) {
+      const b = v.reference;
+      result.push(
+        '同载荷三项模型预测 ' +
+          fmt(b.forecast) +
+          ' ' +
+          v.unit +
+          '，末值偏差 ' +
+          fmt(b.error) +
+          ' ' +
+          v.unit +
+          '。电子响应模型末值偏差 ' +
+          fmt(v.error) +
+          ' ' +
+          v.unit +
+          '。两条预测在实算前冻结。',
+      );
+      if (b.first)
+        result.push(
+          '三项模型第 ' +
+            b.first.step +
+            ' 步首次超差，偏差 ' +
+            fmt(b.first.delta) +
+            ' ' +
+            v.unit +
+            '。',
+        );
+    }
     if (v.refit) result.push(adjustedLine(v));
     if (v.law?.baselineFit) {
       const b = v.law.baselineFit;
@@ -315,13 +359,13 @@ const LiveProtocolIO = (() => {
   function redesign(r) {
     const a = r.replan;
     return a
-      ? '原装置 ' +
+      ? (a.schedule ? '原时序 ' : '原装置 ') +
           a.previous +
           ' 在 ' +
           a.spent +
           ' 组内未达标，回到第 ' +
           a.from +
-          ' 段改用' +
+          ' 段改用 ' +
           a.replacement +
           '。保留目标 ' +
           a.goal +
@@ -330,6 +374,111 @@ const LiveProtocolIO = (() => {
           ' 组。' +
           (a.verified ? '替代方案通过复算。' : '替代方案仍未通过。')
       : '';
+  }
+  function schedules(r) {
+    const a = r.replan?.schedule || r.backtracks?.at(-1)?.schedule;
+    if (!a || !r.design?.flight) return [];
+    const f = r.design.flight;
+    const same = (v, x) => v.order === x.order && v.width === x.width;
+    return a.variants.map((v) => ({
+      order: v.order,
+      duration: +(v.width * f.tick).toPrecision(9),
+      timeUnit: f.timeUnit,
+      unit: f.unit,
+      x: v.settings.x,
+      y: v.settings.y,
+      z: v.settings.z,
+      peakRatio: v.peak,
+      label: same(v, a.current)
+        ? '原时序'
+        : same(v, a.best) && r.replan?.schedule
+          ? r.replan.verified
+            ? '复算通过'
+            : '复算未通过'
+          : v.peak > 1
+            ? '预计超限'
+            : '候选',
+    }));
+  }
+  function scheduleLine(v) {
+    return (
+      v.order +
+      ' · ' +
+      fmt(v.duration) +
+      ' ' +
+      v.timeUnit +
+      ' · 预计 X/Y/Z 为 ' +
+      [v.x, v.y, v.z].map(fmt).join(' / ') +
+      ' ' +
+      v.unit +
+      ' · 峰值占上限 ' +
+      fmt(v.peakRatio * 100) +
+      '% · ' +
+      v.label
+    );
+  }
+  function sweepRows(r) {
+    return (r.sweep?.rows || []).map((a) => ({
+      question: a.question,
+      material: a.material,
+      load: a.load,
+      unit: a.unit,
+      frames: a.frames,
+      verified: a.verified,
+      matched: a.matched,
+      reason: a.reason,
+      observation: a.observed,
+      prediction: a.signal?.forecast ?? null,
+      residual: a.signal?.error ?? null,
+      referencePrediction: a.signal?.reference?.forecast ?? null,
+      referenceResidual: a.signal?.reference?.error ?? null,
+      firstStep: a.signal?.first?.step ?? null,
+      maximum: a.signal?.worst ? Math.abs(a.signal.worst.delta) : null,
+    }));
+  }
+  const physicalChecks = (r) => [
+    ...[r.balances || [], r.probe?.balances || []].flatMap((stages, i) =>
+      stages.flatMap((s) =>
+        s.checks.map((c) => ({
+          ...c,
+          stage: s.stage,
+          tag: s.tag,
+          branch: i ? '基线' : '主实验',
+          frames: s.frames,
+          tolerance: s.tolerance,
+          passed: s.passed,
+        })),
+      ),
+    ),
+  ];
+  const balanceLine = (v) =>
+    v.branch +
+    ' · 第 ' +
+    v.stage +
+    ' 段 · ' +
+    v.name +
+    '，第 ' +
+    v.step +
+    ' 步归一化残差最大 ' +
+    fmt(v.relative) +
+    '，该步绝对残差 ' +
+    fmt(v.absolute) +
+    ' ' +
+    v.unit;
+  function sweepLine(s) {
+    return (
+      '预登记 ' +
+      s.total +
+      ' 组 · 有效预测 ' +
+      s.predicted +
+      ' 组 · 容差内 ' +
+      s.within +
+      ' 组 · 末值平均绝对误差 ' +
+      fmt(s.mae) +
+      ' Å · 最大 ' +
+      fmt(s.maximum) +
+      ' Å'
+    );
   }
   function rewindLines(b) {
     const lines = ['原始原因 · ' + b.originalReason, ...b.evidence, ...b.edits];
@@ -395,11 +544,17 @@ const LiveProtocolIO = (() => {
         '',
         '基线 ' +
           fmt(r.probe.origin) +
-          ' eV/Å 下的末间距为 ' +
+          ' ' +
+          r.probe.unit +
+          ' 下的末间距为 ' +
           fmt(r.probe.baseline.value) +
-          ' Å。测试拉力固定为 ' +
+          ' Å。测试' +
+          r.probe.driven +
+          '固定为 ' +
           fmt(r.probe.input) +
-          ' eV/Å，不设置期望间距。复算状态与预测容差分别判断。',
+          ' ' +
+          r.probe.unit +
+          '，不设置期望间距。复算状态与预测容差分别判断。',
         r.learning.transfers.length ? '' : '当前没有兼容的受力模型，仅列出读数。',
         '',
       );
@@ -437,7 +592,7 @@ const LiveProtocolIO = (() => {
     }
     if (r.replan)
       out.push(
-        '## 换装复验',
+        r.replan.schedule ? '## 驱动顺序与脉宽复验' : '## 换装复验',
         '',
         text(redesign(r)),
         ...r.replan.evidence.map((x) => '- ' + text(x)),
@@ -467,6 +622,55 @@ const LiveProtocolIO = (() => {
       out.push('## 跨实验预测与偏差', '');
       for (const v of transfers(r)) out.push(...transferLines(v).map((x) => '- ' + text(x)), '');
     } else if (r.training) out.push('本题没有兼容的跨实验提议。保留实际试算结果。', '');
+    const plans = schedules(r);
+    if (r.balances)
+      out.push(
+        '',
+        '## 独立物理收支核对',
+        '',
+        '按已接受分支的每一步位置和速度计算。归一化残差上限为 1e-7，分母为该量的特征尺度且至少为一个模型单位。',
+        '',
+        ...physicalChecks(r).map((x) => '- ' + balanceLine(x)),
+        '',
+      );
+    if (r.sweep)
+      out.push(
+        '',
+        '## 跨物质定载盲测',
+        '',
+        sweepLine(r.sweep),
+        '',
+        '每组从同一份来源样本和本物质的基线出发。各组独立计算，在整批完成后才保存历史。独立求解对照和场景导出对应最后一行的主实验。共积分 ' +
+          r.sweep.frames +
+          ' 步，含各次基线，不含来源和独立求解。',
+        '',
+        '| 物质 | 载荷 | 三项预测 Å | 当前预测 Å | 实算 Å | 实算减预测 Å | 结果 |',
+        '|---|---:|---:|---:|---:|---:|---|',
+        ...sweepRows(r).map(
+          (v) =>
+            '| ' +
+            [
+              text(v.material),
+              fmt(v.load) + ' ' + v.unit,
+              distance(v.referencePrediction),
+              distance(v.prediction),
+              distance(v.observation),
+              fmt(v.residual),
+              v.matched ? '容差内' : text(v.reason),
+            ].join(' | ') +
+            ' |',
+        ),
+        '',
+      );
+    if (plans.length)
+      out.push(
+        '',
+        '### 驱动时序比较',
+        '',
+        '各轴数值由已测响应估计。只有实际执行的分支有模拟读数。',
+        '',
+        ...plans.map((v) => '- ' + scheduleLine(v)),
+      );
     for (const b of [...(r.replan ? [r.replan.prior] : []), ...(r.backtracks || [])]) {
       out.push(
         '## 从第 ' + b.failed + ' 段回溯到第 ' + b.from + ' 段',
@@ -664,9 +868,100 @@ const LiveProtocolIO = (() => {
           '基线',
           '',
           0,
-          r.probe.origin + ' eV/Å',
+          r.probe.origin + ' ' + r.probe.unit,
         ]),
       );
+    for (const v of physicalChecks(r))
+      lines.push([
+        v.stage,
+        v.branch,
+        '物理收支',
+        '',
+        '',
+        v.step,
+        v.name,
+        v.unit,
+        '',
+        v.absolute,
+        v.passed ? '通过' : '未通过',
+        '归一化残差 ' + v.relative + ' / ' + v.tolerance,
+        v.frames,
+        v.tag,
+      ]);
+    for (const row of r.sweep?.rows || []) {
+      const s = row.signal,
+        status = row.matched ? '符合' : s ? '超差' : '未预测';
+      const input = row.load + ' ' + row.unit;
+      lines.push([
+        3,
+        row.material,
+        '定载矩阵',
+        '',
+        '',
+        '',
+        'distance',
+        'Å',
+        s?.forecast ?? null,
+        row.observed,
+        status,
+        row.reason,
+        s ? sourceCount(s) : 0,
+        input,
+      ]);
+      for (const [i, y] of (s?.actual || []).entries()) {
+        lines.push([
+          3,
+          row.material,
+          '矩阵逐步对照',
+          '',
+          '',
+          i,
+          'distance',
+          'Å',
+          s.trace[i],
+          y,
+          status,
+          '',
+          sourceCount(s),
+          input,
+        ]);
+        if (s.reference)
+          lines.push([
+            3,
+            row.material,
+            '矩阵三项对照',
+            '',
+            '',
+            i,
+            'distance',
+            'Å',
+            s.reference.trace[i],
+            y,
+            '对照',
+            '',
+            sourceCount(s),
+            input,
+          ]);
+      }
+    }
+    for (const v of schedules(r))
+      for (const key of ['x', 'y', 'z'])
+        lines.push([
+          1,
+          v.order,
+          '候选时序估计',
+          '',
+          '',
+          '',
+          key,
+          v.unit,
+          v[key],
+          '',
+          v.label,
+          scheduleLine(v),
+          '',
+          v.duration + ' ' + v.timeUnit,
+        ]);
     for (const h of transfers(r)) {
       const count = sourceCount(h);
       const conditions =
@@ -704,6 +999,23 @@ const LiveProtocolIO = (() => {
           h.law.points,
           conditions,
         ]);
+      if (h.reference)
+        lines.push([
+          h.stage,
+          h.destination,
+          '同载荷三项估计',
+          h.attempt,
+          '',
+          '',
+          h.key,
+          h.unit,
+          h.reference.forecast,
+          h.observed,
+          h.reference.mismatch ? '超差' : '符合',
+          '同一基线和测试载荷',
+          count,
+          conditions,
+        ]);
       if (h.refit)
         lines.push([
           h.stage,
@@ -739,6 +1051,23 @@ const LiveProtocolIO = (() => {
           h.law.coefficients.join(' '),
         ]);
       for (let i = 0; i < (h.actual?.length || 0); i++) {
+        if (h.reference)
+          lines.push([
+            h.stage,
+            h.destination,
+            '三项逐步对照',
+            h.attempt,
+            '',
+            i,
+            h.key,
+            h.unit,
+            h.reference.trace[i],
+            h.actual[i],
+            '对照',
+            h.reference.first?.step === i ? '首次超差' : '',
+            count,
+            conditions,
+          ]);
         const delta = Number.isFinite(h.actual[i]) ? h.actual[i] - h.trace[i] : null;
         lines.push([
           h.stage,
@@ -991,14 +1320,16 @@ const LiveProtocolIO = (() => {
   }
   // Imported study files supply a question and controls only. Cached reports,
   // even internally consistent ones, can never be used to skip integration.
-  function input(question, policy, source) {
+  function input(question, policy, source, grid) {
     const draft = A.plan(question, policy);
-    if (source !== undefined) A.plan(source, policy);
+    const training = source === undefined ? null : A.plan(source, policy);
+    if (grid !== undefined && !training) throw Error('批量盲测需要来源实验');
     const { align, hardware, repair, repairLimit, backtrack, branchBudget, learn, transfer } =
       draft.policy;
     return {
       format: source !== undefined ? 'world-lab/transfer-input-1' : 'world-lab/protocol-input-1',
       ...(source !== undefined && { source }),
+      ...(grid !== undefined && { grid: A.matrix(training, draft, grid, policy).config }),
       question,
       policy: {
         align,
@@ -1009,6 +1340,7 @@ const LiveProtocolIO = (() => {
         ...(branchBudget !== 20 && { branchBudget }),
         ...(!learn && { learn }),
         ...(!transfer && { transfer }),
+        ...(!draft.policy.forceLearning && { forceLearning: false }),
       },
     };
   }
@@ -1019,9 +1351,11 @@ const LiveProtocolIO = (() => {
     if (
       q?.format === 'world-lab/transfer-input-1' &&
       typeof q.source === 'string' &&
-      Object.keys(q).sort().join(',') === 'format,policy,question,source'
+      ['format,policy,question,source', 'format,grid,policy,question,source'].includes(
+        Object.keys(q).sort().join(','),
+      )
     )
-      return input(q.question, q.policy, q.source);
+      return input(q.question, q.policy, q.source, q.grid);
     if (
       q?.format !== 'world-lab/protocol-input-1' ||
       Object.keys(q).sort().join(',') !== 'format,policy,question'
@@ -1043,8 +1377,10 @@ const LiveProtocolIO = (() => {
           branchBudget: r.policy.branchBudget,
           learn: r.policy.learn,
           transfer: r.policy.transfer,
+          forceLearning: r.policy.forceLearning,
         },
         r.training?.source?.question,
+        r.sweep?.config,
       ),
       result: r,
     };
@@ -1089,7 +1425,13 @@ const LiveProtocolIO = (() => {
     describeComparison,
     describeTransfer,
     transferLines,
+    channels,
     transfers,
+    schedules,
+    sweepRows,
+    physicalChecks,
+    balanceLine,
+    sweepLine,
     redesign,
     inputs,
     sourceCount,

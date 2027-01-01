@@ -1614,9 +1614,9 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
     el.showModal();
     const source = context().setup;
     try {
-      if (entry === 'transferlab') {
+      if (entry === 'transferlab' || entry === 'researchlab') {
         showSequence(LiveProtocol.pairs[0][2]);
-        sequence.pair(8);
+        sequence.pair(entry === 'researchlab' ? 12 : 8);
       } else if (entry === 'adaptive') {
         showSequence(LiveProtocol.recovery[2][1]);
       } else if (entry === 'sequence') {
