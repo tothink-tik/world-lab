@@ -1,5 +1,5 @@
 {
-  "version": "0.34.0",
+  "version": "0.34.1",
   "runs": [
     {
       "title": "粒子成键",
@@ -153,6 +153,42 @@
             "freeProtons": 2,
             "hydrogen": 0
           },
+          "finalCounts": {
+            "protons": 10,
+            "neutrons": 8,
+            "electrons": 10,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 2
+          },
+          "changes": [
+            {
+              "frame": 5,
+              "center": 6,
+              "electron": 3,
+              "before": 0,
+              "after": 1,
+              "orbitals": "1s1",
+              "charge": 0
+            },
+            {
+              "frame": 5,
+              "center": 7,
+              "electron": 5,
+              "before": 0,
+              "after": 1,
+              "orbitals": "1s1",
+              "charge": 0
+            }
+          ],
+          "link": {
+            "center": 7,
+            "partner": 1,
+            "captureFrame": 5,
+            "bondFrame": 20,
+            "delay": 1.5
+          },
           "checkedFrames": 130,
           "peakForceError": 0,
           "analytic": [],
@@ -263,6 +299,17 @@
             "freeProtons": 0,
             "hydrogen": 0
           },
+          "finalCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 1,
+            "charge": -1,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "changes": [],
+          "link": null,
           "checkedFrames": 80,
           "peakForceError": 0,
           "analytic": [
@@ -540,7 +587,7 @@
     },
     {
       "title": "离子俘获",
-      "question": "从空白放一个氦离子与一个电子，观察 5 fs，调节电子速度 Y 0.2 到 2.2 Å/fs，要求束缚电子数 2。",
+      "question": "从空白放一个氦离子与一个电子，观察 5 fs，调节电子速度 Y 0.2 到 2.2 Å/fs，要求束缚电子数 2，自由电子数 0，俘获时间 0.5 fs。",
       "kit": "micro",
       "inputs": [
         {
@@ -566,6 +613,20 @@
           "value": 2,
           "tolerance": 0.01,
           "weight": 1
+        },
+        {
+          "key": "electrons",
+          "op": "target",
+          "value": 0,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "capture",
+          "op": "target",
+          "value": 0.5,
+          "tolerance": 0.05,
+          "weight": 1
         }
       ],
       "verified": true,
@@ -573,10 +634,14 @@
       "attempts": 1,
       "learnt": 0,
       "first": {
-        "bound": 2
+        "bound": 2,
+        "electrons": 0,
+        "capture": 0.5
       },
       "selected": {
-        "bound": 2
+        "bound": 2,
+        "electrons": 0,
+        "capture": 0.5
       },
       "params": [
         0.65
@@ -589,18 +654,37 @@
           "delta": 0,
           "pass": true,
           "reason": ""
+        },
+        {
+          "key": "electrons",
+          "value": 0,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "capture",
+          "value": 0.5,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
         }
       ],
       "evidence": {
         "frame": 50,
         "peak": 0,
-        "events": [],
+        "events": [
+          {
+            "frame": 5,
+            "text": "He+ 俘获 e⁻ 2 → He · 1s2"
+          }
+        ],
         "final": {
           "protons": 2,
           "neutrons": 2,
-          "electrons": 3,
-          "charge": -1,
-          "freeElectrons": 1,
+          "electrons": 2,
+          "charge": 0,
+          "freeElectrons": 0,
           "freeProtons": 0,
           "hydrogen": 0
         },
@@ -608,24 +692,50 @@
           "ok": true,
           "checks": [
             "主对象 #1 已定位",
+            "存在正电中心与自由电子",
+            "#1 He+ 初始占据 1s1 · 束缚电子 1 个",
+            "初始自由电子 1 个",
             "按成键与孤对电子数求角势方向",
             "初态几何与观测单位通过"
           ],
           "warnings": [],
           "errors": [],
           "targets": [
-            "bound"
+            "bound",
+            "electrons",
+            "capture"
           ],
           "initial": 2,
           "initialCounts": {
             "protons": 2,
             "neutrons": 2,
-            "electrons": 3,
-            "charge": -1,
+            "electrons": 2,
+            "charge": 0,
             "freeElectrons": 1,
             "freeProtons": 0,
             "hydrogen": 0
           },
+          "finalCounts": {
+            "protons": 2,
+            "neutrons": 2,
+            "electrons": 2,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "changes": [
+            {
+              "frame": 5,
+              "center": 1,
+              "electron": 2,
+              "before": 1,
+              "after": 2,
+              "orbitals": "1s2",
+              "charge": 0
+            }
+          ],
+          "link": null,
           "checkedFrames": 50,
           "peakForceError": 0,
           "analytic": [],
@@ -633,7 +743,12 @@
           "failure": ""
         }
       },
-      "baselineEvents": []
+      "baselineEvents": [
+        {
+          "frame": 5,
+          "text": "He+ 俘获 e⁻ 2 → He · 1s2"
+        }
+      ]
     },
     {
       "title": "键场响应",
@@ -729,6 +844,17 @@
             "freeProtons": 0,
             "hydrogen": 0
           },
+          "finalCounts": {
+            "protons": 14,
+            "neutrons": 14,
+            "electrons": 14,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "changes": [],
+          "link": null,
           "checkedFrames": 40,
           "peakForceError": 0,
           "analytic": [],
@@ -892,6 +1018,213 @@
         {
           "frame": 17,
           "text": "球 2 接触球 1 · 法向接近速度 2 m/s"
+        }
+      ]
+    },
+    {
+      "title": "俘获后成键",
+      "question": "从空白开始；氧正离子位置(0,0,0) Å；电子位置(0.53,0,0) Å，速度(0,0.65,0) Å/fs；氢原子位置(0,1.25,0) Å；调节对象3速度Y 0到0.14 Å/fs，调节对象2速度Y 0.1到1.8 Å/fs，观察8 fs，要求成键数至少1，束缚电子数8，俘获时间0.5 fs，俘获后成键延迟3.2 fs。",
+      "kit": "micro",
+      "inputs": [
+        {
+          "title": "多电子离子",
+          "count": 1
+        },
+        {
+          "title": "电子",
+          "count": 1
+        },
+        {
+          "title": "氢原子",
+          "count": 1
+        }
+      ],
+      "variables": [
+        {
+          "key": "part.2.vy",
+          "min": 0,
+          "max": 0.14
+        },
+        {
+          "key": "part.1.vy",
+          "min": 0.1,
+          "max": 1.8
+        }
+      ],
+      "goals": [
+        {
+          "key": "bonds",
+          "op": "atLeast",
+          "value": 1,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "bound",
+          "op": "target",
+          "value": 8,
+          "tolerance": 0.01,
+          "weight": 1
+        },
+        {
+          "key": "capture",
+          "op": "target",
+          "value": 0.5,
+          "tolerance": 0.05,
+          "weight": 1
+        },
+        {
+          "key": "linkDelay",
+          "op": "target",
+          "value": 3.2,
+          "tolerance": 0.051,
+          "weight": 1
+        }
+      ],
+      "verified": true,
+      "feasible": true,
+      "attempts": 6,
+      "learnt": 3,
+      "first": {
+        "bonds": 1,
+        "bound": 8,
+        "capture": 0.5,
+        "linkDelay": 0.7
+      },
+      "selected": {
+        "bonds": 1,
+        "bound": 8,
+        "capture": 0.5,
+        "linkDelay": 3.2
+      },
+      "params": [
+        0.06482567754,
+        0.9487358074
+      ],
+      "winner": 6,
+      "checks": [
+        {
+          "key": "bonds",
+          "value": 1,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "bound",
+          "value": 8,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "capture",
+          "value": 0.5,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        },
+        {
+          "key": "linkDelay",
+          "value": 3.2,
+          "delta": 0,
+          "pass": true,
+          "reason": ""
+        }
+      ],
+      "evidence": {
+        "frame": 80,
+        "peak": 1,
+        "events": [
+          {
+            "frame": 5,
+            "text": "O+ 俘获 e⁻ 2 → O · 1s2 2s2 2p4"
+          },
+          {
+            "frame": 37,
+            "text": "成键 · ¹⁶O1–H3"
+          }
+        ],
+        "final": {
+          "protons": 9,
+          "neutrons": 8,
+          "electrons": 9,
+          "charge": 0,
+          "freeElectrons": 0,
+          "freeProtons": 0,
+          "hydrogen": 1
+        },
+        "audit": {
+          "ok": true,
+          "checks": [
+            "主对象 #1 已定位",
+            "存在成键前体",
+            "存在正电中心与自由电子",
+            "#1 O+ 初始占据 1s2 2s2 2p3 · 束缚电子 7 个",
+            "初始自由电子 1 个",
+            "按成键与孤对电子数求角势方向",
+            "初态几何与观测单位通过"
+          ],
+          "warnings": [],
+          "errors": [],
+          "targets": [
+            "bonds",
+            "bound",
+            "capture",
+            "linkDelay"
+          ],
+          "initial": 3,
+          "initialCounts": {
+            "protons": 9,
+            "neutrons": 8,
+            "electrons": 9,
+            "charge": 0,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 1
+          },
+          "finalCounts": {
+            "protons": 9,
+            "neutrons": 8,
+            "electrons": 9,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 1
+          },
+          "changes": [
+            {
+              "frame": 5,
+              "center": 1,
+              "electron": 2,
+              "before": 7,
+              "after": 8,
+              "orbitals": "1s2 2s2 2p4",
+              "charge": 0
+            }
+          ],
+          "link": {
+            "center": 1,
+            "partner": 3,
+            "captureFrame": 5,
+            "bondFrame": 37,
+            "delay": 3.2
+          },
+          "checkedFrames": 80,
+          "peakForceError": 0,
+          "analytic": [],
+          "runtime": "checked",
+          "failure": ""
+        }
+      },
+      "baselineEvents": [
+        {
+          "frame": 5,
+          "text": "O+ 俘获 e⁻ 2 → O · 1s2 2s2 2p4"
+        },
+        {
+          "frame": 12,
+          "text": "成键 · ¹⁶O1–H3"
         }
       ]
     },
@@ -1100,6 +1433,17 @@
             "freeProtons": 0,
             "hydrogen": 0
           },
+          "finalCounts": {
+            "protons": 0,
+            "neutrons": 0,
+            "electrons": 1,
+            "charge": -1,
+            "freeElectrons": 1,
+            "freeProtons": 0,
+            "hydrogen": 0
+          },
+          "changes": [],
+          "link": null,
           "checkedFrames": 60,
           "peakForceError": 0,
           "analytic": [
@@ -1541,6 +1885,42 @@
             "freeElectrons": 2,
             "freeProtons": 2,
             "hydrogen": 0
+          },
+          "finalCounts": {
+            "protons": 10,
+            "neutrons": 8,
+            "electrons": 10,
+            "charge": 0,
+            "freeElectrons": 0,
+            "freeProtons": 0,
+            "hydrogen": 2
+          },
+          "changes": [
+            {
+              "frame": 5,
+              "center": 6,
+              "electron": 3,
+              "before": 0,
+              "after": 1,
+              "orbitals": "1s1",
+              "charge": 0
+            },
+            {
+              "frame": 5,
+              "center": 7,
+              "electron": 5,
+              "before": 0,
+              "after": 1,
+              "orbitals": "1s1",
+              "charge": 0
+            }
+          ],
+          "link": {
+            "center": 7,
+            "partner": 1,
+            "captureFrame": 5,
+            "bondFrame": 14,
+            "delay": 0.9
           },
           "checkedFrames": 150,
           "peakForceError": 0,

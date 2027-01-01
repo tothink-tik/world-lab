@@ -4,7 +4,9 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
-## 从空白实验接入 · v0.34
+## 从空白实验接入 · v0.34.1
+
+空白微观实验将初始核组成与观测目标分开。设置 `bound`、`electrons` 或 `capture` 时可分别检查中心束缚电子数、自由电子数和首次俘获时刻。`linkDelay` 使用同一中心从俘获到首次确认成键的间隔，单位为 fs。对应事件缺失时该值为空。试算的 `audit` 中保留 `initialCounts`、`finalCounts`、`changes` 和 `link`，见[多阶段实验](../examples/World-Lab-v0.34-sequence.json)。
 
 `world_optimize` 及 `world_setup` 都能读取空白装置。用「从空白开始」开头，或提交搭建器导出的 `presetJson`。先以 `draft` 检查器材、单位、可调范围和观测，再以 `optimize` 执行。下面是 `world_optimize` 的参数。
 

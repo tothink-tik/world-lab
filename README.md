@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=blank) · [已有装置](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=ai) · [操作与验收](docs/lab-0.34.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=blank) · [已有装置](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=ai) · [操作与验收](docs/lab-0.34.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -12,21 +12,22 @@
 
 World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家可以摆放粒子和设备，修改重力、电场及相互作用规则，保存合成的样本，再把它放回同一个世界。多个条件一起变化时，只看最终结果很难知道该调什么。现在可以把问题写给实验室，指定哪些条件固定、哪些允许变化。浏览器里的 JavaScript 求解器逐步计算真实的场景状态，Canvas 展示三维运动。局部模型从本次试算中学习参数与观测的关系，再提出下一组初始条件。原始组、候选组、缺测原因和预测偏差都能导出，便于复查和后续训练。
 
-## v0.34 · 让 AI 从零件开始搭建
+## v0.34.1 · 让 AI 从零件开始搭建
 
-1. 打开[空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=free)，点 **AI 搭建并优化**。初态包含一个氧原子、两个质子和两个电子，化学键数为零。可以替换问题、改动各粒子的位置和速度，或手动绑定测量对象。
+1. 打开[空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=free)，点 **AI 搭建并优化**。初态包含一个氧原子、两个质子和两个电子，化学键数为零。可以替换问题、改动各粒子的位置和速度，或手动绑定测量对象。
 2. 展开 **装置校验**，查看对象、接线、几何和单位。在三维试算中观察电子俘获和成键。默认问题在第 130 步观察两条 O–H 键、107° 键角和 0.99 Å 平均键长。这些是设定的瞬时目标。改变目标但保持初态不变，模拟轨迹保持一致。
 3. 在 **逐轮记录** 对照模型预估与逐步积分。点 **新建并运行 B 组** 将候选条件放入新页，可继续拖动、施加干预和存档。试试把观察时间改成 15 fs，或将电荷作用设为 0。
 
 | 观察什么 | 可以改变什么 | 复验材料 |
 | --- | --- | --- |
 | 质子和电子形成氢，继续与氧作用 | 初始夹角、入射速度、外场、成键耗散 | [微观初态](examples/World-Lab-v0.34-free.json) |
+| 氧正离子俘获电子，再与氢成键 | 同时调节两个粒子的 Y 向初速度，核对同一中心的两次事件 | [逐件坐标](examples/World-Lab-v0.34-sequence.json) |
 | 自由电子偏转、离子俘获和中性原子响应 | 三维速度、电场、磁场、电子数 | [电子](examples/World-Lab-v0.34-magnet.json) · [离子](examples/World-Lab-v0.34-ion.json) · [键场](examples/World-Lab-v0.34-polar.json) |
 | 指定第二颗球过门、浮力与换热、碰撞上限 | 传感器编号、质量、换热系数、恢复系数 | [过门](examples/World-Lab-v0.34-gate.json) · [液浴](examples/World-Lab-v0.34-bath.json) · [对撞](examples/World-Lab-v0.34-limit.json) |
 
-**验证范围**　[12 组问题](examples/World-Lab-v0.34-checks.json)都能复算，9 组达到全部目标。其余三组说明碰撞上限、搜索范围与观察时间会限制结果。原子核由输入指定。微观采用有效质量与 H、C、N、O 近似力场，液体采用球冠排量与集中热容模型。详细参数、适用范围和反例见[实验手册](docs/lab-0.34.md)。
+**验证范围**　[13 组问题](examples/World-Lab-v0.34-checks.json)都能复算，10 组达到全部目标。其余三组说明碰撞上限、搜索范围与观察时间会限制结果。原子核由输入指定。微观采用有效质量与 H、C、N、O 近似力场，液体采用球冠排量与集中热容模型。详细参数、适用范围和反例见[实验手册](docs/lab-0.34.md)。
 
-**本机运行**　可直接打开 `index.html` 或在 Node.js 18 及以上环境执行 `npm start`，进入[本地空白搭建器](http://127.0.0.1:4173/?build=free)。浏览器版本无需安装依赖或填写 API 密钥。执行 `npm run check:blank` 重算上述问题，`npm test` 运行回归检查，`npm run bundle -- ../World-Lab-v0.34.html --free` 生成离线单文件。
+**本机运行**　可直接打开 `index.html` 或在 Node.js 18 及以上环境执行 `npm start`，进入[本地空白搭建器](http://127.0.0.1:4173/?build=free)。浏览器版本无需安装依赖或填写 API 密钥。执行 `npm run check:blank` 重算上述问题，`npm test` 运行回归检查，`npm run bundle -- ../World-Lab-v0.34.1.html --free` 生成离线单文件。
 
 ## v0.33 · 在逆风中越过挡板，落到 6 米处
 

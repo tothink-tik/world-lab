@@ -57,7 +57,13 @@ const LiveBench = (() => {
       ...p.parts.map((item, i) => ({ ...item.values, k: item.kind, id: first + i })),
     ];
   }
-  const slots = { a: '主对象 A', b: '配对 B', c: '第三对象 C', gate: '光电门', meter: '数字仪表' };
+  const slots = {
+    a: '主对象 A',
+    b: '配对 B',
+    c: '第三对象 C',
+    gate: '光电门',
+    meter: '数字仪表',
+  };
   function prepare(p) {
     if (!kinds.has(p.kit)) throw Error('仅空白实验台或空白微观环境可以自由绑定');
     const list = objects(p),
@@ -272,6 +278,7 @@ const LiveBench = (() => {
       add('electrons', '自由电子数', '个', 0, 0.01);
       add('hydrogen', '氢原子数（含成键）', '个', 1, 0.01);
       add('capture', '首次电子俘获', t, 0.5, 0.05);
+      add('linkDelay', '同一中心俘获后成键延迟', t, 1, 0.051);
       add('scatter', '首次中子散射', t, 1, 0.05);
       add('bonds', '持续化学键数', '条', 1, 0.01);
       add('bond', '已成键平均键长', d, 1, 0.01);
@@ -564,6 +571,7 @@ const LiveBench = (() => {
           'bonds',
           'bond',
           'bondTime',
+          'linkDelay',
           'pairBond',
           'angle',
           'coordination',
@@ -576,12 +584,26 @@ const LiveBench = (() => {
           '存在成键前体',
           '缺少成键前体，至少需要两个原子或可俘获电子的中心',
         );
-      if (has('capture'))
+      if (has('capture', 'linkDelay'))
         check(
           inv.freeElectrons && centres.some((o) => D.charge(o) > 0),
           '存在正电中心与自由电子',
           '俘获观测需要正电中心与自由电子',
         );
+      for (const o of w.bodies.filter((a) => a.k === 'ion'))
+        checks.push(
+          '#' +
+            o.id +
+            ' ' +
+            H.label(o) +
+            ' 初始占据 ' +
+            H.levels(o.electrons).orbitals +
+            ' · 束缚电子 ' +
+            o.electrons +
+            ' 个',
+        );
+      if (has('bound', 'capture', 'electrons', 'linkDelay'))
+        checks.push('初始自由电子 ' + inv.freeElectrons + ' 个');
       if (has('scatter'))
         check(
           w.bodies.some((o) => o.k === 'neutron') &&
@@ -686,9 +708,53 @@ const LiveBench = (() => {
     angle: '末帧所选 B–A–C 没有形成两条持续键',
     pairBond: '末帧所选对象没有形成持续键',
     capture: '未发生电子俘获',
+    linkDelay: '未记录到同一个中心先俘获电子再形成持续键',
     bondTime: '未发生持续成键',
     scatter: '未出现中子散射',
   };
+  function eventNotes(audit) {
+    if (!audit?.changes?.length) return [];
+    const out = audit.changes.map(
+      (c) =>
+        '第 ' +
+        c.frame +
+        ' 步 · 中心 #' +
+        c.center +
+        ' 俘获电子 #' +
+        c.electron +
+        ' · 束缚电子 ' +
+        c.before +
+        ' → ' +
+        c.after +
+        ' · ' +
+        c.orbitals,
+    );
+    const l = audit.link;
+    if (l)
+      out.push(
+        '第 ' +
+          l.bondFrame +
+          ' 步 · #' +
+          l.center +
+          ' 与 #' +
+          l.partner +
+          ' 成键 · 距该中心俘获 ' +
+          l.delay +
+          ' fs',
+      );
+    out.push(
+      '自由电子 ' +
+        audit.initialCounts.freeElectrons +
+        ' → ' +
+        audit.finalCounts.freeElectrons +
+        ' · 总净电荷 ' +
+        audit.initialCounts.charge +
+        ' → ' +
+        audit.finalCounts.charge +
+        ' e',
+    );
+    return out;
+  }
   function instruments(p, start) {
     const auditResult = audit(p, start);
     if (!auditResult.ok) throw Error(auditResult.errors.join('；'));
@@ -702,6 +768,13 @@ const LiveBench = (() => {
       second = D.byId(start, b.b),
       third = D.byId(start, b.c);
     const baseline = H.ledger(start);
+    const captured = new Map(),
+      changes = [],
+      ionCounts = new Map(
+        start.bodies.filter((o) => o.k === 'ion').map((o) => [o.id, o.electrons]),
+      );
+    let finalCounts = baseline,
+      link = null;
     let closest = Infinity,
       highest = -Infinity,
       last = null,
@@ -723,6 +796,7 @@ const LiveBench = (() => {
     const checks = () => ({
       ...auditResult,
       initialCounts: baseline,
+      ...(!start.macro && { finalCounts, changes, link }),
       checkedFrames,
       peakForceError,
       analytic: ref,
@@ -744,8 +818,51 @@ const LiveBench = (() => {
           ((e.id === b.a && e.target === b.b) || (e.id === b.b && e.target === b.a))
         )
           hit ??= e;
-        if (e.type === 'h' || e.type === 'shell') capture ??= t;
-        if (e.type === 'm' || e.type === 'bond') bondTime ??= t;
+        if (frame > 0 && (e.type === 'h' || e.type === 'shell')) {
+          capture ??= t;
+          const o = D.byId(w, e.id),
+            old = e.type === 'h' ? 0 : ionCounts.get(e.id);
+          const count = o && H.inventory(o)?.electrons;
+          const electron = e.parents?.[1];
+          if (
+            !Number.isInteger(old) ||
+            count !== old + 1 ||
+            !electron ||
+            D.byId(w, electron) ||
+            (e.type === 'shell' &&
+              (e.shells?.orbitals !== H.levels(count).orbitals || e.charge !== D.charge(o)))
+          )
+            failed = '电子俘获事件与粒子占据不符 #' + e.id;
+          if (e.type === 'shell') ionCounts.set(e.id, count);
+          const record = {
+            frame,
+            center: e.id,
+            electron,
+            before: old,
+            after: count,
+            orbitals: e.shells?.orbitals ?? '1s1',
+            charge: e.charge ?? 0,
+          };
+          captured.set(e.id, record);
+          changes.push(record);
+        }
+        if (frame > 0 && (e.type === 'm' || e.type === 'bond')) {
+          bondTime ??= t;
+          // Link by the actual products involved. An earlier event at another
+          // centre cannot supply the start time for this observation.
+          const ends = e.type === 'm' ? e.parents || [] : [e.a, e.b];
+          for (const id of ends) {
+            const from = captured.get(id);
+            if (from && !link && from.frame < frame)
+              link = {
+                center: id,
+                partner: ends.find((v) => v !== id),
+                captureFrame: from.frame,
+                bondFrame: frame,
+                delay: tidy((frame - from.frame) * dt),
+              };
+          }
+        }
         if (e.type === 'cleave' || e.type === 'break') cleaves++;
         if (e.type === 'scatter') scatter ??= t;
       }
@@ -832,6 +949,7 @@ const LiveBench = (() => {
         }
       } else {
         const inv = H.ledger(w);
+        finalCounts = inv;
         if (['protons', 'neutrons', 'electrons', 'charge'].some((k) => baseline[k] !== inv[k]))
           failed = '粒子组成或电荷不守恒';
         Object.assign(result, {
@@ -839,6 +957,7 @@ const LiveBench = (() => {
           hydrogen: inv.hydrogen,
           electrons: inv.freeElectrons,
           capture,
+          linkDelay: link?.delay,
           bondTime,
           scatter,
           cleaves,
@@ -956,6 +1075,7 @@ const LiveBench = (() => {
     fields,
     controls,
     audit,
+    eventNotes,
     instruments,
     thermal,
     inspect,

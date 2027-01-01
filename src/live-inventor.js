@@ -29,7 +29,7 @@ const LiveInventor = (() => {
     ],
     [
       '离子俘获',
-      '从空白放一个氦离子与一个电子，观察 5 fs，调节电子速度 Y 0.2 到 2.2 Å/fs，要求束缚电子数 2。',
+      '从空白放一个氦离子与一个电子，观察 5 fs，调节电子速度 Y 0.2 到 2.2 Å/fs，要求束缚电子数 2，自由电子数 0，俘获时间 0.5 fs。',
     ],
     [
       '键场响应',
@@ -38,6 +38,10 @@ const LiveInventor = (() => {
     [
       '对撞边界',
       '从空白搭建两球对撞，A球质量 0.5 kg，B球质量 1 kg，调整速度 X 1 到 5 m/s，恢复系数 0.2 到 1，观察 2 秒，要求相撞时间 0.7 秒，碰后 B 球速度 1.6 m/s。',
+    ],
+    [
+      '俘获后成键',
+      '从空白开始；氧正离子位置(0,0,0) Å；电子位置(0.53,0,0) Å，速度(0,0.65,0) Å/fs；氢原子位置(0,1.25,0) Å；调节对象3速度Y 0到0.14 Å/fs，调节对象2速度Y 0.1到1.8 Å/fs，观察8 fs，要求成键数至少1，束缚电子数8，俘获时间0.5 fs，俘获后成键延迟3.2 fs。',
     ],
   ];
   const number = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?`;
@@ -75,6 +79,8 @@ const LiveInventor = (() => {
       .replace(/(?:月球重力|月球上?)/g, '重力1.62m/s2')
       .replace(/(?:零电场|无电场)/g, '电场X0V/Å')
       .replace(/关闭电荷(?:相互)?作用/g, '电荷作用0')
+      .replace(/(?:起始|初始|初态)(?:的)?(?:核外|束缚)?电子数/g, '初始电子数')
+      .replace(/(?:首次)?电子(?:俘获|捕获)(?:时间|时刻)/g, '俘获时间')
       .replace(/(?:不要|无需|不使用|不依赖)预设/g, '从空白')
       .replace(/(?:摄氏度|℃|°C)/gi, '℃');
   }
@@ -124,22 +130,24 @@ const LiveInventor = (() => {
       氮气: 'N2',
       氧气: 'O2',
     };
-    let composition = s
-      .match(/(?<![a-zA-Z])(?:[CHNO]\d*){2,}(?![a-zA-Z])|(?<![a-zA-Z])[CHNO]\d+(?![a-zA-Z])/i)?.[0]
-      ?.toUpperCase();
-    if (!composition)
-      for (const [word, f] of Object.entries(words))
-        if (s.includes(word)) {
-          composition = f;
-          break;
-        }
-    if (!composition && /(?:制[取作备]|研究|合成|形成)水(?:$|[,;的])/.test(s)) composition = 'H2O';
-    if (!composition) return [];
+    const re = /(?<![a-zA-Z\d])(\d+)?((?:[CHNO]\d*){2,}|[CHNO]\d+)(?![a-zA-Z\d])/gi;
+    // Consume the reagent side only. Products and measurement labels never
+    // contribute additional nuclei. A multiplier counts copies, not bonds.
+    const feed = s.split(/(?:->|→|=>)/)[0];
+    const components = [...feed.matchAll(re)].map((m) => [+(m[1] || 1), m[2].toUpperCase()]);
+    if (!components.length) {
+      const names = new RegExp('(\\d+)?(?:个|份)?(' + Object.keys(words).join('|') + ')', 'g');
+      for (const [, n, word] of feed.matchAll(names)) components.push([+(n || 1), words[word]]);
+      if (!components.length && /(?:制[取作备]|研究|合成|形成)水(?:$|[,;的])/.test(feed))
+        components.push([1, 'H2O']);
+    }
     const out = [];
-    for (const [, k, n] of composition.matchAll(/([CHNO])(\d*)/g)) {
-      const count = n ? Number(n) : 1;
-      if (count < 1 || out.length + count > 24) throw Error('化学式需在 1–24 个原子内');
-      for (let i = 0; i < count; i++) out.push(k.toLowerCase());
+    for (const [multiplier, composition] of components) {
+      for (const [, k, n] of composition.matchAll(/([CHNO])(\d*)/g)) {
+        const count = multiplier * (n ? Number(n) : 1);
+        if (count < 1 || out.length + count > 24) throw Error('化学式需在 1–24 个原子内');
+        for (let i = 0; i < count; i++) out.push(k.toLowerCase());
+      }
     }
     return out;
   }
@@ -152,12 +160,59 @@ const LiveInventor = (() => {
     氮原子: 'n',
     碳原子: 'c',
   };
+  const ionTerm =
+    /(氦|锂|铍|硼|碳|氮|氧|氟|氖)(?:正|负)?离子|\b(He|Li|Be|B|C|N|O|F|Ne)(\d?)[+−-](?![A-Za-z0-9])|多电子离子|离子核/;
+  // A bare count in a composition declaration is an input. Counts with
+  // observation labels (束缚、核外、自由) are exclusively measurements.
+  function ionState(match, text) {
+    const counts = {};
+    for (const clause of text.split(/[;,]/)) {
+      const declaration =
+        /(?:^|初始|初态|起始|离子核|离子|设置|设定|其中|的)(质子数|中子数|电子数)(?:设为|为|=|:)?(\d+)(?![.\d])/.exec(
+          clause,
+        );
+      if (!declaration) continue;
+      const [, name, value] = declaration;
+      if (own(counts, name) && counts[name] !== +value) throw Error(name + ' 初态重复且不一致');
+      counts[name] = +value;
+    }
+    const z = match[1]
+      ? '__氦锂铍硼碳氮氧氟氖'.indexOf(match[1])
+      : match[2]
+        ? D.matter.symbols.indexOf(match[2])
+        : (counts.质子数 ?? 2);
+    if (own(counts, '质子数') && counts.质子数 !== z) throw Error('元素与指定质子数不一致');
+    const q = (/负|[−-]/.test(match[0]) ? -1 : 1) * Number(match[3] || 1);
+    const ion = {
+      protons: z,
+      neutrons: counts.中子数 ?? D.matter.defaults[z],
+      electrons: counts.电子数 ?? z - q,
+    };
+    if ((match[2] || /负|正/.test(match[0])) && ion.electrons !== z - q)
+      throw Error('离子电荷与初始电子数不一致');
+    if (!D.matter.valid({ ...ion, k: 'ion' })) throw Error('离子组成超出有效核模型范围');
+    return ion;
+  }
+  function feedText(s) {
+    const product =
+      /(?:组成|形成|合成|制成|制取|生成|构成|得到|转化为|生成物|搭建(?=[\d个]*[氢氮碳氧]原子)|->|→|=>)/g;
+    for (const match of s.matchAll(product)) {
+      const before = s.slice(0, match.index);
+      if (/(?:质子|电子|中子|原子|离子)/.test(before) || formula(before).length) return before;
+    }
+    return s;
+  }
   function inventory(s) {
     const list = [],
-      skip = s.replace(
-        /(?:束缚|自由|俘获|价|核外|已捕获|剩余)电子数|电子力|中子数|质子数|电子数|电子层|中子散射时间|电子速度|质子速度|氢原子数|组成氢原子|形成氢原子/g,
-        '',
-      );
+      skip = feedText(s)
+        .replace(
+          /(?:束缚|自由|俘获|价|核外|已捕获|剩余)电子数|电子力|中子数|质子数|电子数|电子层|中子散射时间|氢原子数/g,
+          '',
+        )
+        .replace(
+          /(?:调节|调整|改变|设置|控制|指定|^|[,;])(?:电子|质子|中子)(?=(?:的)?(?:初始|初)?速)/g,
+          '',
+        );
     const pair = skip.match(/(\d+)?对(?:质子(?:和|与|加|\+)?电子|电子(?:和|与|加|\+)?质子)/);
     let text = skip;
     const push = (k, n) => {
@@ -169,31 +224,27 @@ const LiveInventor = (() => {
       push('e', +(pair[1] || 1));
       text = text.replace(pair[0], '');
     }
-    for (const [, n, k] of text.matchAll(
-      /(\d+)?(?:个|颗|粒)?(氧原子|氮原子|碳原子|氢原子|质子|中子|电子)/g,
-    ))
+    for (const [, n, k] of text
+      .replace(/多电子离子/g, '离子核')
+      .matchAll(/(\d+)?(?:个|颗|粒)?(氧原子|氮原子|碳原子|氢原子|质子|中子|电子)/g))
       push(particles[k], +(n || 1));
-    const match = text.match(
-      /(氦|锂|铍|硼|碳|氮|氧|氟|氖)(?:正|负)?离子|\b(He|Li|Be|B|C|N|O|F|Ne)(\d?)[+−-]|多电子离子|离子核/,
-    );
+    const match = ionTerm.exec(text);
     let ion = null;
     if (match) {
-      const z = match[1]
-        ? '__氦锂铍硼碳氮氧氟氖'.indexOf(match[1])
-        : match[2]
-          ? D.matter.symbols.indexOf(match[2])
-          : +(s.match(/质子数(?:为|=)?(\d+)/)?.[1] || 2);
-      const q = (/负|[−-]/.test(match[0]) ? -1 : 1) * Number(match[3] || 1);
-      ion = {
-        protons: z,
-        neutrons: +(s.match(/中子数(?:为|=)?(\d+)/)?.[1] ?? D.matter.defaults[z]),
-        electrons: +(s.match(/电子数(?:为|=)?(\d+)/)?.[1] ?? z - q),
-      };
-      if (!D.matter.valid({ ...ion, k: 'ion' })) throw Error('离子组成超出有效核模型范围');
-      list.unshift('ion');
+      ion = ionState(match, s);
+      if (ionTerm.test(text.slice(match.index + match[0].length)))
+        throw Error('多离子环境请逐行给出各离子的位置');
+      push('ion', +(text.slice(0, match.index).match(/(\d+)(?:个|颗)?$/)?.[1] || 1));
+      list.sort((a, b) => Number(b === 'ion') - Number(a === 'ion'));
     }
-    const form = formula(s);
-    if (!list.length && form.length) list.push(...form);
+    const form = formula(match ? skip.replace(ionTerm, '') : skip);
+    if (!list.length) list.push(...form);
+    else if (
+      form.length &&
+      /(?:\+|加入|混合|同时|和|与|,)[\d个份]*(?:[CHNO]|氢气|氧气|甲烷|氮气)/i.test(skip)
+    )
+      for (const k of form) push(k, 1);
+    if (list.length > 24) throw Error('请使用 1–24 个器材或粒子');
     return { list, ion };
   }
   function groupPositions(centres) {
@@ -451,19 +502,36 @@ const LiveInventor = (() => {
     });
   }
   function explicitMicro(p, s, notes) {
-    const pieces = s.split(';'),
-      chosen = pieces.filter((x) =>
-        /^(?:放置|添加|放入)?(?:质子|电子|中子|氢原子|氧原子|碳原子|氮原子|绝对平面|光源|光屏|探针)(?:位置|坐标)/.test(
+    const kinds = {
+      ...particles,
+      绝对平面: 'plane',
+      光源: 'beam',
+      光屏: 'screen',
+      探针: 'probe',
+    };
+    const pieces = s.split(
+        /;|,(?=观察|观测|要求|希望|测量|记录|调节|跟踪|目标|运行|模拟|(?:[^,;()]{1,12})(?:位置|坐标)[:=为]?\()/,
+      ),
+      remaining = [];
+    for (const x of pieces) {
+      const m =
+        /^(?:从空白(?:开始)?[,]?)?(?:放置|添加|放入)?([^,;]+?)(?:的)?(?:位置|坐标)[:=为]?\(/.exec(
           x,
-        ),
-      );
-    if (!chosen.length) return null;
-    const kinds = { ...particles, 绝对平面: 'plane', 光源: 'beam', 光屏: 'screen', 探针: 'probe' };
-    for (const x of chosen) {
-      const k = Object.keys(kinds).find((name) => x.includes(name));
-      const item = B.part(p, kinds[k]);
+        );
+      const k = m?.[1],
+        spec = k && ionTerm.exec(k);
+      const ion = spec && spec[0] === k;
+      if (!ion && !own(kinds, k)) {
+        remaining.push(x);
+        continue;
+      }
+      const item = ion ? B.part(p, 'ion', ionState(spec, x)) : B.part(p, kinds[k]);
       p.parts.push(item);
-      const rest = vectorsInto(p, x, p.parts.length);
+      let rest = vectorsInto(p, x, p.parts.length);
+      if (ion)
+        rest = rest
+          .replace(spec[0], '')
+          .replace(/(?:初始)?(?:质子数|中子数|电子数)(?:设为|为|=|:)?\d+/g, '');
       if (item.kind === 'plane') {
         if (/隔离/.test(x)) item.values.separate = 'block';
         if (/穿过|穿透/.test(x)) item.values.solid = 'pass';
@@ -472,9 +540,14 @@ const LiveInventor = (() => {
       if (/\d/.test(rest))
         throw Error('器材 #' + p.parts.length + ' 的数字条件未识别，请将可调参数另起一句');
     }
+    if (!p.parts.length) return null;
+    const other = remaining.join(';');
+    const extra = inventory(other).list;
+    if (extra.length)
+      throw Error('坐标清单中还有未指定位置的粒子。请每件器材单独一行，给出位置及可选速度');
     Lab.prepare(p);
     notes.push('从坐标清单逐件放置，保留给定速度');
-    return pieces.filter((x) => !chosen.includes(x)).join(';');
+    return other;
   }
   const targets = [
     ['gateTime', /过门时间|过门时刻|通过时间|过门用时/],
@@ -491,6 +564,7 @@ const LiveInventor = (() => {
     ['sphereK', /最终温度|末温度|末温|终温/],
     ['bathHeat', /吸热量|累计吸热/],
     ['meter', /仪表读数|表读数/],
+    ['linkDelay', /俘获后成键延迟|俘获到成键(?:间隔|时间)|俘获至成键间隔/],
     ['bondTime', /成键时间|成键时刻/],
     ['bonds', /化学键数|成键数|键数|形成几条键/],
     ['cleaves', /断键次数/],
@@ -811,7 +885,25 @@ const LiveInventor = (() => {
         B.part(p, 'plane', { x: (a.x + c.x) / 2, ry: 90, separate: 'block', solid: 'pass' }),
       );
     }
-    s = vectorsInto(p, s, b.a);
+    // Resolve each vector against its own subject before the commas inside it
+    // are split into separate conditions. A velocity label never adds a body.
+    s = s.replace(
+      /(?:电子|质子|中子|主对象|对象#?\d+|器材#?\d+|粒子#?\d+)(?:的)?(?:初始速度|初速度|初速|速度|位置|坐标)[:=为]?\([^)]+\)(?:[åÅ]\/fs|nm\/fs|pm\/fs|cm\/s|m\/s|[åÅ]|mm|cm|nm|pm|m)?/gi,
+      (clause) => {
+        const id = idFor(p, clause);
+        const body = Lab.objects(p).find((o) => o.id === id);
+        const name = Object.keys(particles).find((k) => clause.startsWith(k));
+        if (!body || (name && body.k !== particles[name]))
+          throw Error('三维初态找不到对应粒子，请指定对象编号');
+        if (id < (p.source?.world.next || 1)) throw Error('请在原场景中修改已导入物体的三维向量');
+        const rest = vectorsInto(p, clause, id - (p.source?.world.next || 1) + 1);
+        if (rest.includes('(')) throw Error('三维向量需包含三个数值与对应单位');
+        return '';
+      },
+    );
+    s = vectorsInto(p, s, b.a - (p.source?.world.next || 1) + 1);
+    if (/(?:初始速度|初速度|初速|速度|位置|坐标)[:=为]?\(/.test(s))
+      throw Error('三维向量需包含三个数值与对应单位');
     const dt = B.kinds[p.kit].dt;
     const duration =
       /(?:观察|观测|运行|(?<!成键)时长|持续模拟|模拟|经过|持续时间)(?:到|为)?(\d*\.?\d+)(fs|ps|ms|s|步)|(\d*\.?\d+)(fs|ps|ms|s)后/i.exec(

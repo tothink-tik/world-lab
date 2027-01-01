@@ -592,7 +592,8 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
       return;
     }
     const r = (result?.alternative || result?.base)?.audit || B.bench.audit(draft, w);
-    const detail = [...r.checks, ...r.errors, ...r.warnings, r.failure].filter(Boolean);
+    const events = B.bench.eventNotes(r);
+    const detail = [...r.errors, ...r.warnings, r.failure, ...events, ...r.checks].filter(Boolean);
     for (const check of r.analytic || [])
       detail.push(
         check.method +
@@ -618,7 +619,9 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
           : '装置校验通过';
     target.innerHTML =
       '<details ' +
-      (r.failure || r.warnings.length ? 'open' : '') +
+      (r.failure || r.warnings.length || (events.length && r.targets.includes('bound'))
+        ? 'open'
+        : '') +
       '><summary><b>' +
       status +
       '</b> <span id="wb-live-data"></span></summary><div>' +
@@ -1073,7 +1076,13 @@ function createLiveBuilder({ host, safe, icon, downloadable, context, publish, r
           });
       clearResult();
       const id = ++version;
-      job = { button, label: $(button).textContent, frame: 0, last: performance.now(), elapsed: 0 };
+      job = {
+        button,
+        label: $(button).textContent,
+        frame: 0,
+        last: performance.now(),
+        elapsed: 0,
+      };
       set(button, isTest ? '停止试算' : '暂停试跑');
       $('progress').hidden = false;
       $('progress').firstElementChild.style.width = '0';

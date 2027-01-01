@@ -77,7 +77,7 @@ for (const [title, question] of cases) {
   assert.ok(result.rows.every((row) => !row.training || row.training < row.index));
   const index = runs.length;
   if (index < examples.length)
-    store(['free', 'magnet', 'bath', 'gate', 'ion', 'polar', 'limit'][index], p);
+    store(['free', 'magnet', 'bath', 'gate', 'ion', 'polar', 'limit', 'sequence'][index], p);
   runs.push({
     title,
     question,
@@ -104,6 +104,23 @@ for (const [title, question] of cases) {
     result.feasible ? '达标' : '条件未同时满足',
   );
 }
+const ion = runs.find((r) => r.title === '离子俘获').evidence.audit;
+assert.equal(ion.initialCounts.freeElectrons, 1);
+assert.equal(ion.initialCounts.electrons, 2);
+assert.equal(ion.finalCounts.freeElectrons, 0);
+assert.equal(ion.finalCounts.charge, 0);
+assert.deepEqual(ion.changes, [
+  { frame: 5, center: 1, electron: 2, before: 1, after: 2, orbitals: '1s2', charge: 0 },
+]);
+const sequence = runs.find((r) => r.title === '俘获后成键');
+assert.equal(sequence.first.linkDelay, 0.7);
+assert.deepEqual(sequence.evidence.audit.link, {
+  center: 1,
+  partner: 3,
+  captureFrame: 5,
+  bondFrame: 37,
+  delay: 3.2,
+});
 const probe = P.inventor.plan(examples[0][1]).plan;
 const control = clean(probe);
 control.research.goals[1].value = 77;
@@ -124,7 +141,7 @@ const crossed = clean(missed);
 crossed.parts[3].values.subject = 1;
 assert.throws(() => B.build(crossed), /仪表/);
 const report = {
-  version: '0.34.0',
+  version: require('../package.json').version,
   runs,
   controls: {
     changedGoalsIdentical: true,
@@ -140,6 +157,8 @@ const report = {
 const file = store('checks', report);
 if (!write && fs.existsSync(file)) {
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.version, report.version);
+  assert.deepEqual(saved.controls, report.controls);
   assert.equal(saved.runs.length, runs.length);
   for (let i = 0; i < runs.length; i++) {
     const v = saved.runs[i],
@@ -147,6 +166,9 @@ if (!write && fs.existsSync(file)) {
     assert.equal(v.question, r.question);
     assert.equal(v.verified, r.verified);
     assert.equal(v.feasible, r.feasible);
+    assert.deepEqual(v.inputs, r.inputs);
+    for (const key of ['initialCounts', 'finalCounts', 'changes', 'link'])
+      assert.deepEqual(v.evidence.audit[key], r.evidence.audit[key]);
     for (const g of r.goals)
       assert.ok(
         Math.abs(v.selected[g.key] - r.selected[g.key]) < Math.max(1e-6, g.tolerance * 0.01),

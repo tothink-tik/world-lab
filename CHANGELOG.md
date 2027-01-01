@@ -1,8 +1,14 @@
 # World Lab 更新记录
 
-[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.0&build=free) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.34.0&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.34.md) · [每周进度](docs/progress.md)
+[从空白推演](https://tothink-tik.github.io/world-lab/?v=0.34.1&build=free) · [N₂ 方向对照](https://tothink-tik.github.io/world-lab/?v=0.34.1&scene=nitrogen&study=live&fresh=1) · [操作与验收](docs/lab-0.34.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## v0.34.1 · 2027-01-01 · 俘获与成键事件复验
+
+- 修正离子占据目标误入初态、粒子速度描述重复投料和逐件坐标缺失离子的问题。已手工保存旧配置的用户可重新解析实验问题，或检查离子的初态。
+- 涉及多个粒子时，按中心编号核对俘获与成键。导出报告和时序保留事件发生步骤、电子来源和占据变化。[13 组复验](examples/World-Lab-v0.34-checks.json)中有 10 组达标。
+- 补充断开俘获耗散、无关中心成键、多组分清单和反求三维初速度检查。[复验说明](docs/lab-0.34.md)
 
 ## v0.34 · 2027-01-01 · 从空白推演
 

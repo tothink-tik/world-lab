@@ -314,6 +314,110 @@ test('干预变量只作用到第零步。观察目标没有被当成力场输�
   delete high.research;
   assert.notDeepEqual(B.build(high).edits[0].state.bodies, initial.bodies);
 });
+test('离子投料与电子占据目标独立，俘获要经过自由电子消失和新的壳层事件', () => {
+  const normal = fresh(4),
+    initial = B.build(normal).edits[0].state;
+  assert.equal(initial.bodies[0].electrons, 1);
+  assert.equal(D.charge(initial.bodies[0]), 1);
+  for (const condition of [
+    '束缚电子数1',
+    '束缚电子数2',
+    '核外电子数2',
+    '自由电子数0',
+    '自由电子数1',
+  ]) {
+    const p = plan(
+      '从空白放一个氦离子和一个电子，观察5fs，调节电子速度Y 0.2到2.2 Å/fs，要求' + condition,
+    );
+    assert.deepEqual(B.build(p).edits[0].state, initial);
+  }
+  const r = run(normal);
+  assert.deepEqual(r.readings.bound.samples.slice(0, 6), [1, 1, 1, 1, 1, 2]);
+  assert.deepEqual(r.readings.electrons.samples.slice(0, 6), [1, 1, 1, 1, 1, 0]);
+  assert.equal(r.readings.capture.value, 0.5);
+  assert.deepEqual(r.audit.changes, [
+    { frame: 5, center: 1, electron: 2, before: 1, after: 2, orbitals: '1s2', charge: 0 },
+  ]);
+  assert.equal(r.audit.finalCounts.charge, 0);
+  const off = plain(normal);
+  off.values.cooling = 0;
+  const noCapture = run(off);
+  assert.equal(noCapture.readings.bound.value, 1);
+  assert.equal(noCapture.readings.capture.value, null);
+  assert.deepEqual(noCapture.audit.changes, []);
+  assert.ok(!B.complete(S.optimize(off)).feasible);
+  const labelled = plan(
+    '空白场景，氦离子和一个电子，电子初速度(0,0.32,0) Å/fs，中子数1，初始电子数1，观察5fs，要求核外电子数2',
+  );
+  assert.equal(labelled.parts.length, 2);
+  assert.equal(labelled.parts[1].values.vy, 0.32);
+  assert.equal(labelled.parts[0].values.vy, 0);
+  assert.equal(labelled.parts[0].values.neutrons, 1);
+  assert.throws(() => plan('从空白研究氦正离子与电子，初始电子数2，记录自由电子数'), /不一致/);
+});
+test('输入的生成物没有被当作投料，化学式支持多个组分和计量数', () => {
+  const inputs = (q) => plan('从空白开始，' + q + '，观察6fs，记录成键数').parts.map((q) => q.kind);
+  assert.deepEqual(inputs('两个质子和两个电子组成两个氢原子'), ['p', 'e', 'p', 'e']);
+  assert.deepEqual(
+    plan('从空白用一对质子和电子搭建氢原子，观察6fs，测量氢原子数').parts.map((o) => o.kind),
+    ['p', 'e'],
+  );
+  for (const q of ['2H2+O2', '2H2+O2→2H2O', '2份氢气与1份氧气']) {
+    const p = inputs(q);
+    assert.deepEqual(p, ['o', 'o', 'h', 'h', 'h', 'h']);
+  }
+  assert.throws(() => inputs('13H2'), /24/);
+  assert.throws(() => inputs('氦离子；电子位置(0.53,0,0) Å'), /未指定位置/);
+});
+test('氧离子俘获与同中心成键的延迟由事件绑定，并可根据实际模拟反馈优化', () => {
+  const p = fresh(7),
+    t = finish(p),
+    base = run(p);
+  assert.deepEqual(
+    t.states[0].bodies.map((o) => o.k),
+    ['ion', 'e', 'h'],
+  );
+  assert.equal(t.states[4].bodies[0].electrons, 7);
+  assert.equal(t.states[5].bodies[0].k, 'o');
+  assert.deepEqual(base.audit.link, {
+    center: 1,
+    partner: 3,
+    captureFrame: 5,
+    bondFrame: 12,
+    delay: 0.7,
+  });
+  const r = B.complete(S.optimize(p));
+  assert.ok(r.verified && r.feasible && r.rows.some((x) => x.training && x.forecast));
+  assert.equal(r.alternative.audit.link.delay, 3.2);
+  assert.equal(r.alternative.audit.link.bondFrame, 37);
+  assert.ok(B.bench.eventNotes(r.alternative.audit).some((s) => s.includes('3.2 fs')));
+  assert.deepEqual(run(r.next).readings, r.alternative.readings);
+  const replay = B.observation(finish(r.next));
+  assert.deepEqual(replay.audit.link, r.alternative.audit.link);
+  for (const [k, reading] of Object.entries(r.alternative.readings))
+    assert.equal(replay.readings[k].value, reading.value);
+  const off = plain(p);
+  off.values.cooling = 0;
+  assert.equal(run(off).readings.linkDelay.value, null);
+  const separate = plan(
+    '从空白开始；氦离子位置(0,0,0) Å；电子位置(0.4,0,0) Å；氧原子位置(6,0,0) Å；氢原子位置(6,1.05,0) Å；观察4fs，记录俘获后成键延迟',
+  );
+  const other = run(separate);
+  assert.ok(other.events.some((e) => e.text.includes('俘获')));
+  assert.ok(other.events.some((e) => e.text.includes('成键')));
+  assert.equal(other.audit.link, null);
+  assert.equal(other.value, null);
+});
+test('零重力下三轴速度由三个独立终点反求，测量目标没有参与初值积分', () => {
+  const p = plan(
+    '从空白开始，零重力；小球位置(0,0,0) m，质量0.4kg，速度X 0到4m/s，速度Y 0到2m/s，速度Z 0到1m/s；观察2秒，末位置X 4.8m，末位置Y 1.7m，最终高度1.25m。',
+  );
+  assert.equal(p.research.variables.length, 3);
+  const r = B.complete(S.optimize(p));
+  assert.ok(r.verified && r.feasible);
+  for (const [i, x] of [2.4, 0.85, 0.625].entries()) near(r.rows[r.winner - 1].params[i], x, 0.001);
+  assert.equal(B.build(r.next).edits[0].state.frame, 0);
+});
 test('多体混合势的邻居梯度与 C–N 通道，按已接受连接显示键级', () => {
   const w = D.blank();
   D.chemistry.configure(w, { domains: true });

@@ -226,6 +226,7 @@ function createLiveResearch({
             '## 装置与运行核对',
             '',
             ...b.audit.checks.map((v) => '- ' + v),
+            ...B.bench.eventNotes(b.audit).map((v) => '- ' + v),
             ...b.audit.warnings.map((v) => '- 提示 · ' + v),
             '- 运行 ' +
               b.audit.checkedFrames +
