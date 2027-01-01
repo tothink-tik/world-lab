@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放一个电子，初速度(0.46,0.12,0) Å/fs，观察2fs，记录末位置X。然后观察3fs，要求末速度Y比上一阶段提高25%。最后关闭电场，观察2fs，记录末速度Y。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

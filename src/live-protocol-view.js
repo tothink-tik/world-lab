@@ -33,6 +33,7 @@ function createProtocolView({ el, safe, downloadable, publish, plot }) {
           <div class="wp-line"><label><input type="checkbox" id="wp-hardware" checked> 允许加装设备</label>
            <label>每段最多修正 <select id="wp-limit">${[0, 1, 2, 3, 4, 5].map((i) => '<option value="' + i + '" ' + (i === 3 ? 'selected' : '') + '>' + i + '</option>').join('')}</select> 次</label></div>
           <p>每件器材可另起一行。用“然后”分隔阶段，用“末速度 X 比上一阶段提高 20%”引用上次读数。写“达标后保持 2 秒”会逐步检查稳定性。</p>
+          <p>物料不足时，写“允许补料”才可在重试时补入中性原子。后段引用前段的量时会提前测量。写“只记录末位置 X”可限制额外采集。</p>
           <p>保留目标和容差，优先遵守锁定条件。加热、恢复耗散、调整投料位置和延长时间需明确允许。可写“允许延长观察至 4 fs”或“允许自动隔热”。</p>
           <details><summary>选接语言模型</summary>
            <p>默认在本机规划。点击发送后，仅向所填接口提供当前问题和编排说明，返回的草案可修改。</p>

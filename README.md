@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=blank) · [操作与验收](docs/lab-0.35.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=blank) · [操作与验收](docs/lab-0.35.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -12,9 +12,9 @@
 
 World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家从粒子和装置出发，改变物理规则，保存并复用合成样本。多步实验一旦失败，单看成品很难分清是装置接错、条件不合适，还是目标本身不可达。实验室会从问题生成阶段，逐件搭建场景，让 JavaScript 求解器推进运动和反应，并通过 Canvas 实时显示。规划器根据实际读数诊断失败，局部模型从本次试算学习条件与结果的关系。每项修正都能单独撤回对照，通过后再从初态复算整页，供玩家继续操作和训练。
 
-## v0.35 · 从失败读数到下一次实验
+## v0.35.1 · 从失败读数到下一次实验
 
-打开[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=sequence)，点 **新建空白**，可直接输入下面的问题。也可以改写任意示例。默认在本机规划，无需密钥。
+打开[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=sequence)，点 **新建空白**，可直接输入下面的问题。也可以改写任意示例。默认在本机规划，无需密钥。
 
 > 用一个氧正离子、一个电子和一个氢原子制备 OH，初始俘获耗散为 0，允许恢复耗散。希望诱导偶极达到 0.009 e·Å，调节电场 X 0 到 0.24 V/Å。
 
@@ -24,20 +24,23 @@ World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩
 
 | 想验证的行为 | 观察与反例 | 可导入的问题 |
 | --- | --- | --- |
+| 从质子和电子构建水 | 自主拆出俘获、持续成键和外场测量阶段，核对同一批原子核及电子 | [从两对质子和电子开始](examples/World-Lab-v0.35-auto-water.json) |
+| 发现原料不足 | 先检测到零个水分子，获准后只补一个中性氢，复算并撤回检查 | [允许补料](examples/World-Lab-v0.35-supplement.json) · [禁止补料](examples/World-Lab-v0.35-strict-feed.json) |
+| 根据后续任务补测 | 后段要用 Y 速度，前段会提前采集。只许记录 X 位置时不会额外采集 | [提前测量](examples/World-Lab-v0.35-infer-motion.json) · [限制通道](examples/World-Lab-v0.35-strict-measure.json) |
 | 带电粒子到分子 | 关闭耗散时中和失败，允许修复后再投料、加场 | [离子](examples/World-Lab-v0.35-ion.json) · [禁止修复](examples/World-Lab-v0.35-no-repair.json) |
 | 化学装置重试 | 氧原子没有进入作用范围，只调整新投料位置，再用原来的核做拉伸实验 | [错位投料](examples/World-Lab-v0.35-feed.json) · [锁定投料](examples/World-Lab-v0.35-fixed-feed.json) |
 | 宏观装置诊断 | 按主对象改接仪表，在门面内校正探测孔，再同步优化通过时间与高度 | [光电门](examples/World-Lab-v0.35-gate.json) · [锁定接线](examples/World-Lab-v0.35-locked.json) |
 | 能量与保持时间 | 封闭热浴达不到目标时验证能量上界。另一组检查余热导致的温度漂移 | [有限热浴](examples/World-Lab-v0.35-bath.json) · [隔热](examples/World-Lab-v0.35-stability.json) |
 | 局部学习与复验 | 第一次调参失败后，按授权延长观察，再逐步核对撤场后的速度 | [重试](examples/World-Lab-v0.35-replan.json) · [限时](examples/World-Lab-v0.35-short.json) |
 
-**复验结果**　[27 组问题](examples/World-Lab-v0.35-checks.json)中，19 组完成，8 组按预期拦截，共 48 个通过的阶段、31 次撤回检查。复算检验模型内部一致性。粒子采用有效质量，成键限于 H、C、N、O 的近似模型，宏观和微观各自使用独立量纲。详见[适用范围与复验方法](docs/lab-0.35.md)。
+**复验结果**　[37 组问题](examples/World-Lab-v0.35-checks.json)中，27 组完成，10 组按预期拦截，共 71 个通过的阶段、38 次撤回检查。复算检验模型内部一致性。粒子采用有效质量，成键限于 H、C、N、O 的近似模型，宏观和微观各自使用独立量纲。详见[适用范围与复验方法](docs/lab-0.35.md)。
 
 **本机运行**　直接打开 `index.html`，在搭建实验中点 **多阶段实验**。也可用 Node.js 18 及以上版本执行 `npm start`，进入[本地多阶段实验](http://127.0.0.1:4173/?build=sequence)。无第三方运行依赖。
 
 ```sh
 npm run check:protocol
 npm test
-npm run bundle -- ../World-Lab-v0.35.html --sequence
+npm run bundle -- ../World-Lab-v0.35.1.html --sequence
 ```
 
 ## v0.34.1 · 让 AI 从零件开始搭建

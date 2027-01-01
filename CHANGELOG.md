@@ -1,8 +1,15 @@
 # World Lab 更新记录
 
-[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.0&build=free) · [操作与验收](docs/lab-0.35.md) · [每周进度](docs/progress.md)
+[多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.35.1&build=free) · [操作与验收](docs/lab-0.35.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## 2027-01-01 · v0.35.1 由目标反推物料与观测
+
+- 写“让它们形成氢分子”会检查实际连通的 H₂。只给质子、电子、氧原子与末端目标时，可自动拆出俘获、成键、加场三段。
+- 在重试前逐元素核对核数。明确允许补料时，按缺口追加中性原子，保留之前的物体编号、位置与速度，并检查撤回后的影响。
+- 发现后段要引用前段的量时，提前采集相应读数。尊重“只记录”的限制。修复“比上一步”、负号与带空格阶段引用的解析。
+- [37 组实验](examples/World-Lab-v0.35-checks.json)覆盖完整运行、受限输入和阻断。新增[规划与物料核对测试](tests/protocol-planning.test.js)。
 
 ## 2027-01-01 · v0.35.0 连续实验、失败诊断与重试
 

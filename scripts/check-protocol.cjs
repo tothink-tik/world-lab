@@ -129,6 +129,54 @@ function confirm(r) {
   assert.equal(tape.now.stop, true);
   assert.equal(tape.now.frame, tape.now.program.end);
 }
+challenge(
+  'auto-water',
+  '由原料推导氢与水的交接',
+  '用两对质子和电子和一个氧原子合成水分子，要求诱导偶极0.009 e·Å',
+);
+challenge('auto-h2', '按目标反推俘获与成键', '用两对电子和质子制备氢分子，诱导偶极达到0.004 e·Å');
+challenge(
+  'infer-motion',
+  '提前采集后段所需速度',
+  '先放一个电子，初速度(0.46,0.12,0) Å/fs，观察2fs，记录末位置X。然后观察3fs，要求末速度Y比上一阶段提高25%。最后关闭电场，观察2fs，记录末速度Y。',
+);
+challenge(
+  'infer-drop',
+  '提前采集后段所需高度',
+  '先把小球放在零重力下，初速X 3m/s，观察2秒，测量末位置X。然后在同一场景让它的最终高度比上一步下降0.3米，调节重力0到2，观察1秒。',
+);
+challenge(
+  'all-negative',
+  '负向入射与撤场',
+  '先放入电子，初速度(−0.5,0,0) Å/fs，观察2fs，记录末速度X。随后施加电场X -0.1 V/Å，观察4fs，记录末速度X。',
+);
+challenge(
+  'supplement',
+  '补足缺少的氢核',
+  '先放一个氧原子，观察1fs，记录末速率。然后加入一个氢原子制成水分子，观察8fs，允许自动补料。最后调节电场X 0到0.2 V/Å，观察3fs，要求诱导偶极0.01 e·Å，追踪产物H2O，产物数至少1。',
+);
+challenge(
+  'branch',
+  '从一个氢原子继续构建',
+  '先让一个质子和一个电子形成氢原子，然后形成甲烷，允许补料。',
+);
+challenge(
+  'strict-feed',
+  '固定不足的原料',
+  '先放一个氧原子，观察1fs，记录末速率。然后加入一个氢原子制成水分子，观察8fs，禁止补料。最后调节电场X 0到0.2 V/Å，观察3fs，要求诱导偶极0.01 e·Å，追踪产物H2O，产物数至少1。',
+  'blocked',
+);
+challenge(
+  'strict-measure',
+  '只测用户指定的位置',
+  '先放一个电子，初速度(0.46,0.12,0) Å/fs，观察2fs，只记录末位置X。然后观察3fs，要求末速度Y比上一阶段提高25%。最后关闭电场，观察2fs，记录末速度Y。',
+  'blocked',
+);
+challenge(
+  'trace-h2',
+  '从氢原子追踪指定分子',
+  '先让两对电子和质子分别生成氢原子，然后让它们形成氢分子，最后施加电场X 0.1 V/Å，观察4 fs，记录诱导偶极。',
+);
 const runs = [];
 for (const { id, title, question, expected, source, policy } of cases) {
   const input = IO.input(question, policy);
@@ -194,7 +242,7 @@ const summary = {
   modelProposals: all.reduce((n, s) => n + s.modelProposals, 0),
   frames: runs.reduce((n, r) => n + r.frames, 0),
 };
-const report = { version: '0.35.0', summary, runs };
+const report = { version: '0.35.1', summary, runs };
 if (write) put('checks', report);
 const saved = JSON.parse(fs.readFileSync(file('checks'), 'utf8'));
 assert.deepEqual(saved.summary, summary);

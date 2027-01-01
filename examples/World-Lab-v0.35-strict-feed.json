@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先放一个氧原子，观察1fs，记录末速率。然后加入一个氢原子制成水分子，观察8fs，禁止补料。最后调节电场X 0到0.2 V/Å，观察3fs，要求诱导偶极0.01 e·Å，追踪产物H2O，产物数至少1。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

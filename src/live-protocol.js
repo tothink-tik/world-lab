@@ -144,7 +144,7 @@ const LiveProtocol = (() => {
         state.rounds.push(describe(r, null));
         break;
       }
-      const issue = R.diagnose(g, p, r, problem, policy, repairs);
+      const issue = R.diagnose(g, p, r, problem, policy, repairs, sample?.start);
       const log = describe(r, issue);
       state.rounds.push(log);
       yield { kind: 'diagnosis', log: clone(log) };

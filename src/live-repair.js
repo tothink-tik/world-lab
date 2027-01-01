@@ -131,7 +131,7 @@ const LiveRepair = (() => {
     }
     return { observe, stats };
   }
-  function diagnose(g, p, r, exception, policy, used) {
+  function diagnose(g, p, r, exception, policy, used, start) {
     const course = structuredClone(p);
     const b = course.bench,
       kinds = new Set([p.metric, ...g.goals.map((x) => x.key), ...(g.watch || [])]);
@@ -271,6 +271,34 @@ const LiveRepair = (() => {
           ' · ' +
           (c.value === null ? c.reason || '未测得' : num(c.value) + ' ' + r.readings[c.key].unit),
       );
+    const product = g.goals.find(
+      (t) => t.key === 'products' && ['target', 'atLeast'].includes(t.op) && t.value > 0,
+    );
+    if (start && b.species && product && !g.hold && r.readings.products?.value < product.value) {
+      const planner = node ? require('./live-protocol-plan') : LiveProtocolPlan;
+      const required = Math.ceil(
+        product.op === 'target' ? product.value - product.tolerance : product.value,
+      );
+      const shortages = planner.deficit(start, b.species, required);
+      if (shortages.length) {
+        const balance = shortages.map(
+          (s) => s.k.toUpperCase() + ' 核需要 ' + s.need + ' 个，已有 ' + s.have + ' 个',
+        );
+        const missing = shortages.map((s) => s.k.toUpperCase() + ' × ' + s.missing).join('、');
+        const instructions = [];
+        const result = proposal(
+          'supplement',
+          '现有原子核数量不足以满足 ' + b.species + ' 的组成要求',
+          [...evidence, ...balance],
+          '从本段起点补入中性原子 ' + missing + '，保留原装置并重新检查成键',
+          g.supplement && policy.hardware,
+          () => instructions.push(...planner.supplement(start, course, shortages)),
+          '没有补料许可，保持物料清单不变',
+        );
+        if (result.next) result.edits.push(...new Set(instructions));
+        return result;
+      }
+    }
     if (g.hold && !r.stability.pass) {
       const failing = r.stability.channels.filter((c) => c.failed),
         clock = B.kinds[p.kit].unit;
@@ -660,6 +688,10 @@ const LiveRepair = (() => {
       } else if (kind === 'heater') {
         p.bench.values.bathPower = 0;
         add(p, '单独断开加热器', 'bench.bathPower');
+      } else if (kind === 'supplement') {
+        p.parts.splice(before.parts.length, after.parts.length - before.parts.length);
+        for (const slot of ['b', 'c']) p.bench[slot] = before.bench[slot];
+        add(p, '只撤销补料，保留原始投料', 'supplement');
       } else if (kind === 'feed') {
         const i = before.bench.b - 1;
         for (const k of 'xyz') p.parts[i].values[k] = before.parts[i].values[k];

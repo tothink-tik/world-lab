@@ -26,6 +26,7 @@ const LiveProtocolIO = (() => {
     alignGate: '对准光电门',
     alignProbe: '对准探针',
     addPlane: '安装平面',
+    supplement: '补齐投料',
     addPull: '安装拉伸器',
     cooling: '恢复耗散',
     heater: '安装热源',

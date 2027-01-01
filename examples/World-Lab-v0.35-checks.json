@@ -1,14 +1,14 @@
 {
-  "version": "0.35.0",
+  "version": "0.35.1",
   "summary": {
-    "cases": 27,
-    "passed": 19,
-    "blocked": 8,
-    "verifiedStages": 48,
-    "withdrawals": 31,
-    "attempts": 216,
-    "modelProposals": 166,
-    "frames": 17480
+    "cases": 37,
+    "passed": 27,
+    "blocked": 10,
+    "verifiedStages": 71,
+    "withdrawals": 38,
+    "attempts": 252,
+    "modelProposals": 192,
+    "frames": 20578
   },
   "runs": [
     {
@@ -2446,6 +2446,882 @@
           "rounds": [],
           "edits": [],
           "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "auto-water",
+      "title": "由原料推导氢与水的交接",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 640,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            },
+            {
+              "key": "hydrogen",
+              "unit": "个",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 40,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 40,
+          "to": 80,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.07775514 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.009,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 10,
+          "modelProposals": 8,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "auto-h2",
+      "title": "按目标反推俘获与成键",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 676,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "electrons",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            },
+            {
+              "key": "hydrogen",
+              "unit": "个",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 38,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            },
+            {
+              "key": "productAge",
+              "unit": "fs",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 38,
+          "to": 78,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.06202072 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.004,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 11,
+          "modelProposals": 9,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "infer-motion",
+      "title": "提前采集后段所需速度",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 350,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 20,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "posx",
+              "unit": "Å",
+              "initial": 0.92,
+              "final": 0.92,
+              "pass": true
+            },
+            {
+              "key": "vely",
+              "unit": "Å/fs",
+              "initial": 0.12,
+              "final": 0.12,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 20,
+          "to": 50,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 Y 0 → -0.044 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "vely",
+              "unit": "Å/fs",
+              "initial": 0.12,
+              "final": 0.15,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "fieldY",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "vely": 0.12
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "vely",
+              "method": "匀强电磁场速度",
+              "expected": 0.15,
+              "actual": 0.15,
+              "error": 1.97064587e-15,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 50,
+          "to": 70,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "vely",
+              "unit": "Å/fs",
+              "initial": 0.15,
+              "final": 0.15,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "infer-drop",
+      "title": "提前采集后段所需高度",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 260,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 40,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "posx",
+              "unit": "m",
+              "initial": 6,
+              "final": 6,
+              "pass": true
+            },
+            {
+              "key": "posz",
+              "unit": "m",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "posx",
+              "method": "匀加速位移",
+              "expected": 6,
+              "actual": 6,
+              "error": 5.15143483e-14,
+              "tolerance": 0.000001,
+              "pass": true
+            },
+            {
+              "key": "posz",
+              "method": "匀加速位移",
+              "expected": 1,
+              "actual": 1,
+              "error": 0,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 40,
+          "to": 60,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "重力 −Z 0 → 0.6 m/s²"
+          ],
+          "readings": [
+            {
+              "key": "posz",
+              "unit": "m",
+              "initial": 1,
+              "final": 0.7,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "gravity",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "posz": 1
+              }
+            }
+          ],
+          "analytic": [
+            {
+              "key": "posz",
+              "method": "匀加速位移",
+              "expected": 0.7,
+              "actual": 0.7,
+              "error": 7.77156117e-16,
+              "tolerance": 0.000001,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "all-negative",
+      "title": "负向入射与撤场",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 120,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 20,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": -0.5,
+              "final": -0.5,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 20,
+          "to": 60,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "velx",
+              "unit": "Å/fs",
+              "initial": -0.409090909,
+              "final": -0.409090909,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [],
+          "analytic": [
+            {
+              "key": "velx",
+              "method": "匀强电磁场速度",
+              "expected": -0.409090909,
+              "actual": -0.409090909,
+              "error": 6.10622664e-15,
+              "tolerance": 0.000002,
+              "pass": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "supplement",
+      "title": "补足缺少的氢核",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 610,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 10,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "speed",
+              "unit": "Å/fs",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 10,
+          "to": 90,
+          "rounds": [
+            "supplement",
+            "accepted"
+          ],
+          "edits": [
+            "从本段起点补入中性原子 H × 1，保留原装置并重新检查成键",
+            "氢原子 自中心 #1 外 1.2 Å 放入，沿空余方向入射"
+          ],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 0,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "supplement",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "products": 0
+              }
+            }
+          ]
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 90,
+          "to": 120,
+          "rounds": [
+            "adjust",
+            "optimized"
+          ],
+          "edits": [
+            "电场 X 0 → 0.0637359 V/Å"
+          ],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0,
+              "final": 0.01,
+              "pass": true
+            },
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 5,
+          "modelProposals": 3,
+          "controls": [
+            {
+              "key": "field",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "induced": 0,
+                "products": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "branch",
+      "title": "从一个氢原子继续构建",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 186,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "hydrogen",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 13,
+          "rounds": [
+            "supplement",
+            "accepted"
+          ],
+          "edits": [
+            "从本段起点补入中性原子 H × 3、C × 1，保留原装置并重新检查成键",
+            "碳原子 自中心 #3 外 1.3625 Å 放入，沿空余方向入射",
+            "氢原子 自中心 #4 外 1.3625 Å 放入，沿空余方向入射"
+          ],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 0,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": [
+            {
+              "key": "supplement",
+              "valid": true,
+              "passed": false,
+              "values": {
+                "products": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strict-feed",
+      "title": "固定不足的原料",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 100,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 10,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "speed",
+              "unit": "Å/fs",
+              "initial": 0,
+              "final": 0,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "blocked",
+          "from": 10,
+          "to": null,
+          "reason": "没有补料许可，保持物料清单不变",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 0,
+              "final": 0,
+              "pass": false
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "strict-measure",
+      "title": "只测用户指定的位置",
+      "source": "additional",
+      "status": "blocked",
+      "verified": false,
+      "frames": 40,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 20,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "posx",
+              "unit": "Å",
+              "initial": 0.92,
+              "final": 0.92,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "blocked",
+          "from": 20,
+          "to": null,
+          "reason": "第 1 阶段缺少对应的已验证读数",
+          "rounds": [
+            "blocked"
+          ],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "skipped",
+          "from": null,
+          "to": null,
+          "reason": "依赖的前序阶段未通过",
+          "rounds": [],
+          "edits": [],
+          "readings": [],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        }
+      ]
+    },
+    {
+      "id": "trace-h2",
+      "title": "从氢原子追踪指定分子",
+      "source": "additional",
+      "status": "passed",
+      "verified": true,
+      "frames": 116,
+      "stages": [
+        {
+          "stage": 1,
+          "status": "passed",
+          "from": 0,
+          "to": 5,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "hydrogen",
+              "unit": "个",
+              "initial": 2,
+              "final": 2,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 2,
+          "status": "passed",
+          "from": 5,
+          "to": 18,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "products",
+              "unit": "个",
+              "initial": 1,
+              "final": 1,
+              "pass": true
+            }
+          ],
+          "attempts": 0,
+          "modelProposals": 0,
+          "controls": []
+        },
+        {
+          "stage": 3,
+          "status": "passed",
+          "from": 18,
+          "to": 58,
+          "rounds": [
+            "accepted"
+          ],
+          "edits": [],
+          "readings": [
+            {
+              "key": "induced",
+              "unit": "e·Å",
+              "initial": 0.00422157243,
+              "final": 0.00422157243,
+              "pass": true
+            }
+          ],
           "attempts": 0,
           "modelProposals": 0,
           "controls": []

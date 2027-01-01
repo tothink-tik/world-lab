@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先把小球放在零重力下，初速X 3m/s，观察2秒，测量末位置X。然后在同一场景让它的最终高度比上一步下降0.3米，调节重力0到2，观察1秒。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

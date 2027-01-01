@@ -54,6 +54,8 @@ const LiveInventor = (() => {
   function normal(raw) {
     return raw
       .normalize('NFKC')
+      .replace(/−/g, '-')
+      .replace(/上一步/g, '上步')
       .replace(/[。；\n]/g, ';')
       .replace(/\s+/g, '')
       .replace(/[，、]/g, ',')
@@ -199,7 +201,7 @@ const LiveInventor = (() => {
   }
   function feedText(s) {
     const product =
-      /(?:组成|形成|合成|制成|制取|生成|构成|得到|转化为|生成物|搭建(?=[\d个]*[氢氮碳氧]原子)|->|→|=>)/g;
+      /(?:组成|形成|合成|制成|制取|制备|生成|构成|得到|转化为|生成物|搭建(?=[\d个]*[氢氮碳氧]原子)|->|→|=>)/g;
     for (const match of s.matchAll(product)) {
       const before = s.slice(0, match.index);
       if (/(?:质子|电子|中子|原子|离子)/.test(before) || formula(before).length) return before;

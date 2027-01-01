@@ -101,6 +101,7 @@ const LiveProtocolPlan = (() => {
   const clean = (s) => s.replace(/^[\s,，。；;:：、]+|[\s,，。；;:：、]+$/g, '').trim();
   function split(raw) {
     return raw
+      .replace(/(比|恢复到|回到|等于|达到|为|保持)\s+(?=第[一二三四五六1-6](?:步|阶段|轮))/g, '$1')
       .replace(
         /(?:^|[\s,，。;；])(?:第[一二三四五六1-6](?:阶段|步)|阶段[一二三四五六1-6])\s*[：:]?/g,
         '\n§',
@@ -172,6 +173,10 @@ const LiveProtocolPlan = (() => {
   // Work backwards from an observable. A charged centre must be neutralised
   // before it can enter the atom force field. Bond observables require intact
   // connected components. The field/traction stage reuses that exact product.
+  const forbidSupply =
+    /(?:不允许|不可以|禁止|不要|不可|不得)(?:自动)?(?:补料|补充原子|补齐原料|添加)|仅用|只用|只能|不补充/;
+  const canSupply = (s) =>
+    /(?:允许|可以)(?:自动)?(?:补料|补充原子|补齐原料)/.test(s) && !forbidSupply.test(s);
   function decompose(raw) {
     const s = I.normal(raw),
       stages = [];
@@ -221,9 +226,10 @@ const LiveProtocolPlan = (() => {
       )
         reject('给定的物料与目标组成不一致，未自动丢弃多余物质');
       if (!list.includes('e') || extra.length < add.length) {
-        if (/只能|仅用|只用|禁止添加|不补充/.test(raw)) reject('现有物料不足以满足目标，禁止补料');
+        if (forbidSupply.test(s)) reject('现有物料不足以满足目标，禁止补料');
       }
       const element = '__氦锂铍硼碳氮氧氟氖'[z];
+      const feed = extra.length ? extra : add;
       stages.push({
         text:
           '从空白放1个' +
@@ -233,23 +239,61 @@ const LiveProtocolPlan = (() => {
           '，自由电子数0' +
           (cooling ? '，俘获耗散' + cooling[1] : ''),
         until: 'capture',
-        why: '按离子的初始电荷配置电子。实际记录到俘获且中心中和后立即进入下一段。',
+        why:
+          (list.includes('e') ? '' : '按离子的初始电荷配置一个自由电子。') +
+          '实际记录到俘获且中心中和后立即进入下一段。',
       });
       stages.push({
         text:
           '加入' +
-          add.map((k) => names[k]).join('和') +
+          feed.map((k) => names[k]).join('和') +
           '，追踪产物' +
           species +
-          '，观察8fs，要求产物数至少1，产物持续时长至少2fs',
+          '，观察8fs，要求产物数至少1，产物持续时长至少2fs' +
+          (canSupply(s) ? '，允许自动补料' : ''),
         until: 'pass',
-        why: '按物料组成补齐原子。同一组原子持续连通 2 fs 后进入下一步。',
+        why:
+          (extra.length ? '按给定原料投放。' : '从目标分子式推定需加入的原子。') +
+          '同一组原子持续连通 2 fs 后进入下一步。',
+      });
+    } else if (list.includes('p') || list.includes('e')) {
+      const protons = list.filter((k) => k === 'p').length,
+        free = list.filter((k) => k === 'e').length;
+      const atoms = list.filter((k) => k !== 'e').map((k) => (k === 'p' ? 'h' : k));
+      if (
+        !protons ||
+        protons !== free ||
+        atoms.sort().join('') !== requested.slice().sort().join('')
+      )
+        return null;
+      stages.push({
+        text:
+          '从空白放入' +
+          protons +
+          '对质子和电子' +
+          list
+            .filter((k) => k !== 'e' && k !== 'p')
+            .map((k) => '和' + names[k])
+            .join('') +
+          '，观察3fs，要求自由电子数0，氢原子数至少' +
+          atoms.filter((k) => k === 'h').length +
+          (cooling ? '，俘获耗散' + cooling[1] : ''),
+        until: 'capture',
+        why: '从原料反推需要完成的电子俘获。核对自由电子与氢原子数量后继续。',
+      });
+      stages.push({
+        text: '追踪产物' + species + '，观察10fs，要求产物数至少1，产物持续时长至少2fs',
+        until: 'pass',
+        why: '沿用刚形成的氢原子，等待同一组原子持续成键并核对组成。',
       });
     } else {
       if (cooling || list.includes('neutron') || list.includes('p') || list.includes('e'))
         return null;
-      if (list.length && list.slice().sort().join('') !== requested.slice().sort().join(''))
-        reject('给定原子数与目标组成不符');
+      if (list.length && list.slice().sort().join('') !== requested.slice().sort().join('')) {
+        if (list.some((k) => list.filter((t) => t === k).length > (tally[k] || 0)))
+          reject('给定原子数与目标组成不符');
+        return null;
+      }
       stages.push({
         text:
           '从空白搭建' +
@@ -274,6 +318,46 @@ const LiveProtocolPlan = (() => {
       });
     } else if (rest && /\d|要求|目标/.test(rest)) return null;
     return stages.length > 1 ? stages : null;
+  }
+  // An action such as "让它们形成氢分子" is a request for an actual
+  // connected component. Do not count the product words as input atoms.
+  const formation =
+    /(?:制备|合成|形成|得到|制成|制取|生成|构成|组成|转化为)(?:(\d+)个)?((?:[CHNO]\d*)+(?![a-zA-Z\d])|水分子|甲烷|氨分子|氨气|一氧化碳|二氧化碳|氢分子|氧分子|氮分子|过氧化氢|甲醛|甲醇|乙烷|氢气|氧气|氮气)/;
+  const measureRef =
+    /(比|恢复到|回到|等于|达到|为|保持)(?:上(?:一)?|第([1-6一二三四五六]))(?:阶段|步|轮)(?:的)?(?:水平|读数)?(?:(提高|降低|增加|减少|升高|下降|上升|提升|加|减)?(\d+(?:\.\d+)?)(%|倍|.*))?$/;
+  const refIndex = (m, i) => (m[2] ? Number(m[2]) || ' 一二三四五六'.indexOf(m[2]) : i);
+  function requireProduct(raw) {
+    const s = I.normal(raw),
+      match = formation.exec(s);
+    if (
+      !match ||
+      /不要|禁止|避免|不能|不得|不允许|阻止/.test(
+        s.slice(Math.max(0, match.index - 4), match.index),
+      )
+    )
+      return null;
+    const atoms = I.formula(match[2]);
+    if (atoms.length < 2) return null;
+    const tally = {};
+    for (const k of atoms) tally[k] = (tally[k] || 0) + 1;
+    const formula = D.matter.composition(tally),
+      count = Number(match[1] || 1);
+    if (count < 1 || count * atoms.length > 24) reject('所需产物数量超过当前物体范围');
+    const explicit = /(?:追踪产物|跟踪产物|目标产物|监测产物)(?:为|=|:)?([A-Z0-9]+)/.exec(s);
+    if (explicit) {
+      const tracked = I.formula(explicit[1]);
+      if (tracked.sort().join('') !== atoms.sort().join(''))
+        reject('制备目标和指定跟踪的产物不一致');
+    }
+    const hasCount =
+      /产物数(?:量)?(?:为|=|目标|目标为|至少|不低于|不超过|达到|大于等于|约为|≥|≤)?\d/.test(s);
+    const text =
+      raw + (explicit ? '' : '，追踪产物' + formula) + (hasCount ? '' : '，要求产物数至少' + count);
+    return {
+      text,
+      formula,
+      until: !/观察|运行|时间|时长|测量|记录|键长|键角|偶极|(?:\d)(?:fs|ps)/.test(s),
+    };
   }
   function plan(question, policy = {}) {
     if (typeof question !== 'string' || !question.trim() || question.length > 3600)
@@ -306,6 +390,11 @@ const LiveProtocolPlan = (() => {
           why: '沿用上一阶段的目标和容差。逐步检查整个保持区间，任何一次偏离或缺测都要重新诊断。',
         };
       let until = /达标即停|达标就停|满足即停|达标后切换/.test(text) ? 'pass' : null;
+      const product = i || !auto ? requireProduct(text) : null;
+      if (product) {
+        text = product.text;
+        if (product.until) until = 'pass';
+      }
       if (
         !i &&
         /电子/.test(text) &&
@@ -313,20 +402,42 @@ const LiveProtocolPlan = (() => {
         /(?:合成|形成|生成)(?:一个|1个)?氢(?:原子|$)/.test(text) &&
         !/目标|要求|测量|氢原子数/.test(text)
       ) {
-        text += '，要求氢原子数至少1';
+        const list = I.inventory(I.normal(text)).list;
+        const pairs = Math.min(
+          list.filter((k) => k === 'e').length,
+          list.filter((k) => k === 'p').length,
+        );
+        text += '，要求氢原子数至少' + (pairs || 1);
         if (!/观察|运行/.test(text)) until = 'capture';
       }
       return {
         text,
         until,
-        why: i
-          ? '沿用上一阶段通过复算的物体、坐标、速度和连接。'
-          : '从空白场景解析物料、传感器和观测量。',
+        why: product
+          ? '按实际连接和原子身份核对产物 ' + product.formula + '，保留原料的实际运动状态。'
+          : i
+            ? '沿用上一阶段通过复算的物体、坐标、速度和连接。'
+            : '从空白场景解析物料、传感器和观测量。',
       };
     });
     if (auto) items.splice(0, 1, ...auto);
     if (!items.length || items.length > 6 || items.some((x) => x.text.length > 1200))
       reject('支持 1–6 个阶段，每阶段最多1200字');
+    // Plan instruments backwards. Measurement values are still resolved
+    // forward from a successful integrated stage, never from a future goal.
+    for (const [index, item] of items.entries()) {
+      for (const clause of I.normal(item.text).split(/[,;]/)) {
+        const m = measureRef.exec(clause);
+        if (!m) continue;
+        const key = I.observedKey(clause.slice(0, m.index)),
+          from = refIndex(m, index);
+        if (!key || from <= 0 || from > index) continue;
+        const earlier = items[from - 1];
+        if (/只记录|仅记录|只测|仅测|不得记录|禁止记录|不采集/.test(earlier.text)) continue;
+        const requests = (earlier.requestedBy ??= []);
+        if (!requests.some((x) => x.key === key)) requests.push({ key, stage: index + 1 });
+      }
+    }
     return {
       format: 'world-lab/protocol-1',
       question,
@@ -382,10 +493,16 @@ const LiveProtocolPlan = (() => {
       .replace(/核对(?=末温度|最终|末位置|过门|产物|末速率)/g, '要求')
       .replace(/(?:用时|持续运行|运行时间)(?=\d)/g, '观察');
   }
-  function appendAtoms(ck, p, items, notes) {
+  function appendAtoms(ck, p, items, notes, branch = false) {
     const mobile = ck.bodies.filter((o) => D.chemistry.isAtom(o) || o.k === 'ion' || o.k === 'p');
-    const a = mobile.find((x) => x.id === ck.bodies[p.bench.a - 1]?.id) || mobile[0];
+    let a = mobile.find((x) => x.id === ck.bodies[p.bench.a - 1]?.id) || mobile[0];
     if (!a) reject('没有可用于定位新增原子的中心，请指定新粒子坐标');
+    const capacity = (k) => D.chemistry.elements[k]?.capacity || 0;
+    if (branch) {
+      items = items.slice().sort((x, y) => capacity(y) - capacity(x));
+      for (const o of mobile) if (capacity(o.k) > capacity(a.k)) a = o;
+    }
+    let anchor = ck.bodies.indexOf(a);
     for (const k of items) {
       if (!names[k]) reject('请明确追加的粒子和坐标');
       const q = D.chemistry.channels[[k, a.k].sort().join('')];
@@ -398,7 +515,7 @@ const LiveProtocolPlan = (() => {
         const u = P.V(rad * Math.cos(theta), rad * Math.sin(theta), z);
         const point = P.offset(a, u, r);
         const gaps = p.parts
-          .filter((o, j) => j !== p.bench.a - 1 && B.bench.eligible(p, o.kind))
+          .filter((o, j) => j !== anchor && B.bench.eligible(p, o.kind))
           .map((o) => P.norm(P.diff(point, o.values)));
         const score = gaps.length ? Math.min(...gaps) : 0;
         if (!best || score > best.score + 1e-8) best = { u, point, score };
@@ -409,6 +526,10 @@ const LiveProtocolPlan = (() => {
       notes.push(
         names[k] + ' 自中心 #' + a.id + ' 外 ' + Number(r.toFixed(4)) + ' Å 放入，沿空余方向入射',
       );
+      if (branch && capacity(k) > capacity(a.k)) {
+        anchor = p.parts.length - 1;
+        a = { k, id: ck.next + anchor - ck.bodies.length, ...p.parts[anchor].values };
+      }
     }
   }
   function extend(start, text, notes, prior) {
@@ -502,10 +623,7 @@ const LiveProtocolPlan = (() => {
     return text
       .split(/([,;])/)
       .map((s) => {
-        const m =
-          /(比|恢复到|回到|等于|达到|为|保持)(?:上(?:一)?|第([1-6一二三四五六]))(?:阶段|步|轮)(?:的)?(?:水平|读数)?(?:(提高|降低|增加|减少|升高|下降|上升|提升|加|减)?(\d+(?:\.\d+)?)(%|倍|.*))?$/.exec(
-            s,
-          );
+        const m = measureRef.exec(s);
         if (!m) {
           if (
             /(?:上(?:一)?|第[1-6一二三四五六])(?:阶段|步|轮)(?:的)?(?:提高|降低|增加|减少|升高|下降|上升|提升|加|减|基准|读数|水平)/.test(
@@ -515,7 +633,7 @@ const LiveProtocolPlan = (() => {
             reject('请写明要沿用的测量通道，例如末温度比上一阶段升高5K');
           return s;
         }
-        const index = m[2] ? Number(m[2]) || ' 一二三四五六'.indexOf(m[2]) : records.length;
+        const index = refIndex(m, records.length);
         const key = I.observedKey(s.slice(0, m.index)),
           reading = records[index - 1]?.result.readings[key];
         if (!Number.isFinite(reading?.value)) reject('第 ' + index + ' 阶段缺少对应的已验证读数');
@@ -642,7 +760,33 @@ const LiveProtocolPlan = (() => {
         (p.values.steps + 1) +
         ' 个采样点',
     ];
-    return { p: plan, goals, projection, hold: true, actions, notes, declared: [], fixed: [] };
+    const watch = observations(stage, plan, goals, [], notes);
+    return {
+      p: plan,
+      goals,
+      projection,
+      watch,
+      hold: true,
+      actions,
+      notes,
+      declared: [],
+      fixed: [],
+    };
+  }
+  function observations(stage, p, goals, watch, notes) {
+    const available = B.readouts(p);
+    for (const { key, stage: later } of stage.requestedBy || []) {
+      if (goals.some((g) => g.key === key) || watch.includes(key)) continue;
+      if (!Object.hasOwn(available, key)) {
+        notes.push('第 ' + later + ' 阶段请求的观测不属于当前量纲，无法提前采集');
+        continue;
+      }
+      watch.push(key);
+      notes.push('为第 ' + later + ' 阶段提前采集 ' + available[key].name + '，只使用模拟读数');
+    }
+    if (new Set([p.metric, ...watch, ...goals.map((g) => g.key)]).size > 6)
+      reject('每段最多同时采集6个观测通道');
+    return watch;
   }
   function compile(stage, start, mode = {}) {
     if (stage.hold) return hold(stage, start, mode);
@@ -695,9 +839,13 @@ const LiveProtocolPlan = (() => {
     const extendMax = extension(stage.text, p);
     if (extendMax)
       notes.push('仅此阶段允许按实测结果延长至最多 ' + extendMax + ' 步，试算预算由各轮共用');
-    const watch = parsed.watch.filter((key) => !goals.some((g) => g.key === key));
-    if (new Set([p.metric, ...watch, ...goals.map((g) => g.key)]).size > 6)
-      reject('每段最多同时采集6个观测通道');
+    const watch = observations(
+      stage,
+      p,
+      goals,
+      parsed.watch.filter((key) => !goals.some((g) => g.key === key)),
+      notes,
+    );
     const moveFeed =
       /(?:允许|可以)(?:自动)?(?:调整|移动|改变|校准)(?:投料位置|进料口|入射点|投料口)/.test(s) &&
       !/不允许|不可以|禁止|锁定(?:投料|进料|入射)|固定(?:投料|进料|入射)/.test(s);
@@ -707,6 +855,7 @@ const LiveProtocolPlan = (() => {
       projection,
       watch,
       moveFeed,
+      supplement: canSupply(s),
       until: stage.until,
       extendMax,
       budget: parsed.budget,
@@ -715,6 +864,42 @@ const LiveProtocolPlan = (() => {
       declared: userVars,
     };
   }
-  return { examples, plan, compile, snapshot, split, title, compact };
+  // Only count possible nuclei, not products. A positive balance does not
+  // imply capture, binding, or the presence of any chemical bond.
+  function deficit(world, formula, minimum) {
+    const available = { h: 0, c: 0, n: 0, o: 0 },
+      required = { ...available };
+    for (const o of world.bodies) {
+      if (o.k === 'm') available.h += 2;
+      else if (o.k === 'p') available.h++;
+      else if (o.k === 'ion') {
+        const k = D.matter.symbols[o.protons]?.toLowerCase();
+        if (Object.hasOwn(available, k)) available[k]++;
+      } else if (Object.hasOwn(available, o.k)) available[o.k]++;
+    }
+    for (const k of I.formula(formula)) required[k] += minimum;
+    return Object.keys(available)
+      .filter((k) => required[k] > available[k])
+      .map((k) => ({
+        k,
+        need: required[k],
+        have: available[k],
+        missing: required[k] - available[k],
+      }));
+  }
+  function supplement(world, p, shortages) {
+    if (shortages.reduce((n, s) => n + s.missing, p.parts.length) > 24)
+      reject('补料会超过24件的装置上限');
+    const added = shortages.flatMap((s) => Array(s.missing).fill(s.k));
+    const notes = [],
+      before = p.parts.length;
+    appendAtoms(world, p, added, notes, true);
+    for (let i = before; i < p.parts.length; i++) {
+      const slot = ['b', 'c'].find((key) => !p.bench[key]);
+      if (slot) p.bench[slot] = i + 1;
+    }
+    return notes;
+  }
+  return { examples, plan, compile, snapshot, split, title, compact, deficit, supplement };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveProtocolPlan;

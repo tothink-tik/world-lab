@@ -1,0 +1,10 @@
+{
+  "format": "world-lab/protocol-input-1",
+  "question": "先让两对电子和质子分别生成氢原子，然后让它们形成氢分子，最后施加电场X 0.1 V/Å，观察4 fs，记录诱导偶极。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}
