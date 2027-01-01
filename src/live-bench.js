@@ -16,6 +16,7 @@ const LiveBench = (() => {
   const f = (name, unit, value, min, max, step = 0.01) => ({ name, unit, value, min, max, step });
   const micro = {
     pullK: f('拉伸器刚度', 'eV/Å²', 0, 0, 80, 0.1),
+    pullF: f('恒力夹具拉力', 'eV/Å', 0, 0, 160, 0.1),
     pullL: f('拉伸器静长', 'Å', 2, 0.25, 12, 0.05),
     polarize: f('通用键场响应', '×', 1, 0, 2, 0.05),
     inward: f('各组靠近速度', 'Å/fs', 0, -0.6, 0.6, 0.001),
@@ -84,8 +85,9 @@ const LiveBench = (() => {
     );
     if (w && p.kit === 'micro') values.polarize = w.rules.polarize ?? 0;
     if (w?.pull) {
-      values.pullK = w.pull.k;
-      values.pullL = w.pull.length;
+      values.pullK = w.pull.k ?? 0;
+      values.pullF = w.pull.force ?? 0;
+      values.pullL = w.pull.length ?? micro.pullL.value;
     }
     p.bench = {
       groups: [],
@@ -114,7 +116,9 @@ const LiveBench = (() => {
     const b = p.bench;
     // Setups saved before finite reservoirs and the actuator were introduced.
     if (b?.values && typeof b.values === 'object' && !Array.isArray(b.values))
-      for (const key of p.kit === 'micro' ? ['pullK', 'pullL'] : ['bathCapacity', 'bathPower'])
+      for (const key of p.kit === 'micro'
+        ? ['pullK', 'pullL', 'pullF']
+        : ['bathCapacity', 'bathPower'])
         if (!own(b.values, key)) b.values[key] = fields(p)[key].value;
     if (
       !kinds.has(p.kit) ||
@@ -137,6 +141,8 @@ const LiveBench = (() => {
     if (p.kit === 'micro' && (b.spring || b.gate || b.meter))
       throw Error('微观实验不能接入米制连接或仪表');
     if (b.anchor && !b.spring) throw Error('固定端需要弹簧');
+    if (b.values.pullK && b.values.pullF)
+      throw Error('同一原子对只能使用恒力夹具或弹性拉伸器之一，请先卸载');
     if (
       b.pulse !== undefined &&
       (!D.pulse.valid(b.pulse, p.kit === 'blank') || b.pulse.steps > p.values.steps)
@@ -226,7 +232,8 @@ const LiveBench = (() => {
     } else {
       for (const k of H.magnetic) w.rules[k] = v[k];
       for (const o of w.bodies) if (o.k === 'probe') o.swept = true;
-      if (v.pullK) w.pull = { a: b.a, b: b.b, k: v.pullK, length: v.pullL };
+      if (v.pullF) w.pull = { a: b.a, b: b.b, force: v.pullF };
+      else if (v.pullK) w.pull = { a: b.a, b: b.b, k: v.pullK, length: v.pullL };
       else delete w.pull;
       w.rules.polarize = v.polarize;
       if (b.groups.length) releaseGroups(w, b.groups, v);
@@ -718,8 +725,8 @@ const LiveBench = (() => {
       if (w.pull || has('pullForce', 'pullEnergy', 'pullWork', 'pullPeak')) {
         check(
           a && peer && w.pull && H.validPull(w.pull) && H.pull(w) && !D.blocked(w, a, peer),
-          '拉伸器连接两个独立原子',
-          '拉伸器需要未被隔离的独立原子 A、B 和正刚度',
+          (w.pull?.force ? '恒力夹具' : '拉伸器') + '连接两个独立原子',
+          '加载装置需要未被隔离的独立原子 A、B，以及正刚度或正拉力',
         );
       }
       if (b.species) checks.push('按连通分量和原子身份跟踪 ' + b.species);
@@ -885,7 +892,7 @@ const LiveBench = (() => {
     const load = audit.load;
     if (load)
       extra.push(
-        '拉伸器做功 ' +
+        (load.constant ? '恒力夹具做功 ' : '拉伸器做功 ') +
           tidy(load.work) +
           ' eV · 装置势能下降 ' +
           tidy(load.release) +
@@ -964,7 +971,13 @@ const LiveBench = (() => {
     const initialLoad = H.pull(start);
     let lastLoad = initialLoad;
     const loadAudit = initialLoad
-      ? { work: 0, release: 0, peak: Math.abs(initialLoad.tension), maxError: 0 }
+      ? {
+          work: 0,
+          release: 0,
+          peak: Math.abs(initialLoad.tension),
+          maxError: 0,
+          ...(start.pull.force && { constant: true }),
+        }
       : null;
     let work = 0,
       priorCharge = first && D.charge(first),
@@ -1238,7 +1251,7 @@ const LiveBench = (() => {
               loadAudit.release = initialLoad.energy - load.energy;
               const err = Math.abs(loadAudit.work - loadAudit.release);
               loadAudit.maxError = Math.max(loadAudit.maxError, err);
-              if (!(err <= 1e-8 * (1 + initialLoad.energy + load.energy)))
+              if (!(err <= 1e-8 * (1 + Math.abs(initialLoad.energy) + Math.abs(load.energy))))
                 failed = '拉伸器做功与装置势能变化不符';
               result.pullPeak = loadAudit.peak;
               result.pullWork = loadAudit.work;

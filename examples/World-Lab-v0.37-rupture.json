@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "自主制备 CO，预加载6 fs，要求卸载后3 fs断键。允许安装弹性拉伸器，刚度上限24 eV/Å²。",
+  "question": "自主制备 N2，预加载6 fs，要求卸载后3 fs断键。允许安装恒力夹具，拉力上限60 eV/Å。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

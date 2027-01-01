@@ -1,0 +1,11 @@
+{
+  "format": "world-lab/transfer-input-1",
+  "source": "自主制备 CO，成键后第13 fs 核间距达到 2.1 Å。允许安装弹性拉伸器，刚度上限24 eV/Å²，静长3.6 Å。",
+  "question": "自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。",
+  "policy": {
+    "align": true,
+    "hardware": true,
+    "repair": true,
+    "repairLimit": 3
+  }
+}

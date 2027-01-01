@@ -1,8 +1,16 @@
 # World Lab 更新记录
 
-[回溯与学习](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=adaptive) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=free) · [操作与验收](docs/lab-0.36.md) · [每周进度](docs/progress.md)
+[跨实验迁移](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=transferlab) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=free) · [操作与验收](docs/lab-0.37.md) · [每周进度](docs/progress.md)
 
 以下日期按北京时间记录。每个版本列出能直接操作的变化、复验入口和已知限制。
+
+## 2027-01-01 · v0.37.0 跨物质与跨装置学习
+
+- **同场连续实验**　可从目标、时间和装置上限拆出制备、加载、卸载、测量或两段驱动与惯性复核。新增长短可调的三角波和渐强、渐弱脉冲，恒力夹具沿三维核间轴施加反向载荷。
+- **迁移与纠偏**　从历史样本拟合归一化响应和双原子径向受力模型。先冻结来源、独立对照和预测，再测量目标实验。超差时依据新轨迹回溯、重新拟合、调参。换装必须有权限，原装置的试算记录和预算保留。
+- **独立判据**　定载测量锁定拉力，分开显示整页复算结果与预测误差。核间距达标时仍报告末态连接，可要求全程不得断键。
+- **导出与接口**　提供两道题的条件文件、学习库、逐步曲线、报告与可重建场景。HTTP 与 MCP 共享 1.28.0 契约。保留 v0.36 的条件和历史数值库导入。
+- **复验**　用 `npm run check:generalization` 复跑[10 对实验、24 道留出题和 27 组定载预测](examples/World-Lab-v0.37-evaluation.json)。定载预测仍有 4 组超过 0.01 Å，详见[误差表和复现步骤](docs/lab-0.37.md)。
 
 ## 2027-01-01 · v0.36.0 跨阶段回溯与历史学习
 

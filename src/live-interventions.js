@@ -246,8 +246,9 @@ const LiveInterventions = (() => {
     if (w.pull) {
       b.a = ids.indexOf(w.pull.a) + 1;
       b.b = ids.indexOf(w.pull.b) + 1;
-      b.values.pullK = w.pull.k;
-      b.values.pullL = w.pull.length;
+      b.values.pullK = w.pull.k ?? 0;
+      b.values.pullF = w.pull.force ?? 0;
+      b.values.pullL = w.pull.length ?? b.values.pullL;
     }
     b.reactive = !!w.chem?.reaction;
     b.domains = w.chem?.settings?.domains ?? true;
@@ -307,13 +308,15 @@ const LiveInterventions = (() => {
     const b = p.bench,
       v = b.values;
     for (const k of Object.keys(v)) {
-      if (v[k] === base.bench.values[k] || ['pullK', 'pullL'].includes(k)) continue;
+      if (v[k] === base.bench.values[k] || ['pullK', 'pullL', 'pullF'].includes(k)) continue;
       cmd.tune[k] = v[k];
     }
-    if (p.kit === 'micro' && (v.pullK || w.pull))
-      cmd.pull = v.pullK
-        ? { a: actual(ids, b.a), b: actual(ids, b.b), k: v.pullK, length: v.pullL }
-        : false;
+    if (p.kit === 'micro' && (v.pullK || v.pullF || w.pull))
+      cmd.pull = v.pullF
+        ? { a: actual(ids, b.a), b: actual(ids, b.b), force: v.pullF }
+        : v.pullK
+          ? { a: actual(ids, b.a), b: actual(ids, b.b), k: v.pullK, length: v.pullL }
+          : false;
     if (b.pulse) cmd.pulse = { id: actual(ids, b.a), drive: structuredClone(b.pulse) };
     return { cmd: validCommand(cmd, p.kit), observer: mapped(p, ids) };
   }

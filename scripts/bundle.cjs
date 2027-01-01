@@ -70,6 +70,7 @@ if (
     'free',
     'sequence',
     'adaptive',
+    'transferlab',
     'ai',
     'cases',
     'cart',
@@ -94,7 +95,7 @@ if (
 const html =
   scene === 'cases'
     ? page.replace('<body>', '<body data-open-cases>')
-    : scene === 'free' || scene === 'sequence' || scene === 'adaptive'
+    : scene === 'free' || scene === 'sequence' || scene === 'adaptive'||scene==='transferlab'
       ? page.replace('<body>', '<body data-open-builder="' + scene + '">')
       : scene === 'ai'
         ? page.replace('<body>', '<body data-open-builder="ai">')

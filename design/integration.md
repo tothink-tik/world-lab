@@ -4,9 +4,37 @@
 
 使用 Node.js 24 验证，无需安装第三方运行依赖。下文命令从同时包含 `design` 和 `src` 的目录执行。只使用浏览器工作台时无需启动服务。
 
-## 多阶段实验 · v0.36
+## 跨实验迁移 · v0.37
 
-调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.27.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
+浏览器、`world_protocol` 和 `POST /v1/protocol` 使用同一套问题解析、物理积分与数值学习。以下代码在仓库根目录的 Node.js 环境中执行。条件文件仅包含输入。
+
+```js
+const { call } = require('./design/interfaces.cjs');
+const { source, question, policy } = require('./examples/World-Lab-v0.37-light.json');
+const result = call('world_protocol', { ...policy, sourceQuestion: source, question, action: 'run' });
+console.log(result.verified, result.connectivity, result.comparison);
+console.table(result.transferTrials.map(t => ({
+  method: t.method, forecast: t.prediction, actual: t.observation,
+  first: t.firstStep, final: t.finalValue, diagnosis: t.diagnosis,
+})));
+```
+
+| 字段 | 约定 |
+| --- | --- |
+| `sourceQuestion` | 实算来源 → 关闭学习独立求解 → 只参考来源重新求解。不得与 `historyJson` 同时传入。两题都要允许学习，目标还要允许迁移。 |
+| `historyJson` | 多次调用时由调用方保存上次返回的字符串。接口仅接受不超过 40,000 字符的数值库。旧格式缺少物质和装置描述，只参与同类匹配。 |
+| `learn`、`transfer` | 前者关闭历史读写，后者只关闭跨实验提议。单独禁用迁移时仍可使用同一装置的历史。 |
+| `comparison` | 隔离标志、来源步数和样本数、两次目标试算组数以及是否都通过。制备成本另计。 |
+| `transferTrials[]` | 每个通道返回来源、实际控制量、预测、观测、首次超差步、平均绝对误差和校正结果。双脉冲的位置与速度各有一条。只有事件时间时轨迹数组为空。 |
+| `forceModel`、`localRefit`、`linear` | 在通道中给出径向拟合说明、目标轨迹重拟合和同载荷线性估计。不适用时为空串或空值。 |
+| `fixed`、`target` | 定载正向任务中前者为真，后者为 `null`。总响应的 `verified` 表示模拟与复算，通道的 `matched` 表示预测在容差内。两者可以不同。 |
+| `connectivity`、`redesign` | 已通过的双原子任务报告末态组成和断键事件，发生换装时保留原设备、预算和验证结论。 |
+
+在跨调用的学习模式下，先运行 A，随后给 B 传入 A 返回的 `historyJson`。不传历史时请求之间相互隔离。详见[实验操作及验证边界](../docs/lab-0.37.md)。
+
+## 多阶段实验
+
+调用 `world_protocol` 或向 `/v1/protocol` 发送 POST。两者共用[输入输出契约](protocol.cjs)和浏览器的求解器。接口版本 1.28.0。默认 `action` 为 `draft`，只拆解问题，积分步数为零。改为 `run` 后自动组装、校验、试算和连续复验。
 
 ```json
 {

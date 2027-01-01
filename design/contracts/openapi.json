@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "World Lab · local workflow API",
-    "version": "1.27.0"
+    "version": "1.28.0"
   },
   "servers": [
     {
@@ -26,7 +26,7 @@
     "/v1/protocol": {
       "post": {
         "operationId": "world_protocol",
-        "summary": "从 question 生成连续实验，默认 draft。run 从空场景逐段积分，允许回溯并复验早期装置和条件。repair、align、hardware、backtrack 可禁止修正、对准、加装或回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 决定是否学习，historyJson 可传回上次输出的本机样本，无服务端持久存储。仅全部通过后返回可导入的 sceneJson。",
+        "summary": "从 question 生成连续实验，默认 draft。run 从空场景逐段积分。repair、align、hardware、backtrack 控制修正、对准、加装与回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 控制学习，transfer 控制跨实验迁移。可传回 historyJson，或用 sourceQuestion 独立训练并比较目标实验的两种解法。transferTrials 包含事先预测、实际读数、偏差和调整。无服务端持久存储。仅全部通过后返回可导入的 sceneJson。",
         "responses": {
           "200": {
             "description": "成功",
@@ -356,6 +356,290 @@
                     "historyJson": {
                       "type": "string"
                     },
+                    "redesign": {
+                      "type": "string"
+                    },
+                    "connectivity": {
+                      "type": "string"
+                    },
+                    "transferTrials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stage": {
+                            "type": "number"
+                          },
+                          "attempt": {
+                            "type": "number"
+                          },
+                          "scope": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "destination": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "sourceIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 8
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 0,
+                            "maxItems": 8
+                          },
+                          "samples": {
+                            "type": "number"
+                          },
+                          "prediction": {
+                            "type": "number"
+                          },
+                          "observation": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "inputs": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tolerance": {
+                            "type": "number"
+                          },
+                          "forceModel": {
+                            "type": "string"
+                          },
+                          "localRefit": {
+                            "type": "string"
+                          },
+                          "linear": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fixed": {
+                            "type": "boolean"
+                          },
+                          "residual": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "firstStep": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mae": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "matched": {
+                            "type": "boolean"
+                          },
+                          "verified": {
+                            "type": "boolean"
+                          },
+                          "diagnosis": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "string"
+                          },
+                          "after": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "predictedTrace": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            },
+                            "minItems": 0,
+                            "maxItems": 601
+                          },
+                          "observedTrace": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 601
+                          },
+                          "finalTrace": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "minItems": 0,
+                            "maxItems": 601
+                          },
+                          "finalValue": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "stage",
+                          "attempt",
+                          "scope",
+                          "method",
+                          "destination",
+                          "key",
+                          "unit",
+                          "sourceIds",
+                          "sources",
+                          "samples",
+                          "prediction",
+                          "observation",
+                          "inputs",
+                          "target",
+                          "tolerance",
+                          "forceModel",
+                          "localRefit",
+                          "linear",
+                          "fixed",
+                          "residual",
+                          "firstStep",
+                          "mae",
+                          "matched",
+                          "verified",
+                          "diagnosis",
+                          "revision",
+                          "after",
+                          "predictedTrace",
+                          "observedTrace",
+                          "finalTrace",
+                          "finalValue"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 0,
+                      "maxItems": 64
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "properties": {
+                        "isolated": {
+                          "type": "boolean"
+                        },
+                        "sourceSteps": {
+                          "type": "number"
+                        },
+                        "sourceSamples": {
+                          "type": "number"
+                        },
+                        "coldTrials": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "warmTrials": {
+                          "oneOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "comparable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "isolated",
+                        "sourceSteps",
+                        "sourceSamples",
+                        "coldTrials",
+                        "warmTrials",
+                        "comparable"
+                      ],
+                      "additionalProperties": false
+                    },
                     "report": {
                       "type": "string"
                     },
@@ -376,6 +660,10 @@
                     "backtracks",
                     "learning",
                     "historyJson",
+                    "redesign",
+                    "connectivity",
+                    "transferTrials",
+                    "comparison",
                     "report",
                     "inputJson",
                     "sceneJson"
@@ -424,6 +712,15 @@
                       "draft",
                       "run"
                     ]
+                  },
+                  "sourceQuestion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3600,
+                    "pattern": "\\S"
+                  },
+                  "transfer": {
+                    "type": "boolean"
                   },
                   "repair": {
                     "type": "boolean"

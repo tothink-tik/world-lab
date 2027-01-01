@@ -10,7 +10,62 @@ const LiveProtocolPlan = (() => {
   const A = node ? require('./live-assembly') : LiveAssembly;
   const S = node ? require('./live-search') : LiveSearch;
   const T = node ? require('./live-interventions') : LiveInterventions;
+  const Designer = node ? require('./live-experiment-design') : LiveExperimentDesign;
   // Editable questions only. All hardware and traces come from the planning and dynamics modules.
+  const pairs = [
+    [
+      '分子与夹具',
+      '自主制备 CO，成键后第13 fs 核间距达到 2.1 Å。允许安装弹性拉伸器，刚度上限24 eV/Å²，静长3.6 Å。',
+      '自主制备 N2，成键后第13 fs 核间距达到 2.1 Å。允许安装恒力夹具，拉力上限60 eV/Å。',
+    ],
+    [
+      '电子到质子',
+      '请设计实验，让一个电子在6 fs后沿Y方向偏转0.25 Å，最后4 fs无电场。允许安装矩形脉冲电偏转器，场强上限0.3 V/Å，脉冲时长1 fs。',
+      '请设计实验，让一个质子在18 fs时沿Y方向偏转0.15 Å，最后12 fs无电场。允许安装三角脉冲电偏转器，场强上限0.5 V/Å，脉冲时长5 fs。',
+    ],
+    [
+      '小球与推力',
+      '设计实验，零重力下质量2 kg的小球在3秒后到达X 5.75米，初速X 1 m/s，最后2秒滑行，允许加装矩形推力器，推力上限8 N，脉冲时长0.5秒。',
+      '请设计实验，让零重力下质量3 kg的小球在4秒后到达X 5.2米，初速X 0.6 m/s，最后3秒自由滑行。允许加装渐强推力器，推力上限12 N，脉冲时长0.8秒，保持速度1秒。',
+    ],
+    [
+      '热浴与余热',
+      '先在零重力中放一个小球，质量1 kg，半径0.1 m，球温290 K，比热容500，热浴温度310 K，热浴热容500 J/K，换热系数1500，允许加装加热器，功率上限2500 W，观察5秒，记录末温度。随后关闭加热器，只观察2秒，要求末温度306 K。',
+      '先在零重力中放一个小球，质量0.8 kg，半径0.12 m，球温290 K，比热容800，热浴温度308 K，热浴热容500 J/K，换热系数950，允许加装加热器，功率上限2500 W，观察4秒，记录末温度。随后关闭加热器，只观察3秒，要求末温度303 K。',
+    ],
+    [
+      '断键时刻',
+      '自主制备 CO，预加载6 fs，要求卸载后3 fs断键。允许安装弹性拉伸器，刚度上限24 eV/Å²。',
+      '自主制备 N2，预加载6 fs，要求卸载后3 fs断键。允许安装恒力夹具，拉力上限60 eV/Å。',
+    ],
+    [
+      '失败后换装',
+      '自主制备 CO，成键后第13 fs 核间距达到 2.1 Å。允许安装弹性拉伸器，刚度上限24 eV/Å²，静长3.6 Å。',
+      '自主制备 N2，成键后第13 fs 核间距达到 2.1 Å。使用弹性拉伸器，刚度上限2 eV/Å²，允许改用恒力夹具，拉力上限60 eV/Å。',
+    ],
+  ];
+  pairs.push(
+    [
+      '双脉冲调速',
+      '设计实验，零重力下质量2 kg的小球在3秒后到达X 5.75米，初速X 1 m/s，最后2秒滑行，允许加装矩形推力器，推力上限8 N，脉冲时长0.5秒。',
+      '请设计实验，让零重力下质量3 kg的小球在4秒后到达X 5.2米，初速X 0.6 m/s，最后2秒自由滑行。允许加装渐强推力器，推力上限12 N，脉冲时长0.8秒，第二次用三角波，末速度X 1.2 m/s，保持速度1秒。',
+    ],
+    [
+      '双电场定位',
+      '请设计实验，让一个电子在6 fs后沿Y方向偏转0.25 Å，最后4 fs无电场。允许安装矩形脉冲电偏转器，场强上限0.3 V/Å，脉冲时长1 fs。',
+      '请设计实验，让一个质子在18 fs时沿Y方向偏转0.09 Å，末速度Y 0.0056 Å/fs，最后12 fs无电场。允许安装三角脉冲电偏转器，场强上限0.5 V/Å，脉冲时长2 fs，第二次用渐弱波。',
+    ],
+  );
+  pairs.push([
+    '轻分子纠偏',
+    pairs[0][1],
+    '自主制备 H2，成键后第13 fs 核间距达到 2.1 Å。允许安装恒力夹具，拉力上限60 eV/Å。',
+  ]);
+  pairs.push([
+    '定载盲测',
+    pairs[0][1],
+    '自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。',
+  ]);
   const recovery = [
     [
       '发射初速',
@@ -250,11 +305,13 @@ const LiveProtocolPlan = (() => {
         !/禁止回溯|不要回溯|不允许回溯|锁定前(?:序|段)|不改(?:变)?前(?:段|序)|仅当前阶段/.test(raw),
       branchBudget: policy.branchBudget ?? 20,
       learn: policy.learn !== false && !/禁用历史|不使用历史|关闭学习|不从历史/.test(raw),
+      transfer:
+        policy.transfer !== false && !/关闭迁移|禁止迁移|不允许迁移|不迁移|仅同装置/.test(raw),
     };
   }
   function title(s) {
     if (/^(?:稳定)?(?:保持|维持)\s*\d/.test(s)) return '逐步检查目标是否稳定';
-    if (/断键|拉伸器/.test(s)) return '拉伸与断键';
+    if (/断键|拉伸器|恒力夹具/.test(s)) return '拉伸与断键';
     if (/诱导偶极|部分电荷|极化能/.test(s)) return '测量电场响应';
     if (/关闭换热|保温|绝热/.test(s)) return '隔热复测';
     if (/关闭加热器|停止供电/.test(s)) return '断电后的余热传递';
@@ -529,6 +586,7 @@ const LiveProtocolPlan = (() => {
             'hardware',
             'repairLimit',
             'backtrack',
+            'transfer',
             'branchBudget',
             'learn',
           ].includes(k) ||
@@ -545,7 +603,10 @@ const LiveProtocolPlan = (() => {
     const grouping =
       /再加(?:入)?[^；。]{1,32}(?:制备|合成|制取)/.test(question) &&
       !/观察|运行|测量|记录|达到/.test(question.split('再加')[0]);
-    const timed = windows(question);
+    const design = Designer.design(question, policyFor(question, policy));
+    const timed = design
+      ? { parts: design.steps.map((v) => v.text), notes: design.steps.map((v) => v.why) }
+      : windows(question);
     const parts =
       timed?.parts || split(grouping ? question.replace(/再加(?:入)?/g, '和') : question);
     const auto = !timed && parts.length ? decompose(parts[0]) : null;
@@ -613,16 +674,19 @@ const LiveProtocolPlan = (() => {
       format: 'world-lab/protocol-1',
       question,
       policy: policyFor(question, policy),
-      strategy: timed
-        ? '由装置时序拆分'
-        : auto
-          ? '由目标反推前序条件'
-          : items.some((i) => i.hold)
-            ? '达标后连续检验'
-            : '按问题中的时间顺序',
+      ...(design && { design }),
+      strategy: design
+        ? '由目标和约束安排阶段'
+        : timed
+          ? '由装置时序拆分'
+          : auto
+            ? '由目标反推前序条件'
+            : items.some((i) => i.hold)
+              ? '达标后连续检验'
+              : '按问题中的时间顺序',
       stages: items.map((item, i) => ({
         index: i + 1,
-        title: title(item.text),
+        title: design?.steps[i].title || title(item.text),
         ...item,
         ...(i < items.length - 1 ? { upstream: true } : {}),
       })),
@@ -666,6 +730,7 @@ const LiveProtocolPlan = (() => {
       .replace(/关闭(?:全部)?电场/g, '电场X0V/Å,电场Y0V/Å,电场Z0V/Å')
       .replace(/关闭俘获耗散/g, '俘获耗散0')
       .replace(/(?:拆下|关闭|移除)拉伸器/g, '拉伸器刚度0')
+      .replace(/(?:拆下|关闭|移除)恒力夹具/g, '恒力夹具拉力0')
       .replace(/(?:关闭|停止)重力/g, '重力0m/s2')
       .replace(/(?:初始)?俘获耗散初值/g, '俘获耗散')
       .replace(/核对(?=末温度|最终|末位置|过门|产物|末速率)/g, '要求')
@@ -986,6 +1051,19 @@ const LiveProtocolPlan = (() => {
   // do run in the initial trial and cannot be retuned by backtracking.
   function actuator(raw) {
     let s = I.normal(raw);
+    const modes = {
+      渐强: 'rise',
+      线性上升: 'rise',
+      渐弱: 'fall',
+      线性下降: 'fall',
+      三角: 'triangle',
+      矩形: 'flat',
+    };
+    const form =
+      /(?:波形为?|形状为?)?(渐强|渐弱|线性上升|线性下降|三角|矩形)(?:波形|波)?(?=脉冲|推力器|电偏转器|偏转器|[,;]|$)/g;
+    const profiles = [...s.matchAll(form)].map((v) => modes[v[1]]);
+    if (profiles.length > 1) reject('同一驱动只允许一种脉冲波形');
+    if (profiles.length) s = s.replace(form, '').replace(/脉冲(?=[,;]|$)/g, '');
     const offer =
       /(?:允许|可以)(?:自动)?(?:加装|安装|使用|添加)(?:一个|1个)?([XYZ])?向?(?:脉冲)?(推力器|电偏转器|偏转器)([XYZ])?/i;
     const direct = /脉冲(推力|电场)([XYZ])(?:为|=)?([+-]?(?:\d+(?:\.\d+)?|\.\d+))(N|V\/Å)/i;
@@ -996,6 +1074,7 @@ const LiveProtocolPlan = (() => {
       bound = cap.exec(s),
       t = width.exec(s);
     if (!maybe && !fixed) {
+      if (profiles.length) reject('请为脉冲波形指定推力器或电偏转器');
       if (bound || t || /脉冲(?:电场|推力)[XYZ]/i.test(s))
         reject('请说明脉冲类型、方向和单位，例如允许加装X向推力器，推力上限6N');
       return { text: raw };
@@ -1034,6 +1113,7 @@ const LiveProtocolPlan = (() => {
         if (maybe && denied) return null;
         const drive = {
           kind: macro ? 'thrust' : 'electric',
+          ...(profiles.length && { profile: profiles[0] }),
           steps: Math.round(ticks),
           axis,
           value: val,
@@ -1070,6 +1150,23 @@ const LiveProtocolPlan = (() => {
     inferControls(parsed.plan, parsed, start, notes, stage.text);
     const p = parsed.plan;
     if (!p.bench || p.source) reject('连续实验必须从空白环境组装');
+    // A force/work readout needs an installed actuator on its first pass.
+    // Keep zero in the allowed range for later trials and withdrawal checks.
+    if (
+      p.kit === 'micro' &&
+      /做功|峰值拉力|拉伸力|拉伸势能/.test(stage.text) &&
+      !p.bench.values.pullK &&
+      !p.bench.values.pullF
+    ) {
+      const drives = parsed.ranges.filter(
+        (a) => ['bench.pullK', 'bench.pullF'].includes(a.key) && parsed.requested.includes(a.key),
+      );
+      if (drives.length === 1 && drives[0].max > 0) {
+        const a = drives[0];
+        p.bench.values[a.key.split('.')[1]] = (a.min + a.max) / 2;
+        notes.push('测量载荷需要接通装置，初试取允许区间中点。');
+      }
+    }
     const pulse = act.build?.(p);
     if ((pulse || p.bench.pulse) && stage.until) reject('脉冲段需要明确的观察时长，不能达标即停');
     if (pulse)
@@ -1129,6 +1226,7 @@ const LiveProtocolPlan = (() => {
       watch,
       moveFeed,
       reserve: rewritable ? parsed.ranges.filter((v) => parsed.requested.includes(v.key)) : [],
+      ...(/逐步核对/.test(stage.text) && goals.length ? { hold: true, actions: [] } : {}),
       rewritable,
       pulse,
       heaterLimit: policyFor(stage.text, {}).heaterLimit,
@@ -1179,6 +1277,7 @@ const LiveProtocolPlan = (() => {
   }
   return {
     examples,
+    pairs,
     recovery,
     plan,
     compile,

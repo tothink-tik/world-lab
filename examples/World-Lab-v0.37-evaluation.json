@@ -1,0 +1,2090 @@
+{
+  "format": "world-lab/transfer-checks-1",
+  "summary": {
+    "pairs": 10,
+    "holdout": 24,
+    "comparable": 23,
+    "independentPassed": 23,
+    "assistedPassed": 24,
+    "initialOutsideTolerance": 3,
+    "fewer": 23,
+    "equal": 0,
+    "more": 0,
+    "trials": 109,
+    "withHistory": 50,
+    "coldSteps": 24636,
+    "warmSteps": 17248,
+    "preparationSteps": 4328,
+    "forward": 27,
+    "within001": 23,
+    "initialGrid": {
+      "n": 12,
+      "within001": 12,
+      "mae": 0.000509,
+      "max": 0.0019412,
+      "unadjustedMAE": 0.002702,
+      "linearMAE": 0.217243
+    },
+    "additionalGrid": {
+      "n": 15,
+      "within001": 11,
+      "mae": 0.008118,
+      "max": 0.0325115,
+      "unadjustedMAE": 0.014358,
+      "linearMAE": 3.52411
+    },
+    "maeAngstrom": 0.004736,
+    "maxErrorAngstrom": 0.0325115,
+    "unchangedMAE": 6.584507,
+    "biasedSources": 2,
+    "guards": 3
+  },
+  "paired": [
+    {
+      "id": "clamp",
+      "label": "分子与夹具",
+      "source": {
+        "trials": 5,
+        "frames": 1130,
+        "samples": 5
+      },
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 1128,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 738,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "25.0975 eV/Å",
+          "target": 2.1,
+          "tolerance": 0.01,
+          "prediction": 2.100000949,
+          "observed": 2.10049856,
+          "first": null,
+          "mae": 0.0002454697848,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.10049856,
+          "linear": 2.315600243,
+          "localSlope": 0.1203250161,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "deflector",
+      "label": "电子到质子",
+      "source": {
+        "trials": 4,
+        "frames": 440,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1320,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 960,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 2,
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "0.3870968 V/Å",
+          "target": 0.15,
+          "tolerance": 0.02,
+          "prediction": 0.15,
+          "observed": 0.15,
+          "first": null,
+          "mae": 1.499173557e-10,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.15
+        }
+      ]
+    },
+    {
+      "id": "thruster",
+      "label": "小球与推力",
+      "source": {
+        "trials": 4,
+        "frames": 440,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 620,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 460,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "6.056782 N",
+          "target": 5.2,
+          "tolerance": 0.02,
+          "prediction": 5.2,
+          "observed": 5.2,
+          "first": null,
+          "mae": 2.380327851e-9,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 5.2
+        }
+      ]
+    },
+    {
+      "id": "bath",
+      "label": "热浴与余热",
+      "source": {
+        "trials": 4,
+        "frames": 1080,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1060,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 780,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 2,
+      "signals": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1576.356 W",
+          "target": 303,
+          "tolerance": 0.1,
+          "prediction": 303,
+          "observed": 302.988751,
+          "first": null,
+          "mae": 0.006288457377,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 302.988751
+        }
+      ]
+    },
+    {
+      "id": "rupture",
+      "label": "断键时刻",
+      "source": {
+        "trials": 7,
+        "frames": 1238,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 7,
+          "frames": 1236,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 5,
+          "frames": 1008,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "fixed": false,
+          "replaced": false,
+          "settings": "49.2543 eV/Å",
+          "target": 3,
+          "tolerance": 0.051,
+          "prediction": 3,
+          "observed": 1.6,
+          "first": null,
+          "mae": null,
+          "mismatch": true,
+          "corrections": 3,
+          "final": 3
+        }
+      ]
+    },
+    {
+      "id": "switch",
+      "label": "失败后换装",
+      "source": {
+        "trials": 5,
+        "frames": 1130,
+        "samples": 5
+      },
+      "comparison": {
+        "cold": {
+          "trials": 14,
+          "frames": 2386,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 11,
+          "frames": 1996,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "replacement": "恒力夹具",
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": true,
+          "settings": "2 eV/Å²",
+          "target": 2.1,
+          "tolerance": 0.01,
+          "prediction": 1.425047738,
+          "observed": 1.22902997,
+          "first": 6,
+          "mae": 0.09515573691,
+          "mismatch": true,
+          "corrections": 7,
+          "final": null
+        },
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "25.0975 eV/Å",
+          "target": 2.1,
+          "tolerance": 0.01,
+          "prediction": 2.100000949,
+          "observed": 2.10049856,
+          "first": null,
+          "mae": 0.0002454697848,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.10049856,
+          "linear": 2.315600243,
+          "localSlope": 0.1203250161,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "velocity",
+      "label": "双脉冲调速",
+      "source": {
+        "trials": 4,
+        "frames": 440,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 6,
+          "frames": 880,
+          "verified": true,
+          "stages": 4
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 560,
+          "verified": true,
+          "stages": 4
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 4,
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 10.72432 N，第 2 段 三角脉冲 -6.224324 N",
+          "target": 5.2,
+          "tolerance": 0.02,
+          "prediction": 5.2,
+          "observed": 5.2,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 5.2
+        },
+        {
+          "key": "velx",
+          "unit": "m/s",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 10.72432 N，第 2 段 三角脉冲 -6.224324 N",
+          "target": 1.2,
+          "tolerance": 0.02,
+          "prediction": 1.2,
+          "observed": 1.2,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 1.2
+        }
+      ]
+    },
+    {
+      "id": "two-fields",
+      "label": "双电场定位",
+      "source": {
+        "trials": 4,
+        "frames": 440,
+        "samples": 4
+      },
+      "comparison": {
+        "cold": {
+          "trials": 6,
+          "frames": 1860,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 1140,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 三角脉冲 0.3650609 V/Å，第 2 段 渐弱脉冲 0.1949391 V/Å",
+          "target": 0.09,
+          "tolerance": 0.02,
+          "prediction": 0.09,
+          "observed": 0.09,
+          "first": null,
+          "mae": 5.049586765e-11,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.09
+        },
+        {
+          "key": "vely",
+          "unit": "Å/fs",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 三角脉冲 0.3650609 V/Å，第 2 段 渐弱脉冲 0.1949391 V/Å",
+          "target": 0.0056,
+          "tolerance": 0.001,
+          "prediction": 0.0056,
+          "observed": 0.0056,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.0056
+        }
+      ]
+    },
+    {
+      "id": "light",
+      "label": "轻分子纠偏",
+      "source": {
+        "trials": 5,
+        "frames": 1130,
+        "samples": 5
+      },
+      "comparison": {
+        "cold": {
+          "trials": 17,
+          "frames": 2676,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 5,
+          "frames": 1116,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "7.185976 eV/Å",
+          "target": 2.1,
+          "tolerance": 0.01,
+          "prediction": 2.099939705,
+          "observed": 2.54085536,
+          "first": 28,
+          "mae": 0.1070633815,
+          "mismatch": true,
+          "corrections": 3,
+          "final": 2.10572248,
+          "linear": 18.21612077,
+          "localSlope": 25.62999187,
+          "points": 593,
+          "reidentified": 1.92341747
+        }
+      ]
+    },
+    {
+      "id": "probe",
+      "label": "定载盲测",
+      "source": {
+        "trials": 5,
+        "frames": 1130,
+        "samples": 5
+      },
+      "comparison": {
+        "cold": {
+          "trials": 2,
+          "frames": 592,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 592,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "stages": 3,
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": true,
+          "replaced": false,
+          "settings": "24 eV/Å",
+          "target": null,
+          "tolerance": 0.01,
+          "prediction": 1.971393777,
+          "observed": 1.97216802,
+          "first": null,
+          "mae": 0.0003558760253,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 1.97216802,
+          "linear": 2.221715723,
+          "localSlope": 0.11429175,
+          "points": 593
+        }
+      ]
+    }
+  ],
+  "holdout": [
+    {
+      "id": "CO-O2",
+      "trainedOn": "clamp",
+      "question": "自主制备 O2，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 856,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 636,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "23.26553 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.349999804,
+          "observed": 2.34977948,
+          "first": null,
+          "mae": 0.0001111350597,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.34977948,
+          "linear": 2.480512659,
+          "localSlope": 0.07084932721,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "CO-NO",
+      "trainedOn": "clamp",
+      "question": "自主制备 NO，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 962,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 632,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "26.42474 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.349999988,
+          "observed": 2.34983881,
+          "first": null,
+          "mae": 0.00004654923881,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.34983881,
+          "linear": 2.434633519,
+          "localSlope": 0.07953602725,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "CO-H2",
+      "trainedOn": "clamp",
+      "question": "自主制备 H2，成键后第11 fs 核间距达到 1.28 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 20,
+          "frames": 2378,
+          "verified": false,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 4,
+          "frames": 838,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": false,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "7.143576 eV/Å",
+          "target": 1.28,
+          "tolerance": 0.01,
+          "prediction": 1.280010377,
+          "observed": 1.46037568,
+          "first": 35,
+          "mae": 0.03127397664,
+          "mismatch": true,
+          "corrections": 2,
+          "final": 1.27301583,
+          "linear": 12.76409881,
+          "localSlope": 5.029654388,
+          "points": 593,
+          "reidentified": 1.2365916
+        }
+      ]
+    },
+    {
+      "id": "CO-N2",
+      "trainedOn": "clamp",
+      "question": "自主制备 N2，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 960,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 630,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "31.42838 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.350000284,
+          "observed": 2.34998636,
+          "first": null,
+          "mae": 0.00001287349254,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.34998636,
+          "linear": 2.310223028,
+          "localSlope": 0.08991088869,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "CO-CH",
+      "trainedOn": "clamp",
+      "question": "自主制备 CH，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 6,
+          "frames": 1064,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 624,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "7.404329 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.349997709,
+          "observed": 2.35390762,
+          "first": null,
+          "mae": 0.002625558612,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.35390762,
+          "linear": 7.398454411,
+          "localSlope": 0.5711718609,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "CO-CN",
+      "trainedOn": "clamp",
+      "question": "自主制备 CN，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 970,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 640,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "15.42239 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.350000054,
+          "observed": 2.34923607,
+          "first": null,
+          "mae": 0.0002460379701,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.34923607,
+          "linear": 2.676859559,
+          "localSlope": 0.08202765646,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "CO-OH",
+      "trainedOn": "clamp",
+      "question": "自主制备 OH，成键后第11 fs 核间距达到 1.6 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 7,
+          "frames": 1172,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 622,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "6.723793 eV/Å",
+          "target": 1.6,
+          "tolerance": 0.01,
+          "prediction": 1.60000001,
+          "observed": 1.60710687,
+          "first": null,
+          "mae": 0.006867482746,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 1.60710687,
+          "linear": 6.408666412,
+          "localSlope": 0.223141755,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "same-molecule-new-device",
+      "trainedOn": "clamp",
+      "question": "自主制备 CO，成键后第11 fs 核间距达到 2.35 Å。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 962,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 632,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "25.16205 eV/Å",
+          "target": 2.35,
+          "tolerance": 0.01,
+          "prediction": 2.350000165,
+          "observed": 2.34982172,
+          "first": null,
+          "mae": 0.0000666638209,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.34982172,
+          "linear": 2.471359017,
+          "localSlope": 0.08496816294,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "same-device-new-molecule",
+      "trainedOn": "clamp",
+      "question": "自主制备 N2，成键后第12 fs 核间距达到 1.95 Å。允许安装弹性拉伸器，刚度上限24 eV/Å²，静长3.6 Å。",
+      "comparison": {
+        "cold": {
+          "trials": 5,
+          "frames": 1044,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 684,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "distance",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "11.53091 eV/Å²",
+          "target": 1.95,
+          "tolerance": 0.01,
+          "prediction": 1.950000956,
+          "observed": 1.95011478,
+          "first": null,
+          "mae": 0.00004388475342,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 1.95011478,
+          "linear": 1.959409941,
+          "localSlope": 0.1772484126,
+          "points": 593
+        }
+      ]
+    },
+    {
+      "id": "particle-0",
+      "trainedOn": "deflector",
+      "question": "请设计实验，让一个质子在17 fs时沿X方向偏转0.13 Å，最后12 fs无电场。允许安装渐弱脉冲电偏转器，场强上限0.5 V/Å，脉冲时长4 fs。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1240,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 900,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "0.4149047 V/Å",
+          "target": 0.13,
+          "tolerance": 0.02,
+          "prediction": 0.13,
+          "observed": 0.13,
+          "first": null,
+          "mae": 1.202479331e-10,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.13
+        }
+      ]
+    },
+    {
+      "id": "particle-1",
+      "trainedOn": "deflector",
+      "question": "请设计实验，让一个质子在20 fs时沿X方向偏转-0.09 Å，最后12 fs无电场。允许安装渐强脉冲电偏转器，场强上限0.5 V/Å，脉冲时长5 fs。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1480,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 1080,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "-0.2159957 V/Å",
+          "target": -0.09,
+          "tolerance": 0.02,
+          "prediction": -0.09,
+          "observed": -0.09,
+          "first": null,
+          "mae": 5.33884295e-11,
+          "mismatch": false,
+          "corrections": 0,
+          "final": -0.09
+        }
+      ]
+    },
+    {
+      "id": "particle-2",
+      "trainedOn": "deflector",
+      "question": "请设计实验，让一个质子在21 fs时沿Y方向偏转-0.21 Å，最后12 fs无电场。允许安装矩形脉冲电偏转器，场强上限0.5 V/Å，脉冲时长7 fs。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1560,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 1140,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "-0.1714286 V/Å",
+          "target": -0.21,
+          "tolerance": 0.02,
+          "prediction": -0.21,
+          "observed": -0.21,
+          "first": null,
+          "mae": 1.183471074e-10,
+          "mismatch": false,
+          "corrections": 0,
+          "final": -0.21
+        }
+      ]
+    },
+    {
+      "id": "particle-3",
+      "trainedOn": "deflector",
+      "question": "请设计实验，让一个质子在23 fs时沿Y方向偏转0.18 Å，最后12 fs无电场。允许安装三角脉冲电偏转器，场强上限0.5 V/Å，脉冲时长9 fs。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1720,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 1260,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "0.2162162 V/Å",
+          "target": 0.18,
+          "tolerance": 0.02,
+          "prediction": 0.18,
+          "observed": 0.18,
+          "first": null,
+          "mae": 1.504958666e-10,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.18
+        }
+      ]
+    },
+    {
+      "id": "motion-0",
+      "trainedOn": "thruster",
+      "question": "请设计实验，让零重力下质量2.5 kg的小球在4秒后到达X 4.3米，初速X 0.6 m/s，最后3秒自由滑行。允许加装渐弱推力器，推力上限12 N，脉冲时长0.8秒，保持速度1秒。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 620,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 460,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "3.181247 N",
+          "target": 4.3,
+          "tolerance": 0.02,
+          "prediction": 4.3,
+          "observed": 4.3,
+          "first": null,
+          "mae": 2.496721362e-9,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 4.3
+        }
+      ]
+    },
+    {
+      "id": "motion-1",
+      "trainedOn": "thruster",
+      "question": "请设计实验，让零重力下质量3.4 kg的小球在4秒后到达X 2.1米，初速X 0.6 m/s，最后3秒自由滑行。允许加装三角推力器，推力上限12 N，脉冲时长0.8秒，保持速度1秒。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 620,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 460,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "-0.7083333 N",
+          "target": 2.1,
+          "tolerance": 0.02,
+          "prediction": 2.1,
+          "observed": 2.1,
+          "first": null,
+          "mae": 1.436065572e-9,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 2.1
+        }
+      ]
+    },
+    {
+      "id": "motion-2",
+      "trainedOn": "thruster",
+      "question": "请设计实验，让零重力下质量2.8 kg的小球在4秒后到达X 4米，初速X 0.6 m/s，最后3秒自由滑行。允许加装矩形推力器，推力上限12 N，脉冲时长0.8秒，保持速度1秒。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 620,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 460,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1.555556 N",
+          "target": 4,
+          "tolerance": 0.02,
+          "prediction": 4,
+          "observed": 4,
+          "first": null,
+          "mae": 2.191803294e-9,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 4
+        }
+      ]
+    },
+    {
+      "id": "motion-3",
+      "trainedOn": "thruster",
+      "question": "请设计实验，让零重力下质量1.7 kg的小球在4秒后到达X 6.12米，初速X 0.6 m/s，最后3秒自由滑行。允许加装渐强推力器，推力上限12 N，脉冲时长0.8秒，保持速度1秒。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 620,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 460,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "4.559892 N",
+          "target": 6.12,
+          "tolerance": 0.02,
+          "prediction": 6.12,
+          "observed": 6.12,
+          "first": null,
+          "mae": 2.491803245e-9,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 6.12
+        }
+      ]
+    },
+    {
+      "id": "bath-0",
+      "trainedOn": "bath",
+      "question": "先在零重力中放一个小球，质量0.65 kg，半径0.12 m，球温290 K，比热容640，热浴温度308 K，热浴热容500 J/K，换热系数950，允许加装加热器，功率上限2500 W，观察4秒，记录末温度。随后关闭加热器，只观察3秒，要求末温度304 K。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1060,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 3,
+          "frames": 920,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1026.099 W",
+          "target": 304,
+          "tolerance": 0.1,
+          "prediction": 304,
+          "observed": 304.111735,
+          "first": 11,
+          "mae": 0.1046136525,
+          "mismatch": true,
+          "corrections": 1,
+          "final": 304
+        }
+      ]
+    },
+    {
+      "id": "bath-1",
+      "trainedOn": "bath",
+      "question": "先在零重力中放一个小球，质量0.75 kg，半径0.12 m，球温290 K，比热容710，热浴温度308 K，热浴热容500 J/K，换热系数950，允许加装加热器，功率上限2500 W，观察4秒，记录末温度。随后关闭加热器，只观察3秒，要求末温度303 K。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1060,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 780,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1195.356 W",
+          "target": 303,
+          "tolerance": 0.1,
+          "prediction": 303,
+          "observed": 303.046938,
+          "first": null,
+          "mae": 0.04531451639,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 303.046938
+        }
+      ]
+    },
+    {
+      "id": "bath-2",
+      "trainedOn": "bath",
+      "question": "先在零重力中放一个小球，质量0.85 kg，半径0.12 m，球温290 K，比热容880，热浴温度308 K，热浴热容500 J/K，换热系数950，允许加装加热器，功率上限2500 W，观察4秒，记录末温度。随后关闭加热器，只观察3秒，要求末温度302 K。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1060,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 780,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1627.964 W",
+          "target": 302,
+          "tolerance": 0.1,
+          "prediction": 302,
+          "observed": 301.933502,
+          "first": null,
+          "mae": 0.05435653934,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 301.933502
+        }
+      ]
+    },
+    {
+      "id": "bath-3",
+      "trainedOn": "bath",
+      "question": "先在零重力中放一个小球，质量0.92 kg，半径0.12 m，球温290 K，比热容910，热浴温度308 K，热浴热容500 J/K，换热系数950，允许加装加热器，功率上限2500 W，观察4秒，记录末温度。随后关闭加热器，只观察3秒，要求末温度301 K。",
+      "comparison": {
+        "cold": {
+          "trials": 4,
+          "frames": 1060,
+          "verified": true,
+          "stages": 2
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 780,
+          "verified": true,
+          "stages": 2
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "sphereK",
+          "unit": "K",
+          "fixed": false,
+          "replaced": false,
+          "settings": "1565.253 W",
+          "target": 301,
+          "tolerance": 0.1,
+          "prediction": 301,
+          "observed": 300.903811,
+          "first": null,
+          "mae": 0.08027048033,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 300.903811
+        }
+      ]
+    },
+    {
+      "id": "position-velocity-p",
+      "trainedOn": "deflector",
+      "question": "请设计实验，让一个质子在18 fs时沿Y方向偏转0.074 Å，末速度Y 0.0047 Å/fs，最后12 fs无电场。允许安装矩形脉冲电偏转器，场强上限0.5 V/Å，脉冲时长2 fs，第二次用渐弱波。",
+      "comparison": {
+        "cold": {
+          "trials": 6,
+          "frames": 1860,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 1140,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 矩形脉冲 0.1244096 V/Å，第 2 段 渐弱脉冲 0.2211809 V/Å",
+          "target": 0.074,
+          "tolerance": 0.02,
+          "prediction": 0.074,
+          "observed": 0.074,
+          "first": null,
+          "mae": 4.165289248e-11,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.074
+        },
+        {
+          "key": "vely",
+          "unit": "Å/fs",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 矩形脉冲 0.1244096 V/Å，第 2 段 渐弱脉冲 0.2211809 V/Å",
+          "target": 0.0047,
+          "tolerance": 0.001,
+          "prediction": 0.0047,
+          "observed": 0.0047,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 0.0047
+        }
+      ]
+    },
+    {
+      "id": "position-velocity-ball",
+      "trainedOn": "thruster",
+      "question": "请设计实验，让零重力下质量2.7 kg的小球在4秒后到达X 4.7米，初速X 0.6 m/s，最后2秒自由滑行。允许加装渐强推力器，推力上限12 N，脉冲时长0.8秒，第二次用三角波，末速度X 1.3 m/s，保持速度1秒。",
+      "comparison": {
+        "cold": {
+          "trials": 6,
+          "frames": 880,
+          "verified": true,
+          "stages": 4
+        },
+        "warm": {
+          "trials": 2,
+          "frames": 560,
+          "verified": true,
+          "stages": 4
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 3.736216 N，第 2 段 三角脉冲 0.9887838 N",
+          "target": 4.7,
+          "tolerance": 0.02,
+          "prediction": 4.7,
+          "observed": 4.7,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 4.7
+        },
+        {
+          "key": "velx",
+          "unit": "m/s",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 3.736216 N，第 2 段 三角脉冲 0.9887838 N",
+          "target": 1.3,
+          "tolerance": 0.02,
+          "prediction": 1.3,
+          "observed": 1.3,
+          "first": null,
+          "mae": 0,
+          "mismatch": false,
+          "corrections": 0,
+          "final": 1.3
+        }
+      ]
+    },
+    {
+      "id": "timed-cleave",
+      "trainedOn": "rupture",
+      "question": "自主制备 N2，预加载6 fs，要求卸载后2.7 fs断键。允许安装恒力夹具，拉力上限60 eV/Å。",
+      "comparison": {
+        "cold": {
+          "trials": 7,
+          "frames": 1186,
+          "verified": true,
+          "stages": 3
+        },
+        "warm": {
+          "trials": 5,
+          "frames": 968,
+          "verified": true,
+          "stages": 3
+        },
+        "sameQuestion": true,
+        "comparable": true,
+        "assisted": true
+      },
+      "signals": [
+        {
+          "key": "cleaveTime",
+          "unit": "fs",
+          "fixed": false,
+          "replaced": false,
+          "settings": "50.18616 eV/Å",
+          "target": 2.7,
+          "tolerance": 0.051,
+          "prediction": 2.7,
+          "observed": 1.4,
+          "first": null,
+          "mae": null,
+          "mismatch": true,
+          "corrections": 3,
+          "final": 2.7
+        }
+      ]
+    }
+  ],
+  "forward": [
+    {
+      "force": 21,
+      "prediction": 1.651457156,
+      "unadjusted": 1.642675895,
+      "linear": 1.9650826,
+      "question": "自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力21 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "N2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 2.73498192,
+      "measured": 1.65339836,
+      "linearError": 0.3116842,
+      "unadjustedError": 0.0107225,
+      "absError": 0.0019412,
+      "unchangedError": 1.0815836
+    },
+    {
+      "force": 24,
+      "prediction": 1.971393777,
+      "unadjusted": 1.96687772,
+      "linear": 2.2217157,
+      "question": "自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "N2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 2.73498192,
+      "measured": 1.97216802,
+      "linearError": 0.2495477,
+      "unadjustedError": 0.0052903,
+      "absError": 0.0007742,
+      "unchangedError": 0.7628139
+    },
+    {
+      "force": 27,
+      "prediction": 2.337730205,
+      "unadjusted": 2.336419183,
+      "linear": 2.4783488,
+      "question": "自主制备 N2，使用恒力夹具，基线拉力30 eV/Å，固定拉力27 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "N2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 2.73498192,
+      "measured": 2.3379429,
+      "linearError": 0.1404059,
+      "unadjustedError": 0.0015237,
+      "absError": 0.0002127,
+      "unchangedError": 0.397039
+    },
+    {
+      "force": 21,
+      "prediction": 2.53179616,
+      "unadjusted": 2.533189447,
+      "linear": 2.8061987,
+      "question": "自主制备 O2，使用恒力夹具，基线拉力30 eV/Å，固定拉力21 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "O2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.48023953,
+      "measured": 2.53136797,
+      "linearError": 0.2748307,
+      "unadjustedError": 0.0018215,
+      "absError": 0.0004282,
+      "unchangedError": 0.9488716
+    },
+    {
+      "force": 24,
+      "prediction": 2.843916103,
+      "unadjusted": 2.845120808,
+      "linear": 3.030879,
+      "question": "自主制备 O2，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "O2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.48023953,
+      "measured": 2.8435956,
+      "linearError": 0.1872834,
+      "unadjustedError": 0.0015252,
+      "absError": 0.0003205,
+      "unchangedError": 0.6366439
+    },
+    {
+      "force": 27,
+      "prediction": 3.161296244,
+      "unadjusted": 3.161932333,
+      "linear": 3.2555592,
+      "question": "自主制备 O2，使用恒力夹具，基线拉力30 eV/Å，固定拉力27 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "O2",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.48023953,
+      "measured": 3.16112919,
+      "linearError": 0.09443,
+      "unadjustedError": 0.0008031,
+      "absError": 0.0001671,
+      "unchangedError": 0.3191103
+    },
+    {
+      "force": 21,
+      "prediction": 2.20990064,
+      "unadjusted": 2.210973058,
+      "linear": 2.5381578,
+      "question": "自主制备 NO，使用恒力夹具，基线拉力30 eV/Å，固定拉力21 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "NO",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.26012788,
+      "measured": 2.2097797,
+      "linearError": 0.3283781,
+      "unadjustedError": 0.0011934,
+      "absError": 0.0001209,
+      "unchangedError": 1.0503482
+    },
+    {
+      "force": 24,
+      "prediction": 2.550098487,
+      "unadjusted": 2.551115989,
+      "linear": 2.7788145,
+      "question": "自主制备 NO，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "NO",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.26012788,
+      "measured": 2.54984909,
+      "linearError": 0.2289654,
+      "unadjustedError": 0.0012669,
+      "absError": 0.0002494,
+      "unchangedError": 0.7102788
+    },
+    {
+      "force": 27,
+      "prediction": 2.903653795,
+      "unadjusted": 2.904207218,
+      "linear": 3.0194712,
+      "question": "自主制备 NO，使用恒力夹具，基线拉力30 eV/Å，固定拉力27 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "NO",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 3.26012788,
+      "measured": 2.90347811,
+      "linearError": 0.1159931,
+      "unadjustedError": 0.0007291,
+      "absError": 0.0001757,
+      "unchangedError": 0.3566498
+    },
+    {
+      "force": 21,
+      "prediction": 3.332707619,
+      "unadjusted": 3.335706217,
+      "linear": 3.6688316,
+      "question": "自主制备 CN，使用恒力夹具，基线拉力30 eV/Å，固定拉力21 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "CN",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 4.50270223,
+      "measured": 3.33182344,
+      "linearError": 0.3370082,
+      "unadjustedError": 0.0038828,
+      "absError": 0.0008842,
+      "unchangedError": 1.1708788
+    },
+    {
+      "force": 24,
+      "prediction": 3.721751611,
+      "unadjusted": 3.723664467,
+      "linear": 3.9467885,
+      "question": "自主制备 CN，使用恒力夹具，基线拉力30 eV/Å，固定拉力24 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "CN",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 4.50270223,
+      "measured": 3.72118331,
+      "linearError": 0.2256052,
+      "unadjustedError": 0.0024812,
+      "absError": 0.0005683,
+      "unchangedError": 0.7815189
+    },
+    {
+      "force": 27,
+      "prediction": 4.112227362,
+      "unadjusted": 4.113143137,
+      "linear": 4.2247454,
+      "question": "自主制备 CN，使用恒力夹具，基线拉力30 eV/Å，固定拉力27 eV/Å，成键后第13 fs 预测核间距。",
+      "species": "CN",
+      "fsTime": 13,
+      "originForce": 30,
+      "originDistance": 4.50270223,
+      "measured": 4.11196028,
+      "linearError": 0.1127851,
+      "unadjustedError": 0.0011829,
+      "absError": 0.0002671,
+      "unchangedError": 0.3907419
+    },
+    {
+      "force": 9,
+      "prediction": 2.092953601,
+      "unadjusted": 2.093164244,
+      "linear": 2.3889986,
+      "question": "自主制备 C2，使用恒力夹具，基线拉力30 eV/Å，固定拉力9 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "C2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 3.50775925,
+      "measured": 2.09252932,
+      "linearError": 0.2964693,
+      "unadjustedError": 0.0006349,
+      "absError": 0.0004243,
+      "unchangedError": 1.4152299
+    },
+    {
+      "force": 17,
+      "prediction": 2.602416447,
+      "unadjusted": 2.602653452,
+      "linear": 2.8151931,
+      "question": "自主制备 C2，使用恒力夹具，基线拉力30 eV/Å，固定拉力17 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "C2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 3.50775925,
+      "measured": 2.60195352,
+      "linearError": 0.2132396,
+      "unadjustedError": 0.0006999,
+      "absError": 0.0004629,
+      "unchangedError": 0.9058057
+    },
+    {
+      "force": 26,
+      "prediction": 3.221476129,
+      "unadjusted": 3.221766762,
+      "linear": 3.294662,
+      "question": "自主制备 C2，使用恒力夹具，基线拉力30 eV/Å，固定拉力26 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "C2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 3.50775925,
+      "measured": 3.22129979,
+      "linearError": 0.0733622,
+      "unadjustedError": 0.000467,
+      "absError": 0.0001763,
+      "unchangedError": 0.2864595
+    },
+    {
+      "force": 4,
+      "prediction": 1.231294322,
+      "unadjusted": 1.23063136,
+      "linear": 4.3013848,
+      "question": "自主制备 NH，使用恒力夹具，基线拉力30 eV/Å，固定拉力4 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "NH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.1476525,
+      "measured": 1.24543352,
+      "linearError": 3.0559513,
+      "unadjustedError": 0.0148022,
+      "absError": 0.0141392,
+      "unchangedError": 11.902219
+    },
+    {
+      "force": 6,
+      "prediction": 1.499293343,
+      "unadjusted": 1.503314449,
+      "linear": 4.981867,
+      "question": "自主制备 NH，使用恒力夹具，基线拉力30 eV/Å，固定拉力6 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "NH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.1476525,
+      "measured": 1.50871664,
+      "linearError": 3.4731504,
+      "unadjustedError": 0.0054022,
+      "absError": 0.0094233,
+      "unchangedError": 11.6389359
+    },
+    {
+      "force": 9,
+      "prediction": 2.586163334,
+      "unadjusted": 2.592445313,
+      "linear": 6.0025902,
+      "question": "自主制备 NH，使用恒力夹具，基线拉力30 eV/Å，固定拉力9 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "NH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.1476525,
+      "measured": 2.58526208,
+      "linearError": 3.4173281,
+      "unadjustedError": 0.0071832,
+      "absError": 0.0009013,
+      "unchangedError": 10.5623904
+    },
+    {
+      "force": 4,
+      "prediction": 1.223059327,
+      "unadjusted": 1.236087084,
+      "linear": 3.8801394,
+      "question": "自主制备 OH，使用恒力夹具，基线拉力30 eV/Å，固定拉力4 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "OH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 12.652465,
+      "measured": 1.23023963,
+      "linearError": 2.6498998,
+      "unadjustedError": 0.0058475,
+      "absError": 0.0071803,
+      "unchangedError": 11.4222254
+    },
+    {
+      "force": 7,
+      "prediction": 1.500151883,
+      "unadjusted": 1.502138696,
+      "linear": 4.8923308,
+      "question": "自主制备 OH，使用恒力夹具，基线拉力30 eV/Å，固定拉力7 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "OH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 12.652465,
+      "measured": 1.50803044,
+      "linearError": 3.3843004,
+      "unadjustedError": 0.0058917,
+      "absError": 0.0078786,
+      "unchangedError": 11.1444346
+    },
+    {
+      "force": 10,
+      "prediction": 2.503122809,
+      "unadjusted": 2.490035424,
+      "linear": 5.9045223,
+      "question": "自主制备 OH，使用恒力夹具，基线拉力30 eV/Å，固定拉力10 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "OH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 12.652465,
+      "measured": 2.50487311,
+      "linearError": 3.3996492,
+      "unadjustedError": 0.0148377,
+      "absError": 0.0017503,
+      "unchangedError": 10.1475919
+    },
+    {
+      "force": 5,
+      "prediction": 1.385456135,
+      "unadjusted": 1.389887098,
+      "linear": 4.7897012,
+      "question": "自主制备 CH，使用恒力夹具，基线拉力30 eV/Å，固定拉力5 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "CH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.3906228,
+      "measured": 1.40063771,
+      "linearError": 3.3890635,
+      "unadjustedError": 0.0107506,
+      "absError": 0.0151816,
+      "unchangedError": 11.9899851
+    },
+    {
+      "force": 7,
+      "prediction": 1.8801702,
+      "unadjusted": 1.883619441,
+      "linear": 5.4777749,
+      "question": "自主制备 CH，使用恒力夹具，基线拉力30 eV/Å，固定拉力7 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "CH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.3906228,
+      "measured": 1.88428487,
+      "linearError": 3.59349,
+      "unadjustedError": 0.0006654,
+      "absError": 0.0041147,
+      "unchangedError": 11.5063379
+    },
+    {
+      "force": 11,
+      "prediction": 3.768069897,
+      "unadjusted": 3.769657587,
+      "linear": 6.8539224,
+      "question": "自主制备 CH，使用恒力夹具，基线拉力30 eV/Å，固定拉力11 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "CH",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 13.3906228,
+      "measured": 3.7665344,
+      "linearError": 3.087388,
+      "unadjustedError": 0.0031232,
+      "absError": 0.0015355,
+      "unchangedError": 9.6240884
+    },
+    {
+      "force": 6,
+      "prediction": 1.032417835,
+      "unadjusted": 1.063410432,
+      "linear": 8.6515347,
+      "question": "自主制备 H2，使用恒力夹具，基线拉力30 eV/Å，固定拉力6 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "H2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 23.8867206,
+      "measured": 1.03680903,
+      "linearError": 7.6147257,
+      "unadjustedError": 0.0266014,
+      "absError": 0.0043912,
+      "unchangedError": 22.8499116
+    },
+    {
+      "force": 7,
+      "prediction": 1.215636333,
+      "unadjusted": 1.205647713,
+      "linear": 9.2863341,
+      "question": "自主制备 H2，使用恒力夹具，基线拉力30 eV/Å，固定拉力7 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "H2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 23.8867206,
+      "measured": 1.24814785,
+      "linearError": 8.0381862,
+      "unadjustedError": 0.0425001,
+      "absError": 0.0325115,
+      "unchangedError": 22.6385728
+    },
+    {
+      "force": 8,
+      "prediction": 2.723989076,
+      "unadjusted": 2.669731047,
+      "linear": 9.9211335,
+      "question": "自主制备 H2，使用恒力夹具，基线拉力30 eV/Å，固定拉力8 eV/Å，成键后第9.5 fs 预测核间距。",
+      "species": "H2",
+      "fsTime": 9.5,
+      "originForce": 30,
+      "originDistance": 23.8867206,
+      "measured": 2.7456902,
+      "linearError": 7.1754433,
+      "unadjustedError": 0.0759592,
+      "absError": 0.0217011,
+      "unchangedError": 21.1410304
+    }
+  ],
+  "stress": [
+    {
+      "id": "velocity",
+      "scale": 1.25,
+      "signals": [
+        {
+          "key": "posx",
+          "unit": "m",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 8.579459 N，第 2 段 三角脉冲 -4.979459 N",
+          "target": 5.2,
+          "tolerance": 0.02,
+          "prediction": 5.2,
+          "observed": 4.64,
+          "first": 0,
+          "mae": 0.44,
+          "mismatch": true,
+          "corrections": 1,
+          "final": 5.2
+        },
+        {
+          "key": "velx",
+          "unit": "m/s",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 渐强脉冲 8.579459 N，第 2 段 三角脉冲 -4.979459 N",
+          "target": 1.2,
+          "tolerance": 0.02,
+          "prediction": 1.2,
+          "observed": 1.08,
+          "first": 0,
+          "mae": 0.12,
+          "mismatch": true,
+          "corrections": 1,
+          "final": 1.2
+        }
+      ]
+    },
+    {
+      "id": "two-fields",
+      "scale": 1.25,
+      "signals": [
+        {
+          "key": "posy",
+          "unit": "Å",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 三角脉冲 0.2920487 V/Å，第 2 段 渐弱脉冲 0.1559513 V/Å",
+          "target": 0.09,
+          "tolerance": 0.02,
+          "prediction": 0.09,
+          "observed": 0.072,
+          "first": null,
+          "mae": 0.01127999998,
+          "mismatch": false,
+          "corrections": 1,
+          "final": 0.09
+        },
+        {
+          "key": "vely",
+          "unit": "Å/fs",
+          "fixed": false,
+          "replaced": false,
+          "settings": "第 1 段 三角脉冲 0.2920487 V/Å，第 2 段 渐弱脉冲 0.1559513 V/Å",
+          "target": 0.0056,
+          "tolerance": 0.001,
+          "prediction": 0.0056,
+          "observed": 0.00448,
+          "first": 0,
+          "mae": 0.00112,
+          "mismatch": true,
+          "corrections": 1,
+          "final": 0.0056
+        }
+      ]
+    }
+  ]
+}

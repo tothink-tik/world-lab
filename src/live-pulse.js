@@ -1,5 +1,5 @@
 'use strict';
-// Finite rectangular drive. Each impulse is applied inside the existing force
+// A bounded drive. Each impulse is applied inside the existing force
 // integrator, then the steady setting is restored before the next observation.
 const LivePulse = (() => {
   const own = (o, k) => Object.hasOwn(o, k);
@@ -10,9 +10,44 @@ const LivePulse = (() => {
     Object.keys(x).length === fields.length &&
     fields.every((k) => own(x, k));
   const field = (axis) => (axis === 'x' ? 'field' : 'field' + axis.toUpperCase());
+  const profiles = { flat: '矩形', rise: '渐强', fall: '渐弱', triangle: '三角' };
+  // The drive is piecewise constant for each whole solver tick. Ramps use
+  // midpoint samples; integrate the cusp exactly for odd length triangles.
+  function weight(d, tick) {
+    const n = d.steps;
+    if (tick < 0 || tick >= n) return 0;
+    const u = (tick + 0.5) / n;
+    if (d.profile === 'rise') return u;
+    if (d.profile === 'fall') return 1 - u;
+    if (d.profile === 'triangle')
+      return 2 * Math.min(u, 1 - u) - (2 * tick + 1 === n ? 0.5 / n : 0);
+    return 1;
+  }
+  // Unit-amplitude impulse and displacement coefficients at a requested
+  // time. No simulated positions or velocities enter these sums.
+  function moments(d, dt, elapsed, offset = 0) {
+    let impulse = 0,
+      displacement = 0,
+      first = 0;
+    const n = Math.min(d.steps - offset, Math.round(elapsed / dt));
+    for (let j = 0; j < n; j++) {
+      const impulseJ = weight(d, j + offset) * dt;
+      impulse += impulseJ;
+      first += impulseJ * (j + 0.5) * dt;
+    }
+    displacement = elapsed * impulse - first;
+    return { impulse, displacement, first };
+  }
   function valid(p, macro) {
     return !!(
-      exact(p, ['kind', 'axis', 'steps', 'value']) &&
+      exact(p, [
+        'kind',
+        'axis',
+        'steps',
+        'value',
+        ...(p?.profile !== undefined ? ['profile'] : []),
+      ]) &&
+      (p.profile === undefined || (typeof p.profile === 'string' && own(profiles, p.profile))) &&
       p.kind === (macro ? 'thrust' : 'electric') &&
       ['x', 'y', 'z'].includes(p.axis) &&
       Number.isInteger(p.steps) &&
@@ -52,6 +87,7 @@ const LivePulse = (() => {
     }
   }
   const describe = (d) =>
+    (d.profile ? profiles[d.profile] : '') +
     (d.kind === 'thrust' ? '推力器' : '电偏转器') +
     ' ' +
     d.axis.toUpperCase() +
@@ -70,7 +106,7 @@ const LivePulse = (() => {
     const host = w.macro ? o : w.rules,
       key = w.macro ? 'f' + d.axis : field(d.axis),
       previous = host[key];
-    host[key] = (previous || 0) + d.value;
+    host[key] = (previous || 0) + d.value * weight(d, w.frame - p.at);
     return {
       begin() {
         if (w.frame === p.at + 1) metric(w, 'pulse', describe(d) + ' · 接通', o, { active: true });
@@ -97,15 +133,27 @@ const LivePulse = (() => {
     const steps = d.steps + at - start.frame;
     const force = d.value * (start.macro ? 1 : charge);
     let displacement = 0,
+      work = 0,
+      impulse = 0,
+      prior = o[d.axis],
+      last = 0,
       valid = true;
     return (body, tick) => {
       if (tick <= steps) {
         if (!body || body.k !== o.k || body.id !== o.id) valid = false;
-        else displacement = body[d.axis] - o[d.axis];
+        else if (tick > last) {
+          if (tick !== last + 1) valid = false;
+          const active = force * weight(d, tick - 1 + start.frame - at);
+          work += active * (body[d.axis] - prior);
+          impulse += active * dt;
+          prior = body[d.axis];
+          last = tick;
+          displacement = body[d.axis] - o[d.axis];
+        }
       }
       return {
-        pulseWork: valid ? force * displacement : null,
-        pulseImpulse: valid ? force * dt * Math.min(tick, steps) : null,
+        pulseWork: valid ? (d.profile ? work : force * displacement) : null,
+        pulseImpulse: valid ? (d.profile ? impulse : force * dt * Math.min(tick, steps)) : null,
       };
     };
   }
@@ -126,27 +174,38 @@ const LivePulse = (() => {
       w.rules.magZ
     )
       return;
-    const length = Math.min(elapsed, (pulse.at + d.steps - w.frame) * dt);
+    const { impulse, displacement, first } = moments(d, dt, elapsed, w.frame - pulse.at);
     const f = d.value * (w.macro ? 1 : charge),
       driver = f / mass;
-    const label = '分段恒力解析解';
+    const label = d.profile ? '分段驱动冲量与时间矩' : '分段恒力解析解';
     for (const k of 'xyz') {
       const v = o['v' + k],
         g = k === 'z' ? -(w.macro || w.rules).gravity : w.macro?.['g' + k] || 0;
       const a = g + (w.macro ? o['f' + k] : charge * (w.rules[field(k)] || 0)) / mass;
       const extra = k === d.axis ? driver : 0;
-      test(
-        'pos' + k,
-        o[k] + v * elapsed + (a * elapsed ** 2) / 2 + extra * length * (elapsed - length / 2),
-        label,
-      );
-      test('vel' + k, v + a * elapsed + extra * length, label);
+      test('pos' + k, o[k] + v * elapsed + (a * elapsed ** 2) / 2 + extra * displacement, label);
+      test('vel' + k, v + a * elapsed + extra * impulse, label);
       if (k === d.axis) {
-        test('pulseImpulse', f * length, '恒力与通电时长');
-        test('pulseWork', f * (v * length + ((a + extra) * length ** 2) / 2), '脉冲段功与位移');
+        test('pulseImpulse', f * impulse, '按通电时长累计冲量');
+        test(
+          'pulseWork',
+          f * (v * impulse + a * first + (extra * impulse ** 2) / 2),
+          '分段功与动能增量',
+        );
       }
     }
   }
-  return { valid, check, describe, install, engage, observer, reference };
+  return {
+    valid,
+    check,
+    describe,
+    install,
+    engage,
+    observer,
+    reference,
+    profiles,
+    weight,
+    moments,
+  };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LivePulse;

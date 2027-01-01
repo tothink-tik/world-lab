@@ -242,6 +242,8 @@ const LiveRepair = (() => {
       if (
         needs('pullForce', 'pullEnergy', 'pullWork', 'pullPeak') &&
         !b.values.pullK &&
+        !b.values.pullF &&
+        !g.declared.includes('bench.pullF') &&
         /拉伸器/.test(bad) &&
         a &&
         get(b.b)

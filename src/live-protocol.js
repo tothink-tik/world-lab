@@ -187,12 +187,14 @@ const LiveProtocol = (() => {
         input.research.variables,
         g.goals,
         state.index,
+        [context.current],
       );
       const task = S.optimize(input, render, {
         trial,
         until: g.until,
         required: g.watch,
         prior: study.propose,
+        observe: study.observe,
       });
       let optimization;
       for (;;) {
@@ -377,12 +379,11 @@ const LiveProtocol = (() => {
     }
     return checks;
   }
-  function* run(question, options = {}, render = null, library = null) {
-    const draft = Planner.plan(question, options),
-      accepted = [];
+  function* conduct(draft, render, library, remaining, spent = 0, capture = null) {
+    const accepted = [];
     const context = {
-      memory: E.session(library, draft.policy.learn),
-      remaining: draft.policy.branchBudget,
+      memory: E.session(library, draft.policy.learn, draft.policy.transfer),
+      remaining,
       current: null,
     };
     const report = {
@@ -395,7 +396,7 @@ const LiveProtocol = (() => {
       backtracks: [],
       frames: 0,
     };
-    const count = { frames: 0 };
+    const count = { frames: spent };
     yield { kind: 'plan', draft: clone(draft) };
     for (const spec of draft.stages) {
       context.current = null;
@@ -488,12 +489,25 @@ const LiveProtocol = (() => {
       report.checks = yield* confirm(page, accepted, render);
       report.page = page;
     }
-    report.frames = count.frames;
+    report.frames = count.frames - spent;
     report.resolved = accepted.length;
     report.complete = accepted.length === draft.stages.length;
     report.verified = report.complete && report.checks.length === accepted.length;
     report.status = report.verified ? 'passed' : 'blocked';
+    if (capture && report.verified) capture(accepted);
     report.learning = context.memory.finish();
+    for (const t of report.learning.transfers.flatMap((t) => (t.other ? [t, t.other] : [t]))) {
+      const stage = report.stages[t.stage - 1];
+      const selected = stage?.verified && stage.selected?.readings[t.key];
+      t.final = selected ? selected.value : null;
+      t.finalTrace =
+        t.actual &&
+        selected &&
+        t.correction?.accepted &&
+        selected.samples.length === t.actual.length
+          ? selected.samples.slice()
+          : null;
+    }
     for (const proposal of report.learning.proposals) {
       const stage = report.stages[proposal.stage - 1];
       const readings = (stage.selected || stage.last || stage.original)?.readings || {};
@@ -503,11 +517,230 @@ const LiveProtocol = (() => {
     }
     return report;
   }
+  // A forward measurement has no desired answer. Use one independent
+  // reference run and freeze the prediction before constructing the test run.
+  function* fixed(draft, render, library) {
+    const { origin, input, baseline } = draft.design.probe,
+      policy = draft.policy;
+    const reference = clone(draft);
+    reference.stages[1].text = baseline;
+    reference.stages[1].title = '基线载荷';
+    reference.stages[1].why = '用基线拉力实算响应，尚未施加测试载荷。';
+    reference.stages[2].title = '测量基线';
+    const memo = E.session(library, policy.learn, policy.transfer);
+    let before, after;
+    yield { kind: 'probe', draft: clone(reference), label: '基线', load: origin };
+    const ref = yield* conduct(reference, render, null, 0, 0, (accepted) => {
+      before = accepted;
+    });
+    if (!ref.verified) {
+      ref.status = 'blocked';
+      ref.learning = memo.finish();
+      ref.probe = { origin, input, failed: '基线' };
+      return ref;
+    }
+    function measurement(records, x, index) {
+      if (records.slice(1).some((s) => s.start.pull?.force !== x))
+        throw Error('实际加载量与固定值不符，中止定载复核');
+      const measured = summarize(records.at(-1).result);
+      if (!finite(measured.distance)) throw Error('未取得核间距读数');
+      return {
+        params: [x],
+        index,
+        measured,
+        complete: true,
+        feasible: true,
+        phase: index === 1 ? 'base' : 'fixed',
+      };
+    }
+    const axis = {
+      stage: 1,
+      control: 'bench.pullF',
+      key: '2.bench.pullF',
+      min: 0,
+      max: 160,
+      value: origin,
+    };
+    const signal = { op: 'observe', key: 'distance', tolerance: 0.01 };
+    const study = memo.study(
+      'fixed',
+      [ref.stages[0].terminal, before.map((s) => s.result.steps), before[1].start.chem.settings],
+      [axis],
+      [signal],
+      3,
+      before,
+      input,
+    );
+    const row0 = measurement(before, origin, 1);
+    study.observe?.(row0, before.at(-1).result, {}, before);
+    const hint = study.propose?.([origin / axis.max], row0.measured);
+    yield { kind: 'probe', draft: clone(draft), label: '定载', load: input };
+    if (hint)
+      yield {
+        kind: 'transfer',
+        event: 'forecast',
+        index: 3,
+        attempt: 2,
+        insight: clone(hint.insight),
+      };
+    const job = conduct(draft, render, null, 0, ref.frames, (accepted) => {
+      after = accepted;
+    });
+    let result;
+    for (;;) {
+      const e = job.next();
+      if (e.done) {
+        result = e.value;
+        break;
+      }
+      yield e.value.kind === 'integrate' ? { ...e.value, attempt: 2 } : e.value;
+    }
+    result.frames += ref.frames;
+    result.probe = {
+      origin,
+      input,
+      frames: ref.frames,
+      checks: ref.checks,
+      baseline: ref.stages.at(-1).selected.readings.distance,
+    };
+    if (result.verified) {
+      if (!equal(ref.stages[0].terminal, result.stages[0].terminal))
+        throw Error('定载试验与基线的成键状态不同');
+      const sample = measurement(after, input, 2);
+      if (hint) sample.phase = 'transfer';
+      const check = study.observe?.(sample, after.at(-1).result, hint || {}, after);
+      if (check) yield { kind: 'transfer', event: 'compare', index: 3, attempt: 2, insight: check };
+      study.record?.([row0, sample]);
+    }
+    result.learning = memo.finish();
+    for (const v of result.learning.transfers) {
+      v.final = v.observed;
+      v.finalTrace = null;
+    }
+    return result;
+  }
+  // Keep both designs isolated. Failed experiments may supply *measured*
+  // rows when the whole job finishes, never world states for a new branch.
+  function* run(question, options = {}, render = null, library = null) {
+    const draft = Planner.plan(question, options);
+    if (draft.design?.probe) return yield* fixed(draft, render, library);
+    const { design, policy } = draft;
+    const total = policy.branchBudget;
+    const swap =
+      design?.alternative &&
+      policy.hardware &&
+      policy.repair &&
+      policy.backtrack &&
+      policy.repairLimit > 0 &&
+      total >= 6;
+    if (!swap) return yield* conduct(draft, render, library, total);
+    const firstBook = library ? clone(library) : null;
+    const first = yield* conduct(draft, render, firstBook, Math.max(3, Math.floor(total * 0.45)));
+    const used = first.backtracks.reduce((n, t) => n + t.rows.length, 0);
+    if (
+      first.verified ||
+      first.resolved < 1 ||
+      !first.backtracks.length ||
+      first.frames >= 119000 ||
+      first.backtracks.some((t) => t.conflict)
+    ) {
+      if (library && policy.learn) library.groups = firstBook.groups;
+      return first;
+    }
+    const alternative = design.alternative;
+    const next = clone(draft);
+    next.design = { ...design, ...alternative };
+    delete next.design.alternative;
+    next.stages = next.stages.map((stage, i) =>
+      i ? { ...stage, ...alternative.steps[i] } : stage,
+    );
+    const old = first.backtracks.at(-1);
+    const replan = {
+      previous: design.tool,
+      replacement: alternative.tool,
+      from: 2,
+      failed: old.failed,
+      goal: design.goal,
+      spent: used,
+      remaining: total - used,
+      frames: first.frames,
+      prior: old,
+      reason: old.reason,
+      evidence: old.evidence,
+      previousPlan: first.stages.map((s) => ({ title: s.title, text: s.text, status: s.status })),
+      transfers: first.learning.transfers,
+    };
+    yield { kind: 'redesign', replan: clone(replan), draft: clone(next) };
+    const secondBook = library ? clone(library) : null;
+    const result = yield* conduct(next, render, secondBook, total - used, first.frames);
+    if (
+      !equal(result.stages[0].terminal, first.stages[0].terminal) ||
+      (result.stages.at(-1).goals && !equal(result.stages.at(-1).goals, first.stages.at(-1).goals))
+    )
+      throw Error('重新设计时初始成键状态或目标改变，未采用新装置');
+    result.replan = { ...replan, verified: result.verified };
+    result.frames += first.frames;
+    if (library && policy.learn) {
+      const combined = E.merge(firstBook, secondBook);
+      library.groups = combined.groups;
+      result.learning.after = E.count(combined);
+      result.learning.added += first.learning.added;
+    }
+    return result;
+  }
+  // Isolated transfer comparison: train on exactly one user-specified source,
+  // freeze it, then solve a different target with and without that library.
+  function* paired(source, question, options = {}, render = null, library = null) {
+    const training = Planner.plan(source, options);
+    const target = Planner.plan(question, options);
+    if (!training.policy.learn || !target.policy.learn || !target.policy.transfer)
+      throw Error('对照实验需要启用历史学习和跨实验迁移');
+    if (training.question.trim() === target.question.trim())
+      throw Error('请让来源实验和目标题使用不同条件');
+    const book = E.empty();
+    yield { kind: 'arm', name: 'source', draft: clone(training) };
+    const prior = yield* run(source, options, render, book);
+    const frozen = E.encode(book);
+    yield { kind: 'arm', name: 'cold', draft: clone(target) };
+    const cold = yield* run(question, { ...options, learn: false }, render, null);
+    const isolated = E.read(frozen);
+    yield { kind: 'arm', name: 'warm', draft: clone(target) };
+    const warm = yield* run(question, options, render, isolated);
+    const io = node ? require('./live-protocol-io') : LiveProtocolIO;
+    warm.comparison = io.comparison(cold, warm);
+    const compact = (r) => ({
+      question: r.question,
+      verified: r.verified,
+      frames: r.frames,
+      resolved: r.resolved,
+      attempts: io.attempts(r),
+      checks: r.checks,
+      steps: r.stages.map((s) => ({
+        stage: s.index,
+        title: s.title,
+        text: s.text,
+        status: s.status,
+        readings: io.rows(s),
+        reason: s.reason || '',
+      })),
+    });
+    warm.training = {
+      source: compact(prior),
+      samples: E.count(book),
+      cold: compact(cold),
+      groups: book.groups.map((g) => ({ id: g.id, count: g.data.length })),
+      isolated: true,
+    };
+    if (library) library.groups = E.merge(library, isolated).groups;
+    return warm;
+  }
   return {
     plan: Planner.plan,
     examples: Planner.examples,
     recovery: Planner.recovery,
+    pairs: Planner.pairs,
     run,
+    paired,
     experience: E,
   };
 })();

@@ -4,7 +4,8 @@
 const LiveExperience = (() => {
   const node = typeof module === 'object' && module.exports;
   const S = node ? require('./live-search') : LiveSearch;
-  const format = 'world-lab/experience-1';
+  const L = node ? require('./live-similarity') : LiveSimilarity;
+  const format = 'world-lab/experience-2';
   const maxGroups = 48,
     maxRows = 72,
     maxBytes = 900000;
@@ -19,6 +20,10 @@ const LiveExperience = (() => {
   const round = (x) => Number(x.toPrecision(10));
   const bounded = (x) => Math.max(0, Math.min(1, x));
   const dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
+  const Radial =
+    typeof module === 'object' && module.exports
+      ? require('./live-radial-response')
+      : LiveRadialResponse;
   function validate(book) {
     if (
       !exact(book, ['format', 'groups']) ||
@@ -30,7 +35,21 @@ const LiveExperience = (() => {
     const seen = new Set();
     for (const group of book.groups) {
       if (
-        !exact(group, ['id', 'n', 'm', 'data']) ||
+        !exact(group, [
+          'id',
+          'n',
+          'm',
+          'data',
+          ...(group?.scale !== undefined ? ['scale'] : []),
+          ...(group?.basis !== undefined ? ['basis'] : []),
+          ...(group?.law !== undefined ? ['law'] : []),
+        ]) ||
+        (group.law !== undefined &&
+          (!Radial.valid(group.law, 2) || group.scale?.family !== 'length')) ||
+        (group.basis !== undefined &&
+          (!L.validBasis(group.basis) || group.n !== 2 || group.m !== 2)) ||
+        (group.scale !== undefined &&
+          (!L.validate(group.scale) || group.n !== 1 || group.m !== 1)) ||
         typeof group.id !== 'string' ||
         !/^[a-z0-9]{16}$/.test(group.id) ||
         seen.has(group.id) ||
@@ -58,7 +77,16 @@ const LiveExperience = (() => {
   function read(raw) {
     if (typeof raw !== 'string' || !raw.length || raw.length > maxBytes)
       throw Error('学习文件不可读或过大');
-    return validate(JSON.parse(raw));
+    const input = JSON.parse(raw);
+    if (
+      input?.format === 'world-lab/experience-1' &&
+      Array.isArray(input.groups) &&
+      input.groups.every(
+        (g) => !Object.hasOwn(g ?? {}, 'scale') && !Object.hasOwn(g ?? {}, 'basis'),
+      )
+    )
+      input.format = format;
+    return validate(input);
   }
   function encode(book, limit = maxBytes) {
     const out = empty();
@@ -87,7 +115,9 @@ const LiveExperience = (() => {
   function shape(p) {
     // The scored target and the question are intentionally absent. A change
     // to a background field, scale, hardware, species, or clock gives a new task.
-    return { kit: p.kit, values: p.values, parts: p.parts, bench: p.bench };
+    const bench = { ...p.bench, values: { ...p.bench.values } };
+    if (bench.values.pullF === 0) delete bench.values.pullF;
+    return { kit: p.kit, values: p.values, parts: p.parts, bench };
   }
   function descriptor(family, input, axes, goals) {
     const keys = [...new Set(goals.map((g) => g.key))];
@@ -127,6 +157,12 @@ const LiveExperience = (() => {
       data.delete(key);
       data.set(key, row);
       changed = true;
+    }
+    if (spec.basis && data.size) g.basis = spec.basis;
+    if (spec.law && data.size) g.law = spec.law;
+    if (spec.scale && data.size) {
+      if (!spec.scale.curve && g.scale?.curve) spec.scale.curve = g.scale.curve.slice();
+      g.scale = spec.scale;
     }
     if (!changed) return 0;
     g.data = [...data.values()].slice(-maxRows);
@@ -194,7 +230,27 @@ const LiveExperience = (() => {
     if (S.compare(S.assess(spec.goals, pred), S.assess(spec.goals, before)) >= 0) return null;
     return { x, pred, trained: points.length };
   }
-  function session(book, enabled = true) {
+  function merge(book, incoming) {
+    const out = structuredClone(validate(book));
+    for (const group of structuredClone(validate(incoming)).groups.reverse()) {
+      const prev = out.groups.find((g) => g.id === group.id && g.n === group.n && g.m === group.m);
+      const rows = new Map();
+      for (const row of [...(prev?.data || []), ...group.data]) {
+        const k = row.slice(0, group.n).join(',');
+        rows.delete(k);
+        rows.set(k, row);
+      }
+      group.data = [...rows.values()].slice(-maxRows);
+      if (prev) {
+        if (!group.scale && prev.scale) group.scale = prev.scale;
+        if (!group.basis && prev.basis) group.basis = prev.basis;
+        if (!group.law && prev.law && group.scale?.family === 'length') group.law = prev.law;
+      }
+      out.groups = [group, ...out.groups.filter((g) => g.id !== group.id)].slice(0, maxGroups);
+    }
+    return read(encode(out));
+  }
+  function session(book, enabled = true, transfer = true) {
     const active = !!(enabled && book);
     const frozen = active ? structuredClone(validate(book)) : empty(),
       staged = structuredClone(frozen);
@@ -204,16 +260,153 @@ const LiveExperience = (() => {
       added: 0,
       matched: 0,
       proposals: [],
+      transfers: [],
+      transferEnabled: !!(active && transfer),
       after: count(frozen),
     };
-    function study(family, input, axes, goals, index) {
+    function study(family, input, axes, goals, index, records = null, fixedInput = null) {
       if (!active || !axes.length || !goals.length) return {};
       const spec = descriptor(family, input, axes, goals);
       const prior = frozen.groups.find((g) => g.id === spec.id);
+      const guarded =
+        goals[0].key === 'distance' &&
+        goals.length > 1 &&
+        goals
+          .slice(1)
+          .every(
+            (g) =>
+              (g.key === 'cleaves' && g.op === 'atMost' && g.value === 0) ||
+              (g.key === 'bonds' && g.op === 'atLeast' && g.value === 1),
+          );
+      // A bond constraint is verified separately by the integrator. It is
+      // never inferred from distance, and its training columns stay separate.
+      const scale = L.profile(records, axes, guarded ? [goals[0]] : goals);
+      if (!guarded) spec.scale = scale;
+      const mechanics = Radial.describe(records, axes[0], scale);
+      const identify = Radial.learner(mechanics);
+      const basis = (spec.basis = L.basis(records, axes, goals));
+      const groups = transfer && (scale || basis) ? L.expand(frozen.groups) : [];
+      const external = transfer ? L.transferable(groups, spec.id, scale) : null;
+      const baselines = {};
+      const coupled = transfer ? L.dual(groups, spec.id, basis, axes, goals, baselines) : null;
+      let baseline = null,
+        proposal = null,
+        trace = null,
+        max = 0;
+      const propose =
+        prior || external || coupled
+          ? (base, observed) => {
+              if (fixedInput !== null) {
+                const conditioned = identify?.condition(external?.radial, S.solve);
+                return (
+                  (conditioned &&
+                    Radial.propose(
+                      mechanics,
+                      { ...external, radial: conditioned },
+                      scale,
+                      goals[0],
+                      base,
+                      observed,
+                      baseline,
+                      fixedInput,
+                    )) ||
+                  Radial.propose(
+                    mechanics,
+                    external,
+                    scale,
+                    goals[0],
+                    base,
+                    observed,
+                    baseline,
+                    fixedInput,
+                  )
+                );
+              }
+              const local = prior ? fit(prior, spec, base, observed) : null;
+              if (!local && coupled) return coupled(base, observed);
+              if (local || !external) return local;
+              const conditioned = identify?.condition(external.radial, S.solve);
+              const out =
+                (conditioned &&
+                  Radial.propose(
+                    mechanics,
+                    { ...external, radial: conditioned },
+                    scale,
+                    goals[0],
+                    base,
+                    observed,
+                    baseline,
+                  )) ||
+                Radial.propose(mechanics, external, scale, goals[0], base, observed, baseline) ||
+                L.propose(external, scale, goals[0], base, observed, baseline);
+              return out;
+            }
+          : null;
+      if (propose && external && scale.family === 'rupture') propose.missing = true;
+      if (propose && coupled) propose.correct = coupled.correct;
+      if (propose && identify && external?.radial)
+        propose.correct = (history) => {
+          if (
+            history.length !== 2 ||
+            !proposal?.law ||
+            proposal.verified ||
+            !history.every((r) => r.complete)
+          )
+            return null;
+          const local = identify.fit(S.solve, 2);
+          if (!local) return null;
+          const fresh = Radial.propose(
+            mechanics,
+            { ...external, radial: local },
+            scale,
+            goals[0],
+            history[0].x,
+            history[0].measured,
+            baseline,
+          );
+          if (!fresh || Math.abs(fresh.x[0] - history[1].x[0]) < 1e-7) return null;
+          proposal.refit = {
+            ...local,
+            input: fresh.insight.input,
+            forecast: fresh.insight.forecast,
+          };
+          return fresh;
+        };
       if (prior) info.matched += prior.data.length;
       return {
-        propose: prior ? (base, observed) => fit(prior, spec, base, observed) : null,
+        propose,
+        observe(row, result, point, history) {
+          if (!scale && !basis) return;
+          identify?.record(row, history);
+          if (proposal?.refit && row.index === 3) {
+            if (row.phase === 'calibrate' && Math.abs(row.params[0] - proposal.refit.input) < 1e-6)
+              proposal.refit.observed = row.measured.distance ?? null;
+            else delete proposal.refit;
+          }
+          if (basis && row.index === 1 && row.complete)
+            for (const g of goals) baselines[g.key] = result?.readings[g.key]?.samples?.slice();
+          const obs = scale && result?.readings[scale.metric]?.samples;
+          if (row.index === 1 && row.complete && obs) baseline = obs.slice();
+          if (row.index > 1 && row.complete && obs && baseline && scale.family !== 'rupture') {
+            const width = Math.abs(obs.at(-1) - baseline.at(-1));
+            if (width > max) {
+              const normalized = L.curve(obs, baseline);
+              if (normalized) {
+                trace = normalized;
+                max = width;
+              }
+            }
+          }
+          if (row.phase === 'transfer' && point.insight) {
+            proposal = L.examine(point.insight, row, result, index, family);
+            info.transfers.push(proposal);
+            return structuredClone(proposal);
+          }
+        },
         record(rows) {
+          if (identify && spec.scale) spec.law = identify.fit(S.solve, fixedInput === null ? 3 : 2);
+          if (trace && spec.scale) spec.scale.curve = trace;
+          if (proposal && !proposal.fixed) L.finish(proposal, rows);
           for (const r of rows.filter((row) => row.phase === 'memory')) {
             info.proposals.push({
               stage: index,
@@ -239,6 +432,6 @@ const LiveExperience = (() => {
     }
     return { study, finish };
   }
-  return { empty, validate, count, read, encode, session, shape, format, maxBytes };
+  return { empty, validate, count, read, encode, session, shape, format, maxBytes, merge };
 })();
 if (typeof module === 'object' && module.exports) module.exports = LiveExperience;

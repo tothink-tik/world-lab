@@ -691,12 +691,38 @@ const LiveBacktrack = (() => {
     track.originalReason = track.reason;
     track.evidence.push(...track.priorBoundary.lines);
     yield { event: 'start', from: from + 1, summary: clone(track) };
-    const conflict = straightConflict(plan, old, last) || bathConflict(plan, old, last);
+    let bondConflict = null;
+    if (draft.design?.keep && last === 2) {
+      const w = original.start;
+      const goal = original.g.goals.find((g) => g.key === 'distance' && g.op === 'target');
+      if (goal && w?.chem && w.bodies.length === 2 && w.bodies.every(D.chemistry.isAtom)) {
+        const { cutoff } = D.chemistry.pair(w.bodies[0], w.bodies[1], w.chem.settings);
+        const minimum = goal.value - goal.tolerance;
+        if (minimum >= cutoff)
+          bondConflict = {
+            kind: 'bond',
+            minimum,
+            cutoff,
+            explanation:
+              '目标下界 ' +
+              Number(minimum.toPrecision(6)) +
+              ' Å 已超出当前模型的成键作用范围 ' +
+              Number(cutoff.toPrecision(6)) +
+              ' Å。改变加载量也无法同时保持连接。',
+          };
+      }
+    }
+    const conflict =
+      bondConflict || straightConflict(plan, old, last) || bathConflict(plan, old, last);
     if (conflict) {
       track.conflict = conflict;
       track.evidence.push(conflict.explanation);
       track.reason =
-        conflict.kind === 'film' ? '调温与保持要求的换热系数不相容' : '前后段初速约束不相容';
+        conflict.kind === 'bond'
+          ? conflict.explanation
+          : conflict.kind === 'film'
+            ? '调温与保持要求的换热系数不相容'
+            : '前后段初速约束不相容';
       stage.reason = track.reason;
       stage.notes.push(conflict.explanation);
       yield { event: 'reject', summary: clone(track) };
@@ -781,6 +807,7 @@ const LiveBacktrack = (() => {
           axes,
           goals,
           last + 1,
+          old,
         );
     const search = axes.length
       ? S.experiment(axes, goals, model.propose, plan.aim, (x) => protect(track, x))
@@ -791,6 +818,14 @@ const LiveBacktrack = (() => {
       const point = search ? search.next() : { params: [] };
       if (!point) break;
       const attempt = track.rows.length + 1;
+      if (point.insight)
+        yield {
+          kind: 'transfer',
+          event: 'forecast',
+          insight: clone(point.insight),
+          attempt,
+          from: from + 1,
+        };
       context.remaining--;
       const run = yield* evaluate(point.params, false, render, attempt);
       const reached = run.where === last && run.records?.length === last + 1;
@@ -846,6 +881,17 @@ const LiveBacktrack = (() => {
         reason: run.reason,
       };
       track.rows.push(row);
+      const transfer = model.observe?.(
+        row,
+        reached ? run.records[last].result : null,
+        point,
+        reached ? run.records : null,
+      );
+      if (transfer) {
+        const line = transfer.method + ' · ' + transfer.reason;
+        track.evidence.push(line);
+        yield { kind: 'transfer', event: 'compare', insight: transfer, attempt, from: from + 1 };
+      }
       if (row.phase === 'project' && !track.projected) {
         track.projected = true;
         track.evidence.push(

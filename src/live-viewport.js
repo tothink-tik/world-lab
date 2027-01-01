@@ -281,7 +281,13 @@ function createSpaceCanvas(canvas, api) {
         const direction = Math.sign(d.value * (w.macro ? 1 : D.charge(anchor)));
         const side = d.axis === 'z' ? V(0, 1, 0) : V(0, 0, 1),
           c = w.macro ? '#ffc073' : '#85e6ff';
-        if (direction) velocityArrow(anchor, times(u, direction * 0.74), 20, c);
+        if (direction)
+          velocityArrow(
+            anchor,
+            times(u, direction * 0.74 * D.pulse.weight(d, w.frame - w.pulse.at)),
+            20,
+            c,
+          );
         if (!w.macro) {
           for (const sign of [-1, 1]) {
             const a = offset(anchor, u, sign * 0.62);
@@ -323,7 +329,9 @@ function createSpaceCanvas(canvas, api) {
       if (labels) {
         const p = proj(offset(center, tangent, height));
         text(
-          '拉伸器  ' + Number(Math.abs(load.tension).toPrecision(4)) + ' eV/Å',
+          (w.pull.force ? '恒力夹具  ' : '拉伸器  ') +
+            Number(Math.abs(load.tension).toPrecision(4)) +
+            ' eV/Å',
           { x: p.x, y: p.y - 30 },
           c,
           11,

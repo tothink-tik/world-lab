@@ -1,6 +1,6 @@
 # World Lab · 世界实验室
 
-**世界模拟工具与 AI 学习环境**　[回溯实验与历史学习](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=adaptive) · [多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.36.0&build=blank) · [操作与验收](docs/lab-0.36.md) · [API 与 MCP](design/integration.md)
+**世界模拟工具与 AI 学习环境**　[打开在线实验室](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=transferlab) · [多阶段实验](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=sequence) · [从空白推演](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=free) · [自由摆放粒子](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=micro) · [宏观实验台](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=blank) · [迁移与复验](docs/lab-0.37.md) · [API 与 MCP](design/integration.md)
 
 <details><summary>更多实验入口</summary>
 
@@ -11,6 +11,30 @@
 ## 项目说明
 
 World Lab 是一套可编辑的三维世界模拟工具与 AI 学习环境。玩家可以摆放粒子、组装实验装置、修改世界规则，保存并复用合成的物质。多步实验失败时，只看成品很难判断是哪一步改变了结果。实验室从问题中提取目标和限制，在空白场景中逐件搭建装置。JavaScript 求解器逐步计算运动与反应，Canvas 显示实时状态。后段未达标时，本地规划器会检查交接时的位置、速度、物料与能量，回到允许修改的前段重新设计。局部模型用历史试算和本次读数估计调节量，所有提议都要经过实际积分、逐项撤回和从零步连续复验。
+
+## v0.37.0 · 换一种物质、换一套装置，学到的规律还能用吗
+
+打开[跨实验迁移](https://tothink-tik.github.io/world-lab/?v=0.37.0&build=transferlab)，点击 **学习并迁移**。默认的“轻分子纠偏”先用弹性拉伸器对 CO 做 5 组实验，再把 H₂ 装在恒力夹具上。系统先隔离历史独立求解，再用 CO 学到的受力关系和 H₂ 的基线预测。每轮都从原子制备开始，图中显示已经登记的预测、实时积分读数与校正后的轨迹。
+
+目标是成键 13 fs 后核间距达到 2.10 ± 0.01 Å。第一次迁移实算为 2.540855 Å，观测段第 28 步首次超差。系统回到加载段重新估计受力并调整夹具，末间距为 2.105722 Å。**该次实验中氢分子已经断键**。在目标问题末尾加上“全程不得断键”再运行，系统会解释当前模型中两个条件为何冲突。
+
+| 想检查什么 | 选择或导入 | 可核对的现象 |
+| --- | --- | --- |
+| 跨装置和跨物质 | [分子与夹具](examples/World-Lab-v0.37-clamp.json) · [轻分子纠偏](examples/World-Lab-v0.37-light.json) | 同一来源迁移到 N₂ 与 H₂，比较首次偏差和回溯过程 |
+| 固定载荷预测 | [定载盲测](examples/World-Lab-v0.37-probe.json) | 只给基线和测试拉力，没有目标间距，核对预测与实测差 |
+| 多阶段控制 | [双脉冲调速](examples/World-Lab-v0.37-velocity.json) · [双电场定位](examples/World-Lab-v0.37-two-fields.json) | 同时满足位置和末速度，关断驱动后继续积分 |
+| 重建设备 | [失败后换装](examples/World-Lab-v0.37-switch.json) | 在原装置刚度不足时，按授权改装夹具。删除换装许可可做失败对照 |
+
+**复验结果**　[24 道留出题与 27 组定载预测](examples/World-Lab-v0.37-evaluation.json)中，历史辅助最终完成 24 题，首次超差 3 题。在两组都通过的 23 题中，目标实验的试算数由 109 组降至 50 组。来源实验另用 4,328 个积分步。固定拉力测试中 23/27 组的核间距预测误差不超过 0.01 Å。统计面向本项目的近似模拟器，不能据此推断现实材料的预测精度。详见[实验步骤、计数方法、未通过项与模型范围](docs/lab-0.37.md)。
+
+**运行**　直接打开 `index.html`，从“搭建实验”进入“多阶段实验”，选择“跨实验迁移”。也可在 Node.js 24 下运行 `npm start`，打开[本机实验室](http://127.0.0.1:4173/?build=transferlab)。浏览器运行和本地学习无需外部 API 密钥或第三方依赖。
+
+```sh
+npm run check:generalization
+npm run check:backtrack
+npm test
+npm run bundle -- ../World-Lab-v0.37.html --transferlab
+```
 
 ## v0.36.0 · 后段失败时，回到哪一步
 

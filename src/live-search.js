@@ -5,6 +5,8 @@ const LiveSearch = (() => {
     typeof module === 'object' && module.exports ? require('./live-builder.js') : LiveBuilder;
   const ops = { target: '接近', atMost: '不超过', atLeast: '至少', max: '尽量大', min: '尽量小' };
   const phases = {
+    transfer: '跨实验预测',
+    calibrate: '实测偏差校正',
     aim: '根据探测窗口反推',
     project: '按前段约束校正',
     memory: '历史响应提议',
@@ -639,6 +641,83 @@ const LiveSearch = (() => {
   // baseline is always first. An old result never participates in ranking.
   function recall(state, predict) {
     if (!predict) return null;
+    if (state.transferred === 'transfer' && predict.correct) {
+      const adjusted = predict.correct(state.history);
+      if (adjusted) {
+        const p = state.encode(adjusted.x);
+        if (!state.seen.has(p.token))
+          return { ...p, phase: 'calibrate', pred: adjusted.pred, trained: 2 };
+      }
+      if (state.base.length > 1) return null;
+    }
+    // After a cross-device or material prediction, use only THIS experiment's
+    // residuals. A sparse event may not have existed at the baseline.
+    if (
+      state.transferred === 'transfer' &&
+      state.history.length >= 2 &&
+      state.history.length <= (state.boundedProbe ? 12 : 6) &&
+      state.base.length === 1 &&
+      state.goals.length === 1
+    ) {
+      const g = state.goals[0],
+        goal = g.value;
+      const measured = state.history
+        .filter((r) => r.complete && finite(r.measured[g.key]))
+        .sort((a, b) => Math.abs(a.measured[g.key] - goal) - Math.abs(b.measured[g.key] - goal));
+      const a = measured[0];
+      if (a && !a.feasible) {
+        const ya = a.measured[g.key];
+        const b =
+          measured.find((r) => r !== a && (r.measured[g.key] - goal) * (ya - goal) < 0) ||
+          measured.find((r) => r !== a && Math.abs(r.measured[g.key] - ya) > 1e-10);
+        if (b) {
+          const dy = b.measured[g.key] - ya,
+            dx = b.x[0] - a.x[0];
+          if (Math.abs(dx) > 1e-8 && Math.abs(dy) > 1e-9) {
+            let gradient = dy / dx,
+              shift = clip((goal - ya) / gradient, -0.4, 0.4);
+            // A steep dissociation curve can pin the secant to one end
+            // of a bracket. Prefer a nearer, measured slope on that side
+            // if it points into the bracket. Keep a bounded step.
+            if (state.boundedProbe && shift / dx > 0 && shift / dx < 0.12) {
+              const near = measured.find(
+                (r) =>
+                  r !== a &&
+                  r !== b &&
+                  (r.x[0] - a.x[0]) * dx < 0 &&
+                  Math.abs(r.x[0] - a.x[0]) < Math.abs(dx) &&
+                  (r.measured[g.key] - ya) * dy < 0,
+              );
+              if (near) {
+                const delta = near.x[0] - a.x[0];
+                gradient = (near.measured[g.key] - ya) / delta;
+                const step = (goal - ya) / gradient;
+                shift =
+                  Math.sign(dx) *
+                  Math.max(
+                    Math.abs(shift),
+                    Math.min(Math.abs(step), 4 * Math.abs(delta), 0.35 * Math.abs(dx)),
+                  );
+              }
+            }
+            const p = state.encode([clip(a.x[0] + shift)]);
+            if (!state.seen.has(p.token) && Math.abs(p.x[0] - a.x[0]) > 1e-7)
+              return {
+                ...p,
+                phase: 'calibrate',
+                pred: { [g.key]: { value: ya + (p.x[0] - a.x[0]) * gradient } },
+                trained: 2,
+              };
+          }
+        } else if (state.history.length === 2 && g.key === 'cleaveTime') {
+          const p = state.encode([
+            clip(state.history[1].x[0] + clip(((ya - goal) / Math.max(1, goal)) * 0.25, -0.2, 0.2)),
+          ]);
+          if (!state.seen.has(p.token)) return { ...p, phase: 'calibrate', trained: 1 };
+        }
+      }
+      return null;
+    }
     // If the first transfer overshoots, interpolate on two *freshly*
     // measured points. Do not use the historical forecast as a measurement.
     if (
@@ -666,7 +745,7 @@ const LiveSearch = (() => {
         }
       }
     }
-    if (state.history.length !== 1 || !state.history[0].complete) return null;
+    if (state.history.length !== 1 || (!state.history[0].complete && !predict.missing)) return null;
     const hint = predict(state.base, state.history[0].measured);
     if (
       !hint ||
@@ -676,8 +755,15 @@ const LiveSearch = (() => {
       return null;
     const p = state.encode(hint.x);
     if (state.seen.has(p.token)) return null;
-    state.transferred = true;
-    return { ...p, phase: 'memory', pred: hint.pred, trained: hint.trained };
+    state.transferred = hint.insight ? 'transfer' : 'memory';
+    state.boundedProbe = !!(hint.insight?.guarded || hint.insight?.law);
+    return {
+      ...p,
+      phase: state.transferred,
+      pred: hint.pred,
+      trained: hint.trained,
+      ...(hint.insight && { insight: hint.insight }),
+    };
   }
   // The same active search can span several stages; the caller performs the
   // actual integrations and must attest every earlier constraint before add().
@@ -721,7 +807,7 @@ const LiveSearch = (() => {
         (directed && !state.seen.has(directed.token)
           ? { ...directed, phase: 'aim' }
           : propose(state));
-      if (p && protect && p.phase !== 'memory' && p.phase !== 'base') {
+      if (p && protect && p.phase !== 'memory' && p.phase !== 'transfer' && p.phase !== 'base') {
         const correction = protect(p.x);
         if (correction) {
           const candidate = encode(correction.x);
@@ -813,6 +899,14 @@ const LiveSearch = (() => {
       if (!point || seen.has(point.token)) break;
       seen.add(point.token);
       const { params, x, phase = 'space', pred } = point;
+      if (point.insight)
+        yield {
+          kind: 'transfer',
+          event: 'forecast',
+          insight: structuredClone(point.insight),
+          attempt: i,
+          budget,
+        };
       const p = structuredClone(plan);
       variables.forEach((v, j) => assign(p, v.key, params[j]));
       sync(p);
@@ -878,6 +972,8 @@ const LiveSearch = (() => {
         leader: state.best.complete ? state.best.index : null,
       };
       rows.push(record);
+      const check = options.observe?.(record, r, point);
+      if (check) yield { kind: 'transfer', event: 'compare', insight: check, attempt: i, budget };
       yield {
         frame: plan.values.steps,
         total: plan.values.steps,
@@ -888,7 +984,12 @@ const LiveSearch = (() => {
         record,
         best: state.best.complete ? state.best.index : null,
       };
-      if (state.best.feasible && !goals.some(isExtreme) && state.best.loss === 0) break;
+      if (
+        state.best.feasible &&
+        !goals.some(isExtreme) &&
+        (state.best.loss === 0 || phase === 'transfer' || phase === 'calibrate')
+      )
+        break;
     }
     let verified = false;
     const best = state.best;

@@ -1,5 +1,5 @@
 'use strict';
-const apiVersion = '1.27.0';
+const apiVersion = '1.28.0';
 const S = require('./domain.js');
 const E = require('./engine.js');
 const L = require('../src/study.js');
@@ -184,7 +184,7 @@ const table = [
     'world_protocol',
     'POST',
     '/v1/protocol',
-    '从 question 生成连续实验，默认 draft。run 从空场景逐段积分，允许回溯并复验早期装置和条件。repair、align、hardware、backtrack 可禁止修正、对准、加装或回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 决定是否学习，historyJson 可传回上次输出的本机样本，无服务端持久存储。仅全部通过后返回可导入的 sceneJson。',
+    '从 question 生成连续实验，默认 draft。run 从空场景逐段积分。repair、align、hardware、backtrack 控制修正、对准、加装与回溯。repairLimit 限制每段修正次数，branchBudget 限制全程回溯试算组数。learn 控制学习，transfer 控制跨实验迁移。可传回 historyJson，或用 sourceQuestion 独立训练并比较目标实验的两种解法。transferTrials 包含事先预测、实际读数、偏差和调整。无服务端持久存储。仅全部通过后返回可导入的 sceneJson。',
     protocol.input,
     protocol.run,
   ],

@@ -181,6 +181,15 @@ const LiveMatter = (() => {
   // External actuator, independent of the bond classifier. It remains attached
   // to the same atom IDs when their chemical connection breaks.
   function validPull(load) {
+    if (load && Object.hasOwn(load, 'force'))
+      return (
+        Object.keys(load).length === 3 &&
+        [load.a, load.b].every((x) => Number.isSafeInteger(x) && x > 0) &&
+        load.a !== load.b &&
+        Number.isFinite(load.force) &&
+        load.force > 0 &&
+        load.force <= 160
+      );
     return (
       !!load &&
       Object.keys(load).length === 4 &&
@@ -203,6 +212,10 @@ const LiveMatter = (() => {
     const d = diff(b, a),
       r = norm(d);
     if (r < 1e-10) return null;
+    // A constant-force actuator follows the internuclear axis. It applies
+    // opposite forces. The arbitrary potential zero is at vanishing distance.
+    if (c.force !== undefined)
+      return { a, b, r, tension: -c.force, energy: -c.force * r, force: times(d, -c.force / r) };
     const extension = r - c.length,
       tension = c.k * extension;
     return { a, b, r, tension, energy: 0.5 * tension * extension, force: times(d, tension / r) };
